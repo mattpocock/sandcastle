@@ -10,11 +10,16 @@
 
 import { createHash } from "node:crypto";
 import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join, posix } from "node:path";
 import type { BindMountSandboxHandle, ExecResult } from "./SandboxProvider.js";
 
-/** The host user's home directory, where every agent keeps its sessions. */
-export const homeDir = (): string => process.env.HOME ?? "~";
+/**
+ * The host user's home directory, where every agent keeps its sessions.
+ * `os.homedir()` reads HOME on POSIX and USERPROFILE on Windows, where HOME
+ * is usually unset.
+ */
+export const homeDir = (): string => homedir();
 
 // ---------------------------------------------------------------------------
 // Host session lookup
