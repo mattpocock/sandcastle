@@ -115,11 +115,6 @@ process.env["PATH"] = `/usr/bin:${process.env["PATH"] ?? ""}`;
 await show("git on the PATH", "sh", ["-c", "command -v git"]);
 await show("Host git", "git", ["--version"]);
 
-// DIAG (temporary): how xcrun picks its cache.
-await show("DIAG man", "sh", ["-c", "man xcrun 2>/dev/null | col -b | grep -n -i -E -B1 -A3 'cache|xcrun_|ENVIRONMENT'"]);
-await show("DIAG strings", "sh", ["-c", "for f in \"$(xcode-select -p)/usr/lib/libxcrun.dylib\" /usr/lib/libxcselect.dylib; do echo \"== $f\"; strings \"$f\" | grep -E -i 'cache|xcrun_|TMPDIR|_DIR|confstr' | sort -u | head -80; done"]);
-await show("DIAG getconf", "sh", ["-c", "getconf DARWIN_USER_TEMP_DIR; getconf DARWIN_USER_CACHE_DIR; echo TMPDIR=$TMPDIR"]);
-
 const repo = await mkdtemp(path.join(tmpdir(), "sandcastle-live-"));
 await hostOk("git", ["init", "-q", "-b", "main"], repo);
 await hostOk("git", ["config", "user.name", "Sandcastle Live Check"], repo);
@@ -154,13 +149,6 @@ console.log(
 if (status.exitCode !== 0) failures.push("git status in the sandbox failed");
 if (XCRUN.test(status.stderr)) {
   failures.push("git status in the sandbox printed an xcrun error on stderr");
-}
-
-for (const env of [{ xcrun_nocache: "1" }, { XCRUN_NOCACHE: "1" }, { xcrun_nocache: "YES" }]) {
-  const sb = await createSandbox({ branch: `diag-${Object.keys(env)[0]}-${Object.values(env)[0]}`, sandbox: seatbelt({ env }), cwd: repo });
-  const r = await sb.exec("git status --short; echo; ls -la \"$(getconf DARWIN_USER_TEMP_DIR)\" 2>&1 | head -3");
-  console.log(`DIAG env ${JSON.stringify(env)}: exit ${r.exitCode}\n   stdout: ${JSON.stringify(r.stdout)}\n   stderr: ${JSON.stringify(r.stderr)}`);
-  await sb.close();
 }
 
 const logFile = path.join(repo, "..", `${path.basename(repo)}.log`);

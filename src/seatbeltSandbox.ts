@@ -14,6 +14,7 @@ import { hostPathToolchainFromEnv } from "./hostPathToolchain.js";
 import { resolveIdentityMounts } from "./identityMounts.js";
 import type { IdentityMount, MountConfig } from "./identityMounts.js";
 import {
+  developerDirReadRoots,
   hostXcodeSelectPrint,
   resolveDeveloperDir,
 } from "./seatbeltDeveloperDir.js";
@@ -132,7 +133,10 @@ export const sandboxSetup = (
     const policy = buildSeatbeltPolicy({
       readableRoots: [
         ...SYSTEM_READ_ROOTS,
-        ...Option.toArray(developerDir),
+        ...Option.match(developerDir, {
+          onNone: () => [],
+          onSome: developerDirReadRoots,
+        }),
         ...toolchain.readableDirs,
         ...mounts.filter((m) => m.readonly).map((m) => m.hostPath),
       ],
@@ -148,6 +152,10 @@ export const sandboxSetup = (
       // Claude Code ignores TMPDIR and writes under CLAUDE_CODE_TMPDIR, or
       // /tmp, which the profile denies. The user's own setting wins.
       CLAUDE_CODE_TMPDIR: dirs.tmp,
+      // xcrun (behind /usr/bin/git) caches its lookups in the host's per-user
+      // temp dir, not TMPDIR, and prints an error on every call when it
+      // can't. `xcrun_db` moves the cache file into the private temp dir.
+      xcrun_db: join(dirs.tmp, "xcrun_db"),
       ...options.env,
       PATH:
         toolchain.pathEntries.length > 0

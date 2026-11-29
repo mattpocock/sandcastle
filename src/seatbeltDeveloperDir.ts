@@ -45,6 +45,19 @@ export const resolveDeveloperDir = (
 };
 
 /**
+ * The read-only roots a developer dir needs: the dir itself and, when it's
+ * an Xcode.app's `Contents/Developer`, the bundle's `Contents/SharedFrameworks`.
+ * With no lookup cache, xcrun asks Xcode's `xcodebuild` where a tool is, and
+ * `xcodebuild` loads `DVTSystemPrerequisites.framework` from there.
+ */
+export const developerDirReadRoots = (developerDir: string): string[] => {
+  const bundle = /^(.+\.app)\/Contents\/Developer$/u.exec(developerDir);
+  return bundle === null
+    ? [developerDir]
+    : [developerDir, `${bundle[1]}/Contents/SharedFrameworks`];
+};
+
+/**
  * Runs `xcode-select -p` on the host, without the host's own
  * `DEVELOPER_DIR` (the sandbox doesn't inherit it), with a timeout. Fails
  * when it exits non-zero or prints nothing.
