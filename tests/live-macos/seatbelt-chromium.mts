@@ -160,19 +160,17 @@ const failures: string[] = [];
 
 // 1. The default profile still blocks it, at Chromium's Mach registration.
 const blocked = await runInside("default", false);
+const MACH_BLOCK =
+  /bootstrap_check_in org\.chromium\.\S*MachPortRendezvousServer\S*: Permission denied \(1100\)/u;
 if (blocked.stdout.includes(EXPECTED)) {
   failures.push("the default profile let headless Chromium render a page");
-} else if (
-  !/bootstrap_check_in org\.chromium\.\S*MachPortRendezvousServer\S*: Permission denied \(1100\)/u.test(
-    blocked.stderr,
-  )
-) {
-  failures.push(
-    "under the default profile, Chromium failed, but not at its Mach registration",
-  );
-} else {
+} else if (MACH_BLOCK.test(blocked.stderr)) {
   console.log(
     "OK (expected block): the default profile blocks headless Chromium",
+  );
+} else {
+  failures.push(
+    "under the default profile, Chromium failed, but not at its Mach registration",
   );
 }
 
