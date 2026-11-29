@@ -1,19 +1,15 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { CLI_BIN } from "./helpers/runCli.js";
 
 // `sandcastle init` in a host project: which package manager it detects, the
 // install and run commands it prints in the next steps, and when the planner
-// templates need zod on the host. The CLI runs from src/main.ts through tsx as
-// a subprocess, with every prompt answered by a flag (stdin is not a TTY).
+// templates need zod on the host. The CLI runs as the built bin (dist/main.js)
+// in a subprocess, with every prompt answered by a flag (stdin is not a TTY).
 // Nothing is installed: --install-template-deps is false or not needed.
-
-const MAIN = path.resolve(import.meta.dirname, "../src/main.ts");
-const TSX = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 
 interface CliResult {
   readonly exitCode: number;
@@ -43,9 +39,7 @@ const sandcastleInit = async (
   },
 ): Promise<CliResult> => {
   const args = [
-    "--import",
-    TSX,
-    MAIN,
+    CLI_BIN,
     "init",
     "--agent",
     "claude-code",

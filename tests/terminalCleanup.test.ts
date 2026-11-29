@@ -1,17 +1,14 @@
 import { execFileSync, spawn } from "node:child_process";
-import { createRequire } from "node:module";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { CLI_BIN } from "./helpers/runCli.js";
 
 // The `sandcastle` CLI leaves the terminal usable on exit: clack's spinners
 // hide the cursor and put stdin in raw mode, so every exit shows the cursor
 // again and, when stdin is a terminal, takes it out of raw mode. It runs
-// from src/main.ts through tsx as a subprocess, as tests/cli.test.ts does.
+// the built bin (dist/main.js) as a subprocess, as tests/cli.test.ts does.
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const MAIN = path.join(ROOT, "src", "main.ts");
-const TSX = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 
 /** DECTCEM "show cursor". */
 const SHOW_CURSOR = "\u001B[?25h";
@@ -55,12 +52,7 @@ const hasUtilLinuxScript = ((): boolean => {
 
 describe("sandcastle CLI terminal cleanup", () => {
   it("shows the cursor again on exit when output is piped", async () => {
-    const result = await run(process.execPath, [
-      "--import",
-      TSX,
-      MAIN,
-      "--help",
-    ]);
+    const result = await run(process.execPath, [CLI_BIN, "--help"]);
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout.endsWith(SHOW_CURSOR)).toBe(true);
@@ -69,7 +61,7 @@ describe("sandcastle CLI terminal cleanup", () => {
   it.skipIf(!hasUtilLinuxScript)(
     "on a terminal, exits cleanly, shows the cursor and leaves the terminal in canonical mode",
     async () => {
-      const cli = [process.execPath, "--import", TSX, MAIN, "--help"]
+      const cli = [process.execPath, CLI_BIN, "--help"]
         .map((arg) => quote(arg))
         .join(" ");
       // After the CLI exits, report its exit code and the terminal's modes

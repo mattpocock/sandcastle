@@ -1,28 +1,25 @@
 import { execFileSync, spawn } from "node:child_process";
-import { createRequire } from "node:module";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import pkg from "../../package.json" with { type: "json" };
 
 /**
- * Runs the `sandcastle` CLI from source, the way a user runs the built bin:
- * a separate Node process, here loading src/main.ts through tsx. Nothing from
- * the source tree is imported into the test, so the tests stay on the public
- * side of the package boundary.
+ * Runs the `sandcastle` CLI the way a user runs it: the built bin, in a
+ * separate Node process. Nothing from the source tree is imported into the
+ * test, so the tests stay on the public side of the package boundary.
+ *
+ * vitest's globalSetup (scripts/ensure-build.ts) rebuilds dist/ before the
+ * run when it is missing or older than src/, so the bin is never stale.
  */
 
-/** src/main.ts, the CLI entry. A path handed to a subprocess, not an import. */
-const CLI_ENTRY = join(import.meta.dirname, "..", "..", "src", "main.ts");
-
-/**
- * tsx's loader as a file URL. `node --import <url>` works the same on every
- * OS (no `.cmd` shim on Windows), and an absolute URL resolves from any cwd,
- * including a temp repo with no node_modules.
- */
-const TSX_LOADER = pathToFileURL(
-  createRequire(import.meta.url).resolve("tsx"),
-).href;
+/** The package's `sandcastle` bin (dist/main.js), as an absolute path. */
+export const CLI_BIN = join(
+  import.meta.dirname,
+  "..",
+  "..",
+  pkg.bin.sandcastle,
+);
 
 /** `env` with its `PATH` replaced by `path`, when one is given. */
 const withPath = (
@@ -59,15 +56,11 @@ export const runCli = async (
   },
 ): Promise<CliResult> =>
   new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      ["--import", TSX_LOADER, CLI_ENTRY, ...args],
-      {
-        cwd: options.cwd,
-        env: withPath(process.env, options.path),
-        stdio: ["pipe", "pipe", "pipe"],
-      },
-    );
+    const child = spawn(process.execPath, [CLI_BIN, ...args], {
+      cwd: options.cwd,
+      env: withPath(process.env, options.path),
+      stdio: ["pipe", "pipe", "pipe"],
+    });
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8");

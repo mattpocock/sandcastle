@@ -62,8 +62,9 @@ export const setupFiles = ["src/testSetup.ts"];
 export default defineConfig({
   test: {
     // Root only, so it runs once: a project that `extends: true` would run it
-    // again, nesting one private TMPDIR inside another.
-    globalSetup: ["src/testGlobalSetup.ts"],
+    // again, nesting one private TMPDIR inside another. ensure-build first:
+    // the CLI tests spawn the built bin, so dist/ is rebuilt when stale.
+    globalSetup: ["scripts/ensure-build.ts", "src/testGlobalSetup.ts"],
     coverage,
     projects: [
       {
