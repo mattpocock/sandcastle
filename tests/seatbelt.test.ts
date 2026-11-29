@@ -144,7 +144,7 @@ describe.skipIf(skipsHere(SEATBELT))("seatbelt() with createSandbox()", () => {
     expect(result.stdout.trim()).toBe(String(payload.length));
   });
 
-  it("passes only the declared env, PATH, HOME and TMPDIR", async () => {
+  it("passes only the declared env, PATH, HOME, TMPDIR and CLAUDE_CODE_TMPDIR", async () => {
     await using sandbox = await open();
 
     const result = await sandbox.exec("env | cut -d= -f1 | sort");
@@ -153,7 +153,43 @@ describe.skipIf(skipsHere(SEATBELT))("seatbelt() with createSandbox()", () => {
       .trim()
       .split("\n")
       .filter((name) => isPassedIn(name));
-    expect(new Set(names)).toStrictEqual(new Set(["HOME", "PATH", "TMPDIR"]));
+    expect(new Set(names)).toStrictEqual(
+      new Set(["CLAUDE_CODE_TMPDIR", "HOME", "PATH", "TMPDIR"]),
+    );
+  });
+
+  // Claude Code ignores TMPDIR: it writes `claude-<uid>` under
+  // CLAUDE_CODE_TMPDIR, or under /tmp, which the profile doesn't let it
+  // write (#1696).
+  it("points CLAUDE_CODE_TMPDIR at the private temp dir, where Claude Code can write", async () => {
+    await using sandbox = await open();
+
+    const result = await sandbox.exec(
+      'printf "%s\\n" "$CLAUDE_CODE_TMPDIR" && mkdir "$CLAUDE_CODE_TMPDIR/claude-$(id -u)" && echo written > "$CLAUDE_CODE_TMPDIR/claude-$(id -u)/probe" && echo ok',
+    );
+    const tmpdirResult = await sandbox.exec('printf "%s\\n" "$TMPDIR"');
+
+    expect(result).toMatchObject({
+      exitCode: 0,
+      stdout: `${tmpdirResult.stdout}ok\n`,
+    });
+  });
+
+  it("keeps a CLAUDE_CODE_TMPDIR the user sets", async () => {
+    const own = path.join(scratch, "claude-tmp");
+    mkdirSync(own);
+    await using sandbox = await createSandbox({
+      branch: "work",
+      sandbox: seatbelt({
+        env: { CLAUDE_CODE_TMPDIR: own },
+        mounts: [{ hostPath: own, sandboxPath: own }],
+      }),
+      cwd: repo,
+    });
+
+    const result = await sandbox.exec('printf "%s" "$CLAUDE_CODE_TMPDIR"');
+
+    expect(result).toMatchObject({ exitCode: 0, stdout: own });
   });
 
   it("puts a file copied in under /home/agent at $HOME, and copies one written there out", async () => {
