@@ -1,18 +1,14 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { CLI_BIN } from "./helpers/runCli.js";
 
 // `sandcastle init` in a host project: which package manager it detects, and
 // the SDK install and run commands it prints in the next steps. The CLI runs
-// from src/main.ts through tsx as a subprocess, with every prompt answered by
-// a flag (stdin is not a TTY). Nothing is installed.
-
-const MAIN = path.resolve(import.meta.dirname, "../src/main.ts");
-const TSX = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
+// as the built bin (dist/main.js) in a subprocess, with every prompt answered
+// by a flag (stdin is not a TTY). Nothing is installed.
 
 interface CliResult {
   readonly exitCode: number;
@@ -34,9 +30,7 @@ const hostProject = (files: Record<string, string>): string => {
 
 const sandcastleInit = async (cwd: string): Promise<CliResult> => {
   const args = [
-    "--import",
-    TSX,
-    MAIN,
+    CLI_BIN,
     "init",
     "--agent",
     "claude-code",
