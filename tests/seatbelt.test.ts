@@ -171,9 +171,9 @@ describe.skipIf(skipsHere(SEATBELT))("seatbelt() with createSandbox()", () => {
     await using sandbox = await open();
 
     const result = await sandbox.exec(
-      'printf "%s\\n" "$CLAUDE_CODE_TMPDIR" && mkdir "$CLAUDE_CODE_TMPDIR/claude-$(id -u)" && echo written > "$CLAUDE_CODE_TMPDIR/claude-$(id -u)/probe" && echo ok',
+      'echo "$CLAUDE_CODE_TMPDIR" && mkdir "$CLAUDE_CODE_TMPDIR/claude-$(id -u)" && echo written > "$CLAUDE_CODE_TMPDIR/claude-$(id -u)/probe" && echo ok',
     );
-    const tmpdirResult = await sandbox.exec('printf "%s\\n" "$TMPDIR"');
+    const tmpdirResult = await sandbox.exec('echo "$TMPDIR"');
 
     expect(result).toMatchObject({
       exitCode: 0,

@@ -237,7 +237,8 @@ const createHandle = async (
  * Each `exec` runs under the system `/usr/bin/sandbox-exec` with a
  * deny-by-default profile. The agent runs the host's own toolchain,
  * read-only, and can write only the worktree, the git dirs Sandcastle
- * mounts, a private temp dir (`TMPDIR`) and a private home (`HOME`). The git
+ * mounts, a private temp dir (`TMPDIR`, and `CLAUDE_CODE_TMPDIR` unless the
+ * env sets it) and a private home (`HOME`). The git
  * control files stay read-only, and the dirs holding them can't be moved
  * aside. It can't signal host processes, but Seatbelt can't fully hide them.
  * The private home is exposed to Sandcastle as `/home/agent`: copies to and
