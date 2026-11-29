@@ -41,7 +41,9 @@ describe("run() prompt sources", () => {
   let repo = "";
   let received: string[] = [];
 
-  const runWith = async (prompt: Pick<RunOptions, "prompt" | "promptFile">) =>
+  const runWith = async (
+    prompt: Pick<RunOptions, "prompt" | "promptFile" | "promptArgs">,
+  ) =>
     run({
       agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
       sandbox: recordingSandbox(received),
@@ -103,5 +105,29 @@ describe("run() prompt sources", () => {
       `Failed to read prompt from ${promptFile}: `,
     );
     expect(received).toStrictEqual([]);
+  });
+
+  // Object.prototype's keys (constructor, toString, …) are not prompt args:
+  // a placeholder naming one is missing unless the caller passes it.
+  it.each(["constructor", "toString", "hasOwnProperty", "__proto__"])(
+    "rejects a {{%s}} placeholder with no matching arg",
+    async (key) => {
+      const promptFile = path.join(repo, "prompt.md");
+      writeFileSync(promptFile, `Hello {{${key}}}`);
+
+      await expect(runWith({ promptFile })).rejects.toThrow(
+        `Prompt argument "{{${key}}}" has no matching value in promptArgs`,
+      );
+      expect(received).toStrictEqual([]);
+    },
+  );
+
+  it("substitutes a constructor arg the caller passes", async () => {
+    const promptFile = path.join(repo, "prompt.md");
+    writeFileSync(promptFile, "Hello {{constructor}}");
+
+    await runWith({ promptFile, promptArgs: { constructor: "Ada" } });
+
+    expect(received).toStrictEqual(["Hello Ada"]);
   });
 });
