@@ -5,13 +5,16 @@
 // puts /usr/bin first on the PATH so `git` is the xcrun shim, as on a stock
 // Mac, then, in a fresh temp git repo:
 //
-// 1. creates a seatbelt() sandbox with createSandbox(), whose setup runs git;
+// 1. creates a seatbelt() sandbox with createSandbox();
 // 2. runs `git status --short` in it, which must exit 0 with nothing about
 //    xcrun on stderr (the `xcrun_db` cache warning makes agents give up);
 // 3. asks a real claudeCode() agent to run the same command and emit a
-//    completion signal.
+//    completion signal (the run's setup runs git first);
+// 4. with the issue's workaround (DEVELOPER_DIR at the Command Line Tools),
+//    runs `git status --short` again, which must not print the `xcrun_db`
+//    cache warning.
 //
-// Exits 0 only if all three succeed; prints what failed otherwise.
+// Exits 0 only if all four succeed; prints what failed otherwise.
 //
 // Needs `npm run build` first (the package resolves to dist/ by its own
 // name), `claude` on the PATH, and CLAUDE_CODE_OAUTH_TOKEN in the env.
@@ -187,6 +190,36 @@ if (xcrunLines.length > 0) {
 }
 
 await sandbox.close();
+
+// 4. The issue's workaround: point the shim at the Command Line Tools. Git
+// then works, but xcrun may still fail to write its cache (`xcrun_db`) to
+// the host's per-user temp dir.
+const CLT = "/Library/Developer/CommandLineTools";
+const haveClt = await access(`${CLT}/usr/bin/git`).then(
+  () => true,
+  () => false,
+);
+if (haveClt) {
+  const workaround = await createSandbox({
+    branch: "live-check-clt",
+    sandbox: seatbelt({ env: { DEVELOPER_DIR: CLT } }),
+    cwd: repo,
+  });
+  const clt = await workaround.exec("git status --short");
+  console.log(
+    `4. with DEVELOPER_DIR=${CLT}, git status --short exited ${clt.exitCode}` +
+      `\n   stderr: ${JSON.stringify(clt.stderr)}`,
+  );
+  if (clt.exitCode !== 0) {
+    failures.push("git status failed even with DEVELOPER_DIR set");
+  }
+  if (/xcrun_db|couldn't create cache file/u.test(clt.stderr)) {
+    failures.push("with DEVELOPER_DIR set, git printed the xcrun_db warning");
+  }
+  await workaround.close();
+} else {
+  console.log(`4. skipped: no ${CLT} on this runner`);
+}
 
 if (failures.length > 0) {
   console.error(`FAIL:\n- ${failures.join("\n- ")}`);

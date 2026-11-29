@@ -63,7 +63,7 @@ await git("add", TEXT_FILE, JSONL_FILE);
 await git("commit", "-q", "-m", "initial");
 
 const failures: string[] = [];
-const show = (line: string): string => JSON.stringify(line).slice(0, 400);
+const show = (line: string): string => JSON.stringify(line).slice(0, 1500);
 
 let sandbox: Sandbox;
 try {
@@ -140,7 +140,14 @@ if (broken.length > 0) {
   failures.push(`${broken.length} raw agent stream line(s) aren't valid JSON`);
 }
 if (!rawLines.some((line) => line.includes(LS))) {
-  failures.push("no raw agent stream line holds U+2028");
+  // The agent may have escaped the characters (`\u2028`), so they never
+  // reached the line reader raw.
+  const escaped = rawLines.some((line) => line.includes(String.raw`\u2028`));
+  failures.push(
+    `no raw agent stream line holds U+2028 (${escaped ? `a line holds it escaped, as ${String.raw`\u2028`}` : "nor escaped"})`,
+  );
+  console.log("   Raw agent stream lines:");
+  for (const line of rawLines) console.log(`   ${show(line)}`);
 }
 
 await sandbox.close();
