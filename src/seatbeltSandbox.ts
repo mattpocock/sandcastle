@@ -140,6 +140,9 @@ export const sandboxSetup = (
       hostHome: homedir(),
     });
     const env = {
+      // Claude Code ignores TMPDIR and writes under CLAUDE_CODE_TMPDIR, or
+      // /tmp, which the profile denies. The user's own setting wins.
+      CLAUDE_CODE_TMPDIR: dirs.tmp,
       ...options.env,
       PATH:
         toolchain.pathEntries.length > 0
