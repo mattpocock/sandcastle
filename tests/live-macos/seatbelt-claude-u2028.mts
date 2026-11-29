@@ -10,7 +10,9 @@
 //    as exactly that one line;
 // 2. a real claudeCode() agent is asked to cat a text file holding both
 //    characters: every raw stream line must parse as JSON, and at least one
-//    must still hold U+2028, so the characters reached the stream.
+//    must hold U+2028, raw or escaped, so the characters reached the stream.
+//    Claude Code escapes them in its own JSON, so step 1 is the one that
+//    shows a broken line reader; step 2 guards the whole path.
 //
 // Exits 0 only if both hold; prints the broken lines otherwise.
 //
@@ -139,13 +141,12 @@ for (const line of broken) {
 if (broken.length > 0) {
   failures.push(`${broken.length} raw agent stream line(s) aren't valid JSON`);
 }
-if (!rawLines.some((line) => line.includes(LS))) {
-  // The agent may have escaped the characters (`\u2028`), so they never
-  // reached the line reader raw.
-  const escaped = rawLines.some((line) => line.includes(String.raw`\u2028`));
-  failures.push(
-    `no raw agent stream line holds U+2028 (${escaped ? `a line holds it escaped, as ${String.raw`\u2028`}` : "nor escaped"})`,
-  );
+const raw = rawLines.some((line) => line.includes(LS));
+const escaped = rawLines.some((line) => line.includes(String.raw`\u2028`));
+console.log(`   U+2028 raw in the agent stream: ${String(raw)}`);
+console.log(`   U+2028 escaped in the agent stream: ${String(escaped)}`);
+if (!raw && !escaped) {
+  failures.push("no agent stream line holds U+2028, raw or escaped");
   console.log("   Raw agent stream lines:");
   for (const line of rawLines) console.log(`   ${show(line)}`);
 }
