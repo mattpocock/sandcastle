@@ -13,6 +13,10 @@ import type { BindMountCreateOptions } from "./SandboxProvider.js";
 import { hostPathToolchainFromEnv } from "./hostPathToolchain.js";
 import { resolveIdentityMounts } from "./identityMounts.js";
 import type { IdentityMount, MountConfig } from "./identityMounts.js";
+import {
+  hostXcodeSelectPrint,
+  resolveDeveloperDir,
+} from "./seatbeltDeveloperDir.js";
 import { SYSTEM_READ_ROOTS, buildSeatbeltPolicy } from "./seatbeltProfile.js";
 import type { SeatbeltPolicy } from "./seatbeltProfile.js";
 import { SeatbeltError } from "./errors.js";
@@ -31,9 +35,6 @@ export { collectOutput, copyCreatingParents } from "./nativeSandboxIo.js";
 export const SANDBOX_HOME = "/home/agent";
 
 const FALLBACK_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
-
-/** Where `xcode-select` points: the developer dir `/usr/bin/git` and friends run from. */
-const XCODE_SELECT_LINK = "/var/db/xcode_select_link";
 
 const isWithin = (path: string, root: string): boolean =>
   path === root || path.startsWith(`${root}/`);
@@ -120,7 +121,11 @@ export const sandboxSetup = (
       coveredRoots: SYSTEM_READ_ROOTS,
       deniedRoots: [],
     });
-    const developerDir = yield* Effect.option(fs.realPath(XCODE_SELECT_LINK));
+    const developerDir = yield* resolveDeveloperDir({
+      envDeveloperDir: options.env["DEVELOPER_DIR"],
+      realPath: (path) => fs.realPath(path),
+      xcodeSelectPrint: hostXcodeSelectPrint,
+    });
     const mounts = (yield* Effect.all(
       [...options.mounts, ...userMounts].map((m) => realMount(fs, m)),
     )).flatMap((m) => (Option.isSome(m) ? [m.value] : []));
