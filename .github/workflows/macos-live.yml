@@ -9,8 +9,8 @@ name: macOS live check
 #   gh workflow run macos-live.yml -f ref=<branch or sha> -f check=seatbelt-claude
 #
 # Each check is a script committed at tests/live-macos/<check>.mts in `ref`.
-# The inputs pick a ref to check out and a script from a fixed list; neither
-# is ever run as code.
+# The inputs pick a ref to check out, a Node version, and a script from a
+# fixed list; none is ever run as code.
 
 on:
   workflow_dispatch:
@@ -27,6 +27,14 @@ on:
         options:
           - seatbelt-claude
           - seatbelt-claude-v1
+          - seatbelt-no-xcode-link
+          - seatbelt-claude-u2028
+          - seatbelt-chromium
+      node-version:
+        description: Node version to run the check on
+        required: true
+        type: string
+        default: "22"
 
 permissions:
   contents: read
@@ -42,7 +50,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ inputs.node-version }}
       - run: npm ci
       - run: npm run build
       # The agent CLI the check runs, on the host PATH, where seatbelt()
@@ -50,13 +58,17 @@ jobs:
       - run: npm install -g @anthropic-ai/claude-code
       - run: claude --version
       - name: Run the check
+        # Only the checks that run an agent get the agent token.
         env:
           CHECK: ${{ inputs.check }}
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ contains(fromJSON('["seatbelt-claude", "seatbelt-claude-v1", "seatbelt-no-xcode-link", "seatbelt-claude-u2028"]'), inputs.check) && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
         run: |
           case "$CHECK" in
             seatbelt-claude) script=tests/live-macos/seatbelt-claude.mts ;;
             seatbelt-claude-v1) script=tests/live-macos/seatbelt-claude-v1.mts ;;
+            seatbelt-no-xcode-link) script=tests/live-macos/seatbelt-no-xcode-link.mts ;;
+            seatbelt-claude-u2028) script=tests/live-macos/seatbelt-claude-u2028.mts ;;
+            seatbelt-chromium) script=tests/live-macos/seatbelt-chromium.mts ;;
             *) echo "Unknown check: $CHECK" >&2; exit 1 ;;
           esac
           if [ ! -f "$script" ]; then
