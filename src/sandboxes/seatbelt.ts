@@ -67,6 +67,25 @@ export interface SeatbeltOptions {
    * otherwise. `readonly` defaults to `false`.
    */
   readonly mounts?: readonly MountConfig[];
+  /**
+   * Lets headless Chromium start (Playwright, Puppeteer, `chrome-headless-shell`),
+   * which fails by default with `bootstrap_check_in
+   * org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied
+   * (1100)` (default: `false`). It widens Mach IPC only, with two rules:
+   *
+   * - `mach-register` for `global-name-prefix "org.chromium."`: Chromium
+   *   registers its own service at startup;
+   * - `mach-lookup` for `global-name-prefix
+   *   "org.chromium.Chromium.MachPortRendezvousServer."`: its child
+   *   processes look that service up.
+   *
+   * No file, network or other Mach access changes. The browser itself must
+   * be readable: install it inside the worktree, or add its dir to `mounts`
+   * read-only. Run it with `--no-sandbox`, since macOS refuses to nest
+   * Seatbelt sandboxes. Tested with headless Chromium only, not headed
+   * Chrome or other browsers.
+   */
+  readonly chromium?: boolean;
 }
 
 type ExecOptions = Parameters<BindMountSandboxHandle["exec"]>[1];
@@ -161,11 +180,16 @@ const runOnHost = async <A, E>(
 /** Creates the sandbox's private dirs and the policy and env every exec shares. */
 const prepare = async (
   options: BindMountCreateOptions,
-  userMounts: readonly IdentityMount[],
+  config: { userMounts: readonly IdentityMount[]; chromium: boolean },
 ): Promise<{ dirs: PrivateDirs; setup: SandboxSetup }> =>
   Effect.gen(function* () {
     const dirs = yield* makePrivateDirs;
-    const setup = yield* sandboxSetup(options, dirs, userMounts);
+    const setup = yield* sandboxSetup(
+      options,
+      dirs,
+      config.userMounts,
+      config.chromium,
+    );
     return { dirs, setup };
   }).pipe(runOnHost);
 
@@ -182,10 +206,14 @@ const reportedDirs = (
 
 const createHandle = async (
   options: BindMountCreateOptions,
-  config: { maxTailChars: number; userMounts: readonly IdentityMount[] },
+  config: {
+    maxTailChars: number;
+    userMounts: readonly IdentityMount[];
+    chromium: boolean;
+  },
 ): Promise<BindMountSandboxHandle> => {
-  const { maxTailChars, userMounts } = config;
-  const { dirs, setup } = await prepare(options, userMounts);
+  const { maxTailChars } = config;
+  const { dirs, setup } = await prepare(options, config);
   const live = new Set<ChildProcess>();
   const killAll = (): void => {
     for (const proc of live) {
@@ -249,7 +277,8 @@ const createHandle = async (
  * `PATH`: each `PATH` dir (never the home dir or an ancestor of it) and the
  * install root of each executable symlinked from one. Add other paths with `mounts`. The network is
  * open, including the host's localhost. It has no root: `exec` with
- * `sudo: true` rejects.
+ * `sudo: true` rejects. `chromium: true` adds the two Mach rules headless
+ * Chromium needs to start.
  *
  * Checks once per process that Seatbelt is usable, and throws
  * `NativeSandboxUnavailableError` if it isn't: on a non-macOS OS, on macOS
@@ -265,13 +294,14 @@ export const seatbelt = (
   const userMounts = seatbeltMounts(options?.mounts ?? []);
   assertSeatbeltUsable();
   const maxTailChars = options?.maxOutputTailChars ?? MAX_TAIL_CHARS;
+  const chromium = options?.chromium === true;
   return markNativeSandboxProvider(
     createBindMountSandboxProvider({
       name: "seatbelt",
       env: options?.env ?? {},
       sandboxHomedir: SANDBOX_HOME,
       create: async (createOptions) =>
-        createHandle(createOptions, { maxTailChars, userMounts }),
+        createHandle(createOptions, { maxTailChars, userMounts, chromium }),
     }),
   );
 };

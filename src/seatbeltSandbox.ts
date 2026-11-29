@@ -113,6 +113,7 @@ export const sandboxSetup = (
   options: BindMountCreateOptions,
   dirs: PrivateDirs,
   userMounts: readonly IdentityMount[],
+  chromium: boolean,
 ): Effect.Effect<SandboxSetup, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -138,6 +139,7 @@ export const sandboxSetup = (
       ],
       protectedPaths: mounts.filter((m) => m.readonly).map((m) => m.hostPath),
       hostHome: homedir(),
+      chromium,
     });
     const env = {
       // Claude Code ignores TMPDIR and writes under CLAUDE_CODE_TMPDIR, or
