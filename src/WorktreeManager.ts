@@ -93,14 +93,19 @@ export interface WorktreeEntry {
 }
 
 /**
- * Normalizes path separators to forward slashes.
+ * Normalizes path separators to forward slashes, and a leading Windows drive
+ * letter to upper case.
  *
- * `git worktree list --porcelain` reports paths with forward slashes on every
- * platform, but `node:path.join` produces backslashes on Windows. Comparing
- * the two without normalizing fails on Windows, so all path comparisons in
- * this module run both sides through this first.
+ * `git worktree list --porcelain` reports paths with forward slashes and an
+ * upper-case drive letter on every platform, but `node:path.join` produces
+ * backslashes on Windows, and the repo dir keeps its drive letter as the user
+ * typed it (cmd.exe's `cd /d c:\repo` gives `c:\repo`). Comparing the two
+ * without normalizing fails on Windows, so all path comparisons in this module
+ * run both sides through this first. Folder names that differ only in case
+ * are not normalized.
  */
-const normalizePath = (p: string): string => p.replaceAll("\\", "/");
+const normalizePath = (p: string): string =>
+  p.replaceAll("\\", "/").replace(/^[a-z]:/u, (drive) => drive.toUpperCase());
 
 /**
  * Finds an existing worktree that collides with `branch` or `worktreePath`.
