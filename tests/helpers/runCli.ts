@@ -2,7 +2,6 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import pkg from "../../package.json" with { type: "json" };
 
 /**
  * Runs the `sandcastle` CLI the way a user runs it: the built bin, in a
@@ -13,13 +12,8 @@ import pkg from "../../package.json" with { type: "json" };
  * run when it is missing or older than src/, so the bin is never stale.
  */
 
-/** The package's `sandcastle` bin (dist/main.js), as an absolute path. */
-export const CLI_BIN = join(
-  import.meta.dirname,
-  "..",
-  "..",
-  pkg.bin.sandcastle,
-);
+/** The package's `sandcastle` bin (package.json `bin`), as an absolute path. */
+export const CLI_BIN = join(import.meta.dirname, "..", "..", "dist", "main.js");
 
 /** `env` with its `PATH` replaced by `path`, when one is given. */
 const withPath = (
