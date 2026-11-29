@@ -125,7 +125,15 @@ export const seatbeltSetup = async (
           command,
           workingDirectory,
         ],
-        env: { PATH: path.join(":"), HOME: home, TMPDIR: tmp, ...env },
+        // Claude Code ignores TMPDIR and writes under CLAUDE_CODE_TMPDIR, or
+        // /tmp, which the policy denies. The sandbox's and command's env win.
+        env: {
+          PATH: path.join(":"),
+          HOME: home,
+          TMPDIR: tmp,
+          CLAUDE_CODE_TMPDIR: tmp,
+          ...env,
+        },
         endGroupOnExit: true,
       };
     },
