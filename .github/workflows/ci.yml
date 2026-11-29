@@ -53,12 +53,12 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --ro-bind / / true
       - run: npm run typecheck
-      # The CLI tests spawn the built bin (dist/main.js), so build before
-      # test. Lint too: the scripts in .sandcastle/ and .factory/ import
-      # @ai-hero/sandcastle, whose types come from dist, so without it
-      # type-aware rules see them as any. (vitest's globalSetup and `prelint`
-      # build via scripts/ensure-build.ts when dist/ is missing or stale;
-      # after this step it is fresh, so they skip.)
+      # Tests run the CLI from dist, so build before test. Lint too: the scripts
+      # in .sandcastle/ and .factory/ import @ai-hero/sandcastle, whose types
+      # come from dist, so without it type-aware rules see them as any.
+      # (Locally, vitest's globalSetup and `prelint` build via
+      # scripts/ensure-build.ts when dist/ is missing or stale; after this
+      # step it is fresh, so they skip.)
       - run: npm run build
       # api-report/ must match the built .d.ts: a public API change shows up
       # in the PR as a report diff, which CODEOWNERS routes to Matt.
