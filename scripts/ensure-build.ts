@@ -1,18 +1,21 @@
 // Runs `npm run build` when dist/ is missing or older than its inputs, and
-// does nothing otherwise. Wired in as `pretest`, `prelint`, `prelint:report`
-// and `preapi:report`: the CLI tests spawn dist/main.js, lint's type-aware
-// rules read the package's types (the scripts in .sandcastle/ import
-// @ai-hero/sandcastle, typed from dist), and the API report reads dist/*.d.ts.
-// A fresh checkout, or a stale dist/ after a branch switch, gets built once;
-// repeat runs skip straight to the command.
+// does nothing otherwise. Run as a script for `prelint`, `prelint:report` and
+// `preapi:report`: lint's type-aware rules read the package's types (the
+// scripts in .sandcastle/ import @ai-hero/sandcastle, typed from dist), and
+// the API report reads dist/*.d.ts.
 //
-// Not wired into vitest itself: the windows CI job runs `npx vitest` directly
-// and needs no build.
+// Its default export is a vitest globalSetup (vitest.config.ts,
+// vitest.local.config.ts): the CLI tests spawn the built bin, dist/main.js,
+// so every vitest run, however it is started (`npm test`, `npx vitest run
+// <file>`, watch mode), checks dist/ first, and watch mode checks it again
+// before each rerun. A fresh checkout, or a stale dist/ after an edit or a
+// branch switch, gets built once; repeat runs skip straight to the tests.
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
+import type { TestProject } from "vitest/node";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -76,17 +79,29 @@ const build = async (): Promise<void> => {
   }
 };
 
-const [inputs, outputs] = await Promise.all([
-  Promise.all(INPUTS.map(async (p) => newestMtime(path.join(ROOT, p)))).then(
-    (ms) => Math.max(...ms),
-  ),
-  oldestMtime(OUTPUTS.map((p) => path.join(ROOT, p))),
-]);
+/** Builds dist/ if it is missing or older than any of its inputs. */
+export const ensureBuild = async (): Promise<void> => {
+  const [inputs, outputs] = await Promise.all([
+    Promise.all(INPUTS.map(async (p) => newestMtime(path.join(ROOT, p)))).then(
+      (ms) => Math.max(...ms),
+    ),
+    oldestMtime(OUTPUTS.map((p) => path.join(ROOT, p))),
+  ]);
+  if (outputs === 0) {
+    console.log("dist/ is missing: building first.");
+    await build();
+  } else if (outputs < inputs) {
+    console.log("dist/ is older than its sources: rebuilding first.");
+    await build();
+  }
+};
 
-if (outputs === 0) {
-  console.log("dist/ is missing: building first.");
-  await build();
-} else if (outputs < inputs) {
-  console.log("dist/ is older than its sources: rebuilding first.");
-  await build();
+/** vitest globalSetup: build before the run, and before each watch rerun. */
+export default async function setup(project: TestProject): Promise<void> {
+  project.onTestsRerun(ensureBuild);
+  await ensureBuild();
+}
+
+if (process.argv[1] === import.meta.filename) {
+  await ensureBuild();
 }
