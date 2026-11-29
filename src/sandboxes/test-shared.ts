@@ -11,7 +11,6 @@ import { once } from "node:events";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { createBindMountSandboxProvider } from "../SandboxProvider.js";
 import type {
   BindMountCreateOptions,
@@ -20,6 +19,7 @@ import type {
   ExecResult,
 } from "../SandboxProvider.js";
 import { BoundedTail, MAX_TAIL_CHARS } from "../boundedTail.js";
+import { forEachLine } from "../streamLines.js";
 
 export interface TempSandbox {
   readonly worktreePath: string;
@@ -53,8 +53,7 @@ const streamExec = async (
   const stdoutTail = new BoundedTail(MAX_TAIL_CHARS, "\n");
   const stderrTail = new BoundedTail(MAX_TAIL_CHARS, "");
 
-  const rl = createInterface({ input: proc.stdout });
-  rl.on("line", (line) => {
+  forEachLine(proc.stdout, (line) => {
     stdoutTail.push(line);
     onLine(line);
   });

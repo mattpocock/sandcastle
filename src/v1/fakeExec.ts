@@ -2,12 +2,12 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { constants } from "node:os";
 import path from "node:path";
-import { createInterface } from "node:readline";
 import type {
   ProviderExecOptions,
   ProviderExecResult,
 } from "./SandboxProvider.js";
 import { killGroup, recordGroup } from "./fakeSandboxState.js";
+import { forEachLine } from "../streamLines.js";
 
 /** Where a fake sandbox's commands run, and with what env. */
 export interface FakeProcessContext {
@@ -88,7 +88,7 @@ export const runProcess = async (
   });
   const { onLine } = options;
   if (onLine !== undefined && child.stdout !== null) {
-    createInterface({ input: child.stdout }).on("line", onLine);
+    forEachLine(child.stdout, onLine);
   }
   // A command that exits without reading its stdin closes the pipe early.
   child.stdin?.on("error", () => undefined).end(options.stdin);

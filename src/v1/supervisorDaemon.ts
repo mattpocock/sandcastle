@@ -1,7 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import type { Server, Socket } from "node:net";
 import { createServer } from "node:net";
-import { createInterface } from "node:readline";
 import { Either, Schema } from "effect";
 import type { SealingKeys } from "./sealedSecret.js";
 import { makeSealingKeys, openSecret } from "./sealedSecret.js";
@@ -17,6 +16,7 @@ import { RequestJson } from "./supervisorProtocol.js";
 import { serveHere } from "./supervisorAddress.js";
 import { SessionRegistry } from "./supervisorRegistry.js";
 import { previousStatus, StatusBoard } from "./supervisorStatus.js";
+import { onFirstLine } from "../streamLines.js";
 
 // The session supervisor's long-running half. It runs in its own directory
 // inside the sandbox and listens there (supervisorAddress.ts: a Unix socket,
@@ -167,9 +167,7 @@ const onConnection =
   (context: Context) =>
   (socket: Socket): void => {
     socket.on("error", () => undefined);
-    const lines = createInterface({ input: socket });
-    lines.once("line", (line) => {
-      lines.close();
+    onFirstLine(socket, (line) => {
       const request = decodeRequest(line);
       if (Either.isLeft(request)) {
         sender(socket)({ type: "error", message: "unreadable request" });

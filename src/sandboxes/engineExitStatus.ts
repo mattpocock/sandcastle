@@ -10,10 +10,10 @@
  */
 
 import type { ChildProcessByStdio } from "node:child_process";
-import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 import { BoundedTail } from "../boundedTail.js";
 import type { ExecResult } from "../SandboxProvider.js";
+import { forEachLine } from "../streamLines.js";
 
 const SENTINEL = "__SANDCASTLE_EXIT_STATUS=";
 
@@ -95,7 +95,7 @@ export const collectEngineExec = (
       stdout.push(chunk.toString());
     });
   } else {
-    createInterface({ input: proc.stdout }).on("line", (line) => {
+    forEachLine(proc.stdout, (line) => {
       stdout.push(line);
       onLine(line);
     });
