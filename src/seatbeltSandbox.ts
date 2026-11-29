@@ -14,7 +14,7 @@ import { hostPathToolchainFromEnv } from "./hostPathToolchain.js";
 import { resolveIdentityMounts } from "./identityMounts.js";
 import type { IdentityMount, MountConfig } from "./identityMounts.js";
 import {
-  developerDirReadRoots,
+  developerDirReadRoot,
   hostXcodeSelectPrint,
   resolveDeveloperDir,
 } from "./seatbeltDeveloperDir.js";
@@ -133,10 +133,7 @@ export const sandboxSetup = (
     const policy = buildSeatbeltPolicy({
       readableRoots: [
         ...SYSTEM_READ_ROOTS,
-        ...Option.match(developerDir, {
-          onNone: () => [],
-          onSome: developerDirReadRoots,
-        }),
+        ...Option.toArray(Option.map(developerDir, developerDirReadRoot)),
         ...toolchain.readableDirs,
         ...mounts.filter((m) => m.readonly).map((m) => m.hostPath),
       ],

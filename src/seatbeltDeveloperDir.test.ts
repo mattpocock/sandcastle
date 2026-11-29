@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DeveloperDirSources } from "./seatbeltDeveloperDir.js";
 import {
   XCODE_SELECT_LINK,
+  developerDirReadRoot,
   resolveDeveloperDir,
 } from "./seatbeltDeveloperDir.js";
 
@@ -90,5 +91,17 @@ describe("resolveDeveloperDir", () => {
 
   it("gives none when there's no link and xcode-select fails (no developer tools)", () => {
     expect(resolve(sources({ realPaths: {} }))).toEqual(Option.none());
+  });
+});
+
+describe("developerDirReadRoot", () => {
+  it("is the dir itself for the Command Line Tools", () => {
+    expect(developerDirReadRoot(CLT)).toBe(CLT);
+  });
+
+  it("is the bundle's Contents, not the whole bundle, for an Xcode.app", () => {
+    expect(
+      developerDirReadRoot("/Applications/Xcode_26.6.app/Contents/Developer"),
+    ).toBe("/Applications/Xcode_26.6.app/Contents");
   });
 });

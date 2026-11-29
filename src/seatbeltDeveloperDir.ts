@@ -7,6 +7,7 @@
  */
 
 import { execFile } from "node:child_process";
+import { posix } from "node:path";
 import { Effect, Option } from "effect";
 
 /** Where `xcode-select -s` points: absent on a Mac where it was never run. */
@@ -45,17 +46,15 @@ export const resolveDeveloperDir = (
 };
 
 /**
- * The read-only roots a developer dir needs: the dir itself and, when it's
- * an Xcode.app's `Contents/Developer`, the bundle's `Contents/SharedFrameworks`.
- * With no lookup cache, xcrun asks Xcode's `xcodebuild` where a tool is, and
- * `xcodebuild` loads `DVTSystemPrerequisites.framework` from there.
+ * The read-only root a developer dir needs: the dir itself or, when it's an
+ * Xcode.app's `Contents/Developer`, the bundle's whole `Contents`. Xcode's
+ * shims run its `xcodebuild` to find a tool, and `xcodebuild` loads
+ * libraries from the bundle's `Frameworks` and `SharedFrameworks`.
  */
-export const developerDirReadRoots = (developerDir: string): string[] => {
-  const bundle = /^(.+\.app)\/Contents\/Developer$/u.exec(developerDir);
-  return bundle === null
-    ? [developerDir]
-    : [developerDir, `${bundle[1]}/Contents/SharedFrameworks`];
-};
+export const developerDirReadRoot = (developerDir: string): string =>
+  /^.+\.app\/Contents\/Developer$/u.test(developerDir)
+    ? posix.dirname(developerDir)
+    : developerDir;
 
 /**
  * Runs `xcode-select -p` on the host, without the host's own
