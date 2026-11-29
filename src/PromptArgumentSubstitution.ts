@@ -57,7 +57,7 @@ export const validateNoBuiltInArgOverride = (
   args: PromptArgs,
 ): Effect.Effect<void, PromptError> => {
   for (const key of BUILT_IN_PROMPT_ARG_KEYS) {
-    if (key in args) {
+    if (Object.hasOwn(args, key)) {
       return Effect.fail(
         new PromptError({
           message: `"${key}" is a built-in prompt argument and cannot be overridden via promptArgs`,
@@ -89,7 +89,7 @@ export const findMissingPromptArgKeys = (
       continue;
     }
     if (
-      key in providedArgs &&
+      Object.hasOwn(providedArgs, key) &&
       providedArgs[key] !== null &&
       providedArgs[key] !== undefined
     ) {
@@ -136,7 +136,7 @@ const checkReferencedArgs = (
 ): Effect.Effect<void, PromptError> =>
   Effect.gen(function* () {
     for (const key of referencedKeys) {
-      if (!(key in args)) {
+      if (!Object.hasOwn(args, key)) {
         return yield* new PromptError({
           message: `Prompt argument "{{${key}}}" has no matching value in promptArgs`,
         });

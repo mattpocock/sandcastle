@@ -202,7 +202,9 @@ export const interactive = async (
 
       // Scan for missing keys and prompt the user for each one
       const missingKeys = findMissingPromptArgKeys(rawPrompt, userArgs);
-      const collectedArgs: Record<string, string> = {};
+      // A Map, not a plain object: assigning a "__proto__" answer to an
+      // object would set its prototype instead of storing the value.
+      const collectedArgs = new Map<string, string>();
       for (const key of missingKeys) {
         const value = yield* Effect.promise(async () =>
           clack.text({
@@ -220,10 +222,13 @@ export const interactive = async (
             new Error("User cancelled prompt arg collection"),
           );
         }
-        collectedArgs[key] = value;
+        collectedArgs.set(key, value);
       }
 
-      const mergedUserArgs = { ...userArgs, ...collectedArgs };
+      const mergedUserArgs = {
+        ...userArgs,
+        ...Object.fromEntries(collectedArgs),
+      };
       const effectiveArgs = {
         SOURCE_BRANCH: resolvedBranch,
         TARGET_BRANCH: currentHostBranch,
