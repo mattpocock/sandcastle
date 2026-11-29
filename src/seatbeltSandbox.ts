@@ -13,11 +13,7 @@ import type { BindMountCreateOptions } from "./SandboxProvider.js";
 import { hostPathToolchainFromEnv } from "./hostPathToolchain.js";
 import { resolveIdentityMounts } from "./identityMounts.js";
 import type { IdentityMount, MountConfig } from "./identityMounts.js";
-import {
-  developerDirReadRoot,
-  hostXcodeSelectPrint,
-  resolveDeveloperDir,
-} from "./seatbeltDeveloperDir.js";
+import { developerDirReadRoot } from "./seatbeltDeveloperDir.js";
 import { SYSTEM_READ_ROOTS, buildSeatbeltPolicy } from "./seatbeltProfile.js";
 import type { SeatbeltPolicy } from "./seatbeltProfile.js";
 import { SeatbeltError } from "./errors.js";
@@ -110,6 +106,25 @@ const realMount = (
     ),
   );
 
+/** Every exec's env: the user's, between Sandcastle's defaults and its fixed vars. */
+const sandboxEnv = (
+  userEnv: Record<string, string>,
+  dirs: PrivateDirs,
+  pathEntries: readonly string[],
+): Record<string, string> => ({
+  // Claude Code ignores TMPDIR and writes under CLAUDE_CODE_TMPDIR, or
+  // /tmp, which the profile denies. The user's own setting wins.
+  CLAUDE_CODE_TMPDIR: dirs.tmp,
+  // xcrun (behind /usr/bin/git) caches its lookups in the host's per-user
+  // temp dir, not TMPDIR, and prints an error on every call when it can't.
+  // `xcrun_db` moves the cache file into the private temp dir.
+  xcrun_db: join(dirs.tmp, "xcrun_db"),
+  ...userEnv,
+  PATH: pathEntries.length > 0 ? pathEntries.join(":") : FALLBACK_PATH,
+  HOME: dirs.home,
+  TMPDIR: dirs.tmp,
+});
+
 /** The policy and env shared by every exec of one sandbox. */
 export const sandboxSetup = (
   options: BindMountCreateOptions,
@@ -122,18 +137,17 @@ export const sandboxSetup = (
       coveredRoots: SYSTEM_READ_ROOTS,
       deniedRoots: [],
     });
-    const developerDir = yield* resolveDeveloperDir({
-      envDeveloperDir: options.env["DEVELOPER_DIR"],
-      realPath: (path) => fs.realPath(path),
-      xcodeSelectPrint: hostXcodeSelectPrint,
-    });
+    const developerDir = yield* developerDirReadRoot(
+      fs,
+      options.env["DEVELOPER_DIR"],
+    );
     const mounts = (yield* Effect.all(
       [...options.mounts, ...userMounts].map((m) => realMount(fs, m)),
     )).flatMap((m) => (Option.isSome(m) ? [m.value] : []));
     const policy = buildSeatbeltPolicy({
       readableRoots: [
         ...SYSTEM_READ_ROOTS,
-        ...Option.toArray(Option.map(developerDir, developerDirReadRoot)),
+        ...Option.toArray(developerDir),
         ...toolchain.readableDirs,
         ...mounts.filter((m) => m.readonly).map((m) => m.hostPath),
       ],
@@ -145,23 +159,10 @@ export const sandboxSetup = (
       protectedPaths: mounts.filter((m) => m.readonly).map((m) => m.hostPath),
       hostHome: homedir(),
     });
-    const env = {
-      // Claude Code ignores TMPDIR and writes under CLAUDE_CODE_TMPDIR, or
-      // /tmp, which the profile denies. The user's own setting wins.
-      CLAUDE_CODE_TMPDIR: dirs.tmp,
-      // xcrun (behind /usr/bin/git) caches its lookups in the host's per-user
-      // temp dir, not TMPDIR, and prints an error on every call when it
-      // can't. `xcrun_db` moves the cache file into the private temp dir.
-      xcrun_db: join(dirs.tmp, "xcrun_db"),
-      ...options.env,
-      PATH:
-        toolchain.pathEntries.length > 0
-          ? toolchain.pathEntries.join(":")
-          : FALLBACK_PATH,
-      HOME: dirs.home,
-      TMPDIR: dirs.tmp,
+    return {
+      policy,
+      env: sandboxEnv(options.env, dirs, toolchain.pathEntries),
     };
-    return { policy, env };
   });
 
 /** The `sandbox-exec` arguments that run `sh -c command` under `policy`. */

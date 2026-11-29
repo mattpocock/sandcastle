@@ -150,7 +150,7 @@ describe.skipIf(skipsHere(SEATBELT))("seatbelt() with createSandbox()", () => {
     expect(result.stdout.trim()).toBe(String(payload.length));
   });
 
-  it("passes only the declared env, PATH, HOME, TMPDIR and CLAUDE_CODE_TMPDIR", async () => {
+  it("passes only the declared env, PATH, HOME, TMPDIR, CLAUDE_CODE_TMPDIR and xcrun_db", async () => {
     await using sandbox = await open();
 
     const result = await sandbox.exec("env | cut -d= -f1 | sort");
@@ -160,7 +160,7 @@ describe.skipIf(skipsHere(SEATBELT))("seatbelt() with createSandbox()", () => {
       .split("\n")
       .filter((name) => isPassedIn(name));
     expect(new Set(names)).toStrictEqual(
-      new Set(["CLAUDE_CODE_TMPDIR", "HOME", "PATH", "TMPDIR"]),
+      new Set(["CLAUDE_CODE_TMPDIR", "HOME", "PATH", "TMPDIR", "xcrun_db"]),
     );
   });
 

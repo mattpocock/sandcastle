@@ -149,7 +149,7 @@ const FSEVENTS_WARNING =
   /^.*xcodebuild.*DVTFilePathFSEvents: Failed to start fs event stream\.$/u;
 const unexpected = (stderr: string): string[] =>
   stderr.split("\n").filter((l) => l !== "" && !FSEVENTS_WARNING.test(l));
-for (const call of ["first", "second"] as const) {
+const gitStatus = async (call: "first" | "second"): Promise<void> => {
   const status = await sandbox.exec("git status --short");
   console.log(
     `2. git status --short in the sandbox (${call} call) exited ${status.exitCode}` +
@@ -168,7 +168,9 @@ for (const call of ["first", "second"] as const) {
   if (call === "second" && status.stderr !== "") {
     failures.push("git status printed on stderr with xcrun's cache warm");
   }
-}
+};
+await gitStatus("first");
+await gitStatus("second");
 
 const logFile = path.join(repo, "..", `${path.basename(repo)}.log`);
 const rawLines: string[] = [];
