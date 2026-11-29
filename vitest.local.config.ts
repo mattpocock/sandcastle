@@ -14,9 +14,13 @@ import { coverage, entryAliases, setupFiles } from "./vitest.config.ts";
 export default defineConfig({
   resolve: { alias: entryAliases },
   test: {
-    // The root config's private TMPDIR first, so the image build and every
-    // test use it.
-    globalSetup: ["src/testGlobalSetup.ts", "tests/local/globalSetup.ts"],
+    // A fresh dist/ for the CLI tests, then the root config's private TMPDIR,
+    // so the image build and every test use it.
+    globalSetup: [
+      "scripts/ensure-build.ts",
+      "src/testGlobalSetup.ts",
+      "tests/local/globalSetup.ts",
+    ],
     coverage,
     include: [...LOCAL_TESTS],
     exclude: [...configDefaults.exclude],

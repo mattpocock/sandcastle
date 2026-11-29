@@ -53,11 +53,12 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --ro-bind / / true
       - run: npm run typecheck
-      # Tests import from dist, so build before test. Lint too: the scripts
+      # Tests run the CLI from dist, so build before test. Lint too: the scripts
       # in .sandcastle/ and .factory/ import @ai-hero/sandcastle, whose types
       # come from dist, so without it type-aware rules see them as any.
-      # (Locally, `pretest`/`prelint` build via scripts/ensure-build.ts when
-      # dist/ is missing or stale; after this step it is fresh, so they skip.)
+      # (Locally, vitest's globalSetup and `prelint` build via
+      # scripts/ensure-build.ts when dist/ is missing or stale; after this
+      # step it is fresh, so they skip.)
       - run: npm run build
       # api-report/ must match the built .d.ts: a public API change shows up
       # in the PR as a report diff, which CODEOWNERS routes to Matt.
@@ -72,10 +73,10 @@ jobs:
   # Everything that runs on a real Windows host, in one job: real cmd.exe and
   # Windows argv rules for noSandbox (#940), plus the end-to-end tests
   # (tests/, which include tests/no-sandbox.windows.test.ts). The e2e tests
-  # run from src through the vitest alias, so no build is needed — and
-  # `npm run build`'s postbuild uses rm/cp, which Windows lacks. Most of the
-  # legacy suite assumes a POSIX host (sh, /tmp, POSIX path joins), so only
-  # its Windows-relevant file runs here.
+  # import Sandcastle from src through the vitest alias, but the CLI tests
+  # spawn the built bin, so build first. Most of the legacy suite assumes a
+  # POSIX host (sh, /tmp, POSIX path joins), so only its Windows-relevant
+  # file runs here.
   windows:
     runs-on: windows-latest
     steps:
@@ -84,6 +85,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      - run: npm run build
       # Coverage for scripts/coverage-gate.ts: code that runs only on win32
       # can count toward deleting a legacy test. The gate merges this artifact
       # with `--coverage-from <dir>` (see the comment at the top of the gate).
@@ -97,9 +99,9 @@ jobs:
 
   # The end-to-end tests on a real macOS host. This is the only place
   # seatbelt() can be proven (#1272), so it runs on every PR. The e2e tests
-  # run from src through the vitest alias, but tests/cli.test.ts also starts
-  # the built CLI (dist/main.js) off Windows, so build first. No secrets: the
-  # e2e tests need no agent keys.
+  # import Sandcastle from src through the vitest alias, but the CLI tests
+  # spawn the built bin (dist/main.js), so build first. No secrets: the e2e
+  # tests need no agent keys.
   macos:
     runs-on: macos-latest
     steps:

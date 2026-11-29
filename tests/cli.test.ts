@@ -8,21 +8,16 @@ import {
   writeFileSync,
 } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { CLI_BIN } from "./helpers/runCli.js";
 
 // The `sandcastle` CLI: its commands, its help, and how `init` fails or
-// scaffolds when stdin is not a TTY. It runs from src/main.ts through tsx as a
-// subprocess, so it also runs on the windows job (which has no build), plus
-// one check that the built dist/main.js starts.
+// scaffolds when stdin is not a TTY. It runs the built bin (dist/main.js) as
+// a subprocess, as a user does.
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const MAIN = path.join(ROOT, "src", "main.ts");
-const DIST_MAIN = path.join(ROOT, "dist", "main.js");
-const TSX = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 
 interface CliResult {
   readonly exitCode: number;
@@ -53,7 +48,7 @@ const sandcastle = async (
   args: readonly string[],
   cwd: string = ROOT,
   env?: NodeJS.ProcessEnv,
-): Promise<CliResult> => spawnNode(["--import", TSX, MAIN, ...args], cwd, env);
+): Promise<CliResult> => spawnNode([CLI_BIN, ...args], cwd, env);
 
 /** A fresh git repo with one commit; removed when the test finishes. */
 const hostRepo = (): string => {
@@ -438,14 +433,3 @@ describe.skipIf(process.platform === "win32")(
     });
   },
 );
-
-// The published package runs dist/main.js. The windows job runs the e2e tests
-// without a build (postbuild needs rm/cp), so this one is Linux and macOS only.
-describe.skipIf(process.platform === "win32")("the built CLI", () => {
-  it("starts and prints its help", async () => {
-    const result = await spawnNode([DIST_MAIN, "--help"], ROOT);
-
-    expect(result).toMatchObject({ exitCode: 0 });
-    expect(result.output).toContain("docker build-image");
-  });
-});
