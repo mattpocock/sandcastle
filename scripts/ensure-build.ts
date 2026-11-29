@@ -15,7 +15,6 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { TestProject } from "vitest/node";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -96,6 +95,6 @@ export default async function setup(project: TestProject): Promise<void> {
   await ensureBuild();
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === import.meta.filename) {
   await ensureBuild();
 }
