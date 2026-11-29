@@ -115,3 +115,84 @@ describe("createWorktree() and existing worktrees", () => {
     expect(existsSync(path.join(live.worktreePath, "README.md"))).toBe(true);
   }, 30_000);
 });
+
+// On Windows, cmd.exe keeps a drive letter as typed (`cd /d c:\repo` gives a
+// cwd of `c:\repo`), and that case survives into the paths Sandcastle builds,
+// while `git worktree list` always prints it upper case (`C:/repo/...`). A
+// drive letter is case-insensitive, so both spellings must name one worktree.
+describe.runIf(process.platform === "win32")(
+  "createWorktree() with a lowercase drive letter in cwd",
+  () => {
+    let repo = "";
+    let lowerRepo = "";
+
+    beforeEach(() => {
+      repo = realpathSync.native(
+        mkdtempSync(path.join(tmpdir(), "e2e-worktree-drive-")),
+      );
+      lowerRepo = repo.replace(/^[A-Z]:/u, (drive) => drive.toLowerCase());
+      git(repo, "init", "-b", "main");
+      writeFileSync(path.join(repo, "README.md"), "# repo\n");
+      git(repo, "add", ".");
+      git(repo, "commit", "-m", "init");
+    }, 30_000);
+
+    afterEach(() => {
+      rmSync(repo, { recursive: true, force: true });
+    });
+
+    it("starts from a repo path whose drive letter is lowercase", () => {
+      expect(lowerRepo).not.toBe(repo);
+      expect(lowerRepo.toUpperCase()).toBe(repo.toUpperCase());
+    });
+
+    it("keeps a live worktree when it prunes stray directories", async () => {
+      const live = await createWorktree({
+        branchStrategy: { type: "branch", branch: "feature-x" },
+        cwd: repo,
+      });
+
+      await createWorktree({
+        branchStrategy: { type: "branch", branch: "feature-y" },
+        cwd: lowerRepo,
+      });
+
+      expect(existsSync(path.join(live.worktreePath, "README.md"))).toBe(true);
+    }, 30_000);
+
+    it("reuses the worktree it made for a branch", async () => {
+      const first = await createWorktree({
+        branchStrategy: { type: "branch", branch: "feature-x" },
+        cwd: repo,
+      });
+
+      const second = await createWorktree({
+        branchStrategy: { type: "branch", branch: "feature-x" },
+        cwd: lowerRepo,
+      });
+
+      expect(second.worktreePath).toBe(first.worktreePath);
+      expect(existsSync(path.join(second.worktreePath, "README.md"))).toBe(
+        true,
+      );
+    }, 30_000);
+
+    it("reuses its worktree when it has a detached HEAD (mid-rebase)", async () => {
+      const first = await createWorktree({
+        branchStrategy: { type: "branch", branch: "feature-x" },
+        cwd: repo,
+      });
+      git(first.worktreePath, "checkout", "--detach");
+
+      const second = await createWorktree({
+        branchStrategy: { type: "branch", branch: "feature-x" },
+        cwd: lowerRepo,
+      });
+
+      expect(second.worktreePath).toBe(first.worktreePath);
+      expect(existsSync(path.join(second.worktreePath, "README.md"))).toBe(
+        true,
+      );
+    }, 30_000);
+  },
+);
