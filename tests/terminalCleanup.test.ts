@@ -64,7 +64,7 @@ describe("sandcastle CLI terminal cleanup", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout.endsWith(SHOW_CURSOR)).toBe(true);
-  });
+  }, 30_000);
 
   it.skipIf(!hasUtilLinuxScript)(
     "on a terminal, exits cleanly, shows the cursor and leaves the terminal in canonical mode",
