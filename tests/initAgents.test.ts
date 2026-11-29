@@ -1,18 +1,14 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import * as sandcastle from "@ai-hero/sandcastle";
+import { CLI_BIN } from "./helpers/runCli.js";
 
 // `sandcastle init --agent <name>`: which agents the CLI offers, and what each
-// one scaffolds. The CLI runs from src/main.ts through tsx as a subprocess,
+// one scaffolds. The CLI runs as the built bin (dist/main.js) in a subprocess,
 // with every prompt answered by a flag (stdin is not a TTY).
-
-const MAIN = path.resolve(import.meta.dirname, "../src/main.ts");
-const TSX = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 
 interface CliResult {
   readonly exitCode: number;
@@ -24,9 +20,7 @@ const sandcastleInit = async (
   agent: string,
 ): Promise<CliResult> => {
   const args = [
-    "--import",
-    TSX,
-    MAIN,
+    CLI_BIN,
     "init",
     "--agent",
     agent,
