@@ -1,0 +1,66 @@
+name: macOS live check
+
+# A real agent, under a real native sandbox, on a real Mac. The `macos` job in
+# ci.yml proves seatbelt() on every PR, but against a fake agent and with no
+# secrets; this proves a real one, by hand, against any branch or sha. It
+# runs only when dispatched, never on a pull request or a push, because it
+# spends the agent token.
+#
+#   gh workflow run macos-live.yml -f ref=<branch or sha> -f check=seatbelt-claude
+#
+# Each check is a script committed at tests/live-macos/<check>.mts in `ref`.
+# The inputs pick a ref to check out and a script from a fixed list; neither
+# is ever run as code.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or sha to check out and run the check from
+        required: true
+        type: string
+        default: main
+      check:
+        description: The check to run (tests/live-macos/<check>.mts)
+        required: true
+        type: choice
+        options:
+          - seatbelt-claude
+          - seatbelt-claude-v1
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      # The agent CLI the check runs, on the host PATH, where seatbelt()
+      # finds its toolchain.
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude --version
+      - name: Run the check
+        env:
+          CHECK: ${{ inputs.check }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          case "$CHECK" in
+            seatbelt-claude) script=tests/live-macos/seatbelt-claude.mts ;;
+            seatbelt-claude-v1) script=tests/live-macos/seatbelt-claude-v1.mts ;;
+            *) echo "Unknown check: $CHECK" >&2; exit 1 ;;
+          esac
+          if [ ! -f "$script" ]; then
+            echo "$script isn't in this ref" >&2
+            exit 1
+          fi
+          npx tsx "$script"
