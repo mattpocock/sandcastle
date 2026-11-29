@@ -224,6 +224,35 @@ describe.skipIf(seatbeltSkipsHere())("seatbelt() (v1)", () => {
     ).rejects.toThrow(/seatbelt\(\) has no root/u);
   });
 
+  // Claude Code ignores TMPDIR: it writes `claude-<uid>` under
+  // CLAUDE_CODE_TMPDIR, or under /tmp, which the sandbox can't write (#1696).
+  it("points CLAUDE_CODE_TMPDIR at the sandbox's own tmp, where Claude Code can write", async () => {
+    await using sandbox = await createSandbox({ provider: seatbelt() });
+
+    const result = await sandbox.exec(
+      'echo "$CLAUDE_CODE_TMPDIR" && mkdir "$CLAUDE_CODE_TMPDIR/claude-$(id -u)" && echo ok',
+    );
+    const tmp = await sandbox.exec('echo "$TMPDIR"');
+
+    expect(result.stdout).toBe(`${tmp.stdout}ok\n`);
+  });
+
+  it("keeps a CLAUDE_CODE_TMPDIR the sandbox's env or the command's sets", async () => {
+    await using sandbox = await createSandbox({
+      provider: seatbelt(),
+      env: { CLAUDE_CODE_TMPDIR: "/from-sandbox" },
+    });
+
+    const fromSandbox = await sandbox.exec('printf %s "$CLAUDE_CODE_TMPDIR"');
+    const fromCommand = await sandbox.exec({
+      command: 'printf %s "$CLAUDE_CODE_TMPDIR"',
+      env: { CLAUDE_CODE_TMPDIR: "/from-command" },
+    });
+
+    expect(fromSandbox.stdout).toBe("/from-sandbox");
+    expect(fromCommand.stdout).toBe("/from-command");
+  });
+
   it("gives every command the sandbox's env and its own, never through the create step or a command line", async () => {
     const secret = "tok-6b1f0c2e9a-seatbelt";
     await using sandbox = await createSandbox({
