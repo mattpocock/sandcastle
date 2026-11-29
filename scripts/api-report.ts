@@ -29,6 +29,8 @@ const configFor = (subpath: string): IConfigFile => {
   const name = entryName(subpath);
   return {
     projectFolder: ROOT,
+    // API Extractor writes CRLF by default; .gitattributes keeps the repo LF.
+    newlineKind: "lf",
     mainEntryPointFilePath: path.join(ROOT, "dist", `${name}.d.ts`),
     bundledPackages: [],
     compiler: {
