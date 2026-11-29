@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -33,6 +33,12 @@ const FRAMES = [
 
 const isWindows = process.platform === "win32";
 
+/**
+ * Where each test's folders go: /tmp, not the (long) per-user temp dir on
+ * macOS, so the keeper's socket path fits. Windows has no /tmp.
+ */
+const TMP = isWindows ? tmpdir() : "/tmp";
+
 const worlds: readonly {
   readonly name: string;
   readonly skip: boolean;
@@ -56,7 +62,7 @@ describe.each(worlds)("$name line endings (v1)", ({ skip, make }) => {
   let rootDir = "";
 
   beforeEach(async () => {
-    rootDir = await mkdtemp(path.join(tmpdir(), "v1-stream-lines-"));
+    rootDir = await realpath(await mkdtemp(path.join(TMP, "v1-sl-")));
     // bwrap() and seatbelt() keep their sandboxes' folders under it.
     vi.stubEnv("XDG_STATE_HOME", rootDir);
   });
