@@ -13,7 +13,6 @@
 
 import { spawn } from "node:child_process";
 import type { ChildProcessByStdio, StdioOptions } from "node:child_process";
-import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 import type {
   NoSandboxProvider,
@@ -22,6 +21,7 @@ import type {
   InteractiveExecOptions,
 } from "../SandboxProvider.js";
 import { BoundedTail, MAX_TAIL_CHARS } from "../boundedTail.js";
+import { forEachLine } from "../streamLines.js";
 import { planWindowsExec, planWindowsSpawn } from "./windowsCommand.js";
 import type { SpawnPlan } from "./windowsCommand.js";
 
@@ -120,8 +120,7 @@ const streamLines =
   (proc) => {
     const stdoutTail = new BoundedTail(maxTailChars, "\n");
     const stderrTail = new BoundedTail(maxTailChars, "");
-    const rl = createInterface({ input: proc.stdout });
-    rl.on("line", (line) => {
+    forEachLine(proc.stdout, (line) => {
       stdoutTail.push(line);
       onLine(line);
     });
