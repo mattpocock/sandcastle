@@ -10,6 +10,10 @@
  * This setup file runs inside each worker process (via vitest `setupFiles`),
  * giving every worker its own gitconfig file and eliminating cross-worker
  * lock contention.
+ *
+ * It also sets `core.autocrlf = false`, which overrides a system-level
+ * `core.autocrlf = true` (the Git for Windows default). Without it, the
+ * temporary repos the tests create check files out with CRLF.
  */
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,7 +23,7 @@ const tmpDir = mkdtempSync(join(tmpdir(), "test-gitconfig-worker-"));
 const globalConfigPath = join(tmpDir, ".gitconfig");
 writeFileSync(
   globalConfigPath,
-  "[user]\n\temail = test@test.com\n\tname = Test\n",
+  "[user]\n\temail = test@test.com\n\tname = Test\n[core]\n\tautocrlf = false\n",
 );
 process.env.GIT_CONFIG_GLOBAL = globalConfigPath;
 
