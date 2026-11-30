@@ -1,12 +1,9 @@
+// Re-declares the public shape of the internal `ForkNotSupportedError` in
+// `errors.ts`, so Effect's types stay out of the published `.d.ts` files.
 /**
- * Thrown by `.fork()` (and by any run given `forkSession`) when the **agent
- * provider** can resume a session but its CLI has no native fork. It is thrown
- * before any sandbox starts. Use `.resume()` instead, which continues the
- * session in place.
+ * Thrown when a session fork is asked of an agent provider that can resume a session but not fork one.
  *
- * Public-facing shape of the internal `ForkNotSupportedError` in `errors.ts`,
- * declared here so Effect's types stay out of the published `.d.ts` files.
- * Match it on `_tag` (or `name`), both `"ForkNotSupportedError"`.
+ * @see {@link https://www.aihero.dev/sandcastle/errors#forknotsupportederror}
  */
 export interface ForkNotSupportedError extends Error {
   readonly _tag: "ForkNotSupportedError";

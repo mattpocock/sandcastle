@@ -1,4 +1,5 @@
-// The link check over the real docs. See docs-links-core.ts.
+// The link check over the real docs, and the docs URLs in the source's
+// comments. See docs-links-core.ts.
 //
 // Today's broken links are allowlisted in docs-links-allowlist.json. The test
 // in docs-links.test.ts fails on a broken link the allowlist lacks, and on a
@@ -27,7 +28,9 @@ const sourceFiles = (): string[] =>
  * The README and every guide page, and every source file (for the docs URLs
  * in its TSDoc), by repo-relative path; the URL list.
  */
-export const readDocsLinksInput = (): Parameters<typeof findBrokenLinks>[0] => {
+export const readDocsLinksInput = (): Parameters<typeof findBrokenLinks>[0] & {
+  readonly sources: Readonly<Record<string, string>>;
+} => {
   const files = [
     "README.md",
     ...readdirSync(path.join(ROOT, "docs", "guide"))

@@ -415,4 +415,4 @@ export const same: Same<PrintCommand, Exported> = true;
 What [`buildPrintCommand()`](#agentprovider) returns: the shell command that runs the agent for one iteration. See [Agent providers](./agent-providers.md).
 
 - `command`: the shell command the sandbox provider runs.
-- `stdin`: text piped to the command's stdin. `claudeCode()`, `codex()` and `pi()` pass the prompt here.
+- `stdin`: text piped to the command's stdin. `claudeCode()`, `codex()` and `pi()` pass the prompt here. A prompt on stdin isn't bound by Linux's 128 KB limit on one command-line argument.

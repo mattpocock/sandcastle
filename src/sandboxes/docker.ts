@@ -34,136 +34,46 @@ import {
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { registerShutdown } from "../shutdownRegistry.js";
 
+/**
+ * The options of `docker()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-docker#dockeroptions}
+ */
 export interface DockerOptions {
-  /** Docker image name (default: derived from repo directory name). */
+  /** The image each container starts from, `defaultImageName()` by default. */
   readonly imageName?: string;
-  /**
-   * The UID of the `agent` user inside the container image (default: host UID via `process.getuid()`, or 1000).
-   *
-   * Must match the UID baked into the image at build time. Used as the `--user` flag value
-   * and checked against the image's configured UID in the pre-flight diagnostic.
-   */
+  /** The UID of the image's `agent` user, which must match the UID the image was built with. */
   readonly containerUid?: number;
-  /**
-   * The GID of the `agent` user inside the container image (default: host GID via `process.getgid()`, or 1000).
-   *
-   * Must match the GID baked into the image at build time. Used as the `--user` flag value.
-   */
+  /** The GID of the image's `agent` user, which must match the GID the image was built with. */
   readonly containerGid?: number;
-  /**
-   * SELinux volume label suffix applied to bind mounts.
-   *
-   * - `"z"` — shared label (default). No-op on non-SELinux systems.
-   * - `"Z"` — private label; only this container can access the mount.
-   * - `false` — disable labeling entirely.
-   */
+  /** The SELinux label on every bind mount, `"z"` by default. */
   readonly selinuxLabel?: SelinuxLabel;
-  /**
-   * Additional host directories to bind-mount into the sandbox.
-   *
-   * Each entry specifies a `hostPath` (tilde-expanded) and `sandboxPath`.
-   * If `hostPath` does not exist, sandbox creation fails with a clear error.
-   */
+  /** Extra host paths to bind-mount into the sandbox. */
   readonly mounts?: readonly MountConfig[];
-  /** Environment variables injected by this provider. Merged at launch time with env resolver and agent provider env. */
+  /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
   readonly env?: Record<string, string>;
-  /**
-   * Docker network(s) to attach the container to.
-   *
-   * - `"my-network"` → `--network my-network`
-   * - `["net1", "net2"]` → `--network net1 --network net2`
-   *
-   * When omitted, Docker's default bridge network is used.
-   */
+  /** The Docker network or networks to attach the container to. */
   readonly network?: string | readonly string[];
-  /**
-   * Supplementary groups to add the container user to, via `--group-add`.
-   *
-   * Accepts group names or numeric GIDs:
-   *
-   * - `["docker"]` → `--group-add docker`
-   * - `[999]` → `--group-add 999`
-   * - `["docker", 999]` → `--group-add docker --group-add 999`
-   *
-   * Useful for granting access to a bind-mounted Docker socket (Docker-outside-of-Docker).
-   * When omitted, no `--group-add` flags are added.
-   */
+  /** Supplementary groups for the container user, by name or GID, via `--group-add`. */
   readonly groups?: readonly (string | number)[];
-  /**
-   * Linux capabilities to drop from the container, via `--cap-drop`.
-   *
-   * Names are written without the `CAP_` prefix, as `docker run` accepts them,
-   * and a misspelt name is a type error:
-   *
-   * - `["NET_RAW"]` → `--cap-drop NET_RAW` (no raw sockets, so no `ping`)
-   * - `["NET_RAW", "MKNOD"]` → `--cap-drop NET_RAW --cap-drop MKNOD`
-   * - `["ALL"]` → `--cap-drop ALL` (drop every capability)
-   *
-   * When omitted, no `--cap-drop` flags are added and the container keeps
-   * Docker's default capability set.
-   */
+  /** Linux capabilities to drop from the container, via `--cap-drop`. */
   readonly capDrop?: readonly LinuxCapability[];
-  /**
-   * Host devices to expose to the container, via `--device`.
-   *
-   * Each entry is a full device spec in `host[:container[:permissions]]` form:
-   *
-   * - `["/dev/kvm"]` → `--device /dev/kvm`
-   * - `["/dev/sda:/dev/xvda:rwm"]` → `--device /dev/sda:/dev/xvda:rwm`
-   * - `["/dev/kvm", "/dev/fuse"]` → `--device /dev/kvm --device /dev/fuse`
-   *
-   * When omitted, no `--device` flags are added.
-   */
+  /** Host devices to expose to the container, via `--device`. */
   readonly devices?: readonly string[];
-  /**
-   * Maximum number of characters of streamed `exec` output retained per stream
-   * (stdout and stderr) when an `onLine` callback is supplied (default: 64KiB).
-   *
-   * Output is delivered live to `onLine` regardless; this only bounds the tail
-   * returned in `ExecResult`, preventing a long-running agent's output from
-   * overflowing V8's max string length and crashing the run.
-   */
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
-  /**
-   * Limit the CPU resources available to the container, via `--cpus`.
-   *
-   * Maps directly to `docker run --cpus`. Accepts fractional values:
-   *
-   * - `2` → `--cpus 2` (at most 2 CPUs)
-   * - `1.5` → `--cpus 1.5` (at most 1.5 CPUs)
-   *
-   * When omitted, no `--cpus` flag is added and the container is unconstrained.
-   */
+  /** The CPUs the container may use, via `--cpus`. */
   readonly cpus?: number;
-  /**
-   * Limit the memory available to the container, via `--memory`.
-   *
-   * Accepts Docker memory strings:
-   *
-   * - `"2g"` → `--memory 2g --memory-swap 2g`
-   * - `"512m"` → `--memory 512m --memory-swap 512m`
-   *
-   * `--memory-swap` is set to the same value, making this a hard cap with no
-   * swap headroom. When omitted, no memory flags are added and the container
-   * is unconstrained.
-   */
+  /** The container's memory cap with no swap, via `--memory` and `--memory-swap`. */
   readonly memory?: string;
-  /**
-   * Limit the number of processes in the container, via `--pids-limit`.
-   *
-   * - `256` → `--pids-limit 256`
-   *
-   * Useful against fork bombs in untrusted workloads. When omitted, no
-   * `--pids-limit` flag is added.
-   */
+  /** The most processes the container may run, via `--pids-limit`. */
   readonly pidsLimit?: number;
 }
 
 /**
- * Create a Docker sandbox provider.
+ * Returns a bind-mount sandbox provider that runs the agent in a Docker container.
  *
- * The returned provider creates Docker containers with bind-mounts
- * for the worktree and git directories.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-docker#docker}
  */
 export const docker = (options?: DockerOptions): SandboxProvider => {
   const configuredImageName = options?.imageName;

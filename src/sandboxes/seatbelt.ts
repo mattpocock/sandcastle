@@ -47,25 +47,17 @@ import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { markNativeSandboxProvider } from "../nativeSandboxProvider.js";
 import { registerNativeSandboxShutdown } from "../nativeSandboxShutdown.js";
 
-/** Options for {@link seatbelt}. */
+/**
+ * The options of `seatbelt()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-seatbelt#seatbeltoptions}
+ */
 export interface SeatbeltOptions {
-  /** Environment variables injected by this provider. Merged at launch time. */
+  /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
   readonly env?: Record<string, string>;
-  /**
-   * Maximum number of characters of streamed `exec` output retained per stream
-   * (stdout and stderr) when an `onLine` callback is supplied (default: 64KiB).
-   *
-   * Output is delivered live to `onLine` regardless; this only bounds the tail
-   * returned in `ExecResult`, preventing a long-running agent's output from
-   * overflowing V8's max string length and crashing the run.
-   */
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
-  /**
-   * Extra host paths to make visible in the sandbox (a cache, a sibling
-   * checkout, `.beads/`). Each appears at its own host path, so after
-   * resolution `sandboxPath` must equal `hostPath`; `seatbelt()` throws
-   * otherwise. `readonly` defaults to `false`.
-   */
+  /** Extra host paths to make visible in the sandbox, each at its own host path. */
   readonly mounts?: readonly MountConfig[];
 }
 
@@ -232,30 +224,9 @@ const createHandle = async (
 };
 
 /**
- * Create a Seatbelt sandbox provider (macOS 14 or later).
+ * Returns a native sandbox provider that runs each `exec` under macOS's `sandbox-exec`, on macOS 14 or later.
  *
- * Each `exec` runs under the system `/usr/bin/sandbox-exec` with a
- * deny-by-default profile. The agent runs the host's own toolchain,
- * read-only, and can write only the worktree, the git dirs Sandcastle
- * mounts, a private temp dir (`TMPDIR`, and `CLAUDE_CODE_TMPDIR` unless the
- * env sets it) and a private home (`HOME`). The git
- * control files stay read-only, and the dirs holding them can't be moved
- * aside. It can't signal host processes, but Seatbelt can't fully hide them.
- * The private home is exposed to Sandcastle as `/home/agent`: copies to and
- * from paths under it land in the private dir. Both private dirs are removed
- * on close and on shutdown (SIGINT, SIGTERM, exit), and every process an `exec` started is killed when it exits, on
- * close, on shutdown and when this Node process is hard-killed (a detached
- * host watchdog per `exec` does that). The toolchain comes from the host
- * `PATH`: each `PATH` dir (never the home dir or an ancestor of it) and the
- * install root of each executable symlinked from one. Add other paths with `mounts`. The network is
- * open, including the host's localhost. It has no root: `exec` with
- * `sudo: true` rejects.
- *
- * Checks once per process that Seatbelt is usable, and throws
- * `NativeSandboxUnavailableError` if it isn't: on a non-macOS OS, on macOS
- * older than 14, or when `sandbox-exec` is missing or fails (for instance
- * inside another Seatbelt sandbox). It never falls back to running
- * unsandboxed.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-seatbelt#seatbelt}
  */
 export const seatbelt = (
   options?: SeatbeltOptions,
