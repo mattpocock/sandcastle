@@ -17,12 +17,10 @@
       ]
     },
     {
-      "title": "Concepts",
-      "pages": ["agent-providers"]
-    },
-    {
       "title": "Guides",
       "pages": [
+        "sandbox-providers",
+        "agent-providers",
         "guide-docker",
         "guide-podman",
         "guide-bwrap",
@@ -32,7 +30,13 @@
         "guide-modal",
         "guide-sprites",
         "guide-vercel",
-        "guide-daytona"
+        "guide-daytona",
+        "guide-claude-code",
+        "guide-codex",
+        "guide-copilot",
+        "guide-cursor",
+        "guide-opencode",
+        "guide-pi"
       ]
     },
     {

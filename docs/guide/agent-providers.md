@@ -1,24 +1,12 @@
 # Agent providers
 
-Sandcastle ships agent providers for Claude Code, Codex, Pi, Copilot, Cursor and OpenCode: [`claudeCode()`](./agent-provider-api.md#claudecode), [`codex()`](./agent-provider-api.md#codex), [`pi()`](./agent-provider-api.md#pi), [`copilot()`](./agent-provider-api.md#copilot), [`cursor()`](./agent-provider-api.md#cursor) and [`opencode()`](./agent-provider-api.md#opencode):
+This page lists every agent provider Sandcastle ships. Each one's Guide sets it up, and its Reference entry lists its options. [Agent provider](./pieces-of-a-run.md#agent-provider) teaches what an agent provider is.
 
-```typescript
-import { run, codex } from "@ai-hero/sandcastle";
-import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
-
-await run({
-  agent: codex("gpt-5.4", { effort: "high" }),
-  sandbox: docker(),
-  prompt: "Fix issue #42 in this repo.",
-});
-```
-
-## Related terms
-
-- [Why Sandcastle](./why-sandcastle.md#the-agent): the agent
-- [The pieces of a run](./pieces-of-a-run.md#agent-provider): what an agent provider is, and [its `env`](./pieces-of-a-run.md#agent-logins-and-env)
-- [Sessions and structured output](./sessions-and-structured-output.md): agent sessions, and resuming them
-- [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider): the native sandbox's logins
-- [Quick start](./quick-start.md#2-run-init): choosing an agent during init
-- [Agent provider API](./agent-provider-api.md): each factory and its options
-- [`RunOptions`](./run.md#runoptions): the `agent` option
+| Agent                                    | [`--agent`](./cli.md#agent) | Login                                                                                                                                                  | Reference                                            |
+| ---------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| [Claude Code](./guide-claude-code.md)    | `--agent claude-code`       | [`CLAUDE_CODE_OAUTH_TOKEN`](./environment-variables.md#claude-code-oauth-token) or [`ANTHROPIC_API_KEY`](./environment-variables.md#anthropic-api-key) | [`claudeCode()`](./agent-provider-api.md#claudecode) |
+| [Codex](./guide-codex.md)                | `--agent codex`             | [`CODEX_API_KEY`](./environment-variables.md#codex-api-key)                                                                                            | [`codex()`](./agent-provider-api.md#codex)           |
+| [GitHub Copilot CLI](./guide-copilot.md) | `--agent copilot`           | [`COPILOT_GITHUB_TOKEN`](./environment-variables.md#copilot-github-token)                                                                              | [`copilot()`](./agent-provider-api.md#copilot)       |
+| [Cursor](./guide-cursor.md)              | `--agent cursor`            | [`CURSOR_API_KEY`](./environment-variables.md#cursor-api-key)                                                                                          | [`cursor()`](./agent-provider-api.md#cursor)         |
+| [OpenCode](./guide-opencode.md)          | `--agent opencode`          | [`OPENCODE_API_KEY`](./environment-variables.md#opencode-api-key)                                                                                      | [`opencode()`](./agent-provider-api.md#opencode)     |
+| [Pi](./guide-pi.md)                      | `--agent pi`                | [`ANTHROPIC_API_KEY`](./environment-variables.md#anthropic-api-key)                                                                                    | [`pi()`](./agent-provider-api.md#pi)                 |

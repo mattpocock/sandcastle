@@ -1,6 +1,6 @@
 # Agent provider API
 
-Every agent provider factory, its options type, and the `AgentProvider` type they return. All are exported from `@ai-hero/sandcastle`. [Agent providers](./agent-providers.md) explains what an agent provider is.
+Every agent provider factory, its options type, and the `AgentProvider` type they return. All are exported from `@ai-hero/sandcastle`. [Agent provider](./pieces-of-a-run.md#agent-provider) explains what an agent provider is. [Agent providers](./agent-providers.md) links each one's Guide.
 
 Every factory takes the same two parameters:
 
@@ -23,7 +23,7 @@ claudeCode satisfies (
 
 Returns an [`AgentProvider`](#agentprovider) for Claude Code. Each iteration runs `claude --print` with `--model <model>`. The prompt goes in on stdin.
 
-It passes `--dangerously-skip-permissions`, unless [`permissionMode`](#claudecodeoptions) is set. See [Agent providers](./agent-providers.md).
+It passes `--dangerously-skip-permissions`, unless [`permissionMode`](#claudecodeoptions) is set. [Run Sandcastle with Claude Code](./guide-claude-code.md) sets it up. See [Agent provider](./pieces-of-a-run.md#agent-provider).
 
 ## `ClaudeCodeOptions`
 
@@ -81,7 +81,7 @@ codex satisfies (model: string, options?: CodexOptions) => AgentProvider;
 
 Returns an [`AgentProvider`](#agentprovider) for Codex. Each iteration runs `codex exec --json` with `-m <model>`. The prompt goes in on stdin.
 
-It passes `--dangerously-bypass-approvals-and-sandbox`, unless [`approvalsReviewer`](#codexoptions) is `"auto_review"`. See [Agent providers](./agent-providers.md).
+It passes `--dangerously-bypass-approvals-and-sandbox`, unless [`approvalsReviewer`](#codexoptions) is `"auto_review"`. [Run Sandcastle with Codex](./guide-codex.md) sets it up. See [Agent provider](./pieces-of-a-run.md#agent-provider).
 
 ## `CodexOptions`
 
@@ -131,7 +131,7 @@ import type { AgentProvider, CopilotOptions } from "@ai-hero/sandcastle";
 copilot satisfies (model: string, options?: CopilotOptions) => AgentProvider;
 ```
 
-Returns an [`AgentProvider`](#agentprovider) for GitHub Copilot CLI. Each iteration runs `copilot -p <prompt> --allow-all-tools` with `--model <model>`. See [Agent providers](./agent-providers.md).
+Returns an [`AgentProvider`](#agentprovider) for GitHub Copilot CLI. Each iteration runs `copilot -p <prompt> --allow-all-tools` with `--model <model>`. [Run Sandcastle with GitHub Copilot CLI](./guide-copilot.md) sets it up. See [Agent provider](./pieces-of-a-run.md#agent-provider).
 
 The prompt is a command-line argument, so it has a limit of 122,880 bytes. A longer prompt throws an `Error` before the agent starts.
 
@@ -183,7 +183,7 @@ import type { AgentProvider, CursorOptions } from "@ai-hero/sandcastle";
 cursor satisfies (model: string, options?: CursorOptions) => AgentProvider;
 ```
 
-Returns an [`AgentProvider`](#agentprovider) for Cursor's CLI. Each iteration runs `agent --print --force <prompt>` with `--model <model>`. See [Agent providers](./agent-providers.md).
+Returns an [`AgentProvider`](#agentprovider) for Cursor's CLI. Each iteration runs `agent --print --force <prompt>` with `--model <model>`. [Run Sandcastle with Cursor](./guide-cursor.md) sets it up. See [Agent provider](./pieces-of-a-run.md#agent-provider).
 
 The prompt is a command-line argument, so it has a limit of 122,880 bytes. A longer prompt throws an `Error` before the agent starts.
 
@@ -233,7 +233,7 @@ import type { AgentProvider, OpenCodeOptions } from "@ai-hero/sandcastle";
 opencode satisfies (model: string, options?: OpenCodeOptions) => AgentProvider;
 ```
 
-Returns an [`AgentProvider`](#agentprovider) for OpenCode. Each iteration runs `opencode run --format json --dangerously-skip-permissions <prompt>` with `--model <model>`. See [Agent providers](./agent-providers.md).
+Returns an [`AgentProvider`](#agentprovider) for OpenCode. Each iteration runs `opencode run --format json --dangerously-skip-permissions <prompt>` with `--model <model>`. [Run Sandcastle with OpenCode](./guide-opencode.md) sets it up. See [Agent provider](./pieces-of-a-run.md#agent-provider).
 
 ## `OpenCodeOptions`
 
@@ -283,7 +283,7 @@ import type { AgentProvider, PiOptions } from "@ai-hero/sandcastle";
 pi satisfies (model: string, options?: PiOptions) => AgentProvider;
 ```
 
-Returns an [`AgentProvider`](#agentprovider) for Pi. Each iteration runs `pi -p --mode json` with `--model <model>`. The prompt goes in on stdin. See [Agent providers](./agent-providers.md).
+Returns an [`AgentProvider`](#agentprovider) for Pi. Each iteration runs `pi -p --mode json` with `--model <model>`. The prompt goes in on stdin. [Run Sandcastle with Pi](./guide-pi.md) sets it up. See [Agent provider](./pieces-of-a-run.md#agent-provider).
 
 ## `PiOptions`
 
@@ -315,12 +315,10 @@ The options of [`pi()`](#pi).
 
 | Option            | Default | Description                                                                                                                                                                                                                                        |
 | ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `thinking`        | —       | Passed as `--thinking`. Without it, Pi uses its own default, `medium`.                                                                                                                                                                             |
+| `thinking`        | —       | Passed as `--thinking`. Without it, Pi uses its own default, `medium`. [Run Sandcastle with Pi](./guide-pi.md) covers models that reject it.                                                                                                       |
 | `env`             | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                                                                        |
 | `captureSessions` | `true`  | Copies the [agent session](./sessions-and-structured-output.md#agent-session) to the host after each iteration in a bind-mount sandbox. A failed copy fails the run.                                                                               |
 | `sessionStorage`  | —       | Overrides the directory that holds Pi's sessions, on the host (`hostSessionsDir`) and in the sandbox (`sandboxSessionsDir`). The host default is `~/.pi/agent/sessions`, where each session is `--<encoded-cwd>--/<timestamp>_<session-id>.jsonl`. |
-
-Some models reject Pi's default `thinking`. With Pi 0.73.1, `anthropic/claude-haiku-5-5` fails with a 400 error (`"thinking.type.enabled" is not supported for this model`). Pass `{ thinking: "off" }` for such a model.
 
 ## `AgentProvider`
 
@@ -352,7 +350,7 @@ export const same: Same<
 // #endregion
 ```
 
-What every agent provider factory returns. The `agent` option of [`run()`](./run.md#runoptions) takes it. See [Agent providers](./agent-providers.md).
+What every agent provider factory returns. The `agent` option of [`run()`](./run.md#runoptions) takes it. See [Agent provider](./pieces-of-a-run.md#agent-provider).
 
 - `name`: the agent's name, such as `"claude-code"` or `"codex"`.
 - `env`: the factory's `env` option, or `{}`.
@@ -412,7 +410,7 @@ export const same: Same<PrintCommand, Exported> = true;
 // #endregion
 ```
 
-What [`buildPrintCommand()`](#agentprovider) returns: the shell command that runs the agent for one iteration. See [Agent providers](./agent-providers.md).
+What [`buildPrintCommand()`](#agentprovider) returns: the shell command that runs the agent for one iteration. See [Agent provider](./pieces-of-a-run.md#agent-provider).
 
 - `command`: the shell command the sandbox provider runs.
 - `stdin`: text piped to the command's stdin. `claudeCode()`, `codex()` and `pi()` pass the prompt here. A prompt on stdin isn't bound by Linux's 128 KB limit on one command-line argument.

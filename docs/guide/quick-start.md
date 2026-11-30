@@ -29,7 +29,7 @@ npx @ai-hero/sandcastle init
 
 Init asks five questions. Pick these answers:
 
-1. **Select an agent**: Claude Code. This picks the [agent provider](./agent-providers.md).
+1. **Select an agent**: Claude Code. This picks the [agent provider](./pieces-of-a-run.md#agent-provider).
 2. **Select a sandbox provider**: the first choice, marked "(recommended)". It is Bubblewrap on Linux and WSL2, and Seatbelt on macOS. On Windows outside WSL2, pick Docker. This picks the [sandbox provider](./pieces-of-a-run.md#sandbox-provider).
 3. **Select an issue tracker**: GitHub Issues. The [issue tracker](./loops-tasks-and-timeouts.md#issue-tracker) is where the agent finds its tasks.
 4. **Select a template**: `blank`. An [init template](./loops-tasks-and-timeouts.md#init-templates) scaffolds a prompt and a main file for one workflow.
