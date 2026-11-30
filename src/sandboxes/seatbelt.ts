@@ -66,6 +66,8 @@ export interface SeatbeltOptions {
     readonly register?: readonly string[];
     readonly lookup?: readonly string[];
   };
+  /** Whether the sandbox may use FSEvents, which folder watching needs, at the cost of seeing file names outside its readable paths. */
+  readonly fsevents?: boolean;
 }
 
 type ExecOptions = Parameters<BindMountSandboxHandle["exec"]>[1];
