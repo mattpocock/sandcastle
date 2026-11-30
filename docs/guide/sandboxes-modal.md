@@ -69,6 +69,6 @@ The options of [`modal()`](#modal). Every field is optional.
 | `timeoutMs`          | one hour                                                    | The sandbox's lifetime. Modal can't extend it after create. Modal allows up to 24 hours.                                                                                                       |
 | `create`             | none                                                        | Other options for Modal's `sandboxes.create()`, such as `cpu`, `memoryMiB` and `regions`. Its `env` wins over the env Sandcastle resolves.                                                     |
 | `env`                | none                                                        | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env.                                                                     |
-| `maxOutputTailChars` | `65536`                                                     | How many characters of each streamed output stream an `exec` keeps for its `ExecResult`. The `onLine` callback still receives every line.                                                      |
+| `maxOutputTailChars` | `65536`                                                     | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.              |
 
 See [Modal](./sandbox-providers.md#modal-modal) for logging in to Modal.

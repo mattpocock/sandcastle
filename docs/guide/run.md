@@ -41,7 +41,7 @@ Creates a sandbox, runs the agent in it for up to `maxIterations` iterations, an
   - `prompt` and `promptFile` are both set, or neither is;
   - `promptFile` can't be read;
   - `promptArgs` is set with an inline `prompt`, or overrides a [built-in prompt argument](./prompts.md#built-in-prompt-arguments);
-  - `cwd` does not exist or is not a directory (`CwdError`);
+  - `cwd` does not exist or is not a directory ([`CwdError`](./errors.md#cwderror));
   - the branch strategy is head, passed or by default, and the sandbox provider is isolated or `copyToWorktree` is set;
   - `resumeSession` is set with `maxIterations` above `1`, or with an agent provider that can't resume, or its session file is missing on the host;
   - `output` is set with `maxIterations` other than `1`, or its tag is missing from the prompt;
@@ -49,7 +49,7 @@ Creates a sandbox, runs the agent in it for up to `maxIterations` iterations, an
   - a timeout option is zero, negative or `NaN`;
   - `signal` is already aborted.
 
-  During the run, it rejects with `signal.reason` when `signal` aborts. It rejects when the agent produces no output for `idleTimeoutSeconds`. It rejects with `StructuredOutputError` when `output` can't be parsed.
+  During the run, it rejects with `signal.reason` when `signal` aborts. It rejects when the agent produces no output for `idleTimeoutSeconds`. It rejects with [`StructuredOutputError`](./structured-output-api.md#structuredoutputerror) when `output` can't be parsed.
 
 ## `RunOptions`
 
@@ -173,7 +173,7 @@ What [`run()`](#run) resolves with.
 
 `resume` and `fork` take a new inline prompt and, optionally, these options of `run()`: `cwd`, `promptArgs`, `completionSignal`, `idleTimeoutSeconds`, `completionTimeoutSeconds`, `branchStrategy`, `copyToWorktree`, `hooks`, `name`, `logging`, `output`, `signal` and `timeouts`. [Session resume](./agent-sessions.md#session-resume) says which options carry over from the first run.
 
-Both reject when the last iteration captured no session id, or when the agent provider can't resume. `fork` also rejects with `ForkNotSupportedError` when the agent provider can't fork.
+Both reject when the last iteration captured no session id, or when the agent provider can't resume. `fork` also rejects with [`ForkNotSupportedError`](./errors.md#forknotsupportederror) when the agent provider can't fork.
 
 ## `IterationResult`
 
