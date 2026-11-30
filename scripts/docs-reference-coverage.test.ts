@@ -77,6 +77,28 @@ describe("findCoverageGaps", () => {
     expect(gaps).toStrictEqual({ missing: { ".": ["run"] }, stale: {} });
   });
 
+  it("needs no entry for a member, deprecated or not, only for its export", () => {
+    const gaps = findCoverageGaps({
+      entryPoints: [
+        {
+          subpath: ".",
+          report: report(
+            [
+              "// @public",
+              "export interface Sandbox {",
+              "    // @deprecated (undocumented)",
+              "    interactive(): Promise<void>;",
+              "    run(): Promise<void>;",
+              "}",
+            ].join("\n"),
+          ),
+        },
+      ],
+      referencePages: [{ slug: "run", markdown: "# Run\n\n## `Sandbox`\n" }],
+    });
+    expect(gaps).toStrictEqual({ missing: {}, stale: {} });
+  });
+
   it("tells two entry points' exports of one name apart by the page they sit on", () => {
     const sandbox = (name: string) =>
       report(
