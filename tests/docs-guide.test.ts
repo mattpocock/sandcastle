@@ -1,17 +1,14 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import {
-  anchorOf,
-  firstMentions,
-  glossaryEntries,
-} from "./helpers/docsGlossary.js";
+import { firstMentions, glossaryEntries } from "./helpers/docsGlossary.js";
 
 // The user docs are three things kept in step by hand: the pages in
 // docs/guide/, its toc.json, and the README's Documentation list. The
 // glossary page defines each term, under a name GLOSSARY.md uses, and every
 // other page links a term to it the first time it mentions it. See CLAUDE.md.
+// Links and anchors are checked by scripts/docs-links.test.ts.
 const root = path.resolve(import.meta.dirname, "..");
 const guide = path.join(root, "docs", "guide");
 
@@ -32,73 +29,13 @@ const withoutCode = (markdown: string) =>
 const read = (slug: string) =>
   withoutCode(readFileSync(path.join(guide, `${slug}.md`), "utf8"));
 
-const anchorsOf = (slug: string) =>
-  [...read(slug).matchAll(/^#{1,6} (?<heading>.+)$/gmu)].map((match) =>
-    anchorOf(match.groups?.heading ?? ""),
-  );
-
-/**
- * Every `](./…)`, `](../…)` and `](#…)` link on every page: the file it
- * resolves to, and the guide page and anchor it points at, if any.
- */
-const links = pages.flatMap((page) =>
-  [...read(page).matchAll(/\]\((?<target>(?:\.{1,2}\/|#)[^)\s]*)\)/gu)].map(
-    (match) => {
-      const target = match.groups?.target ?? "";
-      const [file = "", anchor] = target.split("#");
-      const resolved = path.resolve(guide, file === "" ? `${page}.md` : file);
-      const linkedPage = pages.find(
-        (slug) => path.join(guide, `${slug}.md`) === resolved,
-      );
-      return { page, target, resolved, linkedPage, anchor };
-    },
-  ),
-);
-const anchorLinks = links.flatMap(({ page, target, linkedPage, anchor }) =>
-  linkedPage === undefined || anchor === undefined
-    ? []
-    : [{ page, target, anchors: anchorsOf(linkedPage), anchor }],
-);
-
 const glossary = readFileSync(path.join(root, "GLOSSARY.md"), "utf8");
 const entries = glossaryEntries(read("glossary"));
-const entryAnchors = entries.map((entry) => entry.anchor);
 /** Each pair of neighbouring glossary entries, to check their order. */
 const adjacentEntries = entries.flatMap((entry, index) => {
   const next = entries[index + 1];
   return next === undefined ? [] : [{ before: entry.term, after: next.term }];
 });
-
-/** Every markdown file under docs/, and the README. */
-const docs = [
-  path.join(root, "README.md"),
-  ...readdirSync(path.join(root, "docs"), { recursive: true, encoding: "utf8" })
-    .filter((file) => file.endsWith(".md"))
-    .map((file) => path.join(root, "docs", file)),
-];
-const glossaryFile = path.join(guide, "glossary.md");
-
-/** Every link, in any of those files, to an anchor on the glossary page. */
-const glossaryLinks = docs.flatMap((file) =>
-  [
-    ...readFileSync(file, "utf8").matchAll(
-      /\]\((?<target>[^)\s#]*)#(?<anchor>[^)\s]+)\)/gu,
-    ),
-  ].flatMap((match) => {
-    const target = match.groups?.target ?? "";
-    const resolved =
-      target === "" ? file : path.resolve(path.dirname(file), target);
-    return resolved === glossaryFile
-      ? [
-          {
-            file: path.relative(root, file),
-            target: `${target}#${match.groups?.anchor ?? ""}`,
-            anchor: match.groups?.anchor ?? "",
-          },
-        ]
-      : [];
-  }),
-);
 
 /** The pages the first-mention lint covers: all but the glossary itself. */
 const mentionPages = pages.filter((page) => page !== "glossary");
@@ -160,17 +97,6 @@ describe("docs/guide", () => {
     expect(readme).toContain(`(./docs/guide/${slug}.md)`);
   });
 
-  it.each(links)("$page links to $target, a file that exists", (link) => {
-    expect(existsSync(link.resolved)).toBe(true);
-  });
-
-  it.each(anchorLinks)(
-    "$page links to $target, a heading that exists",
-    (link) => {
-      expect(link.anchors).toContain(link.anchor);
-    },
-  );
-
   it.each(entries)(
     "defines $term in the glossary, a term GLOSSARY.md defines",
     (entry) => {
@@ -184,10 +110,6 @@ describe("docs/guide", () => {
       expect(before.localeCompare(after, "en")).toBeLessThan(0);
     },
   );
-
-  it.each(glossaryLinks)("$file links to $target, a glossary entry", (link) => {
-    expect(entryAnchors).toContain(link.anchor);
-  });
 
   it.each(mentionPages)(
     "links the first mention of each glossary term on %s to its entry",

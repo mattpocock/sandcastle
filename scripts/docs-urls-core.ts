@@ -64,8 +64,11 @@ const renderedText = (markdown: string): string =>
     })
     .join("");
 
-/** The anchors aihero.dev gives a page's headings, in page order. */
-const pageAnchors = (markdown: string): string[] => {
+/**
+ * The anchors aihero.dev gives a page's `##`-and-below headings, in page
+ * order (the `# Title` renders without one).
+ */
+export const pageAnchors = (markdown: string): string[] => {
   const anchors: string[] = [];
   const seen = new Map<string, number>();
   let fence: string | undefined;
