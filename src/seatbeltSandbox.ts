@@ -15,9 +15,11 @@ import { resolveIdentityMounts } from "./identityMounts.js";
 import type { IdentityMount, MountConfig } from "./identityMounts.js";
 import { developerDirReadRoot } from "./seatbeltDeveloperDir.js";
 import { SYSTEM_READ_ROOTS, buildSeatbeltPolicy } from "./seatbeltProfile.js";
-import type { SeatbeltPolicy } from "./seatbeltProfile.js";
+import type { SeatbeltPolicy, SeatbeltPolicyInput } from "./seatbeltProfile.js";
 import { SeatbeltError } from "./errors.js";
 
+/** Checks `seatbelt()`'s `machServices` names, at construction. */
+export { checkMachServices } from "./seatbeltProfile.js";
 /** The construction check, from its own module (it runs a process, synchronously). */
 export { SANDBOX_EXEC, assertSeatbeltUsable } from "./seatbeltPreflight.js";
 export type { IdentityMount, MountConfig } from "./identityMounts.js";
@@ -131,7 +133,7 @@ export const sandboxSetup = (
   dirs: PrivateDirs,
   provider: {
     readonly userMounts: readonly IdentityMount[];
-    readonly chromium: boolean;
+    readonly machServices: SeatbeltPolicyInput["machServices"];
   },
 ): Effect.Effect<SandboxSetup, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
@@ -161,7 +163,7 @@ export const sandboxSetup = (
       ],
       protectedPaths: mounts.filter((m) => m.readonly).map((m) => m.hostPath),
       hostHome: homedir(),
-      chromium: provider.chromium,
+      machServices: provider.machServices,
     });
     return {
       policy,
