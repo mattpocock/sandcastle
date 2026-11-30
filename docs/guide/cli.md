@@ -27,7 +27,7 @@ Errors:
 --agent claude-code|codex|copilot|cursor|opencode|pi
 ```
 
-The [agent provider](./agent-providers.md) the main file calls. It also picks the agent logins in [`.sandcastle/.env.example`](./config-directory.md#sandcastleenvexample) and the agent CLI the image installs. Init asks when it is omitted, with `claude-code` selected.
+The [agent provider](./pieces-of-a-run.md#agent-provider) the main file calls. It also picks the agent logins in [`.sandcastle/.env.example`](./config-directory.md#sandcastleenvexample) and the agent CLI the image installs. Init asks when it is omitted, with `claude-code` selected.
 
 ### `--model`
 
@@ -35,7 +35,7 @@ The [agent provider](./agent-providers.md) the main file calls. It also picks th
 --model <model>
 ```
 
-The model the main file passes to the [agent provider](./agent-providers.md), such as `claude-sonnet-4-6`. Defaults to the agent's default model. Init never asks for it.
+The model the main file passes to the [agent provider](./pieces-of-a-run.md#agent-provider), such as `claude-sonnet-4-6`. Defaults to the agent's default model. Init never asks for it.
 
 ### `--sandbox`
 
