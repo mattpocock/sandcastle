@@ -66,30 +66,26 @@ import { noSandbox } from "./sandboxes/no-sandbox.js";
 import { raceAbortSignal } from "./raceAbortSignal.js";
 import { validateTimeoutOptions } from "./validateTimeouts.js";
 
-/** Branch strategies valid for createWorktree — head is excluded. */
+/** The branch strategies `createWorktree()` accepts: every one but head. */
 export type WorktreeBranchStrategy =
   | MergeToHeadBranchStrategy
   | NamedBranchStrategy;
 
+/**
+ * The options of `createWorktree()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-worktree#createworktreeoptions}
+ */
 export interface CreateWorktreeOptions {
-  /** Branch strategy — only 'branch' and 'merge-to-head' are allowed. */
+  /** The branch strategy, merge-to-head or a named branch. */
   readonly branchStrategy: WorktreeBranchStrategy;
-  /**
-   * Host repo directory. Replaces `process.cwd()` as the anchor for
-   * `.sandcastle/worktrees/`, `.sandcastle/.env`, and git operations.
-   *
-   * - Relative paths are resolved against `process.cwd()`.
-   * - Absolute paths are used as-is.
-   * - Defaults to `process.cwd()` when omitted.
-   */
+  /** The host repo directory, `process.cwd()` by default. */
   readonly cwd?: string;
   /** Paths relative to the host repo root to copy into the worktree at creation time. */
   readonly copyToWorktree?: string[];
-  /** Lifecycle hooks grouped by execution location (host or sandbox).
-   *  Only `host.onWorktreeReady` is executed here — other hooks are passed through
-   *  to `run()`, `interactive()`, or `createSandbox()`. */
+  /** Lifecycle hooks, of which only `host.onWorktreeReady` runs here. */
   readonly hooks?: SandboxHooks;
-  /** Override default timeouts for built-in lifecycle steps. Unset keys keep their defaults. */
+  /** Timeouts for the built-in steps of creating the worktree. */
   readonly timeouts?: Timeouts;
 }
 
@@ -129,10 +125,15 @@ export interface WorktreeInteractiveOptions {
   readonly signal?: AbortSignal;
 }
 
+/**
+ * The options of `Worktree.run()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-worktree#worktreerunoptions}
+ */
 export interface WorktreeRunOptions {
-  /** Agent provider to use (e.g. claudeCode("claude-opus-4-8")) */
+  /** The agent provider, such as `claudeCode("claude-opus-4-8")`. */
   readonly agent: AgentProvider;
-  /** Sandbox provider (e.g. docker()). Required — AFK agents should always be sandboxed. */
+  /** The sandbox provider, such as `docker()`. */
   readonly sandbox: SandboxProvider;
   /** Inline prompt string (mutually exclusive with promptFile). */
   readonly prompt?: string;
@@ -146,7 +147,7 @@ export interface WorktreeRunOptions {
   readonly completionSignal?: string | string[];
   /** Idle timeout in seconds. Default: 600. */
   readonly idleTimeoutSeconds?: number;
-  /** Grace window in seconds after a completion signal is observed but the agent process has not exited. See ADR 0019. Default: 60. */
+  /** How long, in seconds, the agent may produce no output after the completion signal before the iteration ends, 60 by default. */
   readonly completionTimeoutSeconds?: number;
   /** Optional name for the run. */
   readonly name?: string;
@@ -156,20 +157,17 @@ export interface WorktreeRunOptions {
   readonly hooks?: SandboxHooks;
   /** Environment variables to inject into the sandbox. */
   readonly env?: Record<string, string>;
-  /** Resume a prior Claude Code session by ID. The session JSONL must exist on the host. Incompatible with maxIterations > 1. */
+  /** The id of an agent session to resume in the first iteration. */
   readonly resumeSession?: string;
-  /**
-   * An `AbortSignal` that cancels the run when aborted.
-   *
-   * - If `signal.aborted` is already `true` at entry, rejects immediately
-   *   without doing any setup work.
-   * - Aborting mid-iteration kills the in-flight agent subprocess.
-   * - The worktree is preserved on disk after abort.
-   * - The `Worktree` handle remains usable for subsequent operations.
-   */
+  /** An `AbortSignal` that cancels the run, leaving the worktree on disk and usable. */
   readonly signal?: AbortSignal;
 }
 
+/**
+ * What `Worktree.run()` resolves with.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-worktree#worktreerunresult}
+ */
 export interface WorktreeRunResult {
   /** Per-iteration results (use `iterations.length` for the count). */
   readonly iterations: IterationResult[];
@@ -185,14 +183,19 @@ export interface WorktreeRunResult {
   readonly logFilePath?: string;
 }
 
+/**
+ * The options of `Worktree.createSandbox()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-worktree#worktreecreatesandboxoptions}
+ */
 export interface WorktreeCreateSandboxOptions {
-  /** Sandbox provider (e.g. docker({ imageName: "sandcastle:myrepo" })). */
+  /** The sandbox provider, such as `docker()`. */
   readonly sandbox: SandboxProvider;
   /** Lifecycle hooks grouped by execution location (host or sandbox). */
   readonly hooks?: SandboxHooks;
   /** Paths relative to the host repo root to copy into the worktree at creation time. */
   readonly copyToWorktree?: string[];
-  /** Override default timeouts for built-in lifecycle steps. Unset keys keep their defaults. */
+  /** Timeouts for the built-in steps of creating the sandbox. */
   readonly timeouts?: Timeouts;
   /** @internal Test-only overrides to bypass the sandbox provider. */
   readonly _test?: {
@@ -200,10 +203,15 @@ export interface WorktreeCreateSandboxOptions {
   };
 }
 
+/**
+ * A worktree on the host that runs and sandboxes can share.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-worktree#worktree}
+ */
 export interface Worktree {
   /** The branch the worktree is on. */
   readonly branch: string;
-  /** Host path to the worktree (worktree). */
+  /** The host path of the worktree. */
   readonly worktreePath: string;
   /** Run an AFK agent in this worktree with a required sandbox. */
   run(options: WorktreeRunOptions): Promise<WorktreeRunResult>;
@@ -214,9 +222,9 @@ export interface Worktree {
    * future minor release.
    */
   interactive(options: WorktreeInteractiveOptions): Promise<InteractiveResult>;
-  /** Create a long-lived sandbox backed by this worktree's worktree. */
+  /** Creates a reusable sandbox on this worktree. */
   createSandbox(options: WorktreeCreateSandboxOptions): Promise<Sandbox>;
-  /** Clean up the worktree. Preserves worktree if dirty. */
+  /** Removes the worktree, unless it has uncommitted changes. */
   close(): Promise<CloseResult>;
   /** Auto cleanup via `await using`. */
   [Symbol.asyncDispose](): Promise<void>;
@@ -438,11 +446,9 @@ const resolveWorktreeRunDisplay = (
 };
 
 /**
- * Creates a git worktree as an independent, first-class worktree.
- * Returns a Worktree handle with close() and [Symbol.asyncDispose]().
+ * Creates a worktree on the host that several runs and sandboxes can share.
  *
- * Only accepts 'branch' and 'merge-to-head' strategies — 'head' is a
- * compile-time type error since head means no worktree.
+ * @see {@link https://www.aihero.dev/sandcastle/create-worktree#createworktree}
  */
 export const createWorktree = async (
   options: CreateWorktreeOptions,

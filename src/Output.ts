@@ -4,44 +4,36 @@ import type { StandardSchemaV1 } from "@standard-schema/spec";
 // Output definition types (branded values for run() overload discrimination)
 // ---------------------------------------------------------------------------
 
-/** Branded output definition for `Output.object({ tag, schema })`. */
+/**
+ * What `Output.object()` returns.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/structured-output-api#outputobjectdefinition}
+ */
 export interface OutputObjectDefinition<T> {
   readonly _tag: "object";
   readonly tag: string;
   readonly schema: StandardSchemaV1<unknown, T>;
-  /**
-   * Maximum number of additional attempts after the first if structured output
-   * extraction or validation fails. Each retry resumes the failed run's agent
-   * session and feeds back a token-efficient description of the error so the
-   * agent can re-emit a corrected tag. Default: `0` (no retries).
-   *
-   * Retries require the agent provider to support session resumption (i.e.
-   * `provider.sessionStorage` is populated — Claude Code, Codex, Pi). `run()`
-   * fails at entry with a clear error when retries are requested but the
-   * provider cannot resume.
-   */
+  /** How many times to retry a failed extraction after the first attempt, `0` by default. */
   readonly maxRetries?: number;
 }
 
-/** Branded output definition for `Output.string({ tag })`. */
+/**
+ * What `Output.string()` returns.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/structured-output-api#outputstringdefinition}
+ */
 export interface OutputStringDefinition {
   readonly _tag: "string";
   readonly tag: string;
-  /**
-   * Maximum number of additional attempts after the first if structured output
-   * extraction fails. Each retry resumes the failed run's agent session and
-   * feeds back a token-efficient description of the error so the agent can
-   * re-emit a corrected tag. Default: `0` (no retries).
-   *
-   * Retries require the agent provider to support session resumption (i.e.
-   * `provider.sessionStorage` is populated — Claude Code, Codex, Pi). `run()`
-   * fails at entry with a clear error when retries are requested but the
-   * provider cannot resume.
-   */
+  /** How many times to retry a failed extraction after the first attempt, `0` by default. */
   readonly maxRetries?: number;
 }
 
-/** Union of all output definition shapes accepted by `run()`. */
+/**
+ * Either kind of output definition, as the `output` option of `run()` takes it.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/structured-output-api#outputdefinition}
+ */
 export type OutputDefinition =
   | OutputObjectDefinition<unknown>
   | OutputStringDefinition;
@@ -51,29 +43,12 @@ export type OutputDefinition =
 // ---------------------------------------------------------------------------
 
 /**
- * Helpers for declaring structured output on `run()`.
+ * Declares the structured output a run extracts from the agent's stdout.
  *
- * ```ts
- * import { Output, run } from "@ai-hero/sandcastle";
- * import { z } from "zod";
- *
- * const result = await run({
- *   output: Output.object({ tag: "result", schema: z.object({ answer: z.number() }) }),
- *   // ...
- * });
- * console.log(result.output.answer); // typed as number
- * ```
+ * @see {@link https://www.aihero.dev/sandcastle/structured-output-api#output}
  */
 export const Output = {
-  /**
-   * Declare an object-typed structured output extracted from an XML tag in
-   * the agent's stdout. The tag contents are JSON-parsed (with fence-aware
-   * unwrapping) and validated against the provided Standard Schema validator.
-   *
-   * Set `maxRetries` to have `run()` automatically resume the failed session
-   * and ask the agent to re-emit corrected output when extraction or
-   * validation fails. Default: `0` (no retries).
-   */
+  /** Declare structured output parsed as JSON from an XML tag in the agent's stdout and validated against a schema. */
   object: <Schema extends StandardSchemaV1>(opts: {
     tag: string;
     schema: Schema;
@@ -85,15 +60,7 @@ export const Output = {
     maxRetries: opts.maxRetries,
   }),
 
-  /**
-   * Declare a string-typed structured output extracted from an XML tag in
-   * the agent's stdout. The tag contents are whitespace-trimmed and returned
-   * as a plain string — no JSON parsing, no schema validation.
-   *
-   * Set `maxRetries` to have `run()` automatically resume the failed session
-   * and ask the agent to re-emit corrected output when extraction fails.
-   * Default: `0` (no retries).
-   */
+  /** Declare structured output read as trimmed text from an XML tag in the agent's stdout. */
   string: (opts: {
     tag: string;
     maxRetries?: number;
@@ -122,34 +89,7 @@ export interface StructuredOutputErrorOptions {
 /**
  * Thrown by `run()` when structured output extraction or validation fails.
  *
- * Possible failure modes:
- * - The configured XML tag was not found in stdout (`rawMatched` is `undefined`).
- * - The tag contents failed `JSON.parse` (`cause` carries the parse error).
- * - The parsed JSON failed schema validation (`cause` carries the Standard Schema issues).
- *
- * The error carries `commits`, `branch`, and optionally `preservedWorktreePath`
- * so callers can decide recovery without losing the run's side effects.
- *
- * It also carries `sessionId` (and `sessionFilePath` when the session was
- * captured to the host) of the iteration that produced the bad output, so a
- * caller can resume that same session and ask the agent to re-emit corrected
- * output:
- *
- * ```ts
- * try {
- *   return await run({ ...opts, output });
- * } catch (e) {
- *   if (e instanceof StructuredOutputError && e.sessionId) {
- *     return await run({
- *       ...opts,
- *       output,
- *       resumeSession: e.sessionId,
- *       prompt: feedback(e),
- *     });
- *   }
- *   throw e;
- * }
- * ```
+ * @see {@link https://www.aihero.dev/sandcastle/structured-output-api#structuredoutputerror}
  */
 export class StructuredOutputError extends Error {
   readonly tag: string;

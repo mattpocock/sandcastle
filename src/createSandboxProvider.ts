@@ -6,8 +6,9 @@ import type {
 } from "./SandboxProvider.js";
 
 /**
- * Create a bind-mount sandbox provider from a config object.
- * The returned provider can be passed to `run()` or `createSandbox()`.
+ * Creates a bind-mount sandbox provider from your own `create` function.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#createbindmountsandboxprovider}
  */
 export const createBindMountSandboxProvider = (
   config: BindMountSandboxProviderConfig,
@@ -20,8 +21,9 @@ export const createBindMountSandboxProvider = (
 });
 
 /**
- * Create an isolated sandbox provider from a config object.
- * The returned provider can be passed to `run()` or `createSandbox()`.
+ * Creates an isolated sandbox provider from your own `create` function.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#createisolatedsandboxprovider}
  */
 export const createIsolatedSandboxProvider = (
   config: IsolatedSandboxProviderConfig,
