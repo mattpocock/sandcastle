@@ -1,5 +1,3 @@
 {
-  "docs/guide/guide-docker.md": ["./branch-strategies.md#choosing-a-strategy"],
-  "docs/guide/guide-podman.md": ["./branch-strategies.md#choosing-a-strategy"],
   "docs/guide/hooks.md": ["./prompts.md#dynamic-context-with--command-"]
 }

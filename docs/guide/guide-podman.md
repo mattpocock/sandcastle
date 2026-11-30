@@ -113,7 +113,7 @@ Init names the main file [`main.ts`](./config-directory.md#sandcastlemaints) whe
 
 Sandcastle starts a container from the image you built, and runs the agent in it. [`podman()`](./sandboxes-podman.md#podman) says when the container is removed.
 
-The agent's commit is on your current branch, where the [branch strategy](./branch-strategies.md#choosing-a-strategy) puts it:
+The agent's commit is on your current branch, where the [branch strategy](./where-commits-land.md#branch-strategy) puts it:
 
 ```bash
 git log --oneline -5
