@@ -57,6 +57,6 @@ hooks: {
 
 - [Why Sandcastle](./why-sandcastle.md#the-host): the host and the sandbox
 - [Branch strategies](./branch-strategies.md): the worktree that host hooks run in
-- [Sandbox providers](./sandbox-providers.md): which providers support `sudo: true`
+- [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider): why a native sandbox has no root
 - [Prompts](./prompts.md#dynamic-context-with--command-): shell expressions, which run after sandbox hooks
 - [`run()` reference](./run.md#runoptions): the `hooks` option

@@ -43,7 +43,7 @@ The model the main file passes to the [agent provider](./agent-providers.md), su
 --sandbox bwrap|seatbelt|docker|podman
 ```
 
-The [sandbox provider](./sandbox-providers.md) the main file calls. `docker` writes [`.sandcastle/Dockerfile`](./config-directory.md#sandcastledockerfile), and `podman` writes [`.sandcastle/Containerfile`](./config-directory.md#sandcastlecontainerfile). `bwrap` and `seatbelt` write neither. With `bwrap` or `seatbelt`, init checks your machine. It warns when the sandbox tool doesn't work yet, or when the agent's CLI isn't on your `PATH`. Each warning names the command that fixes it, and init writes the files either way. Init asks when it is omitted, with your OS's native sandbox provider selected on Linux and macOS.
+The [sandbox provider](./pieces-of-a-run.md#sandbox-provider) the main file calls. `docker` writes [`.sandcastle/Dockerfile`](./config-directory.md#sandcastledockerfile), and `podman` writes [`.sandcastle/Containerfile`](./config-directory.md#sandcastlecontainerfile). `bwrap` and `seatbelt` write neither. With `bwrap` or `seatbelt`, init checks your machine. It warns when the sandbox tool doesn't work yet, or when the agent's CLI isn't on your `PATH`. Each warning names the command that fixes it, and init writes the files either way. Init asks when it is omitted, with your OS's native sandbox provider selected on Linux and macOS.
 
 ### `--issue-tracker`
 
@@ -67,7 +67,7 @@ The [template](./init.md#templates) to scaffold: the main file and its prompts. 
 --image-name <name>
 ```
 
-The name of the image init builds. Init also writes it into the main file, as the sandbox provider's `imageName` option. Defaults to `sandcastle:<repo-dir-name>`. A native sandbox provider has no image, so init ignores it there ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)).
+The name of the image init builds. Init also writes it into the main file, as the sandbox provider's `imageName` option. Defaults to `sandcastle:<repo-dir-name>`. A native sandbox provider has no image, so init ignores it there ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)).
 
 ### `--create-label`
 
@@ -83,7 +83,7 @@ Whether to create a `Sandcastle` label in the GitHub repo, with `gh`. The templa
 --build-image true|false
 ```
 
-Whether to build the image now, as [`sandcastle docker build-image`](#sandcastle-docker-build-image) or [`sandcastle podman build-image`](#sandcastle-podman-build-image) would ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)). With `false`, init prints the command to run later. Init ignores it for a native sandbox provider, which has no image. It ignores it for `--issue-tracker custom` too, whose image isn't ready to build.
+Whether to build the image now, as [`sandcastle docker build-image`](#sandcastle-docker-build-image) or [`sandcastle podman build-image`](#sandcastle-podman-build-image) would ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)). With `false`, init prints the command to run later. Init ignores it for a native sandbox provider, which has no image. It ignores it for `--issue-tracker custom` too, whose image isn't ready to build.
 
 ### `--install-template-deps`
 
@@ -99,7 +99,7 @@ Whether to install the host packages the template's main file imports ([Template
 sandcastle docker build-image [--image-name <name>] [--dockerfile <path>]
 ```
 
-Builds the Docker image from [`.sandcastle/Dockerfile`](./config-directory.md#sandcastledockerfile), with `.sandcastle/` as the build context. Run it after you change the Dockerfile ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)).
+Builds the Docker image from [`.sandcastle/Dockerfile`](./config-directory.md#sandcastledockerfile), with `.sandcastle/` as the build context. Run it after you change the Dockerfile ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)).
 
 On Linux and macOS, it passes `--build-arg AGENT_UID=$(id -u)` and `AGENT_GID=$(id -g)`. The image's `agent` user then has your UID, so the files it writes stay yours.
 
@@ -111,7 +111,7 @@ Errors when there is no `.sandcastle/`, or no Dockerfile to build. When `.sandca
 --image-name <name>
 ```
 
-The image to build. Defaults to `sandcastle:<repo-dir-name>` ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)).
+The image to build. Defaults to `sandcastle:<repo-dir-name>` ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)).
 
 ### `--dockerfile`
 
@@ -119,7 +119,7 @@ The image to build. Defaults to `sandcastle:<repo-dir-name>` ([Build-image and r
 --dockerfile <path>
 ```
 
-A Dockerfile to build in place of `.sandcastle/Dockerfile`. With it, the build context is the current directory ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)).
+A Dockerfile to build in place of `.sandcastle/Dockerfile`. With it, the build context is the current directory ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)).
 
 ## `sandcastle docker remove-image`
 
@@ -127,7 +127,7 @@ A Dockerfile to build in place of `.sandcastle/Dockerfile`. With it, the build c
 sandcastle docker remove-image [--image-name <name>]
 ```
 
-Removes the Docker image ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)).
+Removes the Docker image ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)).
 
 ### `--image-name`
 
@@ -135,7 +135,7 @@ Removes the Docker image ([Build-image and remove-image](./sandbox-providers.md#
 --image-name <name>
 ```
 
-The image to remove. Defaults to `sandcastle:<repo-dir-name>` ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)).
+The image to remove. Defaults to `sandcastle:<repo-dir-name>` ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)).
 
 ## `sandcastle podman build-image`
 
@@ -143,7 +143,7 @@ The image to remove. Defaults to `sandcastle:<repo-dir-name>` ([Build-image and 
 sandcastle podman build-image [--image-name <name>] [--containerfile <path>]
 ```
 
-Builds the Podman image from [`.sandcastle/Containerfile`](./config-directory.md#sandcastlecontainerfile), with `.sandcastle/` as the build context. Without a Containerfile, it builds `.sandcastle/Dockerfile`. Run it after you change the Containerfile ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)).
+Builds the Podman image from [`.sandcastle/Containerfile`](./config-directory.md#sandcastlecontainerfile), with `.sandcastle/` as the build context. Without a Containerfile, it builds `.sandcastle/Dockerfile`. Run it after you change the Containerfile ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)).
 
 Errors when there is no `.sandcastle/`, or neither file to build.
 
@@ -153,7 +153,7 @@ Errors when there is no `.sandcastle/`, or neither file to build.
 --image-name <name>
 ```
 
-The image to build. Defaults to `sandcastle:<repo-dir-name>` ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)).
+The image to build. Defaults to `sandcastle:<repo-dir-name>` ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)).
 
 ### `--containerfile`
 
@@ -161,7 +161,7 @@ The image to build. Defaults to `sandcastle:<repo-dir-name>` ([Build-image and r
 --containerfile <path>
 ```
 
-A Containerfile to build in place of the one in `.sandcastle/`. With it, the build context is the current directory ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)).
+A Containerfile to build in place of the one in `.sandcastle/`. With it, the build context is the current directory ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)).
 
 ## `sandcastle podman remove-image`
 
@@ -169,7 +169,7 @@ A Containerfile to build in place of the one in `.sandcastle/`. With it, the bui
 sandcastle podman remove-image [--image-name <name>]
 ```
 
-Removes the Podman image ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)).
+Removes the Podman image ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)).
 
 ### `--image-name`
 
@@ -177,4 +177,4 @@ Removes the Podman image ([Build-image and remove-image](./sandbox-providers.md#
 --image-name <name>
 ```
 
-The image to remove. Defaults to `sandcastle:<repo-dir-name>` ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)).
+The image to remove. Defaults to `sandcastle:<repo-dir-name>` ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)).

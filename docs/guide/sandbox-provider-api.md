@@ -1,6 +1,6 @@
 # Sandbox provider API
 
-The exports for writing your own sandbox provider, and the provider and handle types every sandbox provider is built from. [Custom sandbox providers](./sandbox-providers.md#custom-sandbox-providers) teaches when to write one, with a working example of each kind.
+The exports for writing your own sandbox provider, and the provider and handle types every sandbox provider is built from. [Custom sandbox providers](./kinds-of-sandbox.md#custom-sandbox-providers) teaches when to write one, with a working example of each kind.
 
 ## `SandboxProvider`
 
@@ -30,7 +30,7 @@ const matches: Equal<SandboxProvider, Source> = true;
 
 Any sandbox provider: the type of the `sandbox` option on `run()`, `createSandbox()`, `wt.run()` and `wt.createSandbox()`. It is one of [`BindMountSandboxProvider`](#bindmountsandboxprovider), [`IsolatedSandboxProvider`](#isolatedsandboxprovider) or [`NoSandboxProvider`](#nosandboxprovider). The kind decides which [branch strategies](./branch-strategy-types.md#branchstrategy) a run accepts.
 
-Learn: [Sandbox providers](./sandbox-providers.md).
+Learn: [Kinds of sandbox](./kinds-of-sandbox.md).
 
 ## `createBindMountSandboxProvider()`
 
@@ -50,7 +50,7 @@ createBindMountSandboxProvider satisfies (
 
 Creates a bind-mount sandbox provider from a [`BindMountSandboxProviderConfig`](#bindmountsandboxproviderconfig). It returns a [`BindMountSandboxProvider`](#bindmountsandboxprovider) to pass as `sandbox`. It raises no errors: `config.create` runs only when a run starts its sandbox. An omitted `env` becomes `{}`.
 
-Learn: [Custom sandbox providers](./sandbox-providers.md#custom-sandbox-providers), with a [bind-mount example](./sandbox-providers.md#bind-mount-provider-example).
+Learn: [Custom sandbox providers](./kinds-of-sandbox.md#custom-sandbox-providers).
 
 ## `BindMountSandboxProviderConfig`
 
@@ -88,7 +88,7 @@ The argument to [`createBindMountSandboxProvider()`](#createbindmountsandboxprov
 - `sandboxHomedir`: the agent's home directory inside the sandbox, such as `/home/agent`. The provider exposes it as `sandboxHomedir`. Leave it out when the sandbox has no fixed home.
 - `create`: starts one sandbox for a run, from a [`BindMountCreateOptions`](#bindmountcreateoptions), and resolves to its [`BindMountSandboxHandle`](#bindmountsandboxhandle). A rejection fails the run.
 
-Learn: [Custom sandbox providers](./sandbox-providers.md#custom-sandbox-providers).
+Learn: [Custom sandbox providers](./kinds-of-sandbox.md#custom-sandbox-providers).
 
 ## `BindMountCreateOptions`
 
@@ -176,7 +176,7 @@ The running sandbox a bind-mount provider's `create` resolves to.
 - `copyFileOut`: copies one file from the sandbox to the host.
 - `close`: tears the sandbox down.
 
-Learn: [Custom sandbox providers](./sandbox-providers.md#custom-sandbox-providers).
+Learn: [Custom sandbox providers](./kinds-of-sandbox.md#custom-sandbox-providers).
 
 ## `BindMountSandboxProvider`
 
@@ -205,7 +205,7 @@ const matches: Equal<
 
 A bind-mount sandbox provider. [`createBindMountSandboxProvider()`](#createbindmountsandboxprovider) returns one, and so do `bwrap()` and `seatbelt()`. `docker()` and `podman()` build one too, but are typed [`SandboxProvider`](#sandboxprovider). Its fields repeat the config's `name`, `env` and `sandboxHomedir`. Under it, a run accepts any [`BindMountBranchStrategy`](./branch-strategy-types.md#bindmountbranchstrategy), and defaults to `head`.
 
-Learn: [Sandbox providers](./sandbox-providers.md).
+Learn: [Bind-mount sandbox provider](./kinds-of-sandbox.md#bind-mount-sandbox-provider).
 
 ## `createIsolatedSandboxProvider()`
 
@@ -225,7 +225,7 @@ createIsolatedSandboxProvider satisfies (
 
 Creates an isolated sandbox provider from an [`IsolatedSandboxProviderConfig`](#isolatedsandboxproviderconfig). It returns an [`IsolatedSandboxProvider`](#isolatedsandboxprovider) to pass as `sandbox`. It raises no errors: `config.create` runs only when a run starts its sandbox. An omitted `env` becomes `{}`.
 
-Learn: [Custom sandbox providers](./sandbox-providers.md#custom-sandbox-providers), with an [isolated example](./sandbox-providers.md#isolated-provider-example).
+Learn: [Custom sandbox providers](./kinds-of-sandbox.md#custom-sandbox-providers).
 
 ## `IsolatedSandboxProviderConfig`
 
@@ -261,7 +261,7 @@ The argument to [`createIsolatedSandboxProvider()`](#createisolatedsandboxprovid
 - `env`: env vars the provider injects into the sandbox. Sandcastle merges them with the agent provider's env when the sandbox starts. A key that both set is an error ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)).
 - `create`: starts one sandbox for a run, from an [`IsolatedCreateOptions`](#isolatedcreateoptions), and resolves to its [`IsolatedSandboxHandle`](#isolatedsandboxhandle). A rejection fails the run.
 
-Learn: [Custom sandbox providers](./sandbox-providers.md#custom-sandbox-providers).
+Learn: [Custom sandbox providers](./kinds-of-sandbox.md#custom-sandbox-providers).
 
 ## `IsolatedCreateOptions`
 
@@ -282,7 +282,7 @@ const matches: Equal<IsolatedCreateOptions, Source> = true;
 
 What Sandcastle passes to an isolated provider's `create`. `env` holds the merged env vars to set inside the sandbox. There are no mounts: Sandcastle copies the repo in through the handle.
 
-Learn: [Custom sandbox providers](./sandbox-providers.md#custom-sandbox-providers).
+Learn: [Custom sandbox providers](./kinds-of-sandbox.md#custom-sandbox-providers).
 
 ## `IsolatedSandboxHandle`
 
@@ -332,7 +332,7 @@ The running sandbox an isolated provider's `create` resolves to.
 - `copyFileOut`: copies one file from the sandbox to the host. Sandcastle uses it to bring the agent's patches and new files back.
 - `close`: tears the sandbox down.
 
-Learn: [Custom sandbox providers](./sandbox-providers.md#custom-sandbox-providers).
+Learn: [Custom sandbox providers](./kinds-of-sandbox.md#custom-sandbox-providers).
 
 ## `IsolatedSandboxProvider`
 
@@ -360,7 +360,7 @@ const matches: Equal<
 
 An isolated sandbox provider. [`createIsolatedSandboxProvider()`](#createisolatedsandboxprovider) returns one, and so do `e2b()`, `modal()`, `sprites()`, `vercel()` and `daytona()`. Its fields repeat the config's `name` and `env`. Under it, a run accepts any [`IsolatedBranchStrategy`](./branch-strategy-types.md#isolatedbranchstrategy), and defaults to `merge-to-head`.
 
-Learn: [Sandbox providers](./sandbox-providers.md).
+Learn: [Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider).
 
 ## `NoSandboxProvider`
 
@@ -388,7 +388,7 @@ const matches: Equal<
 
 The no-sandbox provider that `noSandbox()` returns: the agent runs on the host. `name` is the provider's name, and `env` the env vars it passes to the agent. Under it, a run accepts any [`NoSandboxBranchStrategy`](./branch-strategy-types.md#nosandboxbranchstrategy), and defaults to `head`. There is no factory for your own.
 
-Learn: [Sandbox providers](./sandbox-providers.md).
+Learn: [No-sandbox provider](./kinds-of-sandbox.md#no-sandbox-provider).
 
 ## `NoSandboxHandle`
 
@@ -428,7 +428,7 @@ const matches: Equal<
 
 The handle of a [`NoSandboxProvider`](#nosandboxprovider). `worktreePath` is the repo's path on the host. `exec` runs a command on the host, as on [`BindMountSandboxHandle`](#bindmountsandboxhandle). `close` does nothing, since there is no sandbox to tear down.
 
-Learn: [Sandbox providers](./sandbox-providers.md).
+Learn: [No-sandbox provider](./kinds-of-sandbox.md#no-sandbox-provider).
 
 ## `ExecResult`
 
@@ -451,4 +451,4 @@ const matches: Equal<ExecResult, Source> = true;
 
 What a handle's `exec` resolves to, and what `sandbox.exec()` returns: the command's whole stdout and stderr, and its exit code. `0` means success. A custom provider must report a non-zero exit code for a command killed by a signal. `docker()` and `podman()` report `1`.
 
-Learn: [Custom sandbox providers](./sandbox-providers.md#custom-sandbox-providers).
+Learn: [Custom sandbox providers](./kinds-of-sandbox.md#custom-sandbox-providers).

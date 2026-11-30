@@ -1,6 +1,6 @@
 # Config directory
 
-The [config directory](./pieces-of-a-run.md#config-directory) is `.sandcastle/`, at the root of your repo. [`sandcastle init`](./cli.md#sandcastle-init) writes it, and the [Quick start](./quick-start.md#2-run-init) shows it being written. Which files you get depends on the [template](./init.md#templates), [sandbox provider](./sandbox-providers.md) and issue tracker you choose.
+The [config directory](./pieces-of-a-run.md#config-directory) is `.sandcastle/`, at the root of your repo. [`sandcastle init`](./cli.md#sandcastle-init) writes it, and the [Quick start](./quick-start.md#2-run-init) shows it being written. Which files you get depends on the [template](./init.md#templates), [sandbox provider](./pieces-of-a-run.md#sandbox-provider) and issue tracker you choose.
 
 Every file init writes is yours to edit. Sandcastle reads `.env` on its own. It reads the other files only where your main file or a [CLI](./cli.md) command names them. It writes `logs/` and `worktrees/`.
 
@@ -38,7 +38,7 @@ worktrees/
 
 ## `.sandcastle/main.mts`
 
-The TypeScript file that runs Sandcastle: it imports `@ai-hero/sandcastle`, and calls [`run()`](./run.md) with the [agent provider](./agent-providers.md), [sandbox provider](./sandbox-providers.md) and [prompt](./prompts.md) files you chose ([The pieces of a run](./pieces-of-a-run.md)). Run it with `npx tsx .sandcastle/main.mts`. Init names it `main.mts` so it runs as an ES module in any package. In a package whose `package.json` has `"type": "module"`, init names it [`main.ts`](#sandcastlemaints) instead.
+The TypeScript file that runs Sandcastle: it imports `@ai-hero/sandcastle`, and calls [`run()`](./run.md) with the [agent provider](./agent-providers.md), [sandbox provider](./pieces-of-a-run.md#sandbox-provider) and [prompt](./prompts.md) files you chose ([The pieces of a run](./pieces-of-a-run.md)). Run it with `npx tsx .sandcastle/main.mts`. Init names it `main.mts` so it runs as an ES module in any package. In a package whose `package.json` has `"type": "module"`, init names it [`main.ts`](#sandcastlemaints) instead.
 
 ## `.sandcastle/main.ts`
 
@@ -70,7 +70,7 @@ Your project's coding standards, which the review prompt tells the agent to foll
 
 ## `.sandcastle/Dockerfile`
 
-The image [`docker()`](./sandbox-providers.md) runs the agent in, written by init when you choose Docker ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)). Build it with [`sandcastle docker build-image`](./cli.md#sandcastle-docker-build-image), and again after each change.
+The image [`docker()`](./sandboxes-docker.md#docker) runs the agent in, written by init when you choose Docker ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)). Build it with [`sandcastle docker build-image`](./cli.md#sandcastle-docker-build-image), and again after each change.
 
 The one init writes starts from `node:22-bookworm`, and installs `git`, `curl`, `jq`, the issue tracker's tools and the agent's CLI. When you edit it, keep:
 
@@ -83,7 +83,7 @@ Sandcastle mounts the repo, or its worktree, at `/home/agent/workspace`, and sta
 
 ## `.sandcastle/Containerfile`
 
-The image [`podman()`](./sandbox-providers.md) runs the agent in, written by init when you choose Podman. It has the same contents as [`.sandcastle/Dockerfile`](#sandcastledockerfile). Podman builds never pass `AGENT_UID` or `AGENT_GID`, so the `agent` user keeps UID and GID 1000. Build it with [`sandcastle podman build-image`](./cli.md#sandcastle-podman-build-image) ([Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image)).
+The image [`podman()`](./sandboxes-podman.md#podman) runs the agent in, written by init when you choose Podman. It has the same contents as [`.sandcastle/Dockerfile`](#sandcastledockerfile). Podman builds never pass `AGENT_UID` or `AGENT_GID`, so the `agent` user keeps UID and GID 1000. Build it with [`sandcastle podman build-image`](./cli.md#sandcastle-podman-build-image) ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)).
 
 ## `.sandcastle/SETUP_ISSUE_TRACKER.md`
 

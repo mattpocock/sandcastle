@@ -1,6 +1,6 @@
 # `@ai-hero/sandcastle/sandboxes/daytona`
 
-The Daytona sandbox provider and its options. [Sandbox providers](./sandbox-providers.md) explains what a sandbox provider is.
+The Daytona sandbox provider and its options. [Sandbox provider](./pieces-of-a-run.md#sandbox-provider) explains what a sandbox provider is.
 
 ## `daytona()`
 
@@ -28,7 +28,7 @@ Each sandbox is a new Daytona sandbox, and the repo lands in `workspace` under t
 
 Creating a sandbox rejects when Daytona can't create one, or when the `workspace` directory can't be created.
 
-See [Sandbox providers](./sandbox-providers.md) for how an isolated sandbox provider syncs the repo.
+See [Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider) for how an isolated sandbox provider syncs the repo.
 
 ## `DaytonaOptions`
 
@@ -70,4 +70,4 @@ The options of [`daytona()`](#daytona). Every field is optional.
 | `env`                | none                                                                        | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). |
 | `maxOutputTailChars` | `65536`                                                                     | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.              |
 
-See [Sandbox providers](./sandbox-providers.md) for what a sandbox provider is.
+See [Sandbox provider](./pieces-of-a-run.md#sandbox-provider) for what a sandbox provider is.

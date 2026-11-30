@@ -8,7 +8,7 @@ By the end of this page, an [agent](./why-sandcastle.md#the-agent) has run in a 
 - [Git](https://git-scm.com/) and [Node.js](https://nodejs.org/).
 - [Claude Code](https://claude.com/product/claude-code) installed on your machine.
 - A login for Claude Code: a Claude subscription or an Anthropic API key.
-- Your OS's [native sandbox](./sandbox-providers.md#native-sandboxes-bwrap-and-seatbelt):
+- Your OS's [native sandbox](./kinds-of-sandbox.md#native-sandbox-provider):
   - On Linux, and on Windows inside WSL2: [Bubblewrap](https://github.com/containers/bubblewrap). Install it with `sudo apt install bubblewrap`, or your distro's equivalent.
   - On macOS 14 or later: Seatbelt. It ships with macOS.
   - On Windows outside WSL2: [Docker Desktop](https://www.docker.com/) or [Podman](https://podman.io/) instead.
@@ -30,7 +30,7 @@ npx @ai-hero/sandcastle init
 Init asks five questions. Pick these answers:
 
 1. **Select an agent**: Claude Code. This picks the [agent provider](./agent-providers.md).
-2. **Select a sandbox provider**: the first choice, marked "(recommended)". It is Bubblewrap on Linux and WSL2, and Seatbelt on macOS. On Windows outside WSL2, pick Docker. This picks the [sandbox provider](./sandbox-providers.md).
+2. **Select a sandbox provider**: the first choice, marked "(recommended)". It is Bubblewrap on Linux and WSL2, and Seatbelt on macOS. On Windows outside WSL2, pick Docker. This picks the [sandbox provider](./pieces-of-a-run.md#sandbox-provider).
 3. **Select an issue tracker**: GitHub Issues. The [issue tracker](./init.md#templates) is where the agent finds its tasks.
 4. **Select a template**: `blank`. A [template](./init.md#templates) scaffolds a prompt and a main file for one workflow.
 5. **Create a "Sandcastle" GitHub label?**: No.
