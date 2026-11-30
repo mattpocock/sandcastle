@@ -2,6 +2,10 @@
   "start": "getting-started",
   "groups": [
     {
+      "title": "Learn",
+      "pages": ["why-sandcastle"]
+    },
+    {
       "title": "Concepts",
       "pages": [
         "core-concepts",
@@ -22,6 +26,9 @@
         "init"
       ]
     },
-    { "title": "Reference", "pages": ["run", "cli"] }
+    {
+      "title": "Reference",
+      "pages": ["run", "cli"]
+    }
   ]
 }

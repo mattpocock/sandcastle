@@ -32,7 +32,6 @@
     "getting-started",
     "getting-started#prerequisites",
     "getting-started#quick-start",
-    "getting-started#what-is-sandcastle",
     "hooks",
     "hooks#related-terms",
     "init",
@@ -89,7 +88,13 @@
     "sandbox-providers#related-terms",
     "sandbox-providers#the-sandbox-handle-contract",
     "structured-output",
-    "structured-output#related-terms"
+    "structured-output#related-terms",
+    "why-sandcastle",
+    "why-sandcastle#agents-you-can-leave-alone",
+    "why-sandcastle#run",
+    "why-sandcastle#the-agent",
+    "why-sandcastle#the-host",
+    "why-sandcastle#the-sandbox"
   ],
   "redirects": {
     "glossary": "getting-started"
@@ -97,7 +102,8 @@
   "aliases": {
     "branch-strategies#worktree": "run#worktree",
     "branch-strategies#worktreeinteractiveoptions": "branch-strategies",
-    "glossary#agent": "getting-started",
+    "getting-started#what-is-sandcastle": "why-sandcastle#agents-you-can-leave-alone",
+    "glossary#agent": "why-sandcastle#the-agent",
     "glossary#agent-provider": "getting-started",
     "glossary#agent-session": "getting-started",
     "glossary#agent-stream-event": "getting-started",
@@ -111,7 +117,7 @@
     "glossary#config-directory": "getting-started",
     "glossary#hanging-process": "getting-started",
     "glossary#head-branch-strategy": "getting-started",
-    "glossary#host": "getting-started",
+    "glossary#host": "why-sandcastle#the-host",
     "glossary#host-hook": "getting-started",
     "glossary#init": "getting-started",
     "glossary#inline-prompt": "getting-started",
@@ -130,7 +136,7 @@
     "glossary#prompt-template": "getting-started",
     "glossary#remove-image": "getting-started",
     "glossary#run-log": "getting-started",
-    "glossary#sandbox": "getting-started",
+    "glossary#sandbox": "why-sandcastle#the-sandbox",
     "glossary#sandbox-hook": "getting-started",
     "glossary#sandbox-provider": "getting-started",
     "glossary#session-fork": "getting-started",

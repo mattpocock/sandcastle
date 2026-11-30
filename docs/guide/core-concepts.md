@@ -1,6 +1,6 @@
 # Core concepts
 
-Sandcastle runs on the host, creates a sandbox, and invokes an agent inside it. One `run()` call does all three:
+[Why Sandcastle](./why-sandcastle.md#run) shows the one call that runs an agent in a sandbox. This page names the pieces of that call:
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";
@@ -30,6 +30,7 @@ Where those commits land is up to the branch strategy. Some strategies give the 
 
 Each page below covers one part of Sandcastle.
 
+- [Why Sandcastle](./why-sandcastle.md): the problem Sandcastle solves, the host, the agent, the sandbox and the one call that joins them.
 - [Getting started](./getting-started.md): prerequisites and a quick start.
 - [Sandbox providers](./sandbox-providers.md): which kind of sandbox to use (a container, your OS's own process sandbox, a cloud VM, or a no-sandbox provider, which runs the agent straight on your host with no sandbox at all), building and removing images, and writing your own provider.
 - [Branch strategies](./branch-strategies.md): where the agent's commits land, `createWorktree()`, and which branch Sandcastle merges into.
