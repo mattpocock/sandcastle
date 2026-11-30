@@ -106,3 +106,14 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each agent
+
+Each page below holds the complete example for one agent with Seatbelt on macOS:
+
+- [Claude Code](./guide-claude-code-seatbelt.md)
+- [Codex](./guide-codex-seatbelt.md)
+- [GitHub Copilot CLI](./guide-copilot-seatbelt.md)
+- [Cursor](./guide-cursor-seatbelt.md)
+- [OpenCode](./guide-opencode-seatbelt.md)
+- [Pi](./guide-pi-seatbelt.md)

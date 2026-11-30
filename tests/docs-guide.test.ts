@@ -3,8 +3,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-// The user docs are three things kept in step by hand: the pages in
-// docs/guide/, its toc.json, and the README's Documentation list. See CLAUDE.md.
+// The user docs are three things kept in step: the pages in docs/guide/, its
+// toc.json, and the README's Documentation list. See CLAUDE.md. The toc's
+// off-menu pages (the generated agent × sandbox pages) stay out of the README.
 // Links and anchors are checked by scripts/docs-links.test.ts.
 const root = path.resolve(import.meta.dirname, "..");
 const guide = path.join(root, "docs", "guide");
@@ -12,11 +13,13 @@ const guide = path.join(root, "docs", "guide");
 const Toc = z.object({
   start: z.string(),
   groups: z.array(z.object({ title: z.string(), pages: z.array(z.string()) })),
+  offMenu: z.array(z.string()),
 });
 const toc = Toc.parse(
   JSON.parse(readFileSync(path.join(guide, "toc.json"), "utf8")),
 );
-const listed = [toc.start, ...toc.groups.flatMap((group) => group.pages)];
+const onMenu = [toc.start, ...toc.groups.flatMap((group) => group.pages)];
+const listed = [...onMenu, ...toc.offMenu];
 const pages = readdirSync(guide)
   .filter((file) => file.endsWith(".md"))
   .map((file) => path.basename(file, ".md"));
@@ -44,9 +47,17 @@ describe("docs/guide", () => {
     expect(markdown.match(/^# /gmu)).toHaveLength(1);
   });
 
-  it.each(listed)("links %s from the README", (slug) => {
+  it.each(onMenu)("links %s from the README", (slug) => {
     const readme = readFileSync(path.join(root, "README.md"), "utf8");
     expect(readme).toContain(`(./docs/guide/${slug}.md)`);
+  });
+
+  it("keeps the off-menu pages out of the README", () => {
+    const readme = readFileSync(path.join(root, "README.md"), "utf8");
+    expect(toc.offMenu).not.toHaveLength(0);
+    for (const slug of toc.offMenu) {
+      expect(readme).not.toContain(`(./docs/guide/${slug}.md)`);
+    }
   });
 
   it.each(userDocs)("never sends readers of %s to an ADR", (file) => {

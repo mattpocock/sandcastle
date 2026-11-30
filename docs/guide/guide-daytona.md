@@ -81,3 +81,14 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each agent
+
+Each page below holds the complete example for one agent on Daytona:
+
+- [Claude Code](./guide-claude-code-daytona.md)
+- [Codex](./guide-codex-daytona.md)
+- [GitHub Copilot CLI](./guide-copilot-daytona.md)
+- [Cursor](./guide-cursor-daytona.md)
+- [OpenCode](./guide-opencode-daytona.md)
+- [Pi](./guide-pi-daytona.md)

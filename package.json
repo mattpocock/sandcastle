@@ -84,6 +84,7 @@
     "docs:coverage": "tsx scripts/docs-reference-coverage.ts",
     "docs:cross-links": "tsx scripts/docs-cross-links.ts",
     "docs:links": "tsx scripts/docs-links.ts",
+    "docs:pairs": "tsx scripts/docs-pairs.ts",
     "docs:urls": "tsx scripts/docs-urls.ts"
   },
   "keywords": [

@@ -87,3 +87,18 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each sandbox provider
+
+Each page below holds the complete example for Cursor with one sandbox provider:
+
+- [Docker](./guide-cursor-docker.md)
+- [Podman](./guide-cursor-podman.md)
+- [Bubblewrap](./guide-cursor-bwrap.md)
+- [Seatbelt](./guide-cursor-seatbelt.md)
+- [No sandbox](./guide-cursor-no-sandbox.md)
+- [E2B](./guide-cursor-e2b.md)
+- [Modal](./guide-cursor-modal.md)
+- [Fly.io Sprites](./guide-cursor-sprites.md)
+- [Vercel Sandbox](./guide-cursor-vercel.md)
+- [Daytona](./guide-cursor-daytona.md)

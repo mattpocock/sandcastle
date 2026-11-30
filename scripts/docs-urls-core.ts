@@ -7,15 +7,35 @@
 // `prompts#built-in-prompt-arguments` for a heading on it.
 
 import slugify from "@sindresorhus/slugify";
+import { z } from "zod";
 
-/** docs/guide/toc.json: the start page, then the sidebar's groups. */
+/**
+ * docs/guide/toc.json: the start page, then the sidebar's groups, then the
+ * pages that render but stay off the menu (the generated agent × sandbox
+ * pages).
+ */
 export interface Toc {
   readonly start: string;
   readonly groups: readonly {
     readonly title: string;
     readonly pages: readonly string[];
   }[];
+  readonly offMenu?: readonly string[];
 }
+
+/** docs/guide/toc.json, as read from the file. */
+export const TocFile = z.object({
+  start: z.string(),
+  groups: z.array(z.object({ title: z.string(), pages: z.array(z.string()) })),
+  offMenu: z.array(z.string()).optional(),
+});
+
+/** Every page the toc lists: on the menu or off it. */
+export const tocPages = (toc: Toc): string[] => [
+  toc.start,
+  ...toc.groups.flatMap((group) => group.pages),
+  ...(toc.offMenu ?? []),
+];
 
 /** docs/guide/urls.json. */
 export interface UrlList {
@@ -113,7 +133,8 @@ export const pageAnchors = (markdown: string): string[] =>
   pageHeadings(markdown).map(({ anchor }) => anchor);
 
 /**
- * Every URL the site publishes for these pages: each toc page, and each of
+ * Every URL the site publishes for these pages: each toc page (off-menu ones
+ * included), and each of
  * its `##`-and-below headings (the `# Title` renders without an anchor).
  */
 export const publishedUrls = ({
@@ -124,7 +145,7 @@ export const publishedUrls = ({
   /** Each page's markdown, by slug. */
   readonly files: Readonly<Record<string, string>>;
 }): string[] => {
-  const pages = [toc.start, ...toc.groups.flatMap((group) => group.pages)];
+  const pages = tocPages(toc);
   const anchors = pages.flatMap((page) =>
     pageAnchors(files[page] ?? "").map((anchor) => `${page}#${anchor}`),
   );

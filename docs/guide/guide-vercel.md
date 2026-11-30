@@ -87,3 +87,14 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each agent
+
+Each page below holds the complete example for one agent on Vercel Sandbox:
+
+- [Claude Code](./guide-claude-code-vercel.md)
+- [Codex](./guide-codex-vercel.md)
+- [GitHub Copilot CLI](./guide-copilot-vercel.md)
+- [Cursor](./guide-cursor-vercel.md)
+- [OpenCode](./guide-opencode-vercel.md)
+- [Pi](./guide-pi-vercel.md)

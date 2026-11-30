@@ -8,16 +8,17 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { publishedUrls, regenerateUrlList } from "./docs-urls-core.ts";
+import {
+  TocFile,
+  publishedUrls,
+  regenerateUrlList,
+  tocPages,
+} from "./docs-urls-core.ts";
 import type { UrlList } from "./docs-urls-core.ts";
 
 const GUIDE = path.resolve(import.meta.dirname, "..", "docs", "guide");
 const URL_LIST = path.join(GUIDE, "urls.json");
 
-const Toc = z.object({
-  start: z.string(),
-  groups: z.array(z.object({ title: z.string(), pages: z.array(z.string()) })),
-});
 const Moves = z.record(z.string(), z.string());
 const UrlListFile = z.object({
   urls: z.array(z.string()),
@@ -27,10 +28,10 @@ const UrlListFile = z.object({
 
 /** The URLs docs/guide publishes now. */
 export const currentUrls = (): string[] => {
-  const toc = Toc.parse(
+  const toc = TocFile.parse(
     JSON.parse(readFileSync(path.join(GUIDE, "toc.json"), "utf8")),
   );
-  const pages = [toc.start, ...toc.groups.flatMap((group) => group.pages)];
+  const pages = tocPages(toc);
   return publishedUrls({
     toc,
     files: Object.fromEntries(

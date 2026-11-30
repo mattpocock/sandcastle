@@ -76,3 +76,14 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each agent
+
+Each page below holds the complete example for one agent without a sandbox:
+
+- [Claude Code](./guide-claude-code-no-sandbox.md)
+- [Codex](./guide-codex-no-sandbox.md)
+- [GitHub Copilot CLI](./guide-copilot-no-sandbox.md)
+- [Cursor](./guide-cursor-no-sandbox.md)
+- [OpenCode](./guide-opencode-no-sandbox.md)
+- [Pi](./guide-pi-no-sandbox.md)

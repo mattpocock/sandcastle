@@ -249,6 +249,17 @@ describe("compareWithAllowlist", () => {
 });
 
 describe("the docs", () => {
+  it("reads the toc's off-menu pages as Guides", async () => {
+    const { pages } = await Effect.runPromise(
+      readCrossLinkInput.pipe(Effect.provide(NodeFileSystem.layer)),
+    );
+    const offMenu = pages.filter(({ slug }) => slug.startsWith("guide-codex-"));
+    expect(offMenu.map(({ slug }) => slug)).toContain("guide-codex-e2b");
+    expect(new Set(offMenu.map(({ group }) => group))).toStrictEqual(
+      new Set(["Guides"]),
+    );
+  });
+
   it("link every export mention to its entry, and every entry to Learn, but for the allowlist", async () => {
     const [input, allowlist] = await Effect.runPromise(
       Effect.all([readCrossLinkInput, readAllowlist]).pipe(

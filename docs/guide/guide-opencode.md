@@ -106,3 +106,18 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each sandbox provider
+
+Each page below holds the complete example for OpenCode with one sandbox provider:
+
+- [Docker](./guide-opencode-docker.md)
+- [Podman](./guide-opencode-podman.md)
+- [Bubblewrap](./guide-opencode-bwrap.md)
+- [Seatbelt](./guide-opencode-seatbelt.md)
+- [No sandbox](./guide-opencode-no-sandbox.md)
+- [E2B](./guide-opencode-e2b.md)
+- [Modal](./guide-opencode-modal.md)
+- [Fly.io Sprites](./guide-opencode-sprites.md)
+- [Vercel Sandbox](./guide-opencode-vercel.md)
+- [Daytona](./guide-opencode-daytona.md)

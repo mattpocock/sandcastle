@@ -86,3 +86,14 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each agent
+
+Each page below holds the complete example for one agent on E2B:
+
+- [Claude Code](./guide-claude-code-e2b.md)
+- [Codex](./guide-codex-e2b.md)
+- [GitHub Copilot CLI](./guide-copilot-e2b.md)
+- [Cursor](./guide-cursor-e2b.md)
+- [OpenCode](./guide-opencode-e2b.md)
+- [Pi](./guide-pi-e2b.md)

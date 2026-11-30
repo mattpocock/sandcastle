@@ -22,6 +22,8 @@
     "docs-markdown.ts",
     "docs-urls*.ts",
     "docs-links*.ts",
-    "docs-examples*.ts"
+    "docs-examples*.ts",
+    "docs-pairs*.ts",
+    "docs-pairs/**/*.ts"
   ]
 }

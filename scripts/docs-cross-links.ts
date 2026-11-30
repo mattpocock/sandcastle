@@ -30,7 +30,7 @@ import type { EntryPoint } from "./docs-reference-coverage-gaps.ts";
 import { pagesOfEntryPoint } from "./docs-reference-coverage-gaps.ts";
 import { exportsOf } from "./docs-reference-coverage-sources.ts";
 import { readEntryPoints } from "./docs-reference-coverage.ts";
-import { pageAnchors, siteSlug } from "./docs-urls-core.ts";
+import { TocFile, pageAnchors, siteSlug } from "./docs-urls-core.ts";
 
 /** A page in the toc, with the title of the toc group it sits in. */
 export interface GuidePage {
@@ -237,12 +237,7 @@ const ALLOWLIST = path.join(
   "docs-cross-links-allowlist.json",
 );
 
-const Toc = z.object({
-  start: z.string(),
-  groups: z.array(z.object({ title: z.string(), pages: z.array(z.string()) })),
-});
-
-/** This repo's entry points with their API reports, and every page in its toc. */
+/** This repo's entry points and API reports, and every toc page (off-menu ones are Guides). */
 export const readCrossLinkInput: Effect.Effect<
   { entryPoints: EntryPoint[]; pages: GuidePage[] },
   unknown,
@@ -250,7 +245,7 @@ export const readCrossLinkInput: Effect.Effect<
 > = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const entryPoints = yield* readEntryPoints;
-  const toc = Toc.parse(
+  const toc = TocFile.parse(
     JSON.parse(yield* fs.readFileString(path.join(GUIDE, "toc.json"))),
   );
   const grouped = [
@@ -258,6 +253,7 @@ export const readCrossLinkInput: Effect.Effect<
     ...toc.groups.flatMap(({ title, pages }) =>
       pages.map((slug) => ({ slug, group: title })),
     ),
+    ...(toc.offMenu ?? []).map((slug) => ({ slug, group: "Guides" })),
   ];
   const pages = yield* Effect.all(
     grouped.map(({ slug, group }) =>
