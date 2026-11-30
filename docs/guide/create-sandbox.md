@@ -19,7 +19,7 @@ true satisfies Equal<typeof createSandbox, typeof sandcastle.createSandbox>;
 // #endregion
 ```
 
-Creates a [worktree](./branch-strategies.md#how-it-works) on `branch`, starts a sandbox on it, and runs its [hooks](./hooks.md) once. The sandbox stays up until you close it. See [reusable sandboxes](./branch-strategies.md#createsandbox-one-sandbox-for-several-runs).
+Creates a [worktree](./where-commits-land.md#worktree) on `branch`, starts a sandbox on it, and runs its [hooks](./hooks.md) once. The sandbox stays up until you close it. See [reusable sandboxes](./branch-strategies.md#createsandbox-one-sandbox-for-several-runs).
 
 - **Parameters**: `options`, a [`CreateSandboxOptions`](#createsandboxoptions).
 - **Returns**: a [`Sandbox`](#sandbox).
@@ -61,7 +61,7 @@ The options of [`createSandbox()`](#createsandbox).
 
 | Option           | Default                             | What it does                                                                                                                                    |
 | ---------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `branch`         | required                            | The branch the worktree checks out, the [source branch](./branch-strategies.md#source-and-target-branches) of every run in the sandbox.         |
+| `branch`         | required                            | The branch the worktree checks out, the [source branch](./where-commits-land.md#source-branch-and-target-branch) of every run in the sandbox.   |
 | `baseBranch`     | `HEAD`                              | The ref `branch` starts from when it does not exist yet. Ignored when it does.                                                                  |
 | `sandbox`        | required                            | The [sandbox provider](./pieces-of-a-run.md#sandbox-provider).                                                                                  |
 | `cwd`            | `process.cwd()`                     | The host repo directory. A relative path resolves against `process.cwd()`.                                                                      |
@@ -277,4 +277,4 @@ true satisfies Equal<CloseResult, sandcastle.CloseResult>;
 // #endregion
 ```
 
-What [`Sandbox.close()`](#sandbox) and [`Worktree.close()`](./create-worktree.md#worktree) resolve with. `preservedWorktreePath` is the host path of the [worktree](./branch-strategies.md#how-it-works) when it had uncommitted changes and stayed on disk, and `undefined` otherwise. A sandbox from `Worktree.createSandbox()` always resolves with `undefined`, since it leaves the worktree in place.
+What [`Sandbox.close()`](#sandbox) and [`Worktree.close()`](./create-worktree.md#worktree) resolve with. `preservedWorktreePath` is the host path of the [worktree](./where-commits-land.md#worktree) when it had uncommitted changes and stayed on disk, and `undefined` otherwise. A sandbox from `Worktree.createSandbox()` always resolves with `undefined`, since it leaves the worktree in place.
