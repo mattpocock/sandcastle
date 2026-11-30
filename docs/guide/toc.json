@@ -25,7 +25,13 @@
     },
     {
       "title": "Reference",
-      "pages": ["run", "cli", "config-directory", "environment-variables"]
+      "pages": [
+        "run",
+        "cli",
+        "config-directory",
+        "environment-variables",
+        "agent-provider-api"
+      ]
     }
   ]
 }

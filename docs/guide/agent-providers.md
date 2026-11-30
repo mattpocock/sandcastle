@@ -1,6 +1,6 @@
 # Agent providers
 
-Sandcastle ships agent providers for Claude Code, Codex, Pi, Copilot, Cursor and OpenCode: `claudeCode()`, `codex()`, `pi()`, `copilot()`, `cursor()` and `opencode()`, all exported from `@ai-hero/sandcastle`. Each takes a model string and, optionally, provider-specific options:
+Sandcastle ships agent providers for Claude Code, Codex, Pi, Copilot, Cursor and OpenCode: [`claudeCode()`](./agent-provider-api.md#claudecode), [`codex()`](./agent-provider-api.md#codex), [`pi()`](./agent-provider-api.md#pi), [`copilot()`](./agent-provider-api.md#copilot), [`cursor()`](./agent-provider-api.md#cursor) and [`opencode()`](./agent-provider-api.md#opencode):
 
 ```typescript
 import { run, codex } from "@ai-hero/sandcastle";
@@ -13,55 +13,9 @@ await run({
 });
 ```
 
-## `ClaudeCodeOptions`
-
-The `claudeCode()` factory accepts an optional second argument for provider-specific options:
-
-```typescript
-agent: claudeCode("claude-opus-4-8", { effort: "high" });
-```
-
-| Option            | Type                                                                                           | Default | Description                                                                                                                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `effort`          | `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"`                                      | —       | Claude Code reasoning effort level (`max` is Opus only)                                                                                                                                             |
-| `env`             | `Record<string, string>`                                                                       | `{}`    | Environment variables injected by this agent provider                                                                                                                                               |
-| `captureSessions` | `boolean`                                                                                      | `true`  | Capture the agent's session JSONL to host for `claude --resume`                                                                                                                                     |
-| `permissionMode`  | `"default"` \| `"acceptEdits"` \| `"plan"` \| `"auto"` \| `"dontAsk"` \| `"bypassPermissions"` | —       | Maps to Claude's `--permission-mode` flag. When set, replaces Sandcastle's default `--dangerously-skip-permissions` on AFK runs. Use `"auto"` for AI-mediated per-tool approve/deny without bypass. |
-
-## `CodexOptions`
-
-The `codex()` factory accepts an optional second argument for provider-specific options:
-
-```typescript
-agent: codex("gpt-5.4", { effort: "high" });
-```
-
-| Option              | Type                                                      | Default | Description                                                                                                                                                                                                            |
-| ------------------- | --------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `effort`            | `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"` | —       | Codex reasoning effort level via `model_reasoning_effort`                                                                                                                                                              |
-| `env`               | `Record<string, string>`                                  | `{}`    | Environment variables injected by this agent provider                                                                                                                                                                  |
-| `captureSessions`   | `boolean`                                                 | `true`  | Capture Codex rollout JSONL to host for resume                                                                                                                                                                         |
-| `approvalsReviewer` | `"user"` \| `"auto_review"`                               | —       | Maps to Codex's `approvals_reviewer` config. When `"auto_review"`, swaps `--dangerously-bypass-approvals-and-sandbox` for `-a on-request -s danger-full-access` so the reviewer agent evaluates each approval request. |
-
-## `PiOptions`
-
-The `pi()` factory accepts an optional second argument for provider-specific options:
-
-```typescript
-agent: pi("claude-sonnet-4-6", { thinking: "high" });
-```
-
-| Option            | Type                                                                     | Default | Description                                              |
-| ----------------- | ------------------------------------------------------------------------ | ------- | -------------------------------------------------------- |
-| `thinking`        | `"off"` \| `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` | —       | Pi reasoning effort level via the `--thinking` flag      |
-| `env`             | `Record<string, string>`                                                 | `{}`    | Environment variables injected by this agent provider    |
-| `captureSessions` | `boolean`                                                                | `true`  | Capture pi session JSONL to host for `pi --session <id>` |
-
-Without `thinking`, Sandcastle passes no `--thinking` flag, and pi uses its own default (`medium`). Some models reject that default. With pi 0.73.1, `anthropic/claude-haiku-5-5` fails with a 400 (`"thinking.type.enabled" is not supported for this model`). For a model like that, pass `{ thinking: "off" }`.
-
 ## Provider `env`
 
-Both **agent providers** and **sandbox providers** accept an optional `env: Record<string, string>` in their options. These environment variables are merged with the `.sandcastle/.env` resolver output at launch time:
+Both **agent providers** and **sandbox providers** accept an `env` option. These environment variables are merged with the `.sandcastle/.env` resolver output at launch time:
 
 ```typescript
 await run({
@@ -79,7 +33,6 @@ await run({
 
 - Provider env (agent + sandbox) overrides `.sandcastle/.env` resolver output for shared keys
 - Agent provider env and sandbox provider env **must not overlap** — if they share any key, `run()` throws an error
-- When `env` is not provided, it defaults to `{}`
 - Under `createSandbox()` and `worktree.createSandbox()`, the container starts before any agent is chosen, so each `sandbox.run()` applies its agent's `env` to that run's agent process only. `sandbox.exec()` and hooks don't see it
 
 Sandcastle also reads [`.sandcastle/.env`](./config-directory.md#sandcastleenv) on its own, so you don't pass its variables to the API. Each agent's login is listed under [Environment variables](./environment-variables.md).
@@ -90,4 +43,5 @@ Sandcastle also reads [`.sandcastle/.env`](./config-directory.md#sandcastleenv) 
 - [Agent sessions](./agent-sessions.md): `captureSessions`, and which providers resume and fork
 - [Sandbox providers](./sandbox-providers.md): the sandbox provider's own `env`, and the native sandbox's logins
 - [Quick start](./quick-start.md#2-run-init): choosing an agent during init
+- [Agent provider API](./agent-provider-api.md): each factory and its options
 - [`run()` reference](./run.md#runoptions): the `agent` option
