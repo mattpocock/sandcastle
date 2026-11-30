@@ -16,13 +16,14 @@
  *   denies.
  * - Google Gemini CLI (Apache-2.0, https://github.com/google-gemini/gemini-cli,
  *   packages/cli/src/utils/sandbox-macos-*.sb): the Docker, Colima and
- *   OrbStack socket denies.
+ *   OrbStack socket denies (src/seatbeltContainerEngines.ts).
  * - Microsoft MXC (MIT, https://github.com/microsoft/mxc,
  *   docs/backends/seatbelt/seatbelt-backend.md): the read-only system
  *   baseline and the developer dir.
  */
 
 import { posix } from "node:path";
+import { containerEngineFilters } from "./seatbeltContainerEngines.js";
 import { machServiceRules } from "./seatbeltMachServices.js";
 import type { SeatbeltMachServices } from "./seatbeltMachServices.js";
 
@@ -65,34 +66,6 @@ export const SYSTEM_READ_ROOTS: readonly string[] = [
   // `/bin/sh` picks the shell it runs from here.
   "/private/var/select",
 ];
-
-/** Container-engine sockets and state under the host home, never reachable. */
-const CONTAINER_ENGINE_HOME_DIRS = [
-  ".docker",
-  ".colima",
-  ".orbstack",
-  ".lima",
-  ".rd",
-];
-
-const CONTAINER_ENGINE_SOCKETS = [
-  "/private/var/run/docker.sock",
-  "/private/var/run/com.docker.vmnetd.sock",
-];
-
-/**
- * The container-engine sockets (literal) and state dirs under `hostHome`
- * (subpaths) the profile denies, for a profile that re-denies them later.
- */
-export const containerEnginePaths = (
-  hostHome: string,
-): {
-  readonly sockets: readonly string[];
-  readonly dirs: readonly string[];
-} => ({
-  sockets: CONTAINER_ENGINE_SOCKETS,
-  dirs: CONTAINER_ENGINE_HOME_DIRS.map((name) => posix.join(hostHome, name)),
-});
 
 /** Deny-default, processes, sysctls and system services (after Codex's base policy). */
 const BASE = String.raw`(version 1)
@@ -261,18 +234,14 @@ export const buildSeatbeltPolicy = (
   const writable = [...new Set(input.writableRoots)].map((p) =>
     params.ref("WRITE", p),
   );
-  const engine = containerEnginePaths(input.hostHome);
-  const engineSockets = engine.sockets.map((s) => params.ref("ENGINE", s));
-  const engineDirs = engine.dirs.map((d) => params.ref("ENGINE", d));
   const protectedRefs = [...new Set(input.protectedPaths)].map((p) =>
     params.ref("PROTECTED", p),
   );
   const anchors = anchoredDirs(input).map((p) => params.ref("ANCHOR", p));
 
-  const engineFilters = [
-    ...engineSockets.map((r) => `  (literal ${r})`),
-    ...engineDirs.map((r) => `  (subpath ${r})`),
-  ].join("\n");
+  const engineFilters = containerEngineFilters(input.hostHome, (prefix, v) =>
+    params.ref(prefix, v),
+  );
 
   const profile = [
     BASE,

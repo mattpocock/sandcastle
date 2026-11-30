@@ -3,10 +3,8 @@ import type {
   SeatbeltPolicy,
   SeatbeltPolicyInput,
 } from "../../seatbeltProfile.js";
-import {
-  buildSeatbeltPolicy,
-  containerEnginePaths,
-} from "../../seatbeltProfile.js";
+import { containerEngineFilters } from "../../seatbeltContainerEngines.js";
+import { buildSeatbeltPolicy } from "../../seatbeltProfile.js";
 
 export type { SeatbeltPolicy } from "../../seatbeltProfile.js";
 export { SYSTEM_READ_ROOTS } from "../../seatbeltProfile.js";
@@ -100,16 +98,11 @@ const unixSocketRules = (
   const allowed = [...new Set(sockets)].map(
     (path) => `  (literal ${ref("UNIX", path)})`,
   );
-  const engines = containerEnginePaths(hostHome);
-  const denied = [
-    ...engines.sockets.map((path) => `  (literal ${ref("ENGINE", path)})`),
-    ...engines.dirs.map((path) => `  (subpath ${ref("ENGINE", path)})`),
-  ];
   return [
     "; v1: create.unixSockets, the caller's own sockets (an ssh-agent, a gpg-agent).",
     `(allow network-outbound\n${allowed.join("\n")})`,
     "; Still no way into a container engine, even one listed above.",
-    `(deny network-outbound\n${denied.join("\n")})`,
+    `(deny network-outbound\n${containerEngineFilters(hostHome, ref)})`,
   ];
 };
 
