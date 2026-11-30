@@ -137,6 +137,16 @@
     // 10 (the default) blocks extracting a helper that names its steps; 20
     // still flags a function doing too much, and complexity 15 caps branching.
     "eslint/max-statements": ["error", { "max": 20 }],
+    // Sandcastle's own deprecated exports, which still ship and still work:
+    // their module, the barrel that exports them and their tests keep using
+    // them until the release that removes them. Uses of any other deprecated
+    // API are still flagged.
+    "typescript/no-deprecated": [
+      "error",
+      {
+        "allow": ["interactive", "InteractiveOptions"]
+      }
+    ],
     // The rule's default names are callback, cb and next. Every `next` it
     // flagged was a test helper or a queued resolver, never a Node-style
     // callback; dropping `next` keeps the double-callback check on the rest.

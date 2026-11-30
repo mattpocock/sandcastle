@@ -1,23 +1,23 @@
 # Sandbox providers
 
-The `sandbox` option on `run()`, `interactive()`, and `createSandbox()` accepts any [sandbox provider](./glossary.md#sandbox-provider), including `noSandbox()`: opt in to running the [agent](./glossary.md#agent) directly on the [host](./glossary.md#host) when isolation is undesired. Built-in providers:
+The `sandbox` option on `run()` and `createSandbox()` accepts any [sandbox provider](./glossary.md#sandbox-provider), including `noSandbox()`: opt in to running the [agent](./glossary.md#agent) directly on the [host](./glossary.md#host) when isolation is undesired. Built-in providers:
 
-| Provider   | Import path                                | Type                | Accepted by                                 |
-| ---------- | ------------------------------------------ | ------------------- | ------------------------------------------- |
-| Bubblewrap | `@ai-hero/sandcastle/sandboxes/bwrap`      | Native (bind-mount) | `run()`, `createSandbox()`                  |
-| Seatbelt   | `@ai-hero/sandcastle/sandboxes/seatbelt`   | Native (bind-mount) | `run()`, `createSandbox()`                  |
-| Docker     | `@ai-hero/sandcastle/sandboxes/docker`     | Bind-mount          | `run()`, `createSandbox()`, `interactive()` |
-| Podman     | `@ai-hero/sandcastle/sandboxes/podman`     | Bind-mount          | `run()`, `createSandbox()`, `interactive()` |
-| E2B        | `@ai-hero/sandcastle/sandboxes/e2b`        | Isolated            | `run()`, `createSandbox()`                  |
-| Modal      | `@ai-hero/sandcastle/sandboxes/modal`      | Isolated            | `run()`, `createSandbox()`                  |
-| Sprites    | `@ai-hero/sandcastle/sandboxes/sprites`    | Isolated            | `run()`, `createSandbox()`                  |
-| Vercel     | `@ai-hero/sandcastle/sandboxes/vercel`     | Isolated            | `run()`, `createSandbox()`, `interactive()` |
-| No-sandbox | `@ai-hero/sandcastle/sandboxes/no-sandbox` | None                | `run()`, `createSandbox()`, `interactive()` |
+| Provider   | Import path                                | Type                | Accepted by                |
+| ---------- | ------------------------------------------ | ------------------- | -------------------------- |
+| Bubblewrap | `@ai-hero/sandcastle/sandboxes/bwrap`      | Native (bind-mount) | `run()`, `createSandbox()` |
+| Seatbelt   | `@ai-hero/sandcastle/sandboxes/seatbelt`   | Native (bind-mount) | `run()`, `createSandbox()` |
+| Docker     | `@ai-hero/sandcastle/sandboxes/docker`     | Bind-mount          | `run()`, `createSandbox()` |
+| Podman     | `@ai-hero/sandcastle/sandboxes/podman`     | Bind-mount          | `run()`, `createSandbox()` |
+| E2B        | `@ai-hero/sandcastle/sandboxes/e2b`        | Isolated            | `run()`, `createSandbox()` |
+| Modal      | `@ai-hero/sandcastle/sandboxes/modal`      | Isolated            | `run()`, `createSandbox()` |
+| Sprites    | `@ai-hero/sandcastle/sandboxes/sprites`    | Isolated            | `run()`, `createSandbox()` |
+| Vercel     | `@ai-hero/sandcastle/sandboxes/vercel`     | Isolated            | `run()`, `createSandbox()` |
+| No-sandbox | `@ai-hero/sandcastle/sandboxes/no-sandbox` | None                | `run()`, `createSandbox()` |
 
 [Worktree](./glossary.md#worktree) methods (`wt.run()`, `wt.interactive()`, `wt.createSandbox()`) accept the same providers as their top-level counterparts. `wt.interactive()` defaults to `noSandbox()` when no [sandbox](./glossary.md#sandbox) is specified.
 
 ```typescript
-import { run, interactive, claudeCode } from "@ai-hero/sandcastle";
+import { run, claudeCode } from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
@@ -33,12 +33,12 @@ await run({
   prompt: "...",
 });
 
-// No-sandbox runs the agent directly on the host, accepted by run(),
-// createSandbox(), and interactive(). Skips isolation entirely:
-await interactive({
+// No-sandbox runs the agent directly on the host, accepted by run()
+// and createSandbox(). Skips isolation entirely:
+await run({
   agent: claudeCode("claude-opus-4-8"),
   sandbox: noSandbox(),
-  prompt: "...", // optional: omit to launch the TUI with no initial prompt
+  prompt: "...",
   cwd: "/path/to/other-repo", // optional: defaults to process.cwd()
 });
 ```
@@ -56,7 +56,7 @@ A native sandbox contains the agent with your OS's own process sandbox instead o
 - **Processes.** The agent can't signal your processes, and every process it started is killed when the sandbox closes. Under `seatbelt()`, a process that leaves its process group (by calling `setsid` or `setpgid`) is the exception: see [Containment](#containment).
 - **Network.** Open, including your host's localhost.
 - **No root.** `exec` and hooks with `sudo: true` reject, pointing to `docker()`. There's no image to install system packages into, so install them on your host.
-- **No `interactive()`.** `interactive()` with a native provider throws `NativeInteractiveNotSupportedError`. Use `run()`, or pass `docker()` or `noSandbox()` to `interactive()`.
+- **No interactive sessions.** `wt.interactive()` and `sandbox.interactive()` with a native provider throw `NativeInteractiveNotSupportedError`. Use `run()`, or pass `docker()` or `noSandbox()`.
 
 Both take the same small set of options:
 
@@ -124,7 +124,7 @@ await run({
 });
 ```
 
-`e2b()` accepts the SDK's `Sandbox.create()` options (`template`, `timeoutMs`, `apiKey`, `metadata`, `network`, ...) except `envs` and `lifecycle`, which the provider sets. The repo lands in `$HOME/workspace`. Each sandbox is killed on `close()`, or when `timeoutMs` (default 30 minutes) runs out, so the timeout must cover setup, the agent run and syncing the commits back. E2B's free Hobby plan caps a sandbox at 1 hour. The handle's `sandboxId` is the E2B sandbox id. `interactive()` isn't supported yet.
+`e2b()` accepts the SDK's `Sandbox.create()` options (`template`, `timeoutMs`, `apiKey`, `metadata`, `network`, ...) except `envs` and `lifecycle`, which the provider sets. The repo lands in `$HOME/workspace`. Each sandbox is killed on `close()`, or when `timeoutMs` (default 30 minutes) runs out, so the timeout must cover setup, the agent run and syncing the commits back. E2B's free Hobby plan caps a sandbox at 1 hour. The handle's `sandboxId` is the E2B sandbox id. Interactive sessions aren't supported yet.
 
 ## Fly.io Sprites: `sprites()`
 
@@ -140,7 +140,7 @@ npm install @fly/sprites
 - **Teardown.** A Sprite keeps running until it's deleted. `close()` deletes it, and so does a failed setup. If the process is interrupted (`SIGINT`/`SIGTERM`) or exits without closing the sandbox, Sandcastle deletes the Sprite from a background process.
 - **`sandboxId`** is the Sprite's name, which the Sprites CLI and API take.
 - **`sudo: true`** uses the Sprite's own passwordless `sudo`.
-- **No `interactive()`.** Use `run()` or `createSandbox()`.
+- **No interactive sessions.** Use `run()` or `createSandbox()`.
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";

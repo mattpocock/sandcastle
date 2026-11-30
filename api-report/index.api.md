@@ -282,7 +282,7 @@ export interface HostSessionLookup {
     readonly searchedRoot: string;
 }
 
-// @public
+// @public @deprecated
 export const interactive: (options: InteractiveOptions) => Promise<InteractiveResult>;
 
 // @public
@@ -297,7 +297,7 @@ export interface InteractiveExecOptions {
     readonly stdout: NodeJS.WritableStream;
 }
 
-// @public (undocumented)
+// @public @deprecated
 export interface InteractiveOptions {
     readonly agent: AgentProvider;
     readonly branchStrategy?: BranchStrategy;

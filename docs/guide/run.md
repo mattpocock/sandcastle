@@ -310,7 +310,7 @@ await sandbox.run({
 });
 ```
 
-`cwd` defaults to the sandbox repo path, matching `interactive()`. Pass `cwd` to override.
+`cwd` defaults to the sandbox repo path, matching `sandbox.interactive()`. Pass `cwd` to override.
 
 ### Automatic cleanup with `await using`
 
