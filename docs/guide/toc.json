@@ -3,12 +3,11 @@
   "groups": [
     {
       "title": "Learn",
-      "pages": ["why-sandcastle"]
+      "pages": ["why-sandcastle", "pieces-of-a-run"]
     },
     {
       "title": "Concepts",
       "pages": [
-        "core-concepts",
         "sandbox-providers",
         "branch-strategies",
         "agent-providers",

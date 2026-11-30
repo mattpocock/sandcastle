@@ -1,6 +1,6 @@
 # Iterations
 
-`maxIterations` sets how many iterations `run()` may run (default `1`). The loop stops sooner when the agent emits the completion signal, a marker it prints to say there is nothing left to do:
+A run takes up to `maxIterations` [iterations](./pieces-of-a-run.md#iteration). The loop stops sooner when the agent emits the completion signal, a marker it prints to say there is nothing left to do:
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";

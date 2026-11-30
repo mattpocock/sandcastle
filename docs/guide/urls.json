@@ -17,7 +17,6 @@
     "agent-provider-api#pioptions",
     "agent-provider-api#printcommand",
     "agent-providers",
-    "agent-providers#provider-env",
     "agent-providers#related-terms",
     "agent-sessions",
     "agent-sessions#related-terms",
@@ -40,12 +39,9 @@
     "cli#sandcastle-init",
     "cli#sandcastle-podman-build-image",
     "cli#sandcastle-podman-remove-image",
-    "core-concepts",
-    "core-concepts#map-of-the-docs",
     "hooks",
     "hooks#related-terms",
     "init",
-    "init#config-directory-sandcastle",
     "init#custom-dockerfile",
     "init#related-terms",
     "init#template-arguments",
@@ -54,6 +50,13 @@
     "iterations#early-termination-with-promise-complete-promise",
     "iterations#hanging-processes-after-the-completion-signal",
     "iterations#related-terms",
+    "pieces-of-a-run",
+    "pieces-of-a-run#agent-logins-and-env",
+    "pieces-of-a-run#agent-provider",
+    "pieces-of-a-run#config-directory",
+    "pieces-of-a-run#iteration",
+    "pieces-of-a-run#prompt",
+    "pieces-of-a-run#sandbox-provider",
     "prompts",
     "prompts#built-in-prompt-arguments",
     "prompts#dynamic-context-with-command",
@@ -115,6 +118,7 @@
     "why-sandcastle#the-sandbox"
   ],
   "redirects": {
+    "core-concepts": "pieces-of-a-run",
     "getting-started": "quick-start",
     "glossary": "quick-start"
   },
@@ -122,8 +126,10 @@
     "agent-providers#claudecodeoptions": "agent-provider-api#claudecodeoptions",
     "agent-providers#codexoptions": "agent-provider-api#codexoptions",
     "agent-providers#pioptions": "agent-provider-api#pioptions",
+    "agent-providers#provider-env": "pieces-of-a-run#agent-logins-and-env",
     "branch-strategies#worktree": "run#worktree",
     "branch-strategies#worktreeinteractiveoptions": "branch-strategies",
+    "core-concepts#map-of-the-docs": "pieces-of-a-run",
     "getting-started#prerequisites": "quick-start#what-you-need",
     "getting-started#quick-start": "quick-start",
     "getting-started#what-is-sandcastle": "why-sandcastle#agents-you-can-leave-alone",
@@ -174,6 +180,7 @@
     "glossary#template-argument-substitution": "quick-start",
     "glossary#terminal-mode": "quick-start",
     "glossary#worktree": "quick-start",
+    "init#config-directory-sandcastle": "pieces-of-a-run#config-directory",
     "init#what-init-does": "cli#sandcastle-init"
   }
 }

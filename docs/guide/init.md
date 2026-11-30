@@ -1,10 +1,6 @@
 # Init
 
-Init is the one-time setup command, `sandcastle init`. The [Quick start](./quick-start.md#2-run-init) walks through what it asks, checks and writes.
-
-## Config directory (`.sandcastle/`)
-
-All per-repo sandbox configuration lives in `.sandcastle/`. Run `sandcastle init` to create it.
+Init is the one-time setup command, `sandcastle init`. The [Quick start](./quick-start.md#2-run-init) walks through what it asks, checks and writes, and [The pieces of a run](./pieces-of-a-run.md#config-directory) explains the config directory it writes.
 
 ## Templates
 

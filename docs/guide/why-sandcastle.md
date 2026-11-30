@@ -58,4 +58,4 @@ const result = await run({
 console.log(result.commits); // the commits the agent made
 ```
 
-Here the agent is Claude Code, the sandbox is a Docker container, and the [prompt](./prompts.md) is a plain string. [Core concepts](./core-concepts.md) names each piece of the call, and the [Quick start](./quick-start.md) runs your first one.
+Here the agent is Claude Code, the sandbox is a Docker container, and the [prompt](./prompts.md) is a plain string. [The pieces of a run](./pieces-of-a-run.md) names each piece of the call, and the [Quick start](./quick-start.md) runs your first one.

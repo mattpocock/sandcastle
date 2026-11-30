@@ -26,18 +26,11 @@ Sandcastle uses a flexible prompt system. You write the prompt, and the engine e
 
 ## Prompt resolution
 
-You must provide exactly one of:
-
-1. `prompt: "inline string"` — pass an inline prompt, a prompt written as a string in your code, directly via `RunOptions`
-2. `promptFile: "./path/to/prompt.md"` — point to a specific file via `RunOptions`
-
-`prompt` and `promptFile` are mutually exclusive — providing both is an error. If neither is provided, `run()` throws an error asking you to supply one.
+A run takes its [prompt](./pieces-of-a-run.md#prompt) from `prompt` or `promptFile`.
 
 **Inline prompts (`prompt: "..."`) are passed to the agent literally.** No `{{KEY}}` substitution, no `` !`command` `` expansion, no built-in `{{SOURCE_BRANCH}}` / `{{TARGET_BRANCH}}` injection. If you need values interpolated into an inline prompt, build the string in JavaScript (`` `Work on ${branch}…` ``). Passing `promptArgs` alongside an inline prompt is an error — switch to `promptFile` to use substitution.
 
 The substitution and expansion features below apply **only** to prompts sourced from `promptFile`.
-
-> **Convention**: `sandcastle init` scaffolds `.sandcastle/prompt.md` and all templates explicitly reference it via `promptFile: ".sandcastle/prompt.md"`. This is a convention, not an automatic fallback — Sandcastle does not read `.sandcastle/prompt.md` unless you pass it as `promptFile`.
 
 ## Dynamic context with `` !`command` ``
 

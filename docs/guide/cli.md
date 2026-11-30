@@ -2,7 +2,7 @@
 
 ## `sandcastle init`
 
-Scaffolds the [config directory](./init.md#config-directory-sandcastle) and, for an image-based provider, offers to build the container image. This is the first command you run in a new repo.
+Scaffolds the [config directory](./pieces-of-a-run.md#config-directory) and, for an image-based provider, offers to build the container image. This is the first command you run in a new repo.
 
 The [Quick start](./quick-start.md#2-run-init) walks through init with its default answers.
 

@@ -1,0 +1,179 @@
+# The pieces of a run
+
+[Why Sandcastle](./why-sandcastle.md#run) ends on one call to [`run()`](./run.md). The [Quick start](./quick-start.md) runs a main file that makes that call:
+
+```typescript
+// #region imports
+import { run, claudeCode } from "@ai-hero/sandcastle";
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+// #endregion
+
+await run({
+  agent: claudeCode("claude-opus-4-8"),
+  sandbox: bwrap(),
+  promptFile: "./.sandcastle/prompt.md",
+});
+```
+
+This page names each piece of that call, and the files that set it up.
+
+## Agent provider
+
+Every agent starts in its own way. Claude Code and Codex take different commands and flags, and print their progress in different formats. Sandcastle can't start one agent the way it starts another.
+
+An agent provider is the answer. It is a function that knows how to start one kind of agent and read what that agent prints. You pass it to `run()` as `agent`. Its first argument is the model.
+
+Here [`codex()`](./agent-provider-api.md#codex) takes the place of [`claudeCode()`](./agent-provider-api.md#claudecode), and nothing else in the call changes:
+
+```typescript
+// #region imports
+import { run, codex } from "@ai-hero/sandcastle";
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+// #endregion
+
+await run({
+  agent: codex("gpt-5.4", { effort: "high" }),
+  sandbox: bwrap(),
+  promptFile: "./.sandcastle/prompt.md",
+});
+```
+
+Sandcastle ships an agent provider for each agent it supports. [Agent providers](./agent-providers.md) lists them, and the [agent provider API](./agent-provider-api.md) lists each one's options.
+
+## Sandbox provider
+
+A sandbox can be a container on your machine, your OS's own process sandbox, or a VM in the cloud. Each kind starts, runs commands and shuts down in its own way.
+
+A sandbox provider creates and manages one kind of sandbox. You pass it to `run()` as `sandbox`. The main file above passes Bubblewrap, the process sandbox on Linux. Swap in Docker, and the agent runs in a container instead:
+
+```typescript
+// #region imports
+import { run, claudeCode } from "@ai-hero/sandcastle";
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+// #endregion
+
+await run({
+  agent: claudeCode("claude-opus-4-8"),
+  sandbox: docker(),
+  promptFile: "./.sandcastle/prompt.md",
+});
+```
+
+Each sandbox provider has its own import path, under `@ai-hero/sandcastle/sandboxes/`. Any agent provider works with any sandbox provider. [Sandbox providers](./sandbox-providers.md) lists them, and what each kind of sandbox can reach.
+
+## Prompt
+
+No one sits at the keyboard to tell the agent what to do. The agent needs its instructions before it starts.
+
+The prompt is that instruction text. Pass it to `run()` in one of two ways:
+
+- `prompt`: a string in your code.
+- `promptFile`: the path to a file that holds it.
+
+Pass exactly one. Passing both, or neither, makes `run()` throw.
+
+```typescript
+// #region imports
+import { run, claudeCode } from "@ai-hero/sandcastle";
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+// #endregion
+
+await run({
+  agent: claudeCode("claude-opus-4-8"),
+  sandbox: bwrap(),
+  prompt:
+    "Add a CONTRIBUTING.md that explains how to run the tests. Commit it.",
+});
+```
+
+A prompt in a file can hold placeholders that Sandcastle fills in before the agent sees it. [Prompts](./prompts.md) covers them.
+
+## Iteration
+
+One pass of the agent can't always finish the job. A large piece of work goes better when the agent starts again, with a fresh context, and picks up where the last pass left off.
+
+An iteration is one invocation of the agent inside the sandbox, from its start to its exit. Each iteration starts with the prompt. When the agent exits, Sandcastle collects the commits it made.
+
+`maxIterations` sets how many iterations a run may take. It defaults to `1`. The run's result holds one entry per iteration in `iterations`:
+
+```typescript
+// #region imports
+import { run, claudeCode } from "@ai-hero/sandcastle";
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+// #endregion
+
+const result = await run({
+  agent: claudeCode("claude-opus-4-8"),
+  sandbox: bwrap(),
+  promptFile: "./.sandcastle/prompt.md",
+  maxIterations: 5,
+});
+
+console.log(result.iterations.length); // the iterations the run took
+console.log(result.commits); // the commits from every iteration
+```
+
+The agent can end the loop before `maxIterations` with the [completion signal](./iterations.md#early-termination-with-promise-complete-promise). [Iterations](./iterations.md) covers the loop.
+
+## Config directory
+
+The main file, the prompt and the agent's login all belong to the run, not to your project's code. They need a place in your repo.
+
+The config directory is that place: `.sandcastle/`, at the root of your repo. [`sandcastle init`](./cli.md#sandcastle-init) writes it, and the [Quick start](./quick-start.md#2-run-init) shows what it holds. Every file in it is yours to edit.
+
+Sandcastle reads `.sandcastle/.env` on its own. It reads every other file only when your code names it. The main file reads `.sandcastle/prompt.md` because it passes that path as `promptFile`. Move the prompt elsewhere, and Sandcastle follows the path you pass.
+
+## Agent logins and env
+
+The agent needs its login, such as an API key or a token. The [sandbox](./why-sandcastle.md#the-sandbox) hides the logins stored on your machine, so the agent can't reach them.
+
+Environment variables carry the login in. Sandcastle reads them from `.sandcastle/.env` in the config directory, and passes them to the agent inside the sandbox:
+
+```bash
+CLAUDE_CODE_OAUTH_TOKEN=<your token>
+GH_TOKEN=
+```
+
+Init writes `.sandcastle/.env.example`, with every variable your choices need. Copy it to `.sandcastle/.env`, and fill that in. The `.gitignore` init writes keeps `.env` out of git.
+
+Sandcastle resolves `.sandcastle/.env` each time a sandbox starts:
+
+- A key with a value passes that value to the agent.
+- A key with an empty value takes its value from your shell's environment. A key still empty after that is left out.
+- A variable your shell sets but `.sandcastle/.env` doesn't declare never reaches the sandbox.
+- A `.env` at the root of your repo is not read.
+
+Every key in `.sandcastle/.env` reaches the agent. Keep a sandbox provider's own cloud keys in your shell, not in this file.
+
+An agent provider and a sandbox provider each take an `env` option too. Use it for a variable that belongs to one run, not to the repo:
+
+```typescript
+// #region imports
+import { run, claudeCode } from "@ai-hero/sandcastle";
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+// #endregion
+
+await run({
+  agent: claudeCode("claude-opus-4-8", {
+    env: { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY ?? "" },
+  }),
+  sandbox: docker({
+    env: { NODE_ENV: "test" },
+  }),
+  promptFile: "./.sandcastle/prompt.md",
+});
+```
+
+The three sources merge into one environment:
+
+- A provider's `env` wins over `.sandcastle/.env` for a key both set.
+- The agent provider's `env` and the sandbox provider's `env` must not share a key. If they do, `run()` throws.
+
+<details>
+<summary>Which env does an agent get in a reusable sandbox?</summary>
+
+A [reusable sandbox](./run.md#createsandbox-reusable-sandbox) starts before any agent is chosen. So each of its runs applies its own agent provider's `env` to that run's agent only. Commands the sandbox runs outside an agent don't see it.
+
+</details>
+
+With an agent provider, a sandbox provider, a prompt and a login, you can run any agent in any sandbox. [Sandbox providers](./sandbox-providers.md) covers each kind of sandbox, and what it lets the agent reach.

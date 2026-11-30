@@ -39,7 +39,7 @@ Other answers add or change questions. [`sandcastle init`](./cli.md#sandcastle-i
 
 When init warns about your machine, run the command the warning names.
 
-Init then writes the [config directory](./init.md#config-directory-sandcastle):
+Init then writes the [config directory](./pieces-of-a-run.md#config-directory):
 
 ```text
 .sandcastle/
@@ -61,7 +61,7 @@ cp .sandcastle/.env.example .sandcastle/.env
 
 Fill in `CLAUDE_CODE_OAUTH_TOKEN` in `.sandcastle/.env`. Run `claude setup-token` on your machine to get one. To use an Anthropic API key instead, uncomment `ANTHROPIC_API_KEY` and fill it in.
 
-The sandbox hides the logins stored on your machine, so the agent [logs in only through these env vars](./sandbox-providers.md#native-sandboxes-bwrap-and-seatbelt). Leave `GH_TOKEN` empty, because the blank template doesn't use GitHub.
+The sandbox hides the logins stored on your machine, so the agent [logs in only through these env vars](./pieces-of-a-run.md#agent-logins-and-env). Leave `GH_TOKEN` empty, because the blank template doesn't use GitHub.
 
 ## 4. Write the prompt
 
@@ -108,4 +108,4 @@ await run({
 });
 ```
 
-[Core concepts](./core-concepts.md) explains each part of a run.
+[The pieces of a run](./pieces-of-a-run.md) explains each part of a run.
