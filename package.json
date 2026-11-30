@@ -80,7 +80,8 @@
     "coverage:gate": "tsx scripts/coverage-gate.ts",
     "coverage:floor": "tsx scripts/coverage-floor.ts",
     "preapi:report": "tsx scripts/ensure-build.ts",
-    "api:report": "tsx scripts/api-report.ts"
+    "api:report": "tsx scripts/api-report.ts",
+    "docs:coverage": "tsx scripts/docs-reference-coverage.ts"
   },
   "keywords": [
     "cli",
