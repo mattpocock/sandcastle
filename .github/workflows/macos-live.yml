@@ -30,6 +30,8 @@ on:
           - seatbelt-no-xcode-link
           - seatbelt-claude-u2028
           - seatbelt-chromium
+          - seatbelt-fsevents
+          - seatbelt-podman-socket
       node-version:
         description: Node version to run the check on
         required: true
@@ -69,6 +71,8 @@ jobs:
             seatbelt-no-xcode-link) script=tests/live-macos/seatbelt-no-xcode-link.mts ;;
             seatbelt-claude-u2028) script=tests/live-macos/seatbelt-claude-u2028.mts ;;
             seatbelt-chromium) script=tests/live-macos/seatbelt-chromium.mts ;;
+            seatbelt-fsevents) script=tests/live-macos/seatbelt-fsevents.mts ;;
+            seatbelt-podman-socket) script=tests/live-macos/seatbelt-podman-socket.mts ;;
             *) echo "Unknown check: $CHECK" >&2; exit 1 ;;
           esac
           if [ ! -f "$script" ]; then

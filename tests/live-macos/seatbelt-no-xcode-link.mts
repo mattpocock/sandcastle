@@ -6,8 +6,9 @@
 // Mac, then, in a fresh temp git repo:
 //
 // 1. creates a seatbelt() sandbox with createSandbox();
-// 2. runs `git status --short` in it, which must exit 0 with nothing about
-//    xcrun on stderr (the `xcrun_db` cache warning makes agents give up);
+// 2. runs `git status --short` in it twice, which must exit 0 with nothing
+//    about xcrun on stderr (the `xcrun_db` cache warning makes agents give
+//    up), and print nothing at all the second time;
 // 3. asks a real claudeCode() agent to run the same command and emit a
 //    completion signal (the run's setup runs git first);
 // 4. with the issue's workaround (DEVELOPER_DIR at the Command Line Tools),
@@ -140,16 +141,36 @@ try {
   process.exit(1);
 }
 
-const status = await sandbox.exec("git status --short");
-console.log(
-  `2. git status --short in the sandbox exited ${status.exitCode}` +
-    `\n   stdout: ${JSON.stringify(status.stdout)}` +
-    `\n   stderr: ${JSON.stringify(status.stderr)}`,
-);
-if (status.exitCode !== 0) failures.push("git status in the sandbox failed");
-if (XCRUN.test(status.stderr)) {
-  failures.push("git status in the sandbox printed an xcrun error on stderr");
-}
+// With no lookup cache yet, an Xcode.app's shim runs `xcodebuild -find`,
+// which may warn once that it can't watch the filesystem (the profile has
+// no FSEvents). xcrun then caches the answer in the sandbox's temp dir, so
+// a second call must print nothing at all.
+const FSEVENTS_WARNING =
+  /^.*xcodebuild.*DVTFilePathFSEvents: Failed to start fs event stream\.$/u;
+const unexpected = (stderr: string): string[] =>
+  stderr.split("\n").filter((l) => l !== "" && !FSEVENTS_WARNING.test(l));
+const gitStatus = async (call: "first" | "second"): Promise<void> => {
+  const status = await sandbox.exec("git status --short");
+  console.log(
+    `2. git status --short in the sandbox (${call} call) exited ${status.exitCode}` +
+      `\n   stdout: ${JSON.stringify(status.stdout)}` +
+      `\n   stderr: ${JSON.stringify(status.stderr)}`,
+  );
+  if (status.exitCode !== 0) {
+    failures.push(`git status in the sandbox failed (${call} call)`);
+  }
+  const lines = call === "first" ? unexpected(status.stderr) : [status.stderr];
+  if (lines.some((l) => XCRUN.test(l))) {
+    failures.push(
+      `git status in the sandbox printed an xcrun error on stderr (${call} call)`,
+    );
+  }
+  if (call === "second" && status.stderr !== "") {
+    failures.push("git status printed on stderr with xcrun's cache warm");
+  }
+};
+await gitStatus("first");
+await gitStatus("second");
 
 const logFile = path.join(repo, "..", `${path.basename(repo)}.log`);
 const rawLines: string[] = [];
