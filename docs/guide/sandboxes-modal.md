@@ -20,15 +20,15 @@ true satisfies Same<typeof modal, typeof source>;
 // #endregion
 ```
 
-Returns an isolated sandbox provider that runs the agent in a [Modal](https://modal.com) sandbox. Pass it as the `sandbox` option of [`run()`](./run.md). It needs the `modal` package installed.
+Returns an [isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider) that runs the agent in a [Modal](https://modal.com) sandbox. Pass it as the `sandbox` option of [`run()`](./run.md). It needs the `modal` package installed, and the `modal` package needs Node 22 or later on the host.
 
 - `options`: a [`ModalOptions`](#modaloptions).
 
-Each sandbox is a new Modal sandbox in the Modal App that `appName` names, and the repo lands in `/workspace`. Modal runs every command as root, whatever the image's `USER`. `sudo: true` changes nothing. `modal()` sets `IS_SANDBOX=1` in the env. Closing the sandbox terminates it.
+Each sandbox is a new Modal sandbox in the Modal App that `appName` names, and the repo lands in `/workspace`. Modal runs every command as root, whatever the image's `USER`. `sudo: true` changes nothing. `modal()` sets `IS_SANDBOX=1` in the env, because Claude Code skips its permission checks as root only when that is set. Closing the sandbox terminates it. Its `sandboxId` is the Modal sandbox id (`sb-…`). Some accounts' sandboxes don't appear in Modal's `sandboxes.list()`, so keep the id to reach the sandbox later.
 
 Creating a sandbox rejects when Modal can't create one, or when `/workspace` can't be created. In the second case the sandbox is terminated first.
 
-See [Modal](./sandbox-providers.md#modal-modal) for installing the SDK and logging in.
+[Run Sandcastle on Modal](./guide-modal.md) walks through installing the SDK and logging in.
 
 ## `ModalOptions`
 
@@ -71,4 +71,4 @@ The options of [`modal()`](#modal). Every field is optional.
 | `env`                | none                                                                                                        | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). |
 | `maxOutputTailChars` | `65536`                                                                                                     | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.              |
 
-See [Modal](./sandbox-providers.md#modal-modal) for logging in to Modal.
+[Run Sandcastle on Modal](./guide-modal.md#2-log-in-to-modal) shows how to log in to Modal.

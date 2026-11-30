@@ -20,7 +20,7 @@ true satisfies Same<typeof e2b, typeof source>;
 // #endregion
 ```
 
-Returns an isolated sandbox provider that runs the agent in an [E2B](https://e2b.dev) sandbox. Pass it as the `sandbox` option of [`run()`](./run.md). It needs the `e2b` package installed.
+Returns an [isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider) that runs the agent in an [E2B](https://e2b.dev) sandbox. Pass it as the `sandbox` option of [`run()`](./run.md). It needs the `e2b` package installed, and the `e2b` package needs Node 22.19 or later on the host.
 
 - `options`: an [`E2BOptions`](#e2boptions).
 
@@ -28,7 +28,7 @@ Each sandbox is a new E2B sandbox, and the repo lands in `$HOME/workspace`. Clos
 
 Creating a sandbox rejects when E2B can't create one, or when `$HOME/workspace` can't be created. In the second case the sandbox is killed first.
 
-See [E2B](./sandbox-providers.md#e2b-e2b) for installing the SDK and choosing a template.
+[Run Sandcastle on E2B](./guide-e2b.md) walks through installing the SDK and choosing a template.
 
 ## `E2BOptions`
 
@@ -58,6 +58,6 @@ The options of [`e2b()`](#e2b). Every field is optional. They include every opti
 | `maxOutputTailChars` | `65536`                                                             | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.              |
 | `apiKey`             | the [`E2B_API_KEY`](./environment-variables.md#e2b-api-key) env var | The E2B API key. An empty string counts as unset.                                                                                                                                              |
 | `timeoutMs`          | 30 minutes                                                          | How long the sandbox lives. E2B kills it when it runs out. E2B's free Hobby plan caps it at an hour.                                                                                           |
-| `template`           | E2B's default template                                              | The E2B template to start from. [E2B](./sandbox-providers.md#e2b-e2b) names the templates that ship an agent CLI.                                                                              |
+| `template`           | E2B's default template                                              | The E2B template to start from. [Run Sandcastle on E2B](./guide-e2b.md#3-pick-a-template-with-your-agents-cli) names the templates that ship an agent CLI.                                     |
 
-See [E2B](./sandbox-providers.md#e2b-e2b) for where to put the API key.
+[Run Sandcastle on E2B](./guide-e2b.md#2-set-your-api-key) shows where to put the API key.
