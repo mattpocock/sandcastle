@@ -12,9 +12,6 @@
       "claudeSandboxSessionPath",
       "createBindMountSandboxProvider",
       "createIsolatedSandboxProvider",
-      "createSandbox",
-      "createWorktree",
-      "CreateWorktreeOptions",
       "CwdError",
       "encodeProjectPath",
       "ExecResult",
@@ -29,7 +26,6 @@
       "IsolatedSandboxHandle",
       "IsolatedSandboxProvider",
       "IsolatedSandboxProviderConfig",
-      "LoggingOption",
       "MergeToHeadBranchStrategy",
       "MountConfig",
       "NamedBranchStrategy",
@@ -43,41 +39,14 @@
       "OutputObjectDefinition",
       "OutputStringDefinition",
       "PromptArgs",
-      "ResumeSandboxRunResultOptions",
-      "run",
-      "SandboxExecOptions",
       "SandboxHooks",
       "SandboxProvider",
       "StructuredOutputError",
       "SyncOutPathError",
-      "Timeouts",
       "transferClaudeSession",
       "transferCodexSession",
-      "WorktreeBranchStrategy",
-      "WorktreeCreateSandboxOptions",
-      "WorktreeRunOptions",
-      "WorktreeRunResult"
+      "WorktreeBranchStrategy"
     ],
-    "./sandboxes/docker": [
-      "defaultImageName",
-      "docker",
-      "DockerOptions",
-      "LinuxCapability"
-    ],
-    "./sandboxes/e2b": ["e2b", "E2BOptions"],
-    "./sandboxes/vercel": ["vercel", "VercelOptions"],
-    "./sandboxes/podman": [
-      "defaultImageName",
-      "LinuxCapability",
-      "podman",
-      "PodmanOptions"
-    ],
-    "./sandboxes/daytona": ["daytona", "DaytonaOptions"],
-    "./sandboxes/modal": ["modal", "ModalOptions"],
-    "./sandboxes/no-sandbox": ["noSandbox", "NoSandboxOptions"],
-    "./sandboxes/bwrap": ["bwrap", "BwrapOptions"],
-    "./sandboxes/seatbelt": ["seatbelt", "SeatbeltOptions"],
-    "./sandboxes/sprites": ["sprites", "SpritesOptions"],
     "cli": [
       "sandcastle docker build-image --dockerfile",
       "sandcastle docker build-image --image-name",
@@ -138,14 +107,5 @@
       "VERCEL_TOKEN"
     ]
   },
-  "stale": {
-    "run": [
-      "all-options",
-      "automatic-cleanup-with-await-using",
-      "basic-single-run-usage",
-      "createsandbox-reusable-sandbox",
-      "manual-close-with-closeresult",
-      "multi-run-implement-then-review"
-    ]
-  }
+  "stale": {}
 }

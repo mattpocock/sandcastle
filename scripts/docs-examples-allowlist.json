@@ -1,11 +1,9 @@
 {
-  "docs/guide/agent-providers.md": 1,
   "docs/guide/agent-sessions.md": 3,
-  "docs/guide/branch-strategies.md": 2,
+  "docs/guide/branch-strategies.md": 1,
   "docs/guide/hooks.md": 1,
   "docs/guide/iterations.md": 2,
   "docs/guide/prompts.md": 1,
-  "docs/guide/run.md": 3,
-  "docs/guide/sandbox-providers.md": 4,
+  "docs/guide/sandbox-providers.md": 3,
   "docs/guide/structured-output.md": 2
 }

@@ -18,7 +18,7 @@ await run({
 - [Why Sandcastle](./why-sandcastle.md#the-agent): the agent
 - [The pieces of a run](./pieces-of-a-run.md#agent-provider): what an agent provider is, and [its `env`](./pieces-of-a-run.md#agent-logins-and-env)
 - [Agent sessions](./agent-sessions.md): `captureSessions`, and which providers resume and fork
-- [Sandbox providers](./sandbox-providers.md): the sandbox provider's own `env`, and the native sandbox's logins
+- [Sandbox providers](./sandbox-providers.md): the native sandbox's logins
 - [Quick start](./quick-start.md#2-run-init): choosing an agent during init
 - [Agent provider API](./agent-provider-api.md): each factory and its options
 - [`run()` reference](./run.md#runoptions): the `agent` option

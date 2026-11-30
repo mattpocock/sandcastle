@@ -27,7 +27,23 @@
     },
     {
       "title": "Reference",
-      "pages": ["run", "cli", "agent-provider-api"]
+      "pages": [
+        "run",
+        "create-sandbox",
+        "create-worktree",
+        "cli",
+        "agent-provider-api",
+        "sandboxes-bwrap",
+        "sandboxes-seatbelt",
+        "sandboxes-docker",
+        "sandboxes-podman",
+        "sandboxes-e2b",
+        "sandboxes-modal",
+        "sandboxes-sprites",
+        "sandboxes-vercel",
+        "sandboxes-daytona",
+        "sandboxes-no-sandbox"
+      ]
     }
   ]
 }

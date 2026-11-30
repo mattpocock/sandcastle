@@ -1,0 +1,74 @@
+# `@ai-hero/sandcastle/sandboxes/modal`
+
+The Modal sandbox provider and its options.
+
+## `modal()`
+
+```ts
+// #region imports
+import type { IsolatedSandboxProvider } from "@ai-hero/sandcastle";
+import type { ModalOptions } from "@ai-hero/sandcastle/sandboxes/modal";
+// #endregion
+declare function modal(options?: ModalOptions): IsolatedSandboxProvider;
+// #region checked against the source
+import type { modal as source } from "@ai-hero/sandcastle/sandboxes/modal";
+type Same<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+true satisfies Same<typeof modal, typeof source>;
+// #endregion
+```
+
+Returns an isolated sandbox provider that runs the agent in a [Modal](https://modal.com) sandbox. Pass it as the `sandbox` option of [`run()`](./run.md). It needs the `modal` package installed.
+
+- `options`: a [`ModalOptions`](#modaloptions).
+
+Each sandbox is a new Modal sandbox in the Modal App that `appName` names, and the repo lands in `/workspace`. Modal runs every command as root, whatever the image's `USER`. `sudo: true` changes nothing. `modal()` sets `IS_SANDBOX=1` in the env. Closing the sandbox terminates it.
+
+Creating a sandbox rejects when Modal can't create one, or when `/workspace` can't be created. In the second case the sandbox is terminated first.
+
+See [Modal](./sandbox-providers.md#modal-modal) for installing the SDK and logging in.
+
+## `ModalOptions`
+
+```ts
+// #region imports
+import type { Image, SandboxCreateParams } from "modal";
+// #endregion
+interface ModalOptions {
+  readonly tokenId?: string;
+  readonly tokenSecret?: string;
+  readonly environment?: string;
+  readonly appName?: string;
+  readonly image?: string | Image;
+  readonly timeoutMs?: number;
+  readonly create?: Omit<SandboxCreateParams, "timeoutMs">;
+  readonly env?: Record<string, string>;
+  readonly maxOutputTailChars?: number;
+}
+// #region checked against the source
+import type { ModalOptions as Source } from "@ai-hero/sandcastle/sandboxes/modal";
+type Same<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+true satisfies Same<ModalOptions, Source>;
+// #endregion
+```
+
+The options of [`modal()`](#modal). Every field is optional.
+
+| Option               | Default                                                     | What it does                                                                                                                                                                                   |
+| -------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tokenId`            | the `MODAL_TOKEN_ID` env var, then `~/.modal.toml`          | The Modal token id.                                                                                                                                                                            |
+| `tokenSecret`        | the `MODAL_TOKEN_SECRET` env var, then `~/.modal.toml`      | The Modal token secret.                                                                                                                                                                        |
+| `environment`        | the `MODAL_ENVIRONMENT` env var, then the profile's default | The Modal environment to create sandboxes in.                                                                                                                                                  |
+| `appName`            | `"sandcastle"`                                              | The Modal App the sandboxes belong to. It is created if it doesn't exist.                                                                                                                      |
+| `image`              | `node:24-bookworm` with Claude Code installed               | A registry tag, or a Modal `Image` you built. It needs `sh`, `git` and your agent's CLI, or an `onSandboxReady` hook that installs the CLI. Modal builds the default image once and caches it. |
+| `timeoutMs`          | one hour                                                    | The sandbox's lifetime. Modal can't extend it after create. Modal allows up to 24 hours.                                                                                                       |
+| `create`             | none                                                        | Other options for Modal's `sandboxes.create()`, such as `cpu`, `memoryMiB` and `regions`. Its `env` wins over the env Sandcastle resolves.                                                     |
+| `env`                | none                                                        | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). |
+| `maxOutputTailChars` | `65536`                                                     | How many characters of each streamed output stream an `exec` keeps for its `ExecResult`. The `onLine` callback still receives every line.                                                      |
+
+See [Modal](./sandbox-providers.md#modal-modal) for logging in to Modal.

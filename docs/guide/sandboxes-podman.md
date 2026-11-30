@@ -1,0 +1,130 @@
+# `@ai-hero/sandcastle/sandboxes/podman`
+
+The Podman sandbox provider, its options, and the helpers it exports. [Sandbox providers](./sandbox-providers.md) explains what a sandbox provider is.
+
+## `podman()`
+
+```ts
+// #region imports
+import type { SandboxProvider } from "@ai-hero/sandcastle";
+import type { PodmanOptions } from "@ai-hero/sandcastle/sandboxes/podman";
+// #endregion
+declare function podman(options?: PodmanOptions): SandboxProvider;
+// #region checked against the source
+import type { podman as source } from "@ai-hero/sandcastle/sandboxes/podman";
+type Same<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+true satisfies Same<typeof podman, typeof source>;
+// #endregion
+```
+
+Returns a bind-mount sandbox provider that runs the agent in a Podman container. Pass it as the `sandbox` option of [`run()`](./run.md).
+
+- `options`: a [`PodmanOptions`](#podmanoptions).
+
+Each sandbox is a new container started from the image that `imageName` names, with `HOME` set to `/home/agent`. The repo, or its worktree, is mounted at `/home/agent/workspace`. Closing the sandbox removes the container. The process exiting, or receiving `SIGINT` or `SIGTERM`, removes it too.
+
+`podman()` throws:
+
+- when a `mounts` entry's `hostPath` doesn't exist;
+- when a `mounts` entry is a file whose `sandboxPath` sits in a directory outside `/home/agent`.
+
+Creating a sandbox rejects:
+
+- on macOS and Windows, when Podman Machine isn't running;
+- when the image isn't built: build it with [`sandcastle podman build-image`](./cli.md#sandcastle-podman-build-image).
+
+See [Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image) for the image's lifecycle.
+
+## `PodmanOptions`
+
+```ts
+// #region imports
+import type { MountConfig } from "@ai-hero/sandcastle";
+import type { LinuxCapability } from "@ai-hero/sandcastle/sandboxes/podman";
+// #endregion
+interface PodmanOptions {
+  readonly imageName?: string;
+  readonly selinuxLabel?: "z" | "Z" | false;
+  readonly userns?: "keep-id" | false;
+  readonly containerUid?: number;
+  readonly containerGid?: number;
+  readonly mounts?: readonly MountConfig[];
+  readonly env?: Record<string, string>;
+  readonly network?: string | readonly string[];
+  readonly groups?: readonly (string | number)[];
+  readonly capDrop?: readonly LinuxCapability[];
+  readonly devices?: readonly string[];
+  readonly maxOutputTailChars?: number;
+  readonly cpus?: number;
+  readonly memory?: string;
+  readonly pidsLimit?: number;
+}
+// #region checked against the source
+import type { PodmanOptions as Source } from "@ai-hero/sandcastle/sandboxes/podman";
+type Same<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+true satisfies Same<PodmanOptions, Source>;
+// #endregion
+```
+
+The options of [`podman()`](#podman). Every field is optional.
+
+| Option               | Default                                   | What it does                                                                                                                                                                                                                     |
+| -------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `imageName`          | [`defaultImageName()`](#defaultimagename) | The image each container starts from.                                                                                                                                                                                            |
+| `selinuxLabel`       | `"z"`                                     | The SELinux label on every bind mount: `"z"` shares it, `"Z"` keeps it private to this container, `false` sets none. It has no effect on a host without SELinux.                                                                 |
+| `userns`             | `"keep-id"`                               | The user namespace for rootless Podman. `"keep-id"` maps your host user to `containerUid` and `containerGid`. Set `false` for rootful Podman.                                                                                    |
+| `containerUid`       | `1000`                                    | The UID of the image's `agent` user. It must match the UID in the `Containerfile`.                                                                                                                                               |
+| `containerGid`       | `1000`                                    | The GID of the image's `agent` user. It must match the GID in the `Containerfile`.                                                                                                                                               |
+| `mounts`             | none                                      | Extra host paths to bind-mount, each a `MountConfig`. A tilde in `hostPath` expands to your home directory. A relative `hostPath` resolves from `process.cwd()`. A relative `sandboxPath` resolves from `/home/agent/workspace`. |
+| `env`                | none                                      | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)).                                   |
+| `network`            | Podman's default network                  | The network to attach the container to, or several: one `--network` flag each.                                                                                                                                                   |
+| `groups`             | none                                      | Supplementary groups for the container user, by name or GID: one `--group-add` flag each.                                                                                                                                        |
+| `capDrop`            | none: Podman's default capabilities       | Linux capabilities to drop, each a [`LinuxCapability`](#linuxcapability): one `--cap-drop` flag each.                                                                                                                            |
+| `devices`            | none                                      | Host devices to expose, each in `host[:container[:permissions]]` form: one `--device` flag each.                                                                                                                                 |
+| `maxOutputTailChars` | `65536`                                   | How many characters of each streamed output stream an `exec` keeps for its `ExecResult`. The `onLine` callback still receives every line.                                                                                        |
+| `cpus`               | no limit                                  | The CPUs the container may use, as `--cpus`. Fractions such as `1.5` are allowed.                                                                                                                                                |
+| `memory`             | no limit                                  | The container's memory cap, such as `"2g"`, as `--memory`. It also sets `--memory-swap` to the same value, so the container gets no swap.                                                                                        |
+| `pidsLimit`          | no limit                                  | The most processes the container may run, as `--pids-limit`.                                                                                                                                                                     |
+
+[Containment](./sandbox-providers.md#containment) compares what a container protects against with the other kinds of sandbox.
+
+## `defaultImageName()`
+
+```ts
+declare function defaultImageName(repoDir: string): string;
+// #region checked against the source
+import type { defaultImageName as source } from "@ai-hero/sandcastle/sandboxes/podman";
+type Same<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+true satisfies Same<typeof defaultImageName, typeof source>;
+// #endregion
+```
+
+Returns the image name [`podman()`](#podman) uses when `imageName` is unset. It is the same function as the Docker entry point's [`defaultImageName()`](./sandboxes-docker.md#defaultimagename), which describes the name it returns. See [Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image).
+
+## `LinuxCapability`
+
+```ts
+// #region imports
+import type { LinuxCapability as DockerLinuxCapability } from "@ai-hero/sandcastle/sandboxes/docker";
+// #endregion
+type LinuxCapability = DockerLinuxCapability;
+// #region checked against the source
+import type { LinuxCapability as Source } from "@ai-hero/sandcastle/sandboxes/podman";
+type Same<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+true satisfies Same<LinuxCapability, Source>;
+// #endregion
+```
+
+A Linux capability that [`PodmanOptions`](#podmanoptions)' `capDrop` can drop. It is the same type as the Docker entry point's [`LinuxCapability`](./sandboxes-docker.md#linuxcapability), which lists every name. See [Containment](./sandbox-providers.md#containment).
