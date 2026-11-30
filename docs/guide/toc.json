@@ -10,21 +10,17 @@
         "where-commits-land",
         "hooks",
         "prompts",
-        "loops-tasks-and-timeouts"
+        "loops-tasks-and-timeouts",
+        "sessions-and-structured-output"
       ]
     },
     {
       "title": "Concepts",
-      "pages": [
-        "sandbox-providers",
-        "branch-strategies",
-        "agent-providers",
-        "agent-sessions"
-      ]
+      "pages": ["sandbox-providers", "branch-strategies", "agent-providers"]
     },
     {
       "title": "Running",
-      "pages": ["structured-output", "run-logs"]
+      "pages": ["run-logs"]
     },
     {
       "title": "Guides",

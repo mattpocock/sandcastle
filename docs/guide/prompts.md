@@ -120,4 +120,4 @@ A `` !`command` `` inside a prompt argument's value also reaches the agent as wr
 
 </details>
 
-[Loops, tasks and timeouts](./loops-tasks-and-timeouts.md) and [Structured output](./structured-output.md) build on this page.
+[Loops, tasks and timeouts](./loops-tasks-and-timeouts.md) and [Sessions and structured output](./sessions-and-structured-output.md) build on this page.

@@ -1,6 +1,6 @@
 # Structured output API
 
-The exports for asking `run()` for structured output, and the error it raises when the output is bad. [Structured output](./structured-output.md) teaches when to ask for it.
+The exports for asking `run()` for structured output, and the error it raises when the output is bad. [Structured output](./sessions-and-structured-output.md#structured-output) teaches when to ask for it.
 
 ## `Output`
 
@@ -39,7 +39,8 @@ Builds the value of `run()`'s `output` option.
 
 - `Output.object({ tag, schema, maxRetries? })` returns an [`OutputObjectDefinition`](#outputobjectdefinition). The run parses the text inside the last `<tag>` as JSON, unwrapping a Markdown code fence, and validates it against `schema`, the output schema (any [Standard Schema](https://standardschema.dev)). `result.output` is then typed as the schema's output.
 - `Output.string({ tag, maxRetries? })` returns an [`OutputStringDefinition`](#outputstringdefinition). The run returns the text inside the last `<tag>`, trimmed, as `result.output`. It parses no JSON and validates nothing.
-- `maxRetries` is how many times to retry after a failed extraction, on top of the first attempt. It defaults to `0`. [Structured output](./structured-output.md) says how a retry works.
+- The run reads the agent's whole reply, so the tag can span several assistant messages. When an agent, such as Claude Code, repeats its last message as its final result, the repeat is skipped.
+- `maxRetries` is how many times to retry after a failed extraction, on top of the first attempt. It defaults to `0`. [Structured output](./sessions-and-structured-output.md#structured-output) says how a retry works.
 
 `Output` raises no errors itself. The run fails before any sandbox starts when:
 
@@ -50,7 +51,7 @@ Builds the value of `run()`'s `output` option.
 
 When extraction or validation fails and no retries are left, the run throws a [`StructuredOutputError`](#structuredoutputerror).
 
-Learn: [Structured output](./structured-output.md).
+Learn: [Structured output](./sessions-and-structured-output.md#structured-output).
 
 ## `OutputDefinition`
 
@@ -78,7 +79,7 @@ const matches: Equal<OutputDefinition, Source> = true;
 
 Any value [`Output`](#output) builds: the type of `run()`'s `output` option.
 
-Learn: [Structured output](./structured-output.md).
+Learn: [Structured output](./sessions-and-structured-output.md#structured-output).
 
 ## `OutputObjectDefinition`
 
@@ -109,7 +110,7 @@ const matches: Equal<
 
 What `Output.object()` returns. `T` is the schema's output type, which becomes the type of `result.output`. `tag`, `schema` and `maxRetries` are the values passed to [`Output`](#output). `_tag` tells it apart from an [`OutputStringDefinition`](#outputstringdefinition).
 
-Learn: [Structured output](./structured-output.md).
+Learn: [Structured output](./sessions-and-structured-output.md#structured-output).
 
 ## `OutputStringDefinition`
 
@@ -132,7 +133,7 @@ const matches: Equal<OutputStringDefinition, Source> = true;
 
 What `Output.string()` returns. `tag` and `maxRetries` are the values passed to [`Output`](#output). `_tag` tells it apart from an [`OutputObjectDefinition`](#outputobjectdefinition).
 
-Learn: [Structured output](./structured-output.md).
+Learn: [Structured output](./sessions-and-structured-output.md#structured-output).
 
 ## `StructuredOutputError`
 
@@ -168,4 +169,4 @@ The error `run()` throws when it can't extract structured output and no retries 
 - `sessionId`: the agent session that produced the output, when the agent provider captured one. Pass it as `resumeSession` to ask the agent again.
 - `sessionFilePath`: the host path of that session's file, when it was captured.
 
-Learn: [Structured output](./structured-output.md).
+Learn: [Structured output](./sessions-and-structured-output.md#structured-output).

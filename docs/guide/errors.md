@@ -48,7 +48,7 @@ const matches: Equal<ForkNotSupportedError, Source> = true;
 
 A session fork was asked of an agent provider whose CLI resumes a session but can't fork one: `copilot()` or `cursor()`. `result.fork()` throws it before any sandbox starts. `agentProvider` is the agent provider's name, such as `"copilot"`. It is a type only, so match it on `error._tag === "ForkNotSupportedError"`, or on `name`.
 
-Learn: [Session fork](./agent-sessions.md#session-fork).
+Learn: [Session resume](./sessions-and-structured-output.md#session-resume).
 
 ## `NativeSandboxUnavailableError`
 
