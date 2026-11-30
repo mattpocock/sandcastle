@@ -1,10 +1,10 @@
 import type { WriteStream } from "node:fs";
-import { createInterface } from "node:readline";
 import type { Writable } from "node:stream";
 import { Effect, Queue } from "effect";
 import { BoundedTail } from "../boundedTail.js";
 import type { HostCommand } from "./hostCommand.js";
 import { startHostCommand } from "./hostCommand.js";
+import { forEachLine } from "../streamLines.js";
 
 // An agent CLI running inside the sandbox, as the supervisor sees it: a queue
 // of stdout lines, then its exit. A kill takes everything it started too (its
@@ -96,7 +96,7 @@ const watch = (
   command.stderr.setEncoding("utf8").on("data", (chunk: string) => {
     options.tail.push(chunk);
   });
-  createInterface({ input: command.stdout }).on("line", (line) => {
+  forEachLine(command.stdout, (line) => {
     options.tail.push(`${line}\n`);
     options.log.write(`${line}\n`);
     offer({ _tag: "line", line });
