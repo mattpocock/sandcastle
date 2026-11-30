@@ -18,16 +18,9 @@ export const markNativeSandboxProvider = <P extends SandboxProvider>(
   return provider;
 };
 
-/**
- * `interactive()` was called with a native sandbox provider (`bwrap()`,
- * `seatbelt()`). Native providers don't run interactive sessions: use `run()`,
- * or pass `docker()` or `noSandbox()` to `interactive()`.
- *
- * Public-facing type for `NativeInteractiveNotSupportedError`. The runtime
- * class is the same `Data.TaggedError` from `errors.ts`, re-declared here as a
- * plain `Error` subclass so that Effect's types stay out of Sandcastle's
- * published `.d.ts` files.
- */
+// Re-declares the public shape of the internal `Data.TaggedError` as a plain
+// `Error` subclass, so Effect's types stay out of the published `.d.ts` files.
+/** `interactive()` was called with a native sandbox provider, which runs no interactive sessions. */
 export interface NativeInteractiveNotSupportedError extends Error {
   readonly _tag: "NativeInteractiveNotSupportedError";
   readonly message: string;
@@ -43,7 +36,7 @@ interface NativeInteractiveNotSupportedErrorConstructor {
   readonly prototype: NativeInteractiveNotSupportedError;
 }
 
-/** `interactive()` was called with a native sandbox provider. */
+/** `interactive()` was called with a native sandbox provider, which runs no interactive sessions. */
 export const NativeInteractiveNotSupportedError: NativeInteractiveNotSupportedErrorConstructor =
   NativeInteractiveNotSupportedErrorImpl;
 

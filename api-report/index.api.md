@@ -16,7 +16,7 @@ export interface AgentCommandOptions {
     readonly resumeSession?: string;
 }
 
-// @public (undocumented)
+// @public
 export interface AgentProvider {
     // (undocumented)
     buildInteractiveArgs?(options: AgentCommandOptions): string[];
@@ -111,12 +111,12 @@ export interface BindMountSandboxProviderConfig {
 // @public
 export type BranchStrategy = BindMountBranchStrategy | IsolatedBranchStrategy | NoSandboxBranchStrategy;
 
-// @public (undocumented)
+// @public
 export const claudeCode: (model: string, options?: ClaudeCodeOptions) => AgentProvider & {
     readonly sessionStorage: AgentSessionStorage;
 };
 
-// @public (undocumented)
+// @public
 export interface ClaudeCodeOptions {
     readonly captureSessions?: boolean;
     // (undocumented)
@@ -135,12 +135,12 @@ export const claudeHostSessionPath: (cwd: string, id: string, projectsDir?: stri
 // @public
 export const claudeSandboxSessionPath: (cwd: string, id: string, projectsDir: string) => string;
 
-// @public (undocumented)
+// @public
 export interface CloseResult {
     readonly preservedWorktreePath?: string;
 }
 
-// @public (undocumented)
+// @public
 export const codex: (model: string, options?: CodexOptions) => AgentProvider & {
     readonly sessionStorage: AgentSessionStorage;
 };
@@ -164,7 +164,7 @@ export interface ContextWindow {
     readonly tokens: number;
 }
 
-// @public (undocumented)
+// @public
 export const copilot: (model: string, options?: CopilotOptions) => AgentProvider & {
     readonly sessionStorage: AgentSessionStorage;
 };
@@ -189,7 +189,7 @@ export const createIsolatedSandboxProvider: (config: IsolatedSandboxProviderConf
 // @public
 export const createSandbox: (options: CreateSandboxOptions) => Promise<Sandbox>;
 
-// @public (undocumented)
+// @public
 export interface CreateSandboxOptions {
     readonly baseBranch?: string;
     readonly branch: string;
@@ -203,7 +203,7 @@ export interface CreateSandboxOptions {
 // @public
 export const createWorktree: (options: CreateWorktreeOptions) => Promise<Worktree>;
 
-// @public (undocumented)
+// @public
 export interface CreateWorktreeOptions {
     readonly branchStrategy: WorktreeBranchStrategy;
     readonly copyToWorktree?: string[];
@@ -212,7 +212,7 @@ export interface CreateWorktreeOptions {
     readonly timeouts?: Timeouts;
 }
 
-// @public (undocumented)
+// @public
 export const cursor: (model: string, options?: CursorOptions) => AgentProvider & {
     readonly sessionStorage: AgentSessionStorage;
 };
@@ -472,7 +472,7 @@ export interface NoSandboxProvider {
     readonly name: string;
 }
 
-// @public (undocumented)
+// @public
 export const opencode: (model: string, options?: OpenCodeOptions) => AgentProvider & {
     readonly sessionStorage: AgentSessionStorage;
 };
@@ -525,7 +525,7 @@ export interface OutputStringDefinition {
     readonly _tag: "string";
 }
 
-// @public (undocumented)
+// @public
 export const pi: (model: string, options?: PiOptions) => AgentProvider & {
     readonly sessionStorage: AgentSessionStorage;
 };
@@ -580,7 +580,7 @@ export function run<A extends AgentProvider>(options: RunOptions<A> & {
 // @public
 export function run<A extends AgentProvider>(options: RunOptions<A>): Promise<RunResult>;
 
-// @public (undocumented)
+// @public
 export interface RunOptions<A extends AgentProvider = AgentProvider> {
     readonly agent: A;
     readonly branchStrategy?: BranchStrategy;
@@ -603,7 +603,7 @@ export interface RunOptions<A extends AgentProvider = AgentProvider> {
     readonly timeouts?: Timeouts;
 }
 
-// @public (undocumented)
+// @public
 export interface RunResult {
     readonly branch: string;
     readonly commits: {
@@ -619,7 +619,7 @@ export interface RunResult {
     readonly stdout: string;
 }
 
-// @public (undocumented)
+// @public
 export interface Sandbox {
     [Symbol.asyncDispose](): Promise<void>;
     readonly branch: string;
@@ -640,7 +640,7 @@ export interface SandboxExecOptions {
     readonly sudo?: boolean;
 }
 
-// @public (undocumented)
+// @public
 export interface SandboxHooks {
     // (undocumented)
     readonly host?: {
@@ -684,7 +684,7 @@ export interface SandboxInteractiveResult {
 // @public
 export type SandboxProvider = BindMountSandboxProvider | IsolatedSandboxProvider | NoSandboxProvider;
 
-// @public (undocumented)
+// @public
 export interface SandboxRunOptions extends ResumeSandboxRunResultOptions {
     readonly agent: AgentProvider;
     readonly maxIterations?: number;
@@ -693,7 +693,7 @@ export interface SandboxRunOptions extends ResumeSandboxRunResultOptions {
     readonly resumeSession?: string;
 }
 
-// @public (undocumented)
+// @public
 export interface SandboxRunResult {
     readonly commits: {
         sha: string;
@@ -756,7 +756,7 @@ export const transferClaudeSession: (jsonl: string, fromCwd: string, toCwd: stri
 // @public
 export const transferCodexSession: (jsonl: string, fromCwd: string, toCwd: string) => string;
 
-// @public (undocumented)
+// @public
 export interface Worktree {
     [Symbol.asyncDispose](): Promise<void>;
     readonly branch: string;
@@ -771,7 +771,7 @@ export interface Worktree {
 // @public
 export type WorktreeBranchStrategy = MergeToHeadBranchStrategy | NamedBranchStrategy;
 
-// @public (undocumented)
+// @public
 export interface WorktreeCreateSandboxOptions {
     readonly copyToWorktree?: string[];
     readonly hooks?: SandboxHooks;
@@ -792,7 +792,7 @@ export interface WorktreeInteractiveOptions {
     readonly signal?: AbortSignal;
 }
 
-// @public (undocumented)
+// @public
 export interface WorktreeRunOptions {
     readonly agent: AgentProvider;
     readonly completionSignal?: string | string[];
@@ -811,7 +811,7 @@ export interface WorktreeRunOptions {
     readonly signal?: AbortSignal;
 }
 
-// @public (undocumented)
+// @public
 export interface WorktreeRunResult {
     readonly branch: string;
     readonly commits: {

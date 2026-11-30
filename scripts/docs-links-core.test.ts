@@ -126,6 +126,73 @@ describe("findBrokenLinks", () => {
       ).toStrictEqual([]);
     });
   });
+
+  describe("a docs URL in a TSDoc comment in the source", () => {
+    const urlList: UrlList = {
+      urls: ["run", "run#run", "run#runoptions"],
+      redirects: {},
+      aliases: {},
+    };
+    const inSource = (sources: Record<string, string>) =>
+      findBrokenLinks({
+        markdown: {},
+        sources,
+        exists: () => false,
+        urlList,
+      }).map(({ page, target }) => ({ page, target }));
+
+    it("resolves against the URL list, in @see, {@link} and bare forms", () => {
+      expect(
+        inSource({
+          "src/run.ts": [
+            "/**",
+            " * Runs an agent.",
+            " *",
+            " * @see {@link https://www.aihero.dev/sandcastle/run#run | `run()`}",
+            " */",
+            "export const run = 1;",
+            "/** Options. {@link https://www.aihero.dev/sandcastle/run#runoptions} */",
+            "// https://aihero.dev/sandcastle/run",
+          ].join("\n"),
+        }),
+      ).toStrictEqual([]);
+    });
+
+    it("names the file and URL of a link the list lacks", () => {
+      expect(
+        inSource({
+          "src/run.ts": [
+            "/**",
+            " * Runs an agent.",
+            " *",
+            " * @see {@link https://www.aihero.dev/sandcastle/run#gone | `run()`}",
+            " */",
+            "export const run = 1;",
+          ].join("\n"),
+          "src/sandboxes/docker.ts":
+            "/** @see https://www.aihero.dev/sandcastle/sandboxes-docker#docker */\n",
+        }),
+      ).toStrictEqual([
+        {
+          page: "src/run.ts",
+          target: "https://www.aihero.dev/sandcastle/run#gone",
+        },
+        {
+          page: "src/sandboxes/docker.ts",
+          target: "https://www.aihero.dev/sandcastle/sandboxes-docker#docker",
+        },
+      ]);
+    });
+
+    it("ignores a docs URL outside a comment", () => {
+      expect(
+        inSource({
+          "src/init.ts":
+            'const docs = "https://www.aihero.dev/sandcastle/missing";\n',
+        }),
+      ).toStrictEqual([]);
+    });
+  });
 });
 
 describe("compareWithAllowlist", () => {
