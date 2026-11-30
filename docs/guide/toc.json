@@ -37,7 +37,9 @@
         "guide-podman",
         "guide-bwrap",
         "guide-seatbelt",
-        "guide-no-sandbox"
+        "guide-no-sandbox",
+        "guide-e2b",
+        "guide-modal"
       ]
     },
     {
