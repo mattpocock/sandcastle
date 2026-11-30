@@ -14,6 +14,8 @@ describe("docs/guide/urls.json", () => {
     expect(pages).toContain("quick-start");
     expect(pages).toContain("getting-started");
     expect(pages).not.toContain("glossary");
-    expect(pages).toHaveLength(15);
+    expect(pages).toStrictEqual(
+      currentUrls().filter((url) => !url.includes("#")),
+    );
   });
 });

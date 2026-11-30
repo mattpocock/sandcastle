@@ -25,7 +25,7 @@
     },
     {
       "title": "Reference",
-      "pages": ["run", "cli"]
+      "pages": ["run", "cli", "agent-provider-api"]
     }
   ]
 }
