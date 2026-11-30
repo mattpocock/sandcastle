@@ -9,7 +9,7 @@ export const e2b: SandboxData = {
   init: false,
   options: ["timeoutMs: 60 * 60 * 1000"],
   cliStep: "3-pick-a-template-with-your-agents-cli",
-  ships: {
+  cliImages: {
     "claude-code": {
       option: 'template: "claude"',
       fact: 'E2B\'s `"claude"` template ships the `claude` CLI',

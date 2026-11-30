@@ -1,44 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { generatePairDocs } from "./docs-pairs-core.ts";
-import type { AgentData, SandboxData } from "./docs-pairs-core.ts";
 import { readPairInput } from "./docs-pairs.ts";
-
-const codex: AgentData = {
-  id: "codex",
-  name: "Codex",
-  factory: "codex",
-  model: "gpt-5.4",
-  cli: "the Codex CLI",
-  install: "npm install -g @openai/codex",
-  installStep: "2-install-the-codex-cli",
-};
-
-const pi: AgentData = {
-  id: "pi",
-  name: "Pi",
-  factory: "pi",
-  model: "claude-sonnet-4-6",
-  cli: "the Pi CLI",
-  install: "npm install -g @earendil-works/pi-coding-agent",
-  installStep: "2-install-the-pi-cli",
-};
-
-const e2b: SandboxData = {
-  id: "e2b",
-  name: "E2B",
-  phrase: "on E2B",
-  factory: "e2b",
-  cliFrom: "provider-image",
-  init: false,
-  options: ["timeoutMs: 60_000"],
-  cliStep: "3-pick-a-template",
-  ships: {
-    codex: {
-      option: 'template: "codex"',
-      fact: 'E2B\'s `"codex"` template ships the Codex CLI',
-    },
-  },
-};
+import { codex } from "./docs-pairs/agents/codex.ts";
+import { pi } from "./docs-pairs/agents/pi.ts";
+import { e2b } from "./docs-pairs/sandboxes/e2b.ts";
 
 const guides = {
   "guide-codex": "# Run Sandcastle with Codex\n\nSteps.\n",
@@ -77,14 +42,14 @@ describe("generatePairDocs", () => {
         "",
         "await run({",
         '  agent: codex("gpt-5.4"),',
-        '  sandbox: e2b({ template: "codex", timeoutMs: 60_000 }),',
+        '  sandbox: e2b({ template: "codex", timeoutMs: 60 * 60 * 1000 }),',
         '  promptFile: "./.sandcastle/prompt.md",',
         "});",
         "```",
       ].join("\n"),
     );
     expect(page).toContain(
-      'E2B\'s `"codex"` template ships the Codex CLI, as [Run Sandcastle on E2B](./guide-e2b.md#3-pick-a-template) shows.',
+      'E2B\'s `"codex"` template ships the Codex CLI, as [Run Sandcastle on E2B](./guide-e2b.md#3-pick-a-template-with-your-agents-cli) shows.',
     );
     expect(page).not.toContain("onSandboxReady");
   });
@@ -97,7 +62,7 @@ describe("generatePairDocs", () => {
         "    sandbox: {",
         "      onSandboxReady: [",
         "        {",
-        '          command: "npm install -g @earendil-works/pi-coding-agent",',
+        `          command: "${pi.install}",`,
         "          timeoutMs: 300_000,",
         "        },",
         "      ],",
@@ -105,7 +70,7 @@ describe("generatePairDocs", () => {
         "  },",
       ].join("\n"),
     );
-    expect(page).toContain("(./guide-pi.md#2-install-the-pi-cli)");
+    expect(page).toContain(`(./guide-pi.md#${pi.installStep})`);
   });
 
   it("ends each provider Guide with links to its pairs, replacing the old list", () => {

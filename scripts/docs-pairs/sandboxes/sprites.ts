@@ -8,7 +8,7 @@ export const sprites: SandboxData = {
   cliFrom: "provider-image",
   init: false,
   cliStep: "3-use-the-sprites-agent-cli",
-  ships: {
+  cliImages: {
     "claude-code": {
       fact: "A Sprite's base image ships the `claude` CLI",
     },

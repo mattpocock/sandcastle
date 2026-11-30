@@ -7,5 +7,5 @@ export const noSandbox: SandboxData = {
   factory: "noSandbox",
   cliFrom: "host",
   init: false,
-  unguarded: true,
+  leavesHostUnguarded: true,
 };
