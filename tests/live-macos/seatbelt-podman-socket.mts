@@ -11,7 +11,10 @@
 //
 // - ~/.local/share/containers/podman/machine/podman.sock
 // - ~/.local/share/containers/podman/machine/qemu/podman.sock
+// - ~/.local/share/containers/podman/machine/applehv/podman.sock
+// - ~/.local/share/containers/podman/machine/libkrun/podman.sock
 // - $TMPDIR/podman/podman-machine-default-api.sock
+// - /tmp/podman/podman-machine-default-api.sock (Podman's dir without a TMPDIR)
 //
 // plus one control the profile does deny, ~/.docker/run/docker.sock, to show
 // the probe can tell a blocked socket from a reachable one.
@@ -39,7 +42,10 @@ const HOST_TMPDIR = tmpdir();
 const PODMAN_SOCKETS = [
   path.join(HOME, ".local/share/containers/podman/machine/podman.sock"),
   path.join(HOME, ".local/share/containers/podman/machine/qemu/podman.sock"),
+  path.join(HOME, ".local/share/containers/podman/machine/applehv/podman.sock"),
+  path.join(HOME, ".local/share/containers/podman/machine/libkrun/podman.sock"),
   path.join(HOST_TMPDIR, "podman/podman-machine-default-api.sock"),
+  "/tmp/podman/podman-machine-default-api.sock",
 ];
 const CONTROL_SOCKET = path.join(HOME, ".docker/run/docker.sock");
 
