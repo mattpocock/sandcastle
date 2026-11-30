@@ -145,3 +145,14 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each agent
+
+Each page below holds the complete example for one agent with Podman:
+
+- [Claude Code](./guide-claude-code-podman.md)
+- [Codex](./guide-codex-podman.md)
+- [GitHub Copilot CLI](./guide-copilot-podman.md)
+- [Cursor](./guide-cursor-podman.md)
+- [OpenCode](./guide-opencode-podman.md)
+- [Pi](./guide-pi-podman.md)

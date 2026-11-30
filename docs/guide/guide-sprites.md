@@ -68,3 +68,14 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each agent
+
+Each page below holds the complete example for one agent on Fly.io Sprites:
+
+- [Claude Code](./guide-claude-code-sprites.md)
+- [Codex](./guide-codex-sprites.md)
+- [GitHub Copilot CLI](./guide-copilot-sprites.md)
+- [Cursor](./guide-cursor-sprites.md)
+- [OpenCode](./guide-opencode-sprites.md)
+- [Pi](./guide-pi-sprites.md)

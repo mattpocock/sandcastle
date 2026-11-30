@@ -94,3 +94,14 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each agent
+
+Each page below holds the complete example for one agent with Bubblewrap on Linux:
+
+- [Claude Code](./guide-claude-code-bwrap.md)
+- [Codex](./guide-codex-bwrap.md)
+- [GitHub Copilot CLI](./guide-copilot-bwrap.md)
+- [Cursor](./guide-cursor-bwrap.md)
+- [OpenCode](./guide-opencode-bwrap.md)
+- [Pi](./guide-pi-bwrap.md)

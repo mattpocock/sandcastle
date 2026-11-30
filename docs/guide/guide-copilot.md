@@ -103,3 +103,18 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each sandbox provider
+
+Each page below holds the complete example for GitHub Copilot CLI with one sandbox provider:
+
+- [Docker](./guide-copilot-docker.md)
+- [Podman](./guide-copilot-podman.md)
+- [Bubblewrap](./guide-copilot-bwrap.md)
+- [Seatbelt](./guide-copilot-seatbelt.md)
+- [No sandbox](./guide-copilot-no-sandbox.md)
+- [E2B](./guide-copilot-e2b.md)
+- [Modal](./guide-copilot-modal.md)
+- [Fly.io Sprites](./guide-copilot-sprites.md)
+- [Vercel Sandbox](./guide-copilot-vercel.md)
+- [Daytona](./guide-copilot-daytona.md)

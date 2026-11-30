@@ -142,3 +142,14 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each agent
+
+Each page below holds the complete example for one agent with Docker:
+
+- [Claude Code](./guide-claude-code-docker.md)
+- [Codex](./guide-codex-docker.md)
+- [GitHub Copilot CLI](./guide-copilot-docker.md)
+- [Cursor](./guide-cursor-docker.md)
+- [OpenCode](./guide-opencode-docker.md)
+- [Pi](./guide-pi-docker.md)

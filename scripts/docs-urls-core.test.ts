@@ -6,6 +6,21 @@ import {
 } from "./docs-urls-core.ts";
 
 describe("publishedUrls", () => {
+  it("publishes the off-menu pages too, with their anchors", () => {
+    const urls = publishedUrls({
+      toc: { start: "start", groups: [], offMenu: ["guide-codex-e2b"] },
+      files: {
+        start: "# Start\n",
+        "guide-codex-e2b": "# Run Codex on E2B\n\n## The complete example\n",
+      },
+    });
+    expect(urls).toStrictEqual([
+      "guide-codex-e2b",
+      "guide-codex-e2b#the-complete-example",
+      "start",
+    ]);
+  });
+
   it("lists each page and each heading anchor the site gives it", () => {
     const urls = publishedUrls({
       toc: { start: "start", groups: [{ title: "Ref", pages: ["run"] }] },

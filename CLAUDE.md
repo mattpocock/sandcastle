@@ -61,12 +61,12 @@ An export's TSDoc is a one-sentence summary plus `@see {@link https://www.aihero
 ### Pages, toc and README
 
 - A page is `docs/guide/<slug>.md`, and its file name is its URL: `docs/guide/prompts.md` is `aihero.dev/sandcastle/prompts`. The first line is its `# Title`; its sections are `##` and below.
-- `docs/guide/toc.json` orders the menu. `start` is the Quick start, and `groups` lists every other page as `{ "title": "...", "pages": ["slug", ...] }`, in menu order: Learn, then `Guides`, then `Reference`.
+- `docs/guide/toc.json` orders the menu. `start` is the Quick start, and `groups` lists every other page on the menu as `{ "title": "...", "pages": ["slug", ...] }`, in menu order: Learn, then `Guides`, then `Reference`. `offMenu` lists the pages that render but stay off the menu.
 - To add a page, write the file, add its slug to `toc.json`, and link it from the Documentation list in `README.md`. Renaming or removing a page touches the same three places, plus `urls.json`.
-- Off-menu pages (the generated agent × sandbox pages) render on the site but stay out of the menu and the README. The change that adds the first one adds their list to `toc.json`.
+- Off-menu pages render on the site and are in `urls.json`, but stay out of the menu, the pager and the README. The checks count them as Guides. Today they are the agent × sandbox pages, `guide-<agent>-<sandbox>.md`: `npm run docs:pairs` generates them, the `offMenu` list, and the section each provider Guide ends with, from `scripts/docs-pairs/` (one template, and a data file per provider). Never edit them by hand: change the template or the data, rerun it, then `npm run docs:urls` and `npm run format`. `scripts/docs-pairs.test.ts` fails when they differ from what it generates.
 - Link between pages with relative paths (`./prompts.md#built-in-prompt-arguments`), and to other repo files relative to the page (`../../src/sandboxes/docker.ts`).
 - Never reference ADRs from the user docs (`docs/guide/`, `README.md`): no `docs/adr/` links, no "ADR 0018". Keep any reasoning a reader needs in plain words.
-- `tests/docs-guide.test.ts` fails when a page is missing from `toc.json` or `README.md`, a listed page has no file, a page lacks its one `# Title`, or the user docs reference an ADR.
+- `tests/docs-guide.test.ts` fails when a page is missing from `toc.json`, a menu page is missing from `README.md`, an off-menu page is in it, a listed page has no file, a page lacks its one `# Title`, or the user docs reference an ADR.
 
 ### Examples and folds
 

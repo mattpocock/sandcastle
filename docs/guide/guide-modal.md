@@ -110,3 +110,14 @@ await run({
   promptFile: "./.sandcastle/prompt.md",
 });
 ```
+
+## With each agent
+
+Each page below holds the complete example for one agent on Modal:
+
+- [Claude Code](./guide-claude-code-modal.md)
+- [Codex](./guide-codex-modal.md)
+- [GitHub Copilot CLI](./guide-copilot-modal.md)
+- [Cursor](./guide-cursor-modal.md)
+- [OpenCode](./guide-opencode-modal.md)
+- [Pi](./guide-pi-modal.md)
