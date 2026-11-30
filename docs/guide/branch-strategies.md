@@ -30,6 +30,8 @@ The repo's `.git` is mounted too, so the agent can commit. The files that decide
 
 These protections cover the git commands Sandcastle runs. Git commands you run later in your own repo are outside Sandcastle's control: review the agent's changes before you run git commands that read repo config (`git status`, `git pull`, and so on) in a repo a sandbox has written to.
 
+The `commondir` and `gitdir` of every other worktree under `.git/worktrees` are mounted read-only too, and so is `.git/commondir`. Git doesn't create that last one in the main repo, so Sandcastle creates it holding `.`, which git reads as the `.git` dir itself.
+
 From your point of view, you just configure `branchStrategy: { type: 'branch', branch: 'foo' }` on `run()`, and get a commit on branch `foo` once it's complete. All 100% local.
 
 ## Choosing a strategy
