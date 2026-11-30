@@ -122,7 +122,7 @@ What Sandcastle passes to a bind-mount provider's `create`.
 - A provider's own `mounts` option is not in `mounts`: the provider adds those mounts itself.
 - `env`: the merged env vars to set inside the sandbox.
 
-Learn: [Branch strategies](./branch-strategies.md#how-it-works), which says what the git mounts protect.
+Learn: [Worktree](./where-commits-land.md#worktree), whose aside says what the git mounts protect.
 
 ## `BindMountSandboxHandle`
 

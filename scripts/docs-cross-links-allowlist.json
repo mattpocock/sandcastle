@@ -1,7 +1,6 @@
 {
   "agent-providers": 1,
   "agent-sessions": 14,
-  "branch-strategies": 7,
   "hooks": 2,
   "iterations": 5,
   "prompts": 2,

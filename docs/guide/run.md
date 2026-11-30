@@ -111,8 +111,8 @@ The options of [`run()`](#run).
 | `completionSignal`         | `"<promise>COMPLETE</promise>"`                      | The [completion signal](./iterations.md#early-termination-with-promise-complete-promise): one string, or an array of them. The loop stops at the first one the agent outputs.                         |
 | `idleTimeoutSeconds`       | `600`                                                | How long the agent may produce no output before the run fails. Each output event restarts it. See [hanging processes](./iterations.md#hanging-processes-after-the-completion-signal).                 |
 | `completionTimeoutSeconds` | `60`                                                 | The [completion timeout](./iterations.md#hanging-processes-after-the-completion-signal): how long the agent may produce no output after the completion signal before the iteration ends successfully. |
-| `branchStrategy`           | `{ type: "head" }` or `{ type: "merge-to-head" }`    | The [branch strategy](./branch-strategies.md#choosing-a-strategy). The default depends on the sandbox provider's kind.                                                                                |
-| `copyToWorktree`           | none                                                 | Host paths, relative to the repo, to copy into the [worktree](./branch-strategies.md#how-it-works) before the sandbox starts. Not allowed with the head branch strategy.                              |
+| `branchStrategy`           | `{ type: "head" }` or `{ type: "merge-to-head" }`    | The [branch strategy](./where-commits-land.md#branch-strategy). The default depends on the sandbox provider's kind.                                                                                   |
+| `copyToWorktree`           | none                                                 | Host paths, relative to the repo, to copy into the [worktree](./where-commits-land.md#worktree) before the sandbox starts. Not allowed with the head branch strategy.                                 |
 | `hooks`                    | none                                                 | The [host hooks and sandbox hooks](./hooks.md).                                                                                                                                                       |
 | `name`                     | none                                                 | A display name, shown as a prefix in the [run log](./run-logs.md).                                                                                                                                    |
 | `logging`                  | [log-to-file mode](./run-logs.md#the-logging-option) | Where progress goes: a [`LoggingOption`](#loggingoption).                                                                                                                                             |
@@ -159,17 +159,17 @@ true satisfies Equal<RunResult, sandcastle.RunResult>;
 
 What [`run()`](#run) resolves with.
 
-| Field                   | What it holds                                                                                                                                                 |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `iterations`            | One [`IterationResult`](#iterationresult) per [iteration](./iterations.md) the run took.                                                                      |
-| `completionSignal`      | The [completion signal](./iterations.md#early-termination-with-promise-complete-promise) that stopped the loop, or `undefined` if none did.                   |
-| `stdout`                | The agent's output from every iteration.                                                                                                                      |
-| `commits`               | The SHA of each commit the agent made.                                                                                                                        |
-| `branch`                | The branch the commits are on: the named branch under `{ type: "branch" }`, otherwise the [target branch](./branch-strategies.md#source-and-target-branches). |
-| `logFilePath`           | The path of the [run log](./run-logs.md), in log-to-file mode only.                                                                                           |
-| `preservedWorktreePath` | The host path of the worktree, when the run succeeded but left uncommitted changes in it.                                                                     |
-| `resume`                | Runs one more iteration that [resumes](./agent-sessions.md#session-resume) the last captured agent session.                                                   |
-| `fork`                  | Runs one more iteration on a [session fork](./agent-sessions.md#session-fork) of the last captured agent session.                                             |
+| Field                   | What it holds                                                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `iterations`            | One [`IterationResult`](#iterationresult) per [iteration](./iterations.md) the run took.                                                                            |
+| `completionSignal`      | The [completion signal](./iterations.md#early-termination-with-promise-complete-promise) that stopped the loop, or `undefined` if none did.                         |
+| `stdout`                | The agent's output from every iteration.                                                                                                                            |
+| `commits`               | The SHA of each commit the agent made.                                                                                                                              |
+| `branch`                | The branch the commits are on: the named branch under `{ type: "branch" }`, otherwise the [target branch](./where-commits-land.md#source-branch-and-target-branch). |
+| `logFilePath`           | The path of the [run log](./run-logs.md), in log-to-file mode only.                                                                                                 |
+| `preservedWorktreePath` | The host path of the worktree, when the run succeeded but left uncommitted changes in it.                                                                           |
+| `resume`                | Runs one more iteration that [resumes](./agent-sessions.md#session-resume) the last captured agent session.                                                         |
+| `fork`                  | Runs one more iteration on a [session fork](./agent-sessions.md#session-fork) of the last captured agent session.                                                   |
 
 `resume` and `fork` take a new inline prompt and, optionally, these options of `run()`: `cwd`, `promptArgs`, `completionSignal`, `idleTimeoutSeconds`, `completionTimeoutSeconds`, `branchStrategy`, `copyToWorktree`, `hooks`, `name`, `logging`, `output`, `signal` and `timeouts`. [Session resume](./agent-sessions.md#session-resume) says which options carry over from the first run.
 
@@ -289,7 +289,7 @@ true satisfies Equal<Timeouts, sandcastle.Timeouts>;
 // #endregion
 ```
 
-Timeouts in milliseconds for the built-in steps of [`run()`](#run), [`createSandbox()`](./create-sandbox.md#createsandbox) and [`createWorktree()`](./create-worktree.md#createworktree), which set up the [worktree](./branch-strategies.md#how-it-works). A key left out keeps its default. Each value must be a positive number, or the call rejects before it starts.
+Timeouts in milliseconds for the built-in steps of [`run()`](#run), [`createSandbox()`](./create-sandbox.md#createsandbox) and [`createWorktree()`](./create-worktree.md#createworktree), which set up the [worktree](./where-commits-land.md#worktree). A key left out keeps its default. Each value must be a positive number, or the call rejects before it starts.
 
 | Key                  | Default  | The step it limits                                                                         |
 | -------------------- | -------- | ------------------------------------------------------------------------------------------ |

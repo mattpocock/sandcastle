@@ -3,7 +3,12 @@
   "groups": [
     {
       "title": "Learn",
-      "pages": ["why-sandcastle", "pieces-of-a-run", "kinds-of-sandbox"]
+      "pages": [
+        "why-sandcastle",
+        "pieces-of-a-run",
+        "kinds-of-sandbox",
+        "where-commits-land"
+      ]
     },
     {
       "title": "Concepts",

@@ -15,9 +15,9 @@ A TypeScript library that runs your coding agent in a sandbox, so you can leave 
 The docs live in [`docs/guide`](./docs/guide) and are published at [aihero.dev/sandcastle](https://www.aihero.dev/sandcastle).
 
 - [Quick start](./docs/guide/quick-start.md): install Sandcastle, run `sandcastle init`, and run your first agent
-- Learn: [Why Sandcastle](./docs/guide/why-sandcastle.md), [The pieces of a run](./docs/guide/pieces-of-a-run.md), [Kinds of sandbox](./docs/guide/kinds-of-sandbox.md)
+- Learn: [Why Sandcastle](./docs/guide/why-sandcastle.md), [The pieces of a run](./docs/guide/pieces-of-a-run.md), [Kinds of sandbox](./docs/guide/kinds-of-sandbox.md), [Where commits land](./docs/guide/where-commits-land.md)
 - Sandboxes: [Sandbox providers](./docs/guide/sandbox-providers.md)
-- Branching: [Branch strategies](./docs/guide/branch-strategies.md)
+- Reuse: [Reusable sandboxes and worktrees](./docs/guide/branch-strategies.md)
 - Agents: [Agent providers](./docs/guide/agent-providers.md), [Agent sessions](./docs/guide/agent-sessions.md)
 - Execution: [Iterations](./docs/guide/iterations.md), [Structured output](./docs/guide/structured-output.md)
 - Prompts: [Prompts](./docs/guide/prompts.md)

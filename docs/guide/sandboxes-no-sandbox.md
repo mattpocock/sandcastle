@@ -26,7 +26,7 @@ Returns a no-sandbox provider, which runs the agent directly on the host. Pass i
 
 Each `exec` runs in the worktree, or in the repo under the head branch strategy, with the host's environment plus the env Sandcastle resolves. The agent can read and write anything your user can. `sudo: true` changes nothing. It throws nothing.
 
-[Branch strategies](./branch-strategies.md) lists the strategies it accepts.
+[Where commits land](./where-commits-land.md) lists the strategies it accepts.
 
 ## `NoSandboxOptions`
 

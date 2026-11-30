@@ -428,4 +428,4 @@ The providers Sandcastle ships are written the same way:
 
 </details>
 
-Each kind also decides where the agent's commits land by default. [Branch strategies](./branch-strategies.md) builds on these kinds.
+Each kind also decides where the agent's commits land by default. [Where commits land](./where-commits-land.md) builds on these kinds.

@@ -87,7 +87,7 @@ Sandcastle starts the sandbox, runs Claude Code inside it, and streams what the 
 git log --oneline -5
 ```
 
-The agent's commit is on your current branch. The [branch strategy](./branch-strategies.md#choosing-a-strategy) decides where commits land.
+The agent's commit is on your current branch. The [branch strategy](./where-commits-land.md#branch-strategy) decides where commits land.
 
 ## The main file
 

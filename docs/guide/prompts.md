@@ -103,5 +103,5 @@ Built-in prompt arguments can't be overridden: see [`PromptArgs`](./option-types
 - [Iterations](./iterations.md): the prompt is passed at the start of each iteration, and can tell the agent to emit the completion signal
 - [Structured output](./structured-output.md): the prompt must contain the output tag
 - [Hooks](./hooks.md): shell expressions run after `sandbox.onSandboxReady` hooks
-- [Branch strategies](./branch-strategies.md#source-and-target-branches): the source and target branches
+- [Source branch and target branch](./where-commits-land.md#source-branch-and-target-branch): the source and target branches
 - [Init](./init.md): the placeholders `sandcastle init` fills in once, and the scaffolded `prompt.md`

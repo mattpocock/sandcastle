@@ -1,6 +1,6 @@
 # `createWorktree()`
 
-`createWorktree()` and the types it takes and returns. [`createWorktree()`](./branch-strategies.md#createworktree-independent-worktree-lifecycle) in branch strategies teaches when to use one.
+`createWorktree()` and the types it takes and returns. [`createWorktree()`](./branch-strategies.md#createworktree-independent-worktree-lifecycle) in Reusable sandboxes and worktrees teaches when to use one.
 
 ## `createWorktree()`
 
@@ -21,7 +21,7 @@ true satisfies Equal<typeof createWorktree, typeof sandcastle.createWorktree>;
 // #endregion
 ```
 
-Creates a [worktree](./branch-strategies.md#how-it-works) with no sandbox. It stays on disk until you close it. See [`createWorktree()`](./branch-strategies.md#createworktree-independent-worktree-lifecycle).
+Creates a [worktree](./where-commits-land.md#worktree) with no sandbox. It stays on disk until you close it. See [`createWorktree()`](./branch-strategies.md#createworktree-independent-worktree-lifecycle).
 
 - **Parameters**: `options`, a [`CreateWorktreeOptions`](#createworktreeoptions).
 - **Returns**: a [`Worktree`](#worktree).
@@ -56,13 +56,13 @@ true satisfies Equal<CreateWorktreeOptions, sandcastle.CreateWorktreeOptions>;
 
 The options of [`createWorktree()`](#createworktree).
 
-| Option           | Default                             | What it does                                                                                                                                                                    |
-| ---------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `branchStrategy` | required                            | The [branch strategy](./branch-strategies.md#choosing-a-strategy): `{ type: "branch", branch }` or `{ type: "merge-to-head" }`. Head is a type error, since it has no worktree. |
-| `cwd`            | `process.cwd()`                     | The host repo directory. A relative path resolves against `process.cwd()`.                                                                                                      |
-| `copyToWorktree` | none                                | Host paths, relative to the repo, to copy into the worktree when it is created.                                                                                                 |
-| `hooks`          | none                                | [Hooks](./hooks.md). Only `host.onWorktreeReady` runs, once the worktree exists. Pass the others to `Worktree.run()` or `Worktree.createSandbox()`.                             |
-| `timeouts`       | see [`Timeouts`](./run.md#timeouts) | Timeouts for the built-in steps.                                                                                                                                                |
+| Option           | Default                             | What it does                                                                                                                                                                 |
+| ---------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branchStrategy` | required                            | The [branch strategy](./where-commits-land.md#branch-strategy): `{ type: "branch", branch }` or `{ type: "merge-to-head" }`. Head is a type error, since it has no worktree. |
+| `cwd`            | `process.cwd()`                     | The host repo directory. A relative path resolves against `process.cwd()`.                                                                                                   |
+| `copyToWorktree` | none                                | Host paths, relative to the repo, to copy into the worktree when it is created.                                                                                              |
+| `hooks`          | none                                | [Hooks](./hooks.md). Only `host.onWorktreeReady` runs, once the worktree exists. Pass the others to `Worktree.run()` or `Worktree.createSandbox()`.                          |
+| `timeouts`       | see [`Timeouts`](./run.md#timeouts) | Timeouts for the built-in steps.                                                                                                                                             |
 
 ## `Worktree`
 
@@ -105,7 +105,7 @@ The handle [`createWorktree()`](#createworktree) returns. See [`createWorktree()
 | `close()`                | Removes the worktree and resolves with a [`CloseResult`](./create-sandbox.md#closeresult). A worktree with uncommitted changes stays on disk.                                                                                |
 | `[Symbol.asyncDispose]`  | Calls `close()`, so `await using` closes the worktree when its block exits.                                                                                                                                                  |
 
-Under the merge-to-head branch strategy, each `run()` merges the agent's commits into the [target branch](./branch-strategies.md#source-and-target-branches) before it resolves. The worktree's branch stays between calls. `close()` deletes that branch, unless it holds commits no other branch has.
+Under the merge-to-head branch strategy, each `run()` merges the agent's commits into the [target branch](./where-commits-land.md#source-branch-and-target-branch) before it resolves. The worktree's branch stays between calls. `close()` deletes that branch, unless it holds commits no other branch has.
 
 ## `WorktreeRunOptions`
 
