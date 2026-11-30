@@ -1,6 +1,6 @@
 # Sandbox providers
 
-The `sandbox` option on `run()` and `createSandbox()` accepts any [sandbox provider](./glossary.md#sandbox-provider), including `noSandbox()`: opt in to running the [agent](./glossary.md#agent) directly on the [host](./glossary.md#host) when isolation is undesired. Built-in providers:
+The `sandbox` option on `run()` and `createSandbox()` accepts any sandbox provider, including `noSandbox()`: opt in to running the agent directly on the host when isolation is undesired. Built-in providers:
 
 | Provider   | Import path                                | Type                | Accepted by                |
 | ---------- | ------------------------------------------ | ------------------- | -------------------------- |
@@ -14,7 +14,7 @@ The `sandbox` option on `run()` and `createSandbox()` accepts any [sandbox provi
 | Vercel     | `@ai-hero/sandcastle/sandboxes/vercel`     | Isolated            | `run()`, `createSandbox()` |
 | No-sandbox | `@ai-hero/sandcastle/sandboxes/no-sandbox` | None                | `run()`, `createSandbox()` |
 
-[Worktree](./glossary.md#worktree) methods (`wt.run()`, `wt.interactive()`, `wt.createSandbox()`) accept the same providers as their top-level counterparts. `wt.interactive()` defaults to `noSandbox()` when no [sandbox](./glossary.md#sandbox) is specified.
+Worktree methods (`wt.run()`, `wt.interactive()`, `wt.createSandbox()`) accept the same providers as their top-level counterparts. `wt.interactive()` defaults to `noSandbox()` when no sandbox is specified.
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";
@@ -196,7 +196,7 @@ For an image-based sandbox, or a VM boundary on macOS and Windows, use `docker()
 
 ## Build-image and remove-image
 
-An image-based provider (`docker()`, `podman()`) runs the agent in an image built from the [config directory](./glossary.md#config-directory), the `.sandcastle/` folder that `sandcastle init` creates in your repo. After you change the `Dockerfile` or `Containerfile`, rebuild the image with [build-image](./glossary.md#build-image), the CLI command that builds it, and when you no longer need it, delete it with [remove-image](./glossary.md#remove-image): see [`sandcastle docker build-image`](./cli.md#sandcastle-docker-build-image) and the commands after it. Native providers have no image.
+An image-based provider (`docker()`, `podman()`) runs the agent in an image built from the config directory, the `.sandcastle/` folder that `sandcastle init` creates in your repo. After you change the `Dockerfile` or `Containerfile`, rebuild the image with build-image, the CLI command that builds it, and when you no longer need it, delete it with remove-image: see [`sandcastle docker build-image`](./cli.md#sandcastle-docker-build-image) and the commands after it. Native providers have no image.
 
 ## Custom sandbox providers
 
@@ -483,6 +483,6 @@ For real-world examples, see:
 - [Core concepts](./core-concepts.md): sandbox, host and agent
 - [Branch strategies](./branch-strategies.md): how a worktree is mounted into a bind-mount sandbox, or synced with an isolated one
 - [Hooks](./hooks.md): commands that run inside the sandbox as it starts, and `sudo: true` on each provider
-- [Init](./init.md): choosing a provider during [init](./glossary.md#init), and the custom Dockerfile
-- [CLI commands](./cli.md): [build-image](./glossary.md#build-image) and [remove-image](./glossary.md#remove-image)
+- [Init](./init.md): choosing a provider during init, and the custom Dockerfile
+- [CLI commands](./cli.md): build-image and remove-image
 - [`createSandbox()`](./run.md#createsandbox--reusable-sandbox): one sandbox for several runs

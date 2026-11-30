@@ -12,7 +12,7 @@ describe("docs/guide/urls.json", () => {
   it("lists every page in toc.json", () => {
     const pages = readUrlList().urls.filter((url) => !url.includes("#"));
     expect(pages).toContain("getting-started");
-    expect(pages).toContain("glossary");
-    expect(pages).toHaveLength(15);
+    expect(pages).not.toContain("glossary");
+    expect(pages).toHaveLength(14);
   });
 });

@@ -1,6 +1,6 @@
 # Iterations
 
-`maxIterations` sets how many [iterations](./glossary.md#iteration) `run()` may run (default `1`). The loop stops sooner when the [agent](./glossary.md#agent) emits the [completion signal](./glossary.md#completion-signal), a marker it prints to say there is nothing left to do:
+`maxIterations` sets how many iterations `run()` may run (default `1`). The loop stops sooner when the agent emits the completion signal, a marker it prints to say there is nothing left to do:
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";
@@ -19,7 +19,7 @@ console.log(result.completionSignal); // matched signal string, or undefined if 
 
 ## Early termination with `<promise>COMPLETE</promise>`
 
-When the agent outputs `<promise>COMPLETE</promise>`, the orchestrator stops the iteration loop early. This is a convention you document in your [prompt](./glossary.md#prompt) for the agent to follow — the engine never injects it.
+When the agent outputs `<promise>COMPLETE</promise>`, the orchestrator stops the iteration loop early. This is a convention you document in your prompt for the agent to follow — the engine never injects it.
 
 This is useful for task-based workflows where the agent should stop once it has finished, rather than running all remaining iterations.
 
@@ -42,9 +42,9 @@ Tell the agent to output your chosen string(s) in the prompt, and the orchestrat
 
 ## Hanging processes after the completion signal
 
-The agent process is expected to exit shortly after emitting the completion signal. When a child it spawned — a `gh`/git subprocess, a long-lived MCP server, etc. — inherits the agent's stdout pipe and keeps it open, the agent becomes a [hanging process](./glossary.md#hanging-process): it has said it is done, but it never exits. Sandcastle would otherwise wait for the full `idleTimeoutSeconds` and fail with `AgentIdleTimeoutError`, throwing away the commits the agent already made.
+The agent process is expected to exit shortly after emitting the completion signal. When a child it spawned — a `gh`/git subprocess, a long-lived MCP server, etc. — inherits the agent's stdout pipe and keeps it open, the agent becomes a hanging process: it has said it is done, but it never exits. Sandcastle would otherwise wait for the full `idleTimeoutSeconds` and fail with `AgentIdleTimeoutError`, throwing away the commits the agent already made.
 
-Instead, once the completion signal is observed in the output buffer, Sandcastle swaps in a short **[completion timeout](./glossary.md#completion-timeout)** (default 60 s). When it expires, the run resolves successfully with a warning that the process was hanging; `result.commits` and `result.completionSignal` are populated as if the process had exited cleanly. The timer resets on every subsequent output line, so trailing data emitted after the signal — token-usage events, terminal `result` events, a structured-output `<tag>` — is still captured.
+Instead, once the completion signal is observed in the output buffer, Sandcastle swaps in a short **completion timeout** (default 60 s). When it expires, the run resolves successfully with a warning that the process was hanging; `result.commits` and `result.completionSignal` are populated as if the process had exited cleanly. The timer resets on every subsequent output line, so trailing data emitted after the signal — token-usage events, terminal `result` events, a structured-output `<tag>` — is still captured.
 
 A clean process exit always wins the race, so healthy runs gain zero added latency. The completion timeout only matters when the process hangs.
 
