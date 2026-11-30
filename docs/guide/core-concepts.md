@@ -30,7 +30,8 @@ Where those commits land is up to the branch strategy. Some strategies give the 
 
 Each page below covers one part of Sandcastle.
 
-- [Getting started](./getting-started.md): prerequisites and a quick start.
+- [Quick start](./quick-start.md): install, `sandcastle init`, and a first run.
+- [Getting started](./getting-started.md): what Sandcastle is.
 - [Sandbox providers](./sandbox-providers.md): which kind of sandbox to use (a container, your OS's own process sandbox, a cloud VM, or a no-sandbox provider, which runs the agent straight on your host with no sandbox at all), building and removing images, and writing your own provider.
 - [Branch strategies](./branch-strategies.md): where the agent's commits land, `createWorktree()`, and which branch Sandcastle merges into.
 - [Agent providers](./agent-providers.md): which agent runs, its options, and its `env`.
@@ -39,6 +40,6 @@ Each page below covers one part of Sandcastle.
 - [Structured output](./structured-output.md): getting a typed answer back from the agent, checked against a schema.
 - [Prompts](./prompts.md): a prompt as a string or a file, filling in placeholders, and running shell commands inside it.
 - [Hooks](./hooks.md): commands that run on the host or in the sandbox while it starts.
-- [Init](./init.md): `sandcastle init`, the files it scaffolds, where the agent finds its work, and the Dockerfile.
+- [Init](./init.md): the config directory, issue trackers, templates, and the Dockerfile.
 - [Run logs](./run-logs.md): showing progress in the terminal or writing it to a log file, and receiving the agent's output as it runs.
 - Reference: [`run()`](./run.md#run), [`createSandbox()`](./create-sandbox.md#createsandbox) and [`createWorktree()`](./create-worktree.md#createworktree), every option and result field, and the [CLI commands](./cli.md).

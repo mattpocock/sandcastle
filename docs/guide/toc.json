@@ -1,9 +1,10 @@
 {
-  "start": "getting-started",
+  "start": "quick-start",
   "groups": [
     {
       "title": "Concepts",
       "pages": [
+        "getting-started",
         "core-concepts",
         "sandbox-providers",
         "branch-strategies",
@@ -24,7 +25,13 @@
     },
     {
       "title": "Reference",
-      "pages": ["run", "create-sandbox", "create-worktree", "cli"]
+      "pages": [
+        "run",
+        "create-sandbox",
+        "create-worktree",
+        "cli",
+        "agent-provider-api"
+      ]
     }
   ]
 }

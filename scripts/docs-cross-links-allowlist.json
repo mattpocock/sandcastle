@@ -1,12 +1,10 @@
 {
-  "agent-providers": 12,
+  "agent-providers": 3,
   "agent-sessions": 17,
   "branch-strategies": 8,
   "cli": 4,
   "core-concepts": 4,
-  "getting-started": 7,
   "hooks": 12,
-  "init": 5,
   "iterations": 6,
   "prompts": 5,
   "run-logs": 1,

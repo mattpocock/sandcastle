@@ -2,9 +2,23 @@
 
 ## `sandcastle init`
 
-Scaffolds the `.sandcastle/` config directory and, for an image-based provider, builds the container image. This is the first command you run in a new repo.
+Scaffolds the [config directory](./init.md#config-directory-sandcastle) and, for an image-based provider, offers to build the container image. This is the first command you run in a new repo.
 
-See [Init](./init.md) for what init asks, checks and writes.
+The [Quick start](./quick-start.md#2-run-init) walks through init with its default answers.
+
+Some answers change what init asks or writes:
+
+- `--create-label` is asked only with GitHub Issues.
+- `--install-template-deps` is asked only for a planner template, when your `package.json` lacks [Zod](https://zod.dev). Init installs it with the package manager named by your `packageManager` field or lockfile, or with npm.
+- `--build-image` is asked only for Docker and Podman. It is skipped with the Custom issue tracker.
+- Docker writes a `Dockerfile`, and Podman writes a `Containerfile`. Bubblewrap and Seatbelt write neither.
+- Beads with Bubblewrap or Seatbelt writes a main file that mounts your `.beads/` at its host path. The agent then uses your own `bd`.
+
+With Bubblewrap or Seatbelt, init checks your machine. It warns when the sandbox tool doesn't work yet, or when the agent's CLI isn't on your `PATH`. Each warning names the command that fixes it. Init writes the files either way.
+
+Init fails when `.sandcastle/` already exists, so it never overwrites your changes. It checks after you answer its questions.
+
+Each question init asks has a flag below. When stdin is not a TTY, init checks every flag it would otherwise ask for before it writes anything. It fails with one error that names every missing flag.
 
 | Option                    | Required | Default                      | Description                                                                                                            |
 | ------------------------- | -------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
