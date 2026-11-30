@@ -103,7 +103,7 @@ Each native sandbox provider takes `mounts`, for host paths beyond these. [`Bwra
 <details>
 <summary>Which tools on my PATH can the agent run?</summary>
 
-Every directory on your `PATH` is readable. So is the install root of each executable symlinked from one. A `claude` in `~/.local/bin`, or a Codex CLI installed with nvm, then just works.
+Every directory on your `PATH` is readable. So is the install root of each executable symlinked from one. A `claude` in `~/.local/bin`, or a Codex CLI installed with nvm, can then run.
 
 The install root is the executable's package when it sits under a `node_modules` directory. Otherwise it is only the executable's own directory, so an `npm link`ed checkout stays hidden.
 
