@@ -1,6 +1,6 @@
 # Init
 
-Init is the one-time setup command, `sandcastle init`. The [Quick start](./quick-start.md#2-run-init) walks through what it asks, checks and writes.
+Init is the one-time setup command, `sandcastle init`. The [Quick start](./quick-start.md#2-run-init) walks through what it asks, checks and writes. [The pieces of a run](./pieces-of-a-run.md#config-directory) explains the config directory it writes.
 
 ## Templates
 

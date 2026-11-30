@@ -25,7 +25,7 @@ const matches: Equal<CwdError, Source> = true;
 
 The `cwd` option names a path that doesn't exist, or isn't a directory. `run()`, `createSandbox()` and `createWorktree()` raise it, wrapped as above, before they create a worktree. `cwd` is the path as given, and `message` says which of the two it is.
 
-Learn: [Core concepts](./core-concepts.md), on the host.
+Learn: [The host](./why-sandcastle.md#the-host).
 
 ## `ForkNotSupportedError`
 

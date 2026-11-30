@@ -1,6 +1,6 @@
 # Config directory
 
-The config directory is `.sandcastle/`, at the root of your repo. [`sandcastle init`](./cli.md#sandcastle-init) writes it, and the [Quick start](./quick-start.md#2-run-init) shows it being written. Which files you get depends on the [template](./init.md#templates), [sandbox provider](./sandbox-providers.md) and issue tracker you choose.
+The [config directory](./pieces-of-a-run.md#config-directory) is `.sandcastle/`, at the root of your repo. [`sandcastle init`](./cli.md#sandcastle-init) writes it, and the [Quick start](./quick-start.md#2-run-init) shows it being written. Which files you get depends on the [template](./init.md#templates), [sandbox provider](./sandbox-providers.md) and issue tracker you choose.
 
 Every file init writes is yours to edit. Sandcastle reads `.env` on its own. It reads the other files only where your main file or a [CLI](./cli.md) command names them. It writes `logs/` and `worktrees/`.
 
@@ -14,7 +14,7 @@ GH_TOKEN=
 
 The [environment variables](./environment-variables.md) the agent gets inside the sandbox. Create it by copying [`.sandcastle/.env.example`](#sandcastleenvexample). The `.gitignore` init writes keeps it out of git.
 
-[`run()`](./run.md#run), [`createSandbox()`](./create-sandbox.md#createsandbox) and the sandboxes of [`createWorktree()`](./create-worktree.md#createworktree) read it each time they start ([Provider `env`](./agent-providers.md#provider-env)):
+[`run()`](./run.md#run), [`createSandbox()`](./create-sandbox.md#createsandbox) and the sandboxes of [`createWorktree()`](./create-worktree.md#createworktree) read it each time they start ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)):
 
 - Each `KEY=value` line declares a variable. Blank lines and lines starting with `#` are skipped.
 - A value in matching single or double quotes loses them. Inside double quotes, `\n`, `\r`, `\t` and `\\` become the characters they stand for.
@@ -24,7 +24,7 @@ The [environment variables](./environment-variables.md) the agent gets inside th
 
 ## `.sandcastle/.env.example`
 
-The variables the agent and the issue tracker you chose need, each with a comment saying where to get it ([Provider `env`](./agent-providers.md#provider-env)). Init writes it with every value empty. Sandcastle never reads it. Copy it to [`.sandcastle/.env`](#sandcastleenv), and fill that in. It is safe to commit.
+The variables the agent and the issue tracker you chose need, each with a comment saying where to get it ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). Init writes it with every value empty. Sandcastle never reads it. Copy it to [`.sandcastle/.env`](#sandcastleenv), and fill that in. It is safe to commit.
 
 ## `.sandcastle/.gitignore`
 
@@ -38,11 +38,11 @@ worktrees/
 
 ## `.sandcastle/main.mts`
 
-The TypeScript file that runs Sandcastle: it imports `@ai-hero/sandcastle`, and calls [`run()`](./run.md) with the [agent provider](./agent-providers.md), [sandbox provider](./sandbox-providers.md) and [prompt](./prompts.md) files you chose ([Core concepts](./core-concepts.md)). Run it with `npx tsx .sandcastle/main.mts`. Init names it `main.mts` so it runs as an ES module in any package. In a package whose `package.json` has `"type": "module"`, init names it [`main.ts`](#sandcastlemaints) instead.
+The TypeScript file that runs Sandcastle: it imports `@ai-hero/sandcastle`, and calls [`run()`](./run.md) with the [agent provider](./agent-providers.md), [sandbox provider](./sandbox-providers.md) and [prompt](./prompts.md) files you chose ([The pieces of a run](./pieces-of-a-run.md)). Run it with `npx tsx .sandcastle/main.mts`. Init names it `main.mts` so it runs as an ES module in any package. In a package whose `package.json` has `"type": "module"`, init names it [`main.ts`](#sandcastlemaints) instead.
 
 ## `.sandcastle/main.ts`
 
-The same file as [`.sandcastle/main.mts`](#sandcastlemainmts), under the name init gives it when your `package.json` has `"type": "module"` ([Core concepts](./core-concepts.md)).
+The same file as [`.sandcastle/main.mts`](#sandcastlemainmts), under the name init gives it when your `package.json` has `"type": "module"` ([The pieces of a run](./pieces-of-a-run.md)).
 
 ## `.sandcastle/prompt.md`
 

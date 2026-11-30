@@ -84,7 +84,7 @@ const matches: Equal<BindMountSandboxProviderConfig, Source> = true;
 The argument to [`createBindMountSandboxProvider()`](#createbindmountsandboxprovider).
 
 - `name`: the provider's name, shown in logs and errors.
-- `env`: env vars the provider injects into the sandbox. Sandcastle merges them with the agent provider's env when the sandbox starts. A key that both set is an error.
+- `env`: env vars the provider injects into the sandbox. Sandcastle merges them with the agent provider's env when the sandbox starts. A key that both set is an error ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)).
 - `sandboxHomedir`: the agent's home directory inside the sandbox, such as `/home/agent`. The provider exposes it as `sandboxHomedir`. Leave it out when the sandbox has no fixed home.
 - `create`: starts one sandbox for a run, from a [`BindMountCreateOptions`](#bindmountcreateoptions), and resolves to its [`BindMountSandboxHandle`](#bindmountsandboxhandle). A rejection fails the run.
 
@@ -258,7 +258,7 @@ const matches: Equal<IsolatedSandboxProviderConfig, Source> = true;
 The argument to [`createIsolatedSandboxProvider()`](#createisolatedsandboxprovider).
 
 - `name`: the provider's name, shown in logs and errors.
-- `env`: env vars the provider injects into the sandbox. Sandcastle merges them with the agent provider's env when the sandbox starts. A key that both set is an error.
+- `env`: env vars the provider injects into the sandbox. Sandcastle merges them with the agent provider's env when the sandbox starts. A key that both set is an error ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)).
 - `create`: starts one sandbox for a run, from an [`IsolatedCreateOptions`](#isolatedcreateoptions), and resolves to its [`IsolatedSandboxHandle`](#isolatedsandboxhandle). A rejection fails the run.
 
 Learn: [Custom sandbox providers](./sandbox-providers.md#custom-sandbox-providers).
