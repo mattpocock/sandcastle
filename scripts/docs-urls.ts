@@ -9,8 +9,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import {
-  TocFile,
   publishedUrls,
+  readToc,
   regenerateUrlList,
   tocPages,
 } from "./docs-urls-core.ts";
@@ -28,9 +28,7 @@ const UrlListFile = z.object({
 
 /** The URLs docs/guide publishes now. */
 export const currentUrls = (): string[] => {
-  const toc = TocFile.parse(
-    JSON.parse(readFileSync(path.join(GUIDE, "toc.json"), "utf8")),
-  );
+  const toc = readToc();
   const pages = tocPages(toc);
   return publishedUrls({
     toc,

@@ -3,9 +3,8 @@
 // Reference entry (every mention, not only the first), and every Reference
 // entry links to at least one Learn page.
 //
-// A page's section is its toc group: the toc's start page is the Quick start,
-// and the Guides and Reference groups are themselves. Any other group counts
-// as Learn. Exports and entries are found as the Reference coverage check
+// A page's section comes from the toc (`tocSections` in docs-urls-core.ts).
+// Exports and entries are found as the Reference coverage check
 // (docs-reference-coverage.ts) finds them.
 //
 // Today's failures are allowlisted as a count per page in
@@ -30,13 +29,18 @@ import type { EntryPoint } from "./docs-reference-coverage-gaps.ts";
 import { pagesOfEntryPoint } from "./docs-reference-coverage-gaps.ts";
 import { exportsOf } from "./docs-reference-coverage-sources.ts";
 import { readEntryPoints } from "./docs-reference-coverage.ts";
-import { TocFile, pageAnchors, siteSlug } from "./docs-urls-core.ts";
+import {
+  pageAnchors,
+  readToc,
+  siteSlug,
+  tocSections,
+} from "./docs-urls-core.ts";
+import type { Section } from "./docs-urls-core.ts";
 
-/** A page in the toc, with the title of the toc group it sits in. */
+/** A page in the toc, with its section. */
 export interface GuidePage {
   readonly slug: string;
-  /** The toc group's title, or `"Quick start"` for the toc's start page. */
-  readonly group: string;
+  readonly section: Section;
   readonly markdown: string;
 }
 
@@ -47,14 +51,6 @@ export interface CrossLinkFailure {
   readonly line: number;
   readonly message: string;
 }
-
-/** A page's section, from its toc group. */
-const sectionOf = (
-  group: string,
-): "Quick start" | "Learn" | "Guides" | "Reference" =>
-  group === "Quick start" || group === "Guides" || group === "Reference"
-    ? group
-    : "Learn";
 
 /**
  * Export name -> the `slug#anchor` of every entry it may link to. Holds every
@@ -167,16 +163,16 @@ export const findCrossLinkFailures = (input: {
   readonly pages: readonly GuidePage[];
 }): CrossLinkFailure[] => {
   const referencePages = input.pages.filter(
-    ({ group }) => sectionOf(group) === "Reference",
+    ({ section }) => section === "Reference",
   );
   const learnSlugs = new Set(
     input.pages
-      .filter(({ group }) => sectionOf(group) === "Learn")
+      .filter(({ section }) => section === "Learn")
       .map(({ slug }) => slug),
   );
   const targets = entryTargetsOf(input.entryPoints, referencePages);
   return input.pages.flatMap((page) =>
-    sectionOf(page.group) === "Reference"
+    page.section === "Reference"
       ? entriesWithoutLearnLinkOf(page, learnSlugs)
       : unlinkedMentionsOf(page, targets),
   );
@@ -245,21 +241,12 @@ export const readCrossLinkInput: Effect.Effect<
 > = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const entryPoints = yield* readEntryPoints;
-  const toc = TocFile.parse(
-    JSON.parse(yield* fs.readFileString(path.join(GUIDE, "toc.json"))),
-  );
-  const grouped = [
-    { slug: toc.start, group: "Quick start" },
-    ...toc.groups.flatMap(({ title, pages }) =>
-      pages.map((slug) => ({ slug, group: title })),
-    ),
-    ...(toc.offMenu ?? []).map((slug) => ({ slug, group: "Guides" })),
-  ];
+  const toc = yield* Effect.try(() => readToc());
   const pages = yield* Effect.all(
-    grouped.map(({ slug, group }) =>
+    tocSections(toc).map(({ slug, section }) =>
       Effect.map(
         fs.readFileString(path.join(GUIDE, `${slug}.md`)),
-        (markdown) => ({ slug, group, markdown }),
+        (markdown) => ({ slug, section, markdown }),
       ),
     ),
   );

@@ -6,35 +6,49 @@
 // A URL here is site-relative to aihero.dev/sandcastle: `prompts` for a page,
 // `prompts#built-in-prompt-arguments` for a heading on it.
 
+import { readFileSync } from "node:fs";
 import slugify from "@sindresorhus/slugify";
 import { z } from "zod";
 
-/**
- * docs/guide/toc.json: the start page, then the sidebar's groups, then the
- * pages that render but stay off the menu (the generated agent × sandbox
- * pages).
- */
-export interface Toc {
-  readonly start: string;
-  readonly groups: readonly {
-    readonly title: string;
-    readonly pages: readonly string[];
-  }[];
-  readonly offMenu?: readonly string[];
-}
+export const TOC_FILE = new URL("../docs/guide/toc.json", import.meta.url);
 
-/** docs/guide/toc.json, as read from the file. */
-export const TocFile = z.object({
+/**
+ * docs/guide/toc.json. Keys sit in the file's order and unknown keys stay, so
+ * a parsed toc writes back unchanged.
+ */
+const TocFile = z.looseObject({
+  offMenu: z.array(z.string()).default([]),
   start: z.string(),
   groups: z.array(z.object({ title: z.string(), pages: z.array(z.string()) })),
-  offMenu: z.array(z.string()).optional(),
 });
+
+export type Toc = z.output<typeof TocFile>;
+
+/** docs/guide/toc.json, parsed. Every docs script reads it through here. */
+export const readToc = (): Toc =>
+  TocFile.parse(JSON.parse(readFileSync(TOC_FILE, "utf8")));
 
 /** Every page the toc lists: on the menu or off it. */
 export const tocPages = (toc: Toc): string[] => [
   toc.start,
   ...toc.groups.flatMap((group) => group.pages),
-  ...(toc.offMenu ?? []),
+  ...toc.offMenu,
+];
+
+export type Section = "Quick start" | "Learn" | "Guides" | "Reference";
+const sectionOf = (title: string): Section =>
+  title === "Guides" || title === "Reference" ? title : "Learn";
+
+/**
+ * Each toc page with its section: the start page is the Quick start, off-menu
+ * pages are Guides, and a group other than Guides or Reference is Learn.
+ */
+export const tocSections = (toc: Toc): { slug: string; section: Section }[] => [
+  { slug: toc.start, section: "Quick start" },
+  ...toc.groups.flatMap(({ title, pages }) =>
+    pages.map((slug) => ({ slug, section: sectionOf(title) })),
+  ),
+  ...toc.offMenu.map((slug) => ({ slug, section: "Guides" as const })),
 ];
 
 /** docs/guide/urls.json. */

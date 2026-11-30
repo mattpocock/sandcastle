@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   checkUrlList,
   publishedUrls,
+  readToc,
   regenerateUrlList,
+  tocSections,
 } from "./docs-urls-core.ts";
 
 describe("publishedUrls", () => {
@@ -23,7 +25,11 @@ describe("publishedUrls", () => {
 
   it("lists each page and each heading anchor the site gives it", () => {
     const urls = publishedUrls({
-      toc: { start: "start", groups: [{ title: "Ref", pages: ["run"] }] },
+      toc: {
+        start: "start",
+        groups: [{ title: "Ref", pages: ["run"] }],
+        offMenu: [],
+      },
       files: {
         start: "# Start\n\n## What is it?\n\nText.\n",
         run: [
@@ -202,5 +208,37 @@ describe("regenerateUrlList", () => {
         "aihero.dev/sandcastle/hooks#host-hooks left the docs with no alias: add one to docs/guide/urls.json",
       ],
     });
+  });
+});
+
+describe("tocSections", () => {
+  it("puts the start page in the Quick start, off-menu pages in Guides, and any other group in Learn", () => {
+    expect(
+      tocSections({
+        offMenu: ["guide-codex-e2b"],
+        start: "quick-start",
+        groups: [
+          { title: "Learn", pages: ["hooks"] },
+          { title: "Running", pages: ["iterations"] },
+          { title: "Guides", pages: ["guide-e2b"] },
+          { title: "Reference", pages: ["run"] },
+        ],
+      }),
+    ).toStrictEqual([
+      { slug: "quick-start", section: "Quick start" },
+      { slug: "hooks", section: "Learn" },
+      { slug: "iterations", section: "Learn" },
+      { slug: "guide-e2b", section: "Guides" },
+      { slug: "run", section: "Reference" },
+      { slug: "guide-codex-e2b", section: "Guides" },
+    ]);
+  });
+});
+
+describe("readToc", () => {
+  it("reads docs/guide/toc.json", () => {
+    const toc = readToc();
+    expect(toc.start).toBe("quick-start");
+    expect(toc.offMenu).toContain("guide-codex-e2b");
   });
 });
