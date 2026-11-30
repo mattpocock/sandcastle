@@ -39,7 +39,10 @@
         "guide-seatbelt",
         "guide-no-sandbox",
         "guide-e2b",
-        "guide-modal"
+        "guide-modal",
+        "guide-sprites",
+        "guide-vercel",
+        "guide-daytona"
       ]
     },
     {

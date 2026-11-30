@@ -58,5 +58,5 @@ hooks: {
 - [Why Sandcastle](./why-sandcastle.md#the-host): the host and the sandbox
 - [Where commits land](./where-commits-land.md): the worktree that host hooks run in
 - [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider): why a native sandbox has no root
-- [Prompts](./prompts.md#dynamic-context-with--command-): shell expressions, which run after sandbox hooks
+- [Prompts](./prompts.md#dynamic-context-with-command): shell expressions, which run after sandbox hooks
 - [`RunOptions`](./run.md#runoptions): the `hooks` option of [`run()`](./run.md#run)

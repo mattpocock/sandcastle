@@ -32,7 +32,7 @@ Creating a sandbox rejects:
 - when there is no token: no `token` option, no [`SPRITES_TOKEN`](./environment-variables.md#sprites-token) and no [`SPRITE_TOKEN`](./environment-variables.md#sprite-token);
 - when `/home/sprite/workspace` can't be created.
 
-See [Fly.io Sprites](./sandbox-providers.md#flyio-sprites-sprites) for installing the SDK and the Sprite image.
+See [Run Sandcastle on Fly.io Sprites](./guide-sprites.md) for installing the SDK and the Sprite base image. See [Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider) for how an isolated sandbox provider syncs the repo.
 
 ## `SpritesOptions`
 
@@ -60,4 +60,4 @@ The options of [`sprites()`](#sprites). Every field is optional.
 | `env`                | none                                                                                                                                            | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). |
 | `maxOutputTailChars` | `65536`                                                                                                                                         | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.              |
 
-See [Fly.io Sprites](./sandbox-providers.md#flyio-sprites-sprites) for where to put the token.
+See [Run Sandcastle on Fly.io Sprites](./guide-sprites.md) for where to put the token.
