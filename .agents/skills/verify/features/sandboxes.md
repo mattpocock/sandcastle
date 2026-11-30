@@ -69,7 +69,7 @@ Ledger section (e) checks the result against the world's canary and every undecl
 - **Auth:** `VERCEL_TOKEN` with `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID` (all three, read by Sandcastle; a token without the ids fails naming the missing one). With no token, the SDK reads `VERCEL_OIDC_TOKEN`. An OIDC token expires (about 12 hours), so a `doctor` "ready" can still fail at create; that failure is UNVERIFIABLE, naming the token.
 - **Behaviour:**
   - With no `runtime`, the sandbox starts from Vercel's default image (`vercel/sandbox/universal` in `@vercel/sandbox` 3.x): user `ubuntu`, `HOME=/vercel`, and the `claude` CLI on the PATH. The named runtimes (`node24`, `node22`) ship no agent CLI, so install it in an `onSandboxReady` hook.
-  - The repo lands at `/vercel/sandbox/workspace`, synced in and out as in [branch-strategies.md](branch-strategies.md).
+  - The repo lands at `/vercel/sandbox/workspace`, synced in and out as in [Kinds of sandbox](../../../../docs/guide/kinds-of-sandbox.md#isolated-sandbox-provider).
   - The default strategy is merge-to-head.
   - `close()` calls `sandbox.stop()`. Nothing stops it on SIGINT.
 - **Proof:**
@@ -93,7 +93,7 @@ Ledger section (e) checks the result against the world's canary and every undecl
 - **Auth:** the `apiKey` option, else the SDK reads `E2B_API_KEY` from the world's env. Keep `E2B_API_KEY` out of the project's `.sandcastle/.env`, or it is forwarded into the sandbox.
 - **Behaviour:**
   - E2B's default template (`base`) has git and Node but no agent CLI. Pass `template: "claude"` (or `"codex"`), which ships the CLI.
-  - The repo lands at `$HOME/workspace` (`/home/user/workspace`), synced in and out as in [branch-strategies.md](branch-strategies.md).
+  - The repo lands at `$HOME/workspace` (`/home/user/workspace`), synced in and out as in [Kinds of sandbox](../../../../docs/guide/kinds-of-sandbox.md#isolated-sandbox-provider).
   - `exec` uses the SDK's native stdin and streams; `sudo: true` runs as root.
   - `close()` kills the sandbox, and so does setup failure inside `create()`. The sandbox is killed, never paused, when `timeoutMs` (default 30 min) runs out. Nothing kills it on SIGINT except that timeout.
   - `sandboxId` is the E2B sandbox id.
@@ -108,7 +108,7 @@ Ledger section (e) checks the result against the world's canary and every undecl
 - **Behaviour:**
   - With no `image`, the sandbox is `node:24-bookworm` plus `npm install -g @anthropic-ai/claude-code`, built once per Modal workspace (the first create can take a minute or more; later ones about 30 s). Other agents need their CLI installed in an `onSandboxReady` hook, or an `image`.
   - Every command runs as **root**, whatever the image's `USER`: `sudo: true` is a no-op, and `modal()` puts `IS_SANDBOX=1` in its env so claudeCode's `--dangerously-skip-permissions` runs.
-  - The repo lands at `/workspace`, synced in and out as in [branch-strategies.md](branch-strategies.md).
+  - The repo lands at `/workspace`, synced in and out as in [Kinds of sandbox](../../../../docs/guide/kinds-of-sandbox.md#isolated-sandbox-provider).
   - The sandbox lives `timeoutMs` (default one hour). `close()` calls `terminate()`. Nothing stops it on SIGINT.
   - `sandboxId` is the Modal id (`sb-…`).
 - **Proof:**
