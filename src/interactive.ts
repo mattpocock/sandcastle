@@ -44,6 +44,12 @@ import { resolveCwd } from "./resolveCwd.js";
 import type { Timeouts } from "./run.js";
 import { validateTimeoutOptions } from "./validateTimeouts.js";
 
+/**
+ * Options for {@link interactive}.
+ *
+ * @deprecated `interactive()` is unsupported and will be removed in a future
+ * minor release.
+ */
 export interface InteractiveOptions {
   /** Agent provider to use (e.g. claudeCode("claude-opus-4-8")) */
   readonly agent: AgentProvider;
@@ -110,6 +116,9 @@ export interface InteractiveResult {
  * -> PromptPreprocessor (shell expressions inside sandbox).
  *
  * All three branch strategies are supported: head, merge-to-head, branch.
+ *
+ * @deprecated `interactive()` is unsupported and will be removed in a future
+ * minor release.
  */
 export const interactive = async (
   options: InteractiveOptions,
