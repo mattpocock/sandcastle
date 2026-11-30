@@ -1,7 +1,7 @@
 {
   "agent-providers": 12,
   "agent-sessions": 17,
-  "branch-strategies": 15,
+  "branch-strategies": 14,
   "cli": 4,
   "core-concepts": 6,
   "getting-started": 7,
@@ -11,6 +11,6 @@
   "prompts": 5,
   "run": 14,
   "run-logs": 2,
-  "sandbox-providers": 70,
+  "sandbox-providers": 63,
   "structured-output": 10
 }

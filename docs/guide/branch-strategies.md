@@ -79,7 +79,7 @@ await run({
 
 ## `createWorktree()` — independent worktree lifecycle
 
-Use `createWorktree()` when you need a worktree (git worktree) as an independent, first-class concept — separate from any sandbox. This is useful when you want to run an interactive session first and then hand the same worktree to a sandboxed AFK agent.
+Use `createWorktree()` when you need a worktree (git worktree) as an independent, first-class concept — separate from any sandbox. This is useful when you want to hand the same worktree to several agents in turn, or keep it after they finish.
 
 Only `branch` and `merge-to-head` strategies are accepted; `head` is a compile-time type error since it means no worktree.
 
@@ -96,12 +96,6 @@ await using wt = await createWorktree({
 
 console.log(wt.worktreePath); // host path to the worktree
 console.log(wt.branch); // "agent/fix-42"
-
-// Run an interactive session in the worktree (defaults to noSandbox)
-await wt.interactive({
-  agent: claudeCode("claude-opus-4-8"),
-  prompt: "Explore the codebase and understand the bug.",
-});
 
 // Run an AFK agent in the worktree (sandbox is required)
 const result = await wt.run({
@@ -126,9 +120,9 @@ await sandbox.close();
 // wt.close() cleans up the worktree
 ```
 
-`wt.close()` checks for uncommitted changes: if the worktree is dirty, it's preserved on disk; if clean, it's removed. `await using` calls `close()` automatically. The worktree persists after `wt.run()`, `wt.interactive()`, and `wt.createSandbox()` complete, so you can hand it to another agent or inspect it.
+`wt.close()` checks for uncommitted changes: if the worktree is dirty, it's preserved on disk; if clean, it's removed. `await using` calls `close()` automatically. The worktree persists after `wt.run()` and `wt.createSandbox()` complete, so you can hand it to another agent or inspect it.
 
-With `branchStrategy: { type: "merge-to-head" }`, each `wt.run()` / `wt.interactive()` merges the agent's commits back to the host's current branch before returning, and the worktree's branch is preserved across calls so subsequent ones can reuse the same handle. (This differs from top-level `run()`, where the temp branch is deleted after the merge.) `wt.close()` deletes it, unless it holds commits that are on no other branch (for example after a failed merge), in which case it is kept.
+With `branchStrategy: { type: "merge-to-head" }`, each `wt.run()` merges the agent's commits back to the host's current branch before returning, and the worktree's branch is preserved across calls so subsequent ones can reuse the same handle. (This differs from top-level `run()`, where the temp branch is deleted after the merge.) `wt.close()` deletes it, unless it holds commits that are on no other branch (for example after a failed merge), in which case it is kept.
 
 **Split ownership**: When a sandbox is created via `wt.createSandbox()`, `sandbox.close()` tears down the container only — the worktree remains. `wt.close()` is responsible for worktree cleanup. This differs from the top-level `createSandbox()`, where `sandbox.close()` owns both container and worktree.
 
@@ -141,20 +135,6 @@ With `branchStrategy: { type: "merge-to-head" }`, each `wt.run()` / `wt.interact
 | `timeouts`       | Timeouts               | —       | Override built-in lifecycle step timeouts (`copyToWorktreeMs`, `gitSetupMs`, `commitCollectionMs`, `mergeToHostMs`) |
 
 The [`Worktree`](./run.md#worktree) entry lists the handle's properties and methods.
-
-### `WorktreeInteractiveOptions`
-
-| Option       | Type                   | Default       | Description                                                                                       |
-| ------------ | ---------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
-| `agent`      | AgentProvider          | —             | **Required.** Agent provider                                                                      |
-| `sandbox`    | AnySandboxProvider     | `noSandbox()` | Sandbox provider (defaults to no sandbox)                                                         |
-| `prompt`     | string                 | —             | Prompt as a string (mutually exclusive with `promptFile`)                                         |
-| `promptFile` | string                 | —             | Path to prompt file                                                                               |
-| `name`       | string                 | —             | Optional session name                                                                             |
-| `hooks`      | SandboxHooks           | —             | Lifecycle hooks (`host.*`, `sandbox.*`)                                                           |
-| `promptArgs` | PromptArgs             | —             | Key-value map for `{{KEY}}` placeholder substitution                                              |
-| `env`        | Record<string, string> | —             | Environment variables to inject into the sandbox                                                  |
-| `signal`     | AbortSignal            | —             | Cancel the session when aborted. The worktree is preserved on disk. Rejects with `signal.reason`. |
 
 ### `WorktreeRunOptions`
 

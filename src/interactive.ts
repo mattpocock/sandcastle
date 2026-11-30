@@ -95,6 +95,12 @@ export interface InteractiveOptions {
   readonly timeouts?: Timeouts;
 }
 
+/**
+ * Result of {@link interactive} and `wt.interactive()`.
+ *
+ * @deprecated `interactive()` and `wt.interactive()` are unsupported and will
+ * be removed in a future minor release.
+ */
 export interface InteractiveResult {
   /** List of commits made during the interactive session. */
   readonly commits: { sha: string }[];

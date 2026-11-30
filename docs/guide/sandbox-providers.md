@@ -14,7 +14,7 @@ The `sandbox` option on `run()` and `createSandbox()` accepts any sandbox provid
 | Vercel     | `@ai-hero/sandcastle/sandboxes/vercel`     | Isolated            | `run()`, `createSandbox()` |
 | No-sandbox | `@ai-hero/sandcastle/sandboxes/no-sandbox` | None                | `run()`, `createSandbox()` |
 
-Worktree methods (`wt.run()`, `wt.interactive()`, `wt.createSandbox()`) accept the same providers as their top-level counterparts. `wt.interactive()` defaults to `noSandbox()` when no sandbox is specified.
+Worktree methods (`wt.run()`, `wt.createSandbox()`) accept the same providers as their top-level counterparts.
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";
@@ -56,7 +56,6 @@ A native sandbox contains the agent with your OS's own process sandbox instead o
 - **Processes.** The agent can't signal your processes, and every process it started is killed when the sandbox closes. Under `seatbelt()`, a process that leaves its process group (by calling `setsid` or `setpgid`) is the exception: see [Containment](#containment).
 - **Network.** Open, including your host's localhost.
 - **No root.** `exec` and hooks with `sudo: true` reject, pointing to `docker()`. There's no image to install system packages into, so install them on your host.
-- **No interactive sessions.** `wt.interactive()` and `sandbox.interactive()` with a native provider throw `NativeInteractiveNotSupportedError`. Use `run()`, or pass `docker()` or `noSandbox()`.
 
 Both take the same small set of options:
 
@@ -124,7 +123,7 @@ await run({
 });
 ```
 
-`e2b()` accepts the SDK's `Sandbox.create()` options (`template`, `timeoutMs`, `apiKey`, `metadata`, `network`, ...) except `envs` and `lifecycle`, which the provider sets. The repo lands in `$HOME/workspace`. Each sandbox is killed on `close()`, or when `timeoutMs` (default 30 minutes) runs out, so the timeout must cover setup, the agent run and syncing the commits back. E2B's free Hobby plan caps a sandbox at 1 hour. The handle's `sandboxId` is the E2B sandbox id. Interactive sessions aren't supported yet.
+`e2b()` accepts the SDK's `Sandbox.create()` options (`template`, `timeoutMs`, `apiKey`, `metadata`, `network`, ...) except `envs` and `lifecycle`, which the provider sets. The repo lands in `$HOME/workspace`. Each sandbox is killed on `close()`, or when `timeoutMs` (default 30 minutes) runs out, so the timeout must cover setup, the agent run and syncing the commits back. E2B's free Hobby plan caps a sandbox at 1 hour. The handle's `sandboxId` is the E2B sandbox id.
 
 ## Fly.io Sprites: `sprites()`
 
@@ -140,7 +139,6 @@ npm install @fly/sprites
 - **Teardown.** A Sprite keeps running until it's deleted. `close()` deletes it, and so does a failed setup. If the process is interrupted (`SIGINT`/`SIGTERM`) or exits without closing the sandbox, Sandcastle deletes the Sprite from a background process.
 - **`sandboxId`** is the Sprite's name, which the Sprites CLI and API take.
 - **`sudo: true`** uses the Sprite's own passwordless `sudo`.
-- **No interactive sessions.** Use `run()` or `createSandbox()`.
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";

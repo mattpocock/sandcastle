@@ -19,7 +19,6 @@
     "branch-strategies#related-terms",
     "branch-strategies#source-and-target-branches",
     "branch-strategies#worktreecreatesandboxoptions",
-    "branch-strategies#worktreeinteractiveoptions",
     "branch-strategies#worktreerunoptions",
     "branch-strategies#worktreerunresult",
     "cli",
@@ -97,6 +96,7 @@
   },
   "aliases": {
     "branch-strategies#worktree": "run#worktree",
+    "branch-strategies#worktreeinteractiveoptions": "branch-strategies",
     "glossary#agent": "getting-started",
     "glossary#agent-provider": "getting-started",
     "glossary#agent-session": "getting-started",
