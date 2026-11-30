@@ -23,5 +23,8 @@ describe("docs/guide/urls.json", () => {
     expect(pages.toSorted()).toStrictEqual([...new Set(tocPages)].toSorted());
     expect(pages).not.toContain("glossary");
     expect(pages).toContain("quick-start");
+    expect(pages).toStrictEqual(
+      currentUrls().filter((url) => !url.includes("#")),
+    );
   });
 });

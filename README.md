@@ -25,7 +25,7 @@ The docs live in [`docs/guide`](./docs/guide) and are published at [aihero.dev/s
 - Hooks: [Hooks](./docs/guide/hooks.md)
 - Init: [Init](./docs/guide/init.md)
 - Display: [Run logs](./docs/guide/run-logs.md)
-- Reference: [`run()` and `createSandbox()`](./docs/guide/run.md), [CLI commands](./docs/guide/cli.md)
+- Reference: [`run()` and `createSandbox()`](./docs/guide/run.md), [CLI commands](./docs/guide/cli.md), [Agent provider API](./docs/guide/agent-provider-api.md)
 
 ## Development
 
