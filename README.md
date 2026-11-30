@@ -20,7 +20,8 @@ Sandcastle is provider-agnostic. It ships with native sandboxes that use your OS
 
 The docs live in [`docs/guide`](./docs/guide) and are published at [aihero.dev/sandcastle](https://www.aihero.dev/sandcastle).
 
-- [Getting started](./docs/guide/getting-started.md): prerequisites and a quick start
+- [Quick start](./docs/guide/quick-start.md): install Sandcastle, run `sandcastle init`, and run your first agent
+- [Getting started](./docs/guide/getting-started.md): what Sandcastle is
 - Core: [Core concepts](./docs/guide/core-concepts.md)
 - Sandboxes: [Sandbox providers](./docs/guide/sandbox-providers.md)
 - Branching: [Branch strategies](./docs/guide/branch-strategies.md)
@@ -30,7 +31,7 @@ The docs live in [`docs/guide`](./docs/guide) and are published at [aihero.dev/s
 - Hooks: [Hooks](./docs/guide/hooks.md)
 - Init: [Init](./docs/guide/init.md)
 - Display: [Run logs](./docs/guide/run-logs.md)
-- Reference: [`run()` and `createSandbox()`](./docs/guide/run.md), [CLI commands](./docs/guide/cli.md)
+- Reference: [`run()` and `createSandbox()`](./docs/guide/run.md), [CLI commands](./docs/guide/cli.md), [Agent provider API](./docs/guide/agent-provider-api.md)
 - Sandbox reference: [`sandboxes/bwrap`](./docs/guide/sandboxes-bwrap.md), [`sandboxes/seatbelt`](./docs/guide/sandboxes-seatbelt.md), [`sandboxes/docker`](./docs/guide/sandboxes-docker.md), [`sandboxes/podman`](./docs/guide/sandboxes-podman.md), [`sandboxes/e2b`](./docs/guide/sandboxes-e2b.md), [`sandboxes/modal`](./docs/guide/sandboxes-modal.md), [`sandboxes/sprites`](./docs/guide/sandboxes-sprites.md), [`sandboxes/vercel`](./docs/guide/sandboxes-vercel.md), [`sandboxes/daytona`](./docs/guide/sandboxes-daytona.md), [`sandboxes/no-sandbox`](./docs/guide/sandboxes-no-sandbox.md)
 
 ## Development

@@ -462,6 +462,7 @@ For real-world examples, see:
 - [Core concepts](./core-concepts.md): sandbox, host and agent
 - [Branch strategies](./branch-strategies.md): how a worktree is mounted into a bind-mount sandbox, or synced with an isolated one
 - [Hooks](./hooks.md): commands that run inside the sandbox as it starts, and `sudo: true` on each provider
-- [Init](./init.md): choosing a provider during init, and the custom Dockerfile
+- [Quick start](./quick-start.md#2-run-init): choosing a provider during init
+- [Init](./init.md): the custom Dockerfile
 - [CLI commands](./cli.md): build-image and remove-image
 - [`createSandbox()`](./run.md#createsandbox--reusable-sandbox): one sandbox for several runs

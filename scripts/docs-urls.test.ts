@@ -11,6 +11,7 @@ describe("docs/guide/urls.json", () => {
 
   it("lists every page in toc.json", () => {
     const pages = readUrlList().urls.filter((url) => !url.includes("#"));
+    expect(pages).toContain("quick-start");
     expect(pages).toContain("getting-started");
     expect(pages).not.toContain("glossary");
     expect(pages).toStrictEqual(
