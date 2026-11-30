@@ -1,6 +1,6 @@
 # `run()`
 
-`run()` and the types it takes and returns. [Core concepts](./core-concepts.md) teaches what a run is.
+`run()` and the types it takes and returns. [The pieces of a run](./pieces-of-a-run.md) teaches what a run is.
 
 ## `run()`
 
@@ -103,7 +103,7 @@ The options of [`run()`](#run).
 | -------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `agent`                    | required                                             | The [agent provider](./agent-providers.md).                                                                                                                                                           |
 | `sandbox`                  | required                                             | The [sandbox provider](./sandbox-providers.md).                                                                                                                                                       |
-| `cwd`                      | `process.cwd()`                                      | The host repo directory. Sandcastle finds the [config directory](./config-directory.md) here and runs git here. A relative path resolves against `process.cwd()`.                                     |
+| `cwd`                      | `process.cwd()`                                      | The host repo directory. Sandcastle finds the [config directory](./pieces-of-a-run.md#config-directory) here and runs git here. A relative path resolves against `process.cwd()`.                     |
 | `prompt`                   | none                                                 | An [inline prompt](./prompts.md#prompt-resolution). Set this or `promptFile`.                                                                                                                         |
 | `promptFile`               | none                                                 | The path of a [prompt template](./prompts.md#prompt-resolution). It resolves against `process.cwd()`, not `cwd`. Set this or `prompt`.                                                                |
 | `promptArgs`               | none                                                 | The [prompt arguments](./prompts.md#prompt-arguments-with-key) for the prompt template.                                                                                                               |

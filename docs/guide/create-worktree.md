@@ -166,7 +166,7 @@ The options of [`Worktree.run()`](#worktree). Each works as the [`RunOptions`](.
 | `resumeSession`            | none                                                 |
 | `signal`                   | none                                                 |
 
-`env` holds environment variables for the sandbox. They win over [provider `env`](./agent-providers.md#provider-env) and `.sandcastle/.env` for the same keys.
+`env` holds environment variables for the sandbox. They win over [provider `env`](./pieces-of-a-run.md#agent-logins-and-env) and `.sandcastle/.env` for the same keys.
 
 `Worktree.run()` rejects as [`run()`](./run.md#run) does on these options, its timeouts and its `signal`. After an abort, the worktree stays on disk and the `Worktree` stays usable.
 
