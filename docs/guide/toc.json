@@ -22,6 +22,9 @@
         "init"
       ]
     },
-    { "title": "Reference", "pages": ["run", "cli"] }
+    {
+      "title": "Reference",
+      "pages": ["run", "create-sandbox", "create-worktree", "cli"]
+    }
   ]
 }

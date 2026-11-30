@@ -41,4 +41,4 @@ Each page below covers one part of Sandcastle.
 - [Hooks](./hooks.md): commands that run on the host or in the sandbox while it starts.
 - [Init](./init.md): `sandcastle init`, the files it scaffolds, where the agent finds its work, and the Dockerfile.
 - [Run logs](./run-logs.md): showing progress in the terminal or writing it to a log file, and receiving the agent's output as it runs.
-- Reference: [`run()` and `createSandbox()`](./run.md), every option and result field, and the [CLI commands](./cli.md).
+- Reference: [`run()`](./run.md#run), [`createSandbox()`](./create-sandbox.md#createsandbox) and [`createWorktree()`](./create-worktree.md#createworktree), every option and result field, and the [CLI commands](./cli.md).

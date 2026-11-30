@@ -77,104 +77,70 @@ await run({
 });
 ```
 
-## `createWorktree()` — independent worktree lifecycle
+## `createSandbox()`: one sandbox for several runs
 
-Use `createWorktree()` when you need a worktree (git worktree) as an independent, first-class concept — separate from any sandbox. This is useful when you want to hand the same worktree to several agents in turn, or keep it after they finish.
+Each [`run()`](./run.md#run) starts a sandbox and tears it down. A workflow that runs one agent to implement and another to review pays for two sandboxes, and installs the dependencies twice.
 
-Only `branch` and `merge-to-head` strategies are accepted; `head` is a compile-time type error since it means no worktree.
+[`createSandbox()`](./create-sandbox.md#createsandbox) creates a reusable sandbox: one sandbox on one branch, which stays up until you close it. Each [`sandbox.run()`](./create-sandbox.md#sandbox) runs an agent in it, and each run's commits land on the same branch. [`sandbox.exec()`](./create-sandbox.md#sandbox) runs a shell command in it, such as a test between two runs:
 
-Pass `cwd` to target a repo other than `process.cwd()`. Relative paths resolve against `process.cwd()`; absolute paths pass through. A `CwdError` is thrown if the path does not exist or is not a directory.
-
-```typescript
-import { createWorktree } from "@ai-hero/sandcastle";
-
-await using wt = await createWorktree({
-  branchStrategy: { type: "branch", branch: "agent/fix-42" },
-  copyToWorktree: ["node_modules"],
-  cwd: "/path/to/other-repo", // optional — defaults to process.cwd()
-});
-
-console.log(wt.worktreePath); // host path to the worktree
-console.log(wt.branch); // "agent/fix-42"
-
-// Run an AFK agent in the worktree (sandbox is required)
-const result = await wt.run({
-  agent: claudeCode("claude-opus-4-8"),
-  sandbox: docker({ imageName: "sandcastle:myrepo" }),
-  prompt: "Fix issue #42.",
-  maxIterations: 3,
-});
-console.log(result.commits); // commits made during the run
-
-// Create a long-lived sandbox from the worktree
+```ts
+// #region imports
+import { claudeCode, createSandbox } from "@ai-hero/sandcastle";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+// #endregion
 
-await using sandbox = await wt.createSandbox({
+await using sandbox = await createSandbox({
+  branch: "agent/fix-42",
   sandbox: docker(),
   hooks: { sandbox: { onSandboxReady: [{ command: "npm install" }] } },
 });
 
-// sandbox.close() tears down the container only — the worktree stays
-await sandbox.close();
+await sandbox.run({
+  agent: claudeCode("claude-opus-4-8"),
+  promptFile: ".sandcastle/implement.md",
+  maxIterations: 5,
+});
 
-// wt.close() cleans up the worktree
+const tests = await sandbox.exec("npm test");
+if (tests.exitCode !== 0) {
+  throw new Error(`Tests failed:\n${tests.stdout}`);
+}
+
+await sandbox.run({
+  agent: claudeCode("claude-sonnet-4-6"),
+  prompt: "Review the changes and fix any issues.",
+});
 ```
 
-`wt.close()` checks for uncommitted changes: if the worktree is dirty, it's preserved on disk; if clean, it's removed. `await using` calls `close()` automatically. The worktree persists after `wt.run()` and `wt.createSandbox()` complete, so you can hand it to another agent or inspect it.
+The [hooks](./hooks.md) run once, so the second run finds the dependencies already installed. `await using` closes the sandbox when the block exits.
 
-With `branchStrategy: { type: "merge-to-head" }`, each `wt.run()` merges the agent's commits back to the host's current branch before returning, and the worktree's branch is preserved across calls so subsequent ones can reuse the same handle. (This differs from top-level `run()`, where the temp branch is deleted after the merge.) `wt.close()` deletes it, unless it holds commits that are on no other branch (for example after a failed merge), in which case it is kept.
+## `createWorktree()` — independent worktree lifecycle
 
-**Split ownership**: When a sandbox is created via `wt.createSandbox()`, `sandbox.close()` tears down the container only — the worktree remains. `wt.close()` is responsible for worktree cleanup. This differs from the top-level `createSandbox()`, where `sandbox.close()` owns both container and worktree.
+Closing a reusable sandbox removes its worktree. A workflow that hands one worktree to a series of sandboxes, or keeps it after the agents finish, needs a worktree that outlives each sandbox.
 
-### `CreateWorktreeOptions`
+[`createWorktree()`](./create-worktree.md#createworktree) creates a worktree with no sandbox, which stays on disk until you close it.
 
-| Option           | Type                   | Default | Description                                                                                                         |
-| ---------------- | ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
-| `branchStrategy` | WorktreeBranchStrategy | —       | **Required.** `{ type: "branch", branch }` or `{ type: "merge-to-head" }`                                           |
-| `copyToWorktree` | string[]               | —       | Host-relative file paths to copy into the worktree at creation time                                                 |
-| `timeouts`       | Timeouts               | —       | Override built-in lifecycle step timeouts (`copyToWorktreeMs`, `gitSetupMs`, `commitCollectionMs`, `mergeToHostMs`) |
+```ts
+// #region imports
+import { claudeCode, createWorktree } from "@ai-hero/sandcastle";
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+// #endregion
 
-The [`Worktree`](./run.md#worktree) entry lists the handle's properties and methods.
+await using wt = await createWorktree({
+  branchStrategy: { type: "branch", branch: "agent/fix-42" },
+});
 
-### `WorktreeRunOptions`
+await wt.run({
+  agent: claudeCode("claude-opus-4-8"),
+  sandbox: docker(),
+  prompt: "Fix issue #42.",
+});
 
-| Option                     | Type                   | Default | Description                                                                                                                          |
-| -------------------------- | ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `agent`                    | AgentProvider          | —       | **Required.** Agent provider                                                                                                         |
-| `sandbox`                  | SandboxProvider        | —       | **Required.** Sandbox provider (AFK agents must be sandboxed)                                                                        |
-| `prompt`                   | string                 | —       | Prompt as a string (mutually exclusive with `promptFile`)                                                                            |
-| `promptFile`               | string                 | —       | Path to prompt file                                                                                                                  |
-| `maxIterations`            | number                 | 1       | Maximum iterations to run                                                                                                            |
-| `completionSignal`         | string \| string[]     | —       | Substring(s) to stop the iteration loop early                                                                                        |
-| `idleTimeoutSeconds`       | number                 | 600     | Idle timeout in seconds                                                                                                              |
-| `completionTimeoutSeconds` | number                 | 60      | Grace window after the agent signals it is done but its process hasn't exited                                                        |
-| `name`                     | string                 | —       | Optional run name                                                                                                                    |
-| `logging`                  | LoggingOption          | file    | Logging mode                                                                                                                         |
-| `hooks`                    | SandboxHooks           | —       | Lifecycle hooks (`host.*`, `sandbox.*`)                                                                                              |
-| `promptArgs`               | PromptArgs             | —       | Key-value map for `{{KEY}}` placeholder substitution                                                                                 |
-| `env`                      | Record<string, string> | —       | Environment variables to inject into the sandbox                                                                                     |
-| `resumeSession`            | string                 | —       | Resume a prior session by ID for agents that support resume. Incompatible with `maxIterations > 1`. Session file must exist on host. |
-| `signal`                   | AbortSignal            | —       | Cancel the run when aborted. Kills the in-flight agent subprocess; the worktree is preserved on disk. Rejects with `signal.reason`.  |
+await using sandbox = await wt.createSandbox({ sandbox: docker() });
+await sandbox.exec("npm test");
+```
 
-### `WorktreeRunResult`
-
-| Property           | Type                | Description                                            |
-| ------------------ | ------------------- | ------------------------------------------------------ |
-| `iterations`       | `IterationResult[]` | Per-iteration results (use `.length` for the count)    |
-| `completionSignal` | string              | The string that ended the loop early, or undefined     |
-| `stdout`           | string              | Combined stdout output from all agent iterations       |
-| `commits`          | { sha: string }[]   | List of commits made by the agent during the run       |
-| `branch`           | string              | The branch name the agent worked on                    |
-| `logFilePath`      | string              | Path to the log file, if logging was drained to a file |
-
-### `WorktreeCreateSandboxOptions`
-
-| Option           | Type            | Default | Description                                                                                                         |
-| ---------------- | --------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
-| `sandbox`        | SandboxProvider | —       | **Required.** Sandbox provider (e.g. `docker()`)                                                                    |
-| `hooks`          | SandboxHooks    | —       | Lifecycle hooks (`host.*`, `sandbox.*`)                                                                             |
-| `copyToWorktree` | string[]        | —       | Host-relative file paths to copy into the worktree at creation time                                                 |
-| `timeouts`       | Timeouts        | —       | Override built-in lifecycle step timeouts (`copyToWorktreeMs`, `gitSetupMs`, `commitCollectionMs`, `mergeToHostMs`) |
+[`wt.run()`](./create-worktree.md#worktree) and [`wt.createSandbox()`](./create-worktree.md#worktree) each start a sandbox on the worktree. Closing that sandbox leaves the worktree. [`wt.close()`](./create-worktree.md#worktree) closes the worktree itself.
 
 ## Source and target branches
 
@@ -188,4 +154,4 @@ A prompt read from a file can use both, as `{{SOURCE_BRANCH}}` and `{{TARGET_BRA
 - [Prompts](./prompts.md#built-in-prompt-arguments): `{{SOURCE_BRANCH}}` and `{{TARGET_BRANCH}}`
 - [Agent sessions](./agent-sessions.md#session-fork): why concurrent forks need a distinct `branch` each
 - [Hooks](./hooks.md): `host.onWorktreeReady`, which runs in the worktree
-- [`run()` reference](./run.md#runoptions): `branchStrategy`, `copyToWorktree` and `timeouts`
+- [`RunOptions`](./run.md#runoptions): `branchStrategy`, `copyToWorktree` and `timeouts`

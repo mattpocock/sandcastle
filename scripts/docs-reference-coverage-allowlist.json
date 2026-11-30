@@ -20,9 +20,6 @@
       "CopilotOptions",
       "createBindMountSandboxProvider",
       "createIsolatedSandboxProvider",
-      "createSandbox",
-      "createWorktree",
-      "CreateWorktreeOptions",
       "cursor",
       "CursorOptions",
       "CwdError",
@@ -39,7 +36,6 @@
       "IsolatedSandboxHandle",
       "IsolatedSandboxProvider",
       "IsolatedSandboxProviderConfig",
-      "LoggingOption",
       "MergeToHeadBranchStrategy",
       "MountConfig",
       "NamedBranchStrategy",
@@ -58,20 +54,13 @@
       "PiOptions",
       "PrintCommand",
       "PromptArgs",
-      "ResumeSandboxRunResultOptions",
-      "run",
-      "SandboxExecOptions",
       "SandboxHooks",
       "SandboxProvider",
       "StructuredOutputError",
       "SyncOutPathError",
-      "Timeouts",
       "transferClaudeSession",
       "transferCodexSession",
-      "WorktreeBranchStrategy",
-      "WorktreeCreateSandboxOptions",
-      "WorktreeRunOptions",
-      "WorktreeRunResult"
+      "WorktreeBranchStrategy"
     ],
     "./sandboxes/docker": [
       "defaultImageName",
@@ -153,14 +142,5 @@
       "VERCEL_TOKEN"
     ]
   },
-  "stale": {
-    "run": [
-      "all-options",
-      "automatic-cleanup-with-await-using",
-      "basic-single-run-usage",
-      "createsandbox-reusable-sandbox",
-      "manual-close-with-closeresult",
-      "multi-run-implement-then-review"
-    ]
-  }
+  "stale": {}
 }

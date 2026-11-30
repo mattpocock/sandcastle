@@ -13,6 +13,6 @@ describe("docs/guide/urls.json", () => {
     const pages = readUrlList().urls.filter((url) => !url.includes("#"));
     expect(pages).toContain("getting-started");
     expect(pages).not.toContain("glossary");
-    expect(pages).toHaveLength(14);
+    expect(pages).toHaveLength(16);
   });
 });

@@ -1,7 +1,4 @@
 {
   "docs/guide/hooks.md": ["./prompts.md#dynamic-context-with--command-"],
-  "docs/guide/sandbox-providers.md": [
-    "./run.md#createsandbox--reusable-sandbox",
-    "#sandbox-providers"
-  ]
+  "docs/guide/sandbox-providers.md": ["#sandbox-providers"]
 }

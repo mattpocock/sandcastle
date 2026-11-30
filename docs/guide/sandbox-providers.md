@@ -483,4 +483,4 @@ For real-world examples, see:
 - [Hooks](./hooks.md): commands that run inside the sandbox as it starts, and `sudo: true` on each provider
 - [Init](./init.md): choosing a provider during init, and the custom Dockerfile
 - [CLI commands](./cli.md): build-image and remove-image
-- [`createSandbox()`](./run.md#createsandbox--reusable-sandbox): one sandbox for several runs
+- [`createSandbox()`](./create-sandbox.md#createsandbox): one sandbox for several runs

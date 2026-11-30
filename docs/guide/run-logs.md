@@ -24,14 +24,15 @@ console.log(result.logFilePath); // ".sandcastle/logs/my-run.log"
 
 ## The `logging` option
 
-- `{ type: "file", path }` is log-to-file mode, where progress goes to the run log instead of the terminal, and the default: without `logging`, Sandcastle writes a run log under `.sandcastle/logs/`. `result.logFilePath` is its path.
+- `{ type: "file", path }` is log-to-file mode, where progress goes to the run log instead of the terminal.
+- Without `logging`, a run uses log-to-file mode, with its run log under `.sandcastle/logs/`.
+- `result.logFilePath` is the run log's path.
 - `{ type: "stdout" }` is terminal mode: progress shows in your terminal, with spinners and status messages.
-- `onAgentStreamEvent` is only available in log-to-file mode. It fires for each text chunk, tool call, and raw stdout line the agent produces. Errors thrown by the callback are swallowed so a broken forwarder cannot kill the run.
-- `verbose: true` adds every raw stdout line the agent emits: to the log file in log-to-file mode, interleaved with the human-readable output, and to stdout in terminal mode. Intended for debugging stuck or unexpected agent behaviour.
-- `name` sets a display name for the run, shown as a prefix in log output.
+
+[`LoggingOption`](./run.md#loggingoption) lists what `onAgentStreamEvent` and `verbose` do in each mode.
 
 ## Related terms
 
 - [Iterations](./iterations.md): each agent stream event carries its iteration number
 - [Init](./init.md): the config directory, whose `.gitignore` ignores `logs/`
-- [`run()` reference](./run.md#all-options): the `logging` option in full
+- [`LoggingOption`](./run.md#loggingoption): the `logging` option in full
