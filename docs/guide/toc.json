@@ -1,9 +1,10 @@
 {
-  "start": "getting-started",
+  "start": "quick-start",
   "groups": [
     {
       "title": "Concepts",
       "pages": [
+        "getting-started",
         "core-concepts",
         "sandbox-providers",
         "branch-strategies",
@@ -22,6 +23,9 @@
         "init"
       ]
     },
-    { "title": "Reference", "pages": ["run", "cli"] }
+    {
+      "title": "Reference",
+      "pages": ["run", "cli"]
+    }
   ]
 }
