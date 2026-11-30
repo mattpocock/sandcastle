@@ -1,6 +1,6 @@
 # Prompts
 
-A [prompt template](./glossary.md#prompt-template) is a [prompt](./glossary.md#prompt) that Sandcastle reads from a file and fills in before the [agent](./glossary.md#agent) sees it. This one, in `.sandcastle/prompt.md`, has a [prompt argument](./glossary.md#prompt-argument), `{{ISSUE_NUMBER}}`, whose value you pass in `promptArgs`; a [built-in prompt argument](./glossary.md#built-in-prompt-argument), `{{SOURCE_BRANCH}}`, which Sandcastle fills in for you; and a [shell expression](./glossary.md#shell-expression), a `` !`command` `` that Sandcastle runs in the [sandbox](./glossary.md#sandbox) and replaces with its output:
+A prompt template is a prompt that Sandcastle reads from a file and fills in before the agent sees it. This one, in `.sandcastle/prompt.md`, has a prompt argument, `{{ISSUE_NUMBER}}`, whose value you pass in `promptArgs`; a built-in prompt argument, `{{SOURCE_BRANCH}}`, which Sandcastle fills in for you; and a shell expression, a `` !`command` `` that Sandcastle runs in the sandbox and replaces with its output:
 
 ```markdown
 Work on issue #{{ISSUE_NUMBER}}. You are on {{SOURCE_BRANCH}}.
@@ -28,7 +28,7 @@ Sandcastle uses a flexible prompt system. You write the prompt, and the engine e
 
 You must provide exactly one of:
 
-1. `prompt: "inline string"` — pass an [inline prompt](./glossary.md#inline-prompt), a prompt written as a string in your code, directly via `RunOptions`
+1. `prompt: "inline string"` — pass an inline prompt, a prompt written as a string in your code, directly via `RunOptions`
 2. `promptFile: "./path/to/prompt.md"` — point to a specific file via `RunOptions`
 
 `prompt` and `promptFile` are mutually exclusive — providing both is an error. If neither is provided, `run()` throws an error asking you to supply one.
@@ -78,7 +78,7 @@ In the prompt file:
 Work on issue #{{ISSUE_NUMBER}} (priority: {{PRIORITY}}).
 ```
 
-[Prompt argument substitution](./glossary.md#prompt-argument-substitution), the step that swaps each `{{KEY}}` for its value, runs on the [host](./glossary.md#host) before shell expression expansion, so `{{KEY}}` placeholders inside `` !`command` `` expressions are replaced first:
+Prompt argument substitution, the step that swaps each `{{KEY}}` for its value, runs on the host before shell expression expansion, so `{{KEY}}` placeholders inside `` !`command` `` expressions are replaced first:
 
 ```markdown
 !`gh issue view {{ISSUE_NUMBER}} --json body -q .body`
@@ -92,10 +92,10 @@ A `{{KEY}}` placeholder with no matching prompt argument is an error. Unused pro
 
 Sandcastle automatically injects two built-in prompt arguments into every prompt:
 
-| Placeholder         | Value                                                                                              |
-| ------------------- | -------------------------------------------------------------------------------------------------- |
-| `{{SOURCE_BRANCH}}` | The branch the agent works on (determined by the [branch strategy](./glossary.md#branch-strategy)) |
-| `{{TARGET_BRANCH}}` | The host's active branch at `run()` time                                                           |
+| Placeholder         | Value                                                             |
+| ------------------- | ----------------------------------------------------------------- |
+| `{{SOURCE_BRANCH}}` | The branch the agent works on (determined by the branch strategy) |
+| `{{TARGET_BRANCH}}` | The host's active branch at `run()` time                          |
 
 Use them in your prompt without passing them via `promptArgs`:
 
@@ -107,8 +107,8 @@ Passing `SOURCE_BRANCH` or `TARGET_BRANCH` in `promptArgs` is an error — built
 
 ## Related terms
 
-- [Iterations](./iterations.md): the prompt is passed at the start of each [iteration](./glossary.md#iteration), and can tell the agent to emit the [completion signal](./glossary.md#completion-signal)
+- [Iterations](./iterations.md): the prompt is passed at the start of each iteration, and can tell the agent to emit the completion signal
 - [Structured output](./structured-output.md): the prompt must contain the output tag
 - [Hooks](./hooks.md): shell expressions run after `sandbox.onSandboxReady` hooks
-- [Branch strategies](./branch-strategies.md#source-and-target-branches): the source and [target branches](./glossary.md#target-branch)
+- [Branch strategies](./branch-strategies.md#source-and-target-branches): the source and target branches
 - [Init](./init.md): the placeholders `sandcastle init` fills in once, and the scaffolded `prompt.md`

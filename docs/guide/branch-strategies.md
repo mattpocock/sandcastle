@@ -1,6 +1,6 @@
 # Branch strategies
 
-Pass `branchStrategy` to `run()`. Here the [agent](./glossary.md#agent)'s commits land on `agent/fix-42`, in a [worktree](./glossary.md#worktree) under `.sandcastle/worktrees/`:
+Pass `branchStrategy` to `run()`. Here the agent's commits land on `agent/fix-42`, in a worktree under `.sandcastle/worktrees/`:
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";
@@ -18,15 +18,15 @@ console.log(result.commits); // array of { sha } for commits created
 
 ## How it works
 
-Sandcastle uses a **[branch strategy](./glossary.md#branch-strategy)**, chosen when you call `run()`, to control how the agent's changes relate to branches. There are three strategies:
+Sandcastle uses a **branch strategy**, chosen when you call `run()`, to control how the agent's changes relate to branches. There are three strategies:
 
-- **Head** (`{ type: "head" }`) — The agent writes directly to the [host](./glossary.md#host) working directory. No worktree, no branch indirection. This is the default for bind-mount providers like `docker()`.
+- **Head** (`{ type: "head" }`) — The agent writes directly to the host working directory. No worktree, no branch indirection. This is the default for bind-mount providers like `docker()`.
 - **Merge-to-head** (`{ type: "merge-to-head" }`) — Sandcastle creates a temporary branch in a git worktree. The agent works on the temp branch, and changes are merged back to HEAD when done. The temp branch is cleaned up after merge. If the run fails, the temp branch is deleted too, unless the agent left commits on it: then it is kept, and Sandcastle prints how to merge or discard it. If the merge itself fails (for example on a conflict), Sandcastle aborts it so HEAD is unchanged and keeps the temp branch.
 - **Branch** (`{ type: "branch", branch: "foo" }`) — Commits land on an explicitly named branch in a git worktree. Re-running with the same branch reuses the existing worktree and fast-forwards it from `origin` when safe. The worktree folder is the branch name with `/` replaced by `-`, so two branches that differ only there (`feature/x` and `feature-x`) would share a folder: while one has it, a run on the other is refused.
 
 For bind-mount providers (like Docker), the worktree directory is bind-mounted into the container — the agent writes directly to the host filesystem through the mount, so no sync is needed.
 
-The repo's `.git` is mounted too, so the agent can commit. The files that decide what git runs are mounted read-only: `.git/config`, `.git/config.worktree`, `.git/hooks`, `.git/info`, each worktree's `config.worktree` under `.git/worktrees`, the worktree's `.git` file and its `commondir`. Sandcastle creates a missing `config.worktree` empty so it can be mounted. The dirs that hold them inside the writable `.git` (`.git/worktrees` and the worktree's own dir there) are mounted onto themselves, so they can't be renamed or removed from inside the [sandbox](./glossary.md#sandbox). So `git config` without `--global` (`--worktree` included) fails inside the sandbox. The git commands Sandcastle itself runs on the host ignore the repository's hooks, both in `.git/hooks` and defined in config (`hook.<name>.command`, git 2.54 and later), and any repository config that names a program (fsmonitor, filter, diff and merge drivers, credential helpers, and so on), including config in a file the repository includes under a condition; your global and system git config, and the hooks defined there, still apply. A custom bind-mount provider must honour `readonly` on the mounts it is given, and mount parents before children.
+The repo's `.git` is mounted too, so the agent can commit. The files that decide what git runs are mounted read-only: `.git/config`, `.git/config.worktree`, `.git/hooks`, `.git/info`, each worktree's `config.worktree` under `.git/worktrees`, the worktree's `.git` file and its `commondir`. Sandcastle creates a missing `config.worktree` empty so it can be mounted. The dirs that hold them inside the writable `.git` (`.git/worktrees` and the worktree's own dir there) are mounted onto themselves, so they can't be renamed or removed from inside the sandbox. So `git config` without `--global` (`--worktree` included) fails inside the sandbox. The git commands Sandcastle itself runs on the host ignore the repository's hooks, both in `.git/hooks` and defined in config (`hook.<name>.command`, git 2.54 and later), and any repository config that names a program (fsmonitor, filter, diff and merge drivers, credential helpers, and so on), including config in a file the repository includes under a condition; your global and system git config, and the hooks defined there, still apply. A custom bind-mount provider must honour `readonly` on the mounts it is given, and mount parents before children.
 
 These protections cover the git commands Sandcastle runs. Git commands you run later in your own repo are outside Sandcastle's control: review the agent's changes before you run git commands that read repo config (`git status`, `git pull`, and so on) in a repo a sandbox has written to.
 
@@ -46,7 +46,7 @@ A branch strategy controls where the agent's commits land. Pass it to `run()` (o
 
 **When to use each:**
 
-- **`head`** — fast [iteration](./glossary.md#iteration) during development. No branch indirection, no merge step. Only works with bind-mount providers since the agent needs direct host filesystem access.
+- **`head`** — fast iteration during development. No branch indirection, no merge step. Only works with bind-mount providers since the agent needs direct host filesystem access.
 - **`merge-to-head`** — safe default for automation. The agent works on a throwaway branch; if something goes wrong, HEAD is untouched. Use this for CI or unattended runs.
 - **`branch`** — when you want commits on a specific branch (e.g. for a PR). Pass `{ type: "branch", branch: "agent/fix-42" }`.
 
@@ -140,25 +140,15 @@ With `branchStrategy: { type: "merge-to-head" }`, each `wt.run()` / `wt.interact
 | `copyToWorktree` | string[]               | —       | Host-relative file paths to copy into the worktree at creation time                                                 |
 | `timeouts`       | Timeouts               | —       | Override built-in lifecycle step timeouts (`copyToWorktreeMs`, `gitSetupMs`, `commitCollectionMs`, `mergeToHostMs`) |
 
-### `Worktree`
-
-| Property / Method        | Type                                                                  | Description                                         |
-| ------------------------ | --------------------------------------------------------------------- | --------------------------------------------------- |
-| `branch`                 | string                                                                | The branch the worktree is on                       |
-| `worktreePath`           | string                                                                | Host path to the worktree                           |
-| `run(options)`           | `(options: WorktreeRunOptions) => Promise<WorktreeRunResult>`         | Run an AFK agent in the worktree (sandbox required) |
-| `interactive(options)`   | `(options: WorktreeInteractiveOptions) => Promise<InteractiveResult>` | Run the agent interactively in the worktree         |
-| `createSandbox(options)` | `(options: WorktreeCreateSandboxOptions) => Promise<Sandbox>`         | Create a long-lived sandbox backed by this worktree |
-| `close()`                | `() => Promise<CloseResult>`                                          | Clean up the worktree (preserves if dirty)          |
-| `[Symbol.asyncDispose]`  | `() => Promise<void>`                                                 | Auto cleanup via `await using`                      |
+The [`Worktree`](./run.md#worktree) entry lists the handle's properties and methods.
 
 ### `WorktreeInteractiveOptions`
 
 | Option       | Type                   | Default       | Description                                                                                       |
 | ------------ | ---------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
-| `agent`      | AgentProvider          | —             | **Required.** [Agent provider](./glossary.md#agent-provider)                                      |
-| `sandbox`    | AnySandboxProvider     | `noSandbox()` | [Sandbox provider](./glossary.md#sandbox-provider) (defaults to no sandbox)                       |
-| `prompt`     | string                 | —             | [Prompt](./glossary.md#prompt) as a string (mutually exclusive with `promptFile`)                 |
+| `agent`      | AgentProvider          | —             | **Required.** Agent provider                                                                      |
+| `sandbox`    | AnySandboxProvider     | `noSandbox()` | Sandbox provider (defaults to no sandbox)                                                         |
+| `prompt`     | string                 | —             | Prompt as a string (mutually exclusive with `promptFile`)                                         |
 | `promptFile` | string                 | —             | Path to prompt file                                                                               |
 | `name`       | string                 | —             | Optional session name                                                                             |
 | `hooks`      | SandboxHooks           | —             | Lifecycle hooks (`host.*`, `sandbox.*`)                                                           |
@@ -208,7 +198,7 @@ With `branchStrategy: { type: "merge-to-head" }`, each `wt.run()` / `wt.interact
 
 ## Source and target branches
 
-The [source branch](./glossary.md#source-branch) is the branch the agent works on, and the strategy picks it: your current branch under head, a temporary branch under merge-to-head, or the one you name under branch. The [target branch](./glossary.md#target-branch) is the branch you had checked out when you called `run()`, the one merge-to-head merges back into.
+The source branch is the branch the agent works on, and the strategy picks it: your current branch under head, a temporary branch under merge-to-head, or the one you name under branch. The target branch is the branch you had checked out when you called `run()`, the one merge-to-head merges back into.
 
 A prompt read from a file can use both, as `{{SOURCE_BRANCH}}` and `{{TARGET_BRANCH}}`, without you passing them: see [Built-in prompt arguments](./prompts.md#built-in-prompt-arguments).
 
