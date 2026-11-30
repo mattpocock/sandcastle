@@ -50,12 +50,13 @@ export const listDir = (p: string) =>
   });
 
 /**
- * Creates `p` empty if nothing is there. Anything already there, a symlink
- * included, is left as it is (`wx` neither follows nor truncates).
+ * Creates `p` holding `contents` (empty by default) if nothing is there.
+ * Anything already there, a symlink included, is left as it is (`wx`
+ * neither follows nor truncates).
  */
-export const ensureFile = (p: string) =>
+export const ensureFile = (p: string, contents = "") =>
   attempt<undefined>((done) => {
-    writeFile(p, "", { flag: "wx" }, (error) => {
+    writeFile(p, contents, { flag: "wx" }, (error) => {
       done(error, undefined);
     });
   });

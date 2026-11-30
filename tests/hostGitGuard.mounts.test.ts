@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -46,6 +47,10 @@ const recordingProvider = () => {
   return { provider, mounts: () => recorded };
 };
 
+/** A file's text, or "(missing)". */
+const textOf = (p: string): string =>
+  existsSync(p) ? readFileSync(p, "utf8") : "(missing)";
+
 const readOnlyTargets = (mounts: readonly Mount[]): Set<string> =>
   new Set(mounts.filter((m) => m.readonly === true).map((m) => m.sandboxPath));
 
@@ -85,12 +90,14 @@ describe("bind-mount sandbox git control files", () => {
       expect(readOnlyTargets(mounts())).toStrictEqual(
         new Set([
           `${workspace}/.git`,
+          path.join(gitDir, "commondir"),
           path.join(gitDir, "config"),
           path.join(gitDir, "config.worktree"),
           path.join(gitDir, "hooks"),
           path.join(gitDir, "info"),
           path.join(gitDir, "worktrees", "w", "commondir"),
           path.join(gitDir, "worktrees", "w", "config.worktree"),
+          path.join(gitDir, "worktrees", "w", "gitdir"),
         ]),
       );
     },
@@ -134,6 +141,101 @@ describe("bind-mount sandbox git control files", () => {
         })),
         contents: ["[x]\n\ty = 1\n", ""],
       });
+    },
+  );
+
+  it.skipIf(isWindows)(
+    "mounts every worktree's commondir and gitdir, and the repo's commondir, read-only",
+    async () => {
+      const other = path.join(repo, "other");
+      execFileSync("git", ["worktree", "add", "-b", "other", other], {
+        cwd: repo,
+        stdio: "ignore",
+      });
+      const { provider, mounts } = recordingProvider();
+      const sandbox = await createSandbox({
+        branch: "w",
+        cwd: repo,
+        sandbox: provider,
+      });
+      await sandbox.close();
+
+      const gitDir = path.join(repo, ".git");
+      const protectedPaths = [
+        path.join(gitDir, "commondir"),
+        path.join(gitDir, "worktrees", "other", "commondir"),
+        path.join(gitDir, "worktrees", "other", "gitdir"),
+      ];
+      expect({
+        readOnly: protectedPaths.filter((p) =>
+          readOnlyTargets(mounts()).has(p),
+        ),
+        commondir: textOf(path.join(gitDir, "commondir")),
+      }).toStrictEqual({ readOnly: protectedPaths, commondir: ".\n" });
+    },
+  );
+
+  it.skipIf(isWindows)(
+    "keeps host git working in the main checkout and a linked worktree",
+    async () => {
+      const other = path.join(repo, "other");
+      execFileSync("git", ["worktree", "add", "-b", "other", other], {
+        cwd: repo,
+        stdio: "ignore",
+      });
+      const { provider } = recordingProvider();
+      const sandbox = await createSandbox({
+        branch: "w",
+        cwd: repo,
+        sandbox: provider,
+      });
+      await sandbox.close();
+
+      const git = (cwd: string, ...args: string[]): string =>
+        execFileSync("git", args, { cwd, encoding: "utf8" });
+      // What host git reports, and does, from `cwd`: adding a worktree,
+      // then pruning it once its folder is gone.
+      const hostGit = (cwd: string, extra: string) => {
+        const view = {
+          gitDir: git(cwd, "rev-parse", "--absolute-git-dir"),
+          commonDir: git(
+            cwd,
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-common-dir",
+          ),
+          status: git(cwd, "status", "--porcelain=v1", "--branch"),
+          log: git(cwd, "log", "--format=%H %s"),
+          worktrees: git(cwd, "worktree", "list", "--porcelain"),
+        };
+        const extraPath = path.join(repo, extra);
+        git(cwd, "worktree", "add", "-q", "-b", extra, extraPath);
+        const afterAdd = git(cwd, "worktree", "list", "--porcelain");
+        rmSync(extraPath, { recursive: true, force: true });
+        git(cwd, "worktree", "prune");
+        const afterPrune = git(cwd, "worktree", "list", "--porcelain");
+        git(cwd, "branch", "-q", "-D", extra);
+        return {
+          ...view,
+          addListsIt: afterAdd.includes(`worktree ${extraPath}\n`),
+          pruneDropsIt: !afterPrune.includes(`worktree ${extraPath}\n`),
+          afterPrune: afterPrune === view.worktrees,
+        };
+      };
+
+      const commondir = path.join(repo, ".git", "commondir");
+      const withCommondir = [repo, other].map((cwd) => hostGit(cwd, "extra"));
+      rmSync(commondir);
+      const withoutCommondir = [repo, other].map((cwd) =>
+        hostGit(cwd, "extra"),
+      );
+      expect(withCommondir).toStrictEqual(withoutCommondir);
+      expect(
+        withCommondir.map((r) => [r.addListsIt, r.pruneDropsIt, r.afterPrune]),
+      ).toStrictEqual([
+        [true, true, true],
+        [true, true, true],
+      ]);
     },
   );
 
@@ -252,10 +354,12 @@ describe("bind-mount sandbox git control files", () => {
       const workspace = mounts().find((m) => m.hostPath === repo)?.sandboxPath;
       expect(readOnlyTargets(mounts())).toStrictEqual(
         new Set([
+          `${workspace}/.git/commondir`,
           `${workspace}/.git/config`,
           `${workspace}/.git/config.worktree`,
           `${workspace}/.git/hooks`,
           `${workspace}/.git/info`,
+          path.join(repo, ".git", "commondir"),
           path.join(repo, ".git", "config"),
           path.join(repo, ".git", "config.worktree"),
           path.join(repo, ".git", "hooks"),
