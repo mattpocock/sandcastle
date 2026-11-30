@@ -19,6 +19,7 @@ import type {
 } from "../SandboxProvider.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { execInSprite } from "./spritesExec.js";
+import { SANDBOX_PROVIDER_HOST_ENV } from "./hostEnv.js";
 import { registerSpriteDeletion } from "./spritesShutdown.js";
 import type { Sprite } from "@fly/sprites";
 
@@ -57,10 +58,11 @@ const setOrUndefined = (value: string | undefined): string | undefined =>
   value === "" ? undefined : value;
 
 /** `SPRITES_TOKEN` then `SPRITE_TOKEN` from the environment, "" when unset. */
-const envTokens = Effect.all([
-  Config.string("SPRITES_TOKEN").pipe(Config.withDefault("")),
-  Config.string("SPRITE_TOKEN").pipe(Config.withDefault("")),
-]);
+const envTokens = Effect.all(
+  SANDBOX_PROVIDER_HOST_ENV.sprites.map((name) =>
+    Config.string(name).pipe(Config.withDefault("")),
+  ),
+);
 
 /** The token: the option, then `SPRITES_TOKEN`, then `SPRITE_TOKEN`. */
 const resolveToken = async (
