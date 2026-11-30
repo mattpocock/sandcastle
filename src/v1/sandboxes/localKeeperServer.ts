@@ -2,7 +2,6 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import type { Socket } from "node:net";
-import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Either } from "effect";
 import type { KeeperReply, KeeperRequest } from "./localKeeperProtocol.js";
@@ -11,6 +10,7 @@ import {
   encodeKeeperLine,
 } from "./localKeeperProtocol.js";
 import { killGroup, killProcessTree } from "./localProcessTree.js";
+import { onFirstLine } from "../../streamLines.js";
 
 // The keeper's side of its socket: it runs each command it's asked to as its
 // own child, so it can kill every one of them at the kill time or on close,
@@ -184,9 +184,7 @@ export const onKeeperConnection =
   (context: KeeperContext) =>
   (socket: Socket): void => {
     socket.on("error", () => undefined);
-    const lines = createInterface({ input: socket });
-    lines.once("line", (line) => {
-      lines.close();
+    onFirstLine(socket, (line) => {
       const request = decodeKeeperRequest(line);
       if (Either.isLeft(request)) {
         send(socket, { type: "error", message: "unreadable request" });

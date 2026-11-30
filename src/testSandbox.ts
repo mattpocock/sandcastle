@@ -8,10 +8,10 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createInterface } from "node:readline";
 import { BoundedTail, MAX_TAIL_CHARS } from "./boundedTail.js";
 import { CopyError, ExecError } from "./errors.js";
 import type { ExecResult, SandboxService } from "./SandboxFactory.js";
+import { forEachLine } from "./streamLines.js";
 
 /**
  * Creates an isolated git global config env so that test sandbox
@@ -66,8 +66,7 @@ export const makeLocalSandbox = (sandboxDir: string): SandboxService => {
           const { onLine } = options;
           const stdoutTail = new BoundedTail(MAX_TAIL_CHARS, "\n");
           const stderrTail = new BoundedTail(MAX_TAIL_CHARS, "");
-          const rl = createInterface({ input: proc.stdout });
-          rl.on("line", (line) => {
+          forEachLine(proc.stdout, (line) => {
             stdoutTail.push(line);
             onLine(line);
           });

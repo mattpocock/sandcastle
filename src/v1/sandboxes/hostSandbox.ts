@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import { DateTime } from "effect";
 import { registerShutdown } from "../../shutdownRegistry.js";
@@ -14,6 +13,7 @@ import type {
   ProviderSandbox,
 } from "../SandboxProvider.js";
 import { commandEnv, hostBaseEnv } from "./hostEnv.js";
+import { forEachLine } from "../../streamLines.js";
 
 // A host() sandbox: a private folder on this machine, `<rootDir>/<id>/`,
 // holding `workspace/` (the working directory, empty at create), `home/` and
@@ -92,10 +92,7 @@ const outputOf = (
     stderr.push(chunk);
   });
   if (onLine !== undefined) {
-    createInterface({ input: command.stdout, crlfDelay: Infinity }).on(
-      "line",
-      onLine,
-    );
+    forEachLine(command.stdout, onLine);
   }
   return () => ({ stdout: stdout.join(""), stderr: stderr.join("") });
 };
