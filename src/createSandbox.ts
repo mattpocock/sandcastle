@@ -1,6 +1,7 @@
 import { NodeContext, NodeFileSystem } from "@effect/platform-node";
 import { join } from "node:path";
 import { Effect, Layer, Ref } from "effect";
+import { unwrapping } from "./unwrapped.js";
 import { shellEscape } from "./AgentProvider.js";
 import type { AgentProvider } from "./AgentProvider.js";
 import {
@@ -61,6 +62,9 @@ import { registerShutdown } from "./shutdownRegistry.js";
 import { assertInteractiveSupported } from "./nativeSandboxProvider.js";
 import { raceAbortSignal } from "./raceAbortSignal.js";
 import { validateTimeoutOptions } from "./validateTimeouts.js";
+
+/** Runs an Effect, rejecting with its own error (not a `FiberFailure`). */
+const runPromise = unwrapping(Effect.runPromise);
 
 /**
  * The options of `createSandbox()`.
@@ -487,7 +491,7 @@ const resolveRunPrompt = (
 ): Promise<ResolvedSandboxPrompt> => {
   const displayRef = Ref.unsafeMake<readonly DisplayEntry[]>([]);
   const silentDisplayLayer = SilentDisplay.layer(displayRef);
-  return Effect.runPromise(
+  return runPromise(
     resolveSandboxPrompt({
       prompt: runOptions.prompt,
       promptFile: runOptions.promptFile,
@@ -612,7 +616,7 @@ const runOnSandbox = async (
 
   let result;
   try {
-    result = await Effect.runPromise(
+    result = await runPromise(
       orchestrateOnSandbox(ctx, runOptions, { provider, resolvedPrompt }).pipe(
         Effect.provide(runLayer),
       ),
@@ -706,7 +710,7 @@ const buildSandboxHandle = (
 
       let lifecycleResult;
       try {
-        lifecycleResult = await Effect.runPromise(
+        lifecycleResult = await runPromise(
           Effect.gen(function* () {
             const resolvedPrompt = yield* resolveSandboxPrompt({
               prompt,
@@ -783,7 +787,7 @@ const buildSandboxHandle = (
         return providerHandle.exec(command, mergedOptions);
       }
       // Test-mode fallback: no providerHandle, only the Effect SandboxService.
-      return Effect.runPromise(sandbox.exec(command, mergedOptions));
+      return runPromise(sandbox.exec(command, mergedOptions));
     },
 
     close: async (): Promise<CloseResult> => close(),
@@ -1056,7 +1060,7 @@ const closeContainerOnly = (
     if (providerHandle) {
       await providerHandle.close();
     }
-    await Effect.runPromise(removeMountTempDirs(mountsToClean));
+    await runPromise(removeMountTempDirs(mountsToClean));
     return { preservedWorktreePath: undefined };
   };
 };
@@ -1108,12 +1112,12 @@ export const createSandboxFromWorktree = async (
   validateTimeoutOptions(options);
 
   // 1. Copy files if requested (bind-mount only)
-  await Effect.runPromise(copyIntoWorktree(options, hostRepoDir, worktreePath));
+  await runPromise(copyIntoWorktree(options, hostRepoDir, worktreePath));
 
   // 2. Start the sandbox and run its onSandboxReady hooks.
   // Temp dirs behind the git mounts, removed once the sandbox is closed.
   const mountsToClean: MountEntry[] = [];
-  const { providerHandle, sandbox, sandboxRepoDir } = await Effect.runPromise(
+  const { providerHandle, sandbox, sandboxRepoDir } = await runPromise(
     startSandboxWithReadyHooks(options, mountsToClean),
   );
 
@@ -1273,7 +1277,7 @@ export const createSandbox = async (
 
   // Resolve cwd, create the worktree, and set up the sandbox in a single Effect.
   const { hostRepoDir, worktreePath, providerHandle, sandbox, sandboxRepoDir } =
-    await Effect.runPromise(
+    await runPromise(
       setUpWorktreeSandbox(options, mountsToClean).pipe(
         Effect.provide(NodeContext.layer),
       ),
@@ -1291,7 +1295,7 @@ export const createSandbox = async (
       return { preservedWorktreePath: undefined };
     }
     closed = true;
-    return Effect.runPromise(
+    return runPromise(
       closeSandboxAndWorktree({ providerHandle, mountsToClean, worktreePath }),
     );
   };
