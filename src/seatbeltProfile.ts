@@ -16,13 +16,14 @@
  *   denies.
  * - Google Gemini CLI (Apache-2.0, https://github.com/google-gemini/gemini-cli,
  *   packages/cli/src/utils/sandbox-macos-*.sb): the Docker, Colima and
- *   OrbStack socket denies.
+ *   OrbStack socket denies (src/seatbeltContainerEngines.ts).
  * - Microsoft MXC (MIT, https://github.com/microsoft/mxc,
  *   docs/backends/seatbelt/seatbelt-backend.md): the read-only system
  *   baseline and the developer dir.
  */
 
 import { posix } from "node:path";
+import { containerEngineFilters } from "./seatbeltContainerEngines.js";
 import { optInRules } from "./seatbeltOptIn.js";
 import type { SeatbeltMachServices } from "./seatbeltMachServices.js";
 
@@ -66,20 +67,6 @@ export const SYSTEM_READ_ROOTS: readonly string[] = [
   "/private/var/db",
   // `/bin/sh` picks the shell it runs from here.
   "/private/var/select",
-];
-
-/** Container-engine sockets and state under the host home, never reachable. */
-const CONTAINER_ENGINE_HOME_DIRS = [
-  ".docker",
-  ".colima",
-  ".orbstack",
-  ".lima",
-  ".rd",
-];
-
-const CONTAINER_ENGINE_SOCKETS = [
-  "/private/var/run/docker.sock",
-  "/private/var/run/com.docker.vmnetd.sock",
 ];
 
 /** Deny-default, processes, sysctls and system services (after Codex's base policy). */
@@ -249,21 +236,14 @@ export const buildSeatbeltPolicy = (
   const writable = [...new Set(input.writableRoots)].map((p) =>
     params.ref("WRITE", p),
   );
-  const engineSockets = CONTAINER_ENGINE_SOCKETS.map((socket) =>
-    params.ref("ENGINE", socket),
-  );
-  const engineDirs = CONTAINER_ENGINE_HOME_DIRS.map((name) =>
-    params.ref("ENGINE", posix.join(input.hostHome, name)),
-  );
   const protectedRefs = [...new Set(input.protectedPaths)].map((p) =>
     params.ref("PROTECTED", p),
   );
   const anchors = anchoredDirs(input).map((p) => params.ref("ANCHOR", p));
 
-  const engineFilters = [
-    ...engineSockets.map((r) => `  (literal ${r})`),
-    ...engineDirs.map((r) => `  (subpath ${r})`),
-  ].join("\n");
+  const engineFilters = containerEngineFilters(input.hostHome, (prefix, v) =>
+    params.ref(prefix, v),
+  );
 
   const profile = [
     BASE,

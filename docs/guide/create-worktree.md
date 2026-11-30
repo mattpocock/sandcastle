@@ -1,6 +1,6 @@
 # `createWorktree()`
 
-`createWorktree()` and the types it takes and returns. [`createWorktree()`](./branch-strategies.md#createworktree-independent-worktree-lifecycle) in Reusable sandboxes and worktrees teaches when to use one.
+`createWorktree()` and the types it takes and returns. [A worktree that outlives its sandbox](./beyond-run.md#reusable-sandbox) teaches when to use one.
 
 ## `createWorktree()`
 
@@ -21,7 +21,7 @@ true satisfies Equal<typeof createWorktree, typeof sandcastle.createWorktree>;
 // #endregion
 ```
 
-Creates a [worktree](./where-commits-land.md#worktree) with no sandbox. It stays on disk until you close it. See [`createWorktree()`](./branch-strategies.md#createworktree-independent-worktree-lifecycle).
+Creates a [worktree](./where-commits-land.md#worktree) with no sandbox. It stays on disk until you close it. See [a worktree that outlives its sandbox](./beyond-run.md#reusable-sandbox).
 
 - **Parameters**: `options`, a [`CreateWorktreeOptions`](#createworktreeoptions).
 - **Returns**: a [`Worktree`](#worktree).
@@ -120,7 +120,7 @@ true satisfies Equal<Worktree, Omit<sandcastle.Worktree, "interactive">>;
 // #endregion
 ```
 
-The handle [`createWorktree()`](#createworktree) returns. See [`createWorktree()`](./branch-strategies.md#createworktree-independent-worktree-lifecycle).
+The handle [`createWorktree()`](#createworktree) returns. See [a worktree that outlives its sandbox](./beyond-run.md#reusable-sandbox).
 
 | Member                   | What it does                                                                                                                                                                                                                 |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -220,7 +220,7 @@ true satisfies Equal<WorktreeRunResult, sandcastle.WorktreeRunResult>;
 // #endregion
 ```
 
-What [`Worktree.run()`](#worktree) resolves with. Its fields hold what the [`RunResult`](./run.md#runresult) fields of the same name hold. See [`createWorktree()`](./branch-strategies.md#createworktree-independent-worktree-lifecycle).
+What [`Worktree.run()`](#worktree) resolves with. Its fields hold what the [`RunResult`](./run.md#runresult) fields of the same name hold. See [a worktree that outlives its sandbox](./beyond-run.md#reusable-sandbox).
 
 ## `WorktreeCreateSandboxOptions`
 
@@ -251,7 +251,7 @@ true satisfies Equal<
 // #endregion
 ```
 
-The options of [`Worktree.createSandbox()`](#worktree). Each works as the [`CreateSandboxOptions`](./create-sandbox.md#createsandboxoptions) option of the same name, except `hooks`, whose `host.onWorktreeReady` does not run. See [`createWorktree()`](./branch-strategies.md#createworktree-independent-worktree-lifecycle).
+The options of [`Worktree.createSandbox()`](#worktree). Each works as the [`CreateSandboxOptions`](./create-sandbox.md#createsandboxoptions) option of the same name, except `hooks`, whose `host.onWorktreeReady` does not run. See [a worktree that outlives its sandbox](./beyond-run.md#reusable-sandbox).
 
 | Option           | Default                             |
 | ---------------- | ----------------------------------- |

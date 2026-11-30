@@ -1,6 +1,6 @@
 # `createSandbox()`
 
-`createSandbox()` and the types it takes and returns. [Reusable sandboxes](./branch-strategies.md#createsandbox-one-sandbox-for-several-runs) teaches when to use one.
+`createSandbox()` and the types it takes and returns. [Reusable sandbox](./beyond-run.md#reusable-sandbox) teaches when to use one.
 
 ## `createSandbox()`
 
@@ -19,7 +19,7 @@ true satisfies Equal<typeof createSandbox, typeof sandcastle.createSandbox>;
 // #endregion
 ```
 
-Creates a [worktree](./where-commits-land.md#worktree) on `branch`, starts a sandbox on it, and runs its [hooks](./hooks.md) once. The sandbox stays up until you close it. See [reusable sandboxes](./branch-strategies.md#createsandbox-one-sandbox-for-several-runs).
+Creates a [worktree](./where-commits-land.md#worktree) on `branch`, starts a sandbox on it, and runs its [hooks](./hooks.md) once. The sandbox stays up until you close it. See [reusable sandbox](./beyond-run.md#reusable-sandbox).
 
 - **Parameters**: `options`, a [`CreateSandboxOptions`](#createsandboxoptions).
 - **Returns**: a [`Sandbox`](#sandbox).
@@ -100,7 +100,7 @@ true satisfies Equal<Sandbox, Omit<sandcastle.Sandbox, "interactive">>;
 // #endregion
 ```
 
-The handle [`createSandbox()`](#createsandbox) and [`Worktree.createSandbox()`](./create-worktree.md#worktree) return. See [reusable sandboxes](./branch-strategies.md#createsandbox-one-sandbox-for-several-runs).
+The handle [`createSandbox()`](#createsandbox) and [`Worktree.createSandbox()`](./create-worktree.md#worktree) return. See [reusable sandbox](./beyond-run.md#reusable-sandbox).
 
 | Member                    | What it does                                                                                                                                                                                                                                                                       |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -159,7 +159,7 @@ The options of [`Sandbox.run()`](#sandbox): the options of [`ResumeSandboxRunRes
 | `maxIterations` | `1`      |
 | `resumeSession` | none     |
 
-`Sandbox.run()` rejects as [`run()`](./run.md#run) does on these options, its timeouts and its `signal`. After an abort, the sandbox stays usable: call `run()` again, or `close()`. See [reusable sandboxes](./branch-strategies.md#createsandbox-one-sandbox-for-several-runs).
+`Sandbox.run()` rejects as [`run()`](./run.md#run) does on these options, its timeouts and its `signal`. After an abort, the sandbox stays usable: call `run()` again, or `close()`. See [reusable sandbox](./beyond-run.md#reusable-sandbox).
 
 ## `ResumeSandboxRunResultOptions`
 
@@ -250,7 +250,7 @@ true satisfies Equal<SandboxExecOptions, sandcastle.SandboxExecOptions>;
 // #endregion
 ```
 
-The options of [`Sandbox.exec()`](#sandbox). See [reusable sandboxes](./branch-strategies.md#createsandbox-one-sandbox-for-several-runs).
+The options of [`Sandbox.exec()`](#sandbox). See [reusable sandbox](./beyond-run.md#reusable-sandbox).
 
 | Option   | Default                      | What it does                                                                                           |
 | -------- | ---------------------------- | ------------------------------------------------------------------------------------------------------ |
