@@ -33,6 +33,8 @@
         "create-sandbox",
         "create-worktree",
         "cli",
+        "config-directory",
+        "environment-variables",
         "agent-provider-api",
         "sandbox-provider-api",
         "branch-strategy-types",

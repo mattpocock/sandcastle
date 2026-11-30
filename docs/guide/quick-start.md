@@ -39,7 +39,7 @@ Other answers add or change questions. [`sandcastle init`](./cli.md#sandcastle-i
 
 When init warns about your machine, run the command the warning names.
 
-Init then writes the [config directory](./init.md#config-directory-sandcastle):
+Init then writes the [config directory](./config-directory.md):
 
 ```text
 .sandcastle/

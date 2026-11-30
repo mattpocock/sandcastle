@@ -91,7 +91,7 @@ Or, more bluntly, allow user namespaces for every program: `sudo sysctl -w kerne
 
 ## E2B: `e2b()`
 
-[`e2b()`](./sandboxes-e2b.md#e2b) runs the agent in an [E2B](https://e2b.dev) sandbox, a Firecracker microVM. Install the SDK (`npm install e2b`; it needs Node 22.19 or later) and set `E2B_API_KEY` in your shell, or pass the `apiKey` option. Don't put the key in `.sandcastle/.env`: the keys declared there are forwarded into the sandbox.
+[`e2b()`](./sandboxes-e2b.md#e2b) runs the agent in an [E2B](https://e2b.dev) sandbox, a Firecracker microVM. Install the SDK (`npm install e2b`; it needs Node 22.19 or later) and set [`E2B_API_KEY`](./environment-variables.md#e2b-api-key) in your shell, or pass the `apiKey` option.
 
 E2B's default template has no agent CLI. Its prebuilt `claude` and `codex` templates ship one:
 
@@ -116,7 +116,7 @@ await run({
 npm install @fly/sprites
 ```
 
-- **Auth.** Set a Sprites token in `SPRITES_TOKEN` in your shell. [`SpritesOptions`](./sandboxes-sprites.md#spritesoptions) lists the other ways to pass it.
+- **Auth.** Set a Sprites token in [`SPRITES_TOKEN`](./environment-variables.md#sprites-token) in your shell. [`SpritesOptions`](./sandboxes-sprites.md#spritesoptions) lists the other ways to pass it.
 - **Node 24.** `@fly/sprites` asks for Node 24 or later on the host.
 - **Image.** Sprites have one base image, with `git`, Node and the `claude` CLI already installed. Install any other agent's CLI in an `onSandboxReady` hook.
 - **Teardown.** A Sprite keeps running until it's deleted. [`sprites()`](./sandboxes-sprites.md#sprites) lists when Sandcastle deletes it.
@@ -137,7 +137,7 @@ await run({
 
 ## Modal: `modal()`
 
-[`modal()`](./sandboxes-modal.md#modal) runs the agent in a [Modal](https://modal.com) sandbox. Install the SDK, an optional peer dependency, and give it a Modal token: `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`, from `modal token new` or the dashboard. [`ModalOptions`](./sandboxes-modal.md#modaloptions) lists the other ways to pass it.
+[`modal()`](./sandboxes-modal.md#modal) runs the agent in a [Modal](https://modal.com) sandbox. Install the SDK, an optional peer dependency, and give it a Modal token: [`MODAL_TOKEN_ID`](./environment-variables.md#modal-token-id) and [`MODAL_TOKEN_SECRET`](./environment-variables.md#modal-token-secret), from `modal token new` or the dashboard. [`ModalOptions`](./sandboxes-modal.md#modaloptions) lists the other ways to pass it.
 
 ```bash
 npm install modal
@@ -175,7 +175,7 @@ For an image-based sandbox, or a VM boundary on macOS and Windows, use [`docker(
 
 ## Build-image and remove-image
 
-An image-based provider ([`docker()`](./sandboxes-docker.md#docker), [`podman()`](./sandboxes-podman.md#podman)) runs the agent in an image built from the config directory, the `.sandcastle/` folder that `sandcastle init` creates in your repo. After you change the `Dockerfile` or `Containerfile`, rebuild the image with build-image, the CLI command that builds it, and when you no longer need it, delete it with remove-image: see [`sandcastle docker build-image`](./cli.md#sandcastle-docker-build-image) and the commands after it. Native providers have no image.
+An image-based provider ([`docker()`](./sandboxes-docker.md#docker), [`podman()`](./sandboxes-podman.md#podman)) runs the agent in an image built from the [config directory](./config-directory.md). After you change the `Dockerfile` or `Containerfile`, rebuild the image with build-image, the CLI command that builds it. Delete it with remove-image when you no longer need it. Both are in the [CLI](./cli.md#sandcastle-docker-build-image) reference, and [`.sandcastle/Dockerfile`](./config-directory.md#sandcastledockerfile) lists what the image needs. Native providers have no image.
 
 ## Custom sandbox providers
 
@@ -432,6 +432,6 @@ For real-world examples, see:
 - [Branch strategies](./branch-strategies.md): how a worktree is mounted into a bind-mount sandbox, or synced with an isolated one
 - [Hooks](./hooks.md): commands that run inside the sandbox as it starts, and `sudo: true` on each provider
 - [Quick start](./quick-start.md#2-run-init): choosing a provider during init
-- [Init](./init.md): the custom Dockerfile
-- [CLI commands](./cli.md): build-image and remove-image
+- [Config directory](./config-directory.md#sandcastledockerfile): the Dockerfile
+- [CLI](./cli.md): build-image and remove-image
 - [`createSandbox()`](./create-sandbox.md#createsandbox): one sandbox for several runs

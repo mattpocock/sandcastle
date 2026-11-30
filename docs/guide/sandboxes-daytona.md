@@ -61,13 +61,13 @@ true satisfies Same<DaytonaOptions, Source>;
 
 The options of [`daytona()`](#daytona). Every field is optional.
 
-| Option               | Default                       | What it does                                                                                                                                                                      |
-| -------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apiKey`             | the `DAYTONA_API_KEY` env var | The Daytona API key. An empty string counts as unset.                                                                                                                             |
-| `apiUrl`             | the `DAYTONA_API_URL` env var | The Daytona API URL. An empty string counts as unset.                                                                                                                             |
-| `target`             | the `DAYTONA_TARGET` env var  | The Daytona target to create sandboxes in. An empty string counts as unset.                                                                                                       |
-| `create`             | none                          | Options for the Daytona SDK's `create()`, from an image or from a snapshot. Its `envVars` win over the env Sandcastle resolves.                                                   |
-| `env`                | none                          | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env.                                                        |
-| `maxOutputTailChars` | `65536`                       | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line. |
+| Option               | Default                                                                     | What it does                                                                                                                                                                      |
+| -------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apiKey`             | the [`DAYTONA_API_KEY`](./environment-variables.md#daytona-api-key) env var | The Daytona API key. An empty string counts as unset.                                                                                                                             |
+| `apiUrl`             | the [`DAYTONA_API_URL`](./environment-variables.md#daytona-api-url) env var | The Daytona API URL. An empty string counts as unset.                                                                                                                             |
+| `target`             | the [`DAYTONA_TARGET`](./environment-variables.md#daytona-target) env var   | The Daytona target to create sandboxes in. An empty string counts as unset.                                                                                                       |
+| `create`             | none                                                                        | Options for the Daytona SDK's `create()`, from an image or from a snapshot. Its `envVars` win over the env Sandcastle resolves.                                                   |
+| `env`                | none                                                                        | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env.                                                        |
+| `maxOutputTailChars` | `65536`                                                                     | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line. |
 
 See [Sandbox providers](./sandbox-providers.md) for what a sandbox provider is.

@@ -52,12 +52,12 @@ true satisfies Same<E2BOptions, Source>;
 
 The options of [`e2b()`](#e2b). Every field is optional. They include every option of the E2B SDK's `Sandbox.create()` (`template`, `apiKey`, `metadata`, `network` and so on) except `envs` and `lifecycle`, which the provider sets.
 
-| Option               | Default                   | What it does                                                                                                                                                                      |
-| -------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `env`                | none                      | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env.                                                        |
-| `maxOutputTailChars` | `65536`                   | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line. |
-| `apiKey`             | the `E2B_API_KEY` env var | The E2B API key. An empty string counts as unset.                                                                                                                                 |
-| `timeoutMs`          | 30 minutes                | How long the sandbox lives. E2B kills it when it runs out. E2B's free Hobby plan caps it at an hour.                                                                              |
-| `template`           | E2B's default template    | The E2B template to start from. [E2B](./sandbox-providers.md#e2b-e2b) names the templates that ship an agent CLI.                                                                 |
+| Option               | Default                                                             | What it does                                                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env`                | none                                                                | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env.                                                        |
+| `maxOutputTailChars` | `65536`                                                             | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line. |
+| `apiKey`             | the [`E2B_API_KEY`](./environment-variables.md#e2b-api-key) env var | The E2B API key. An empty string counts as unset.                                                                                                                                 |
+| `timeoutMs`          | 30 minutes                                                          | How long the sandbox lives. E2B kills it when it runs out. E2B's free Hobby plan caps it at an hour.                                                                              |
+| `template`           | E2B's default template                                              | The E2B template to start from. [E2B](./sandbox-providers.md#e2b-e2b) names the templates that ship an agent CLI.                                                                 |
 
 See [E2B](./sandbox-providers.md#e2b-e2b) for where to put the API key.

@@ -40,6 +40,6 @@ Each page below covers one part of Sandcastle.
 - [Structured output](./structured-output.md): getting a typed answer back from the agent, checked against a schema.
 - [Prompts](./prompts.md): a prompt as a string or a file, filling in placeholders, and running shell commands inside it.
 - [Hooks](./hooks.md): commands that run on the host or in the sandbox while it starts.
-- [Init](./init.md): the config directory, issue trackers, templates, and the Dockerfile.
+- [Init](./init.md): issue trackers, templates and template arguments.
 - [Run logs](./run-logs.md): showing progress in the terminal or writing it to a log file, and receiving the agent's output as it runs.
-- Reference: [`run()`](./run.md#run), [`createSandbox()`](./create-sandbox.md#createsandbox) and [`createWorktree()`](./create-worktree.md#createworktree), every option and result field, and the [CLI commands](./cli.md).
+- Reference: [`run()`](./run.md#run), [`createSandbox()`](./create-sandbox.md#createsandbox) and [`createWorktree()`](./create-worktree.md#createworktree), every option and result field, the [CLI](./cli.md), the [config directory](./config-directory.md) and [environment variables](./environment-variables.md).

@@ -29,7 +29,7 @@ The repo lands in `/home/sprite/workspace`. An `exec` with `sudo: true` uses the
 Creating a sandbox rejects:
 
 - when the Sprite can't be created, after deleting any half-made Sprite;
-- when there is no token: no `token` option, no `SPRITES_TOKEN` and no `SPRITE_TOKEN`;
+- when there is no token: no `token` option, no [`SPRITES_TOKEN`](./environment-variables.md#sprites-token) and no [`SPRITE_TOKEN`](./environment-variables.md#sprite-token);
 - when `/home/sprite/workspace` can't be created.
 
 See [Fly.io Sprites](./sandbox-providers.md#flyio-sprites-sprites) for installing the SDK and the Sprite image.
@@ -54,10 +54,10 @@ true satisfies Same<SpritesOptions, Source>;
 
 The options of [`sprites()`](#sprites). Every field is optional.
 
-| Option               | Default                                                  | What it does                                                                                                                                                                      |
-| -------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `token`              | the `SPRITES_TOKEN` env var, then the `SPRITE_TOKEN` one | The Sprites API token.                                                                                                                                                            |
-| `env`                | none                                                     | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env.                                                        |
-| `maxOutputTailChars` | `65536`                                                  | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line. |
+| Option               | Default                                                                                                                                         | What it does                                                                                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `token`              | the [`SPRITES_TOKEN`](./environment-variables.md#sprites-token) env var, then the [`SPRITE_TOKEN`](./environment-variables.md#sprite-token) one | The Sprites API token.                                                                                                                                                            |
+| `env`                | none                                                                                                                                            | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env.                                                        |
+| `maxOutputTailChars` | `65536`                                                                                                                                         | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line. |
 
 See [Fly.io Sprites](./sandbox-providers.md#flyio-sprites-sprites) for where to put the token.
