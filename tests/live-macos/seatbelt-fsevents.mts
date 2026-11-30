@@ -1,8 +1,8 @@
 // A live check, run by .github/workflows/macos-live.yml on a macOS runner:
-// can a process under the default seatbelt() profile watch the worktree for
+// can a process under seatbelt({ fsevents: true }) watch the worktree for
 // changes? Watch mode in test runners, bundlers and dev servers depends on it.
 //
-// In a fresh temp git repo, it creates a seatbelt() sandbox with
+// In a fresh temp git repo, it creates a seatbelt({ fsevents: true }) sandbox with
 // createSandbox(), writes a small Node watcher into the worktree, and runs it
 // in three modes, each first on the host (the control) and then in the
 // sandbox:
@@ -15,9 +15,13 @@
 // Each watcher changes the file itself, then also waits for a change made
 // from outside (by this script, on the host). It prints whether it saw each.
 //
+// Then the leak check (fsevents-leaks.ts), under the default profile
+// (`fsevents` off): no watcher may tell the sandbox anything about a dir the
+// profile won't let it read.
+//
 // Exits 0 only if every sandboxed watcher sees both changes, the same as on
-// the host; prints a table of what each saw otherwise. Needs no agent and no
-// token. Needs `npm run build` first (the package resolves to dist/ by its
+// the host, and nothing leaks; prints a table of what each saw otherwise.
+// Needs no agent and no token. Needs `npm run build` first (the package resolves to dist/ by its
 // own name).
 
 import { spawn } from "node:child_process";
@@ -29,6 +33,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { Sandbox } from "@ai-hero/sandcastle";
 import { createSandbox } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
+import { checkLeaks } from "./fsevents-leaks.js";
 
 const MODES = ["file", "dir", "recursive"] as const;
 type Mode = (typeof MODES)[number];
@@ -151,7 +156,10 @@ await hostOk("git", ["init", "-q", "-b", "main"], repo);
 await hostOk("git", ["config", "user.name", "Sandcastle Live Check"], repo);
 await hostOk("git", ["config", "user.email", "live-check@example.com"], repo);
 await writeFile(path.join(repo, "README.md"), "# Live check\n");
-await writeFile(path.join(repo, ".gitignore"), "watched/\nwatch.mjs\n");
+await writeFile(
+  path.join(repo, ".gitignore"),
+  "watched/\nwatch.mjs\nleak.mjs\n",
+);
 await hostOk("git", ["add", "README.md", ".gitignore"], repo);
 await hostOk("git", ["commit", "-q", "-m", "initial"], repo);
 
@@ -159,7 +167,7 @@ let sandbox: Sandbox;
 try {
   sandbox = await createSandbox({
     branch: "live-check",
-    sandbox: seatbelt(),
+    sandbox: seatbelt({ fsevents: true }),
     cwd: repo,
   });
 } catch (error) {
@@ -226,16 +234,20 @@ const missed = await MODES.reduce<Promise<boolean[]>>(
   async (earlier, mode) => [...(await earlier), await check(mode)],
   Promise.resolve([]),
 );
-const failed = missed.includes(true);
+
+// One leak case at a time too, after the watchers.
+const leaked = await checkLeaks(repo);
+
+const failed = missed.includes(true) || leaked;
 
 await sandbox.close();
 
 if (failed) {
   console.error(
-    "FAIL: under the default seatbelt() profile, fs.watch misses changes in the worktree",
+    "FAIL: with seatbelt({ fsevents: true }), fs.watch misses changes in the worktree, or by default sees changes outside what it may read",
   );
   process.exit(1);
 }
 console.log(
-  "OK: under the default seatbelt() profile, fs.watch sees changes in the worktree",
+  "OK: with seatbelt({ fsevents: true }), fs.watch sees changes in the worktree, and by default none in a dir it can't read",
 );
