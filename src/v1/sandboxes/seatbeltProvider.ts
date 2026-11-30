@@ -2,6 +2,7 @@
 
 import type { SandboxProvider } from "../SandboxProvider.js";
 import { createSandboxProvider } from "../SandboxProvider.js";
+import { checkMachServices } from "../../seatbeltMachServices.js";
 import { localSettings } from "./localToolchain.js";
 import type { SeatbeltNative } from "./seatbeltSandbox.js";
 import {
@@ -30,6 +31,20 @@ export interface SeatbeltCreateOptions {
    * are refused. One that doesn't exist is skipped.
    */
   readonly toolchainPaths?: readonly string[];
+  /**
+   * Extra Mach services the sandbox may register (`register`) or look up
+   * (`lookup`); by default it may register none and look up only a short
+   * list of system services. A name ending in `*` is a prefix:
+   * `"org.chromium.*"` matches every name starting `org.chromium.`. A bare
+   * `"*"` isn't allowed, and `seatbelt()` throws on a name with quotes,
+   * parens or whitespace. It widens Mach IPC only, never file or network
+   * access. Headless Chromium needs `register: ["org.chromium.*"]` and
+   * `lookup: ["org.chromium.Chromium.MachPortRendezvousServer.*"]`.
+   */
+  readonly machServices?: {
+    readonly register?: readonly string[];
+    readonly lookup?: readonly string[];
+  };
 }
 
 /** Options for `seatbelt()`. */
@@ -78,7 +93,15 @@ export interface SeatbeltOptions {
 export const seatbelt = (
   options: SeatbeltOptions = {},
 ): SandboxProvider<SeatbeltNative, true> => {
-  const settings = localSettings("seatbelt", options.create);
+  const machServices = options.create?.machServices ?? {};
+  checkMachServices("seatbelt", machServices);
+  const settings = {
+    ...localSettings("seatbelt", options.create),
+    machServices: {
+      register: [...(machServices.register ?? [])],
+      lookup: [...(machServices.lookup ?? [])],
+    },
+  };
   return createSandboxProvider({
     name: "seatbelt",
     create: async (createOptions) =>

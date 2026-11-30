@@ -1,5 +1,8 @@
 import { posix } from "node:path";
-import type { SeatbeltPolicy } from "../../seatbeltProfile.js";
+import type {
+  SeatbeltPolicy,
+  SeatbeltPolicyInput,
+} from "../../seatbeltProfile.js";
 import { buildSeatbeltPolicy } from "../../seatbeltProfile.js";
 
 export type { SeatbeltPolicy } from "../../seatbeltProfile.js";
@@ -31,6 +34,8 @@ export interface SandboxPolicyInput {
   readonly network: "host" | "none";
   /** The host home, for 0.x's container-engine denies. */
   readonly hostHome: string;
+  /** 0.x's opt-in Mach rules (`create.machServices`), already checked. */
+  readonly machServices: SeatbeltPolicyInput["machServices"];
 }
 
 /** The DNS resolver's socket: name lookups go through it. */
@@ -127,6 +132,7 @@ export const sandboxPolicy = (input: SandboxPolicyInput): SeatbeltPolicy =>
       writableRoots: input.writableRoots,
       protectedPaths: [],
       hostHome: input.hostHome,
+      machServices: input.machServices,
     }),
     input,
   );

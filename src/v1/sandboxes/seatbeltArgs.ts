@@ -18,7 +18,13 @@ import { SYSTEM_READ_ROOTS, sandboxPolicy } from "./seatbeltPolicy.js";
 // checkout, no home, no host tmp.
 
 /** What a sandbox is made of, kept in its folder so a reattach reads it back. */
-export type SeatbeltSettings = LocalSettings;
+export type SeatbeltSettings = LocalSettings & {
+  /** `create.machServices`: the extra Mach services it may register or look up. */
+  readonly machServices: {
+    readonly register: readonly string[];
+    readonly lookup: readonly string[];
+  };
+};
 
 const FALLBACK_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
 
@@ -81,6 +87,7 @@ const policyFor = async ({
     hiddenRoots: hidden.flat(),
     network: settings.network,
     hostHome: homedir(),
+    machServices: settings.machServices,
   });
 };
 
