@@ -47,6 +47,8 @@ export interface SeatbeltPolicyInput {
   readonly network?: "host" | "none";
   /** Extra Mach services to allow (`seatbelt({ machServices })`), already checked. */
   readonly machServices?: SeatbeltMachServices;
+  /** Allow FSEvents, for folder watching (`seatbelt({ fsevents })`). */
+  readonly fsevents?: boolean;
 }
 
 /** A Seatbelt profile and the `-D` parameters its `(param …)`s name. */

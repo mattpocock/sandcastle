@@ -12,6 +12,7 @@ export const seatbelt: (options?: SeatbeltOptions) => BindMountSandboxProvider;
 // @public
 export interface SeatbeltOptions {
     readonly env?: Record<string, string>;
+    readonly fsevents?: boolean;
     readonly machServices?: {
         readonly register?: readonly string[];
         readonly lookup?: readonly string[];

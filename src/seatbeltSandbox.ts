@@ -49,22 +49,30 @@ export interface ProviderConfig {
   readonly userMounts: readonly IdentityMount[];
   readonly network: "host" | "none";
   readonly machServices: SeatbeltPolicyInput["machServices"];
+  readonly fsevents: boolean;
 }
 
 /**
- * Checks `seatbelt()`'s `mounts`, `network` and `machServices`, and throws
+ * Checks `seatbelt()`'s `mounts`, `network`, `machServices` and `fsevents`, and throws
  * on a bad one. Runs before the macOS check, so the error shows on every OS.
  */
 export const providerConfig = (options: {
   readonly mounts?: readonly MountConfig[];
   readonly network?: unknown;
   readonly machServices?: SeatbeltPolicyInput["machServices"];
+  readonly fsevents?: unknown;
 }): ProviderConfig => {
   checkMachServices("seatbelt", options.machServices ?? {});
+  if (options.fsevents !== undefined && typeof options.fsevents !== "boolean") {
+    throw new TypeError(
+      `seatbelt(): fsevents must be a boolean, got ${JSON.stringify(options.fsevents)}`,
+    );
+  }
   return {
     userMounts: seatbeltMounts(options.mounts ?? []),
     network: seatbeltNetwork(options.network),
     machServices: options.machServices,
+    fsevents: options.fsevents === true,
   };
 };
 
@@ -201,6 +209,7 @@ export const sandboxSetup = (
       hostHome: homedir(),
       network: provider.network,
       machServices: provider.machServices,
+      fsevents: provider.fsevents,
     });
     return {
       policy,
