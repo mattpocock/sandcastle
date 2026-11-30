@@ -64,11 +64,11 @@ The type of the `hooks` option on `run()`, `createSandbox()`, `createWorktree()`
 
 - `command`: the shell command to run. [Hooks](./hooks.md) says when, and in which directory, each hook runs it.
 - `timeoutMs`: how long the command may run before it fails. It defaults to 60 000 (60 s).
-- `sudo` (sandbox hooks only): `true` runs the command as root. A native sandbox provider rejects it: see [Hooks](./hooks.md).
+- `sudo` (sandbox hooks only): `true` runs the command as root. A native sandbox provider rejects it: see [Sandbox hooks](./hooks.md#sandbox-hooks).
 
 A hook that exits non-zero, or times out, fails the run's setup. Aborting the run's `signal` cancels the hooks still running.
 
-Learn: [Hooks](./hooks.md).
+Learn: [Host hooks](./hooks.md#host-hooks), [Sandbox hooks](./hooks.md#sandbox-hooks).
 
 ## `MountConfig`
 

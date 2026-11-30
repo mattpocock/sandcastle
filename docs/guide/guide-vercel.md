@@ -47,7 +47,7 @@ await run({
 });
 ```
 
-The [`runtime`](./sandboxes-vercel.md#verceloptions) option picks a named image, such as `"node24"`, instead. The named images ship no agent CLI, so install yours in an `onSandboxReady` [sandbox hook](./hooks.md).
+The [`runtime`](./sandboxes-vercel.md#verceloptions) option picks a named image, such as `"node24"`, instead. The named images ship no agent CLI, so install yours in an `onSandboxReady` [sandbox hook](./hooks.md#sandbox-hooks).
 
 ## 4. Set the sandbox's lifetime
 

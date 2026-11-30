@@ -44,7 +44,7 @@ await run({
 });
 ```
 
-For any other agent, install its CLI with an `onSandboxReady` [sandbox hook](./hooks.md).
+For any other agent, install its CLI with an `onSandboxReady` [sandbox hook](./hooks.md#sandbox-hooks).
 
 ## 4. Set the sandbox's lifetime
 

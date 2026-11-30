@@ -43,7 +43,7 @@ await run({
 });
 ```
 
-To start from your own image or snapshot, set the `create` option of [`DaytonaOptions`](./sandboxes-daytona.md#daytonaoptions). For an agent whose CLI the image lacks, install it in an `onSandboxReady` [sandbox hook](./hooks.md).
+To start from your own image or snapshot, set the `create` option of [`DaytonaOptions`](./sandboxes-daytona.md#daytonaoptions). For an agent whose CLI the image lacks, install it in an `onSandboxReady` [sandbox hook](./hooks.md#sandbox-hooks).
 
 ## 4. Delete sandboxes an interrupted run leaves
 

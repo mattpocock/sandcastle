@@ -59,15 +59,15 @@ true satisfies Equal<
 
 The options of [`createSandbox()`](#createsandbox).
 
-| Option           | Default                             | What it does                                                                                                                                    |
-| ---------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `branch`         | required                            | The branch the worktree checks out, the [source branch](./where-commits-land.md#source-branch-and-target-branch) of every run in the sandbox.   |
-| `baseBranch`     | `HEAD`                              | The ref `branch` starts from when it does not exist yet. Ignored when it does.                                                                  |
-| `sandbox`        | required                            | The [sandbox provider](./pieces-of-a-run.md#sandbox-provider).                                                                                  |
-| `cwd`            | `process.cwd()`                     | The host repo directory. A relative path resolves against `process.cwd()`.                                                                      |
-| `hooks`          | none                                | The [host hooks and sandbox hooks](./hooks.md). Each runs once: `host.onWorktreeReady` before the sandbox starts, the rest once it has started. |
-| `copyToWorktree` | none                                | Host paths, relative to the repo, to copy into the worktree before the sandbox starts.                                                          |
-| `timeouts`       | see [`Timeouts`](./run.md#timeouts) | Timeouts for the built-in steps.                                                                                                                |
+| Option           | Default                             | What it does                                                                                                                                                                           |
+| ---------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branch`         | required                            | The branch the worktree checks out, the [source branch](./where-commits-land.md#source-branch-and-target-branch) of every run in the sandbox.                                          |
+| `baseBranch`     | `HEAD`                              | The ref `branch` starts from when it does not exist yet. Ignored when it does.                                                                                                         |
+| `sandbox`        | required                            | The [sandbox provider](./pieces-of-a-run.md#sandbox-provider).                                                                                                                         |
+| `cwd`            | `process.cwd()`                     | The host repo directory. A relative path resolves against `process.cwd()`.                                                                                                             |
+| `hooks`          | none                                | The [host hooks](./hooks.md#host-hooks) and [sandbox hooks](./hooks.md#sandbox-hooks). Each runs once: `host.onWorktreeReady` before the sandbox starts, the rest once it has started. |
+| `copyToWorktree` | none                                | Host paths, relative to the repo, to copy into the worktree before the sandbox starts.                                                                                                 |
+| `timeouts`       | see [`Timeouts`](./run.md#timeouts) | Timeouts for the built-in steps.                                                                                                                                                       |
 
 ## `Sandbox`
 

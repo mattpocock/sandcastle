@@ -44,7 +44,7 @@ await run({
 });
 ```
 
-For any other agent, install its CLI in an `onSandboxReady` [sandbox hook](./hooks.md).
+For any other agent, install its CLI in an `onSandboxReady` [sandbox hook](./hooks.md#sandbox-hooks).
 
 ## 4. Run the main file
 

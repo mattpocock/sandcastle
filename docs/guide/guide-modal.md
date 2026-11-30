@@ -51,7 +51,7 @@ await run({
 });
 ```
 
-For any other agent, pass an `image` that meets the `image` row of [`ModalOptions`](./sandboxes-modal.md#modaloptions). Or keep the default image, and install the CLI with an `onSandboxReady` [sandbox hook](./hooks.md).
+For any other agent, pass an `image` that meets the `image` row of [`ModalOptions`](./sandboxes-modal.md#modaloptions). Or keep the default image, and install the CLI with an `onSandboxReady` [sandbox hook](./hooks.md#sandbox-hooks).
 
 ## 4. Set the sandbox's lifetime
 
