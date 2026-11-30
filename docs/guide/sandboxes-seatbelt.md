@@ -1,6 +1,6 @@
 # `@ai-hero/sandcastle/sandboxes/seatbelt`
 
-The Seatbelt sandbox provider and its options. [Native sandboxes](./sandbox-providers.md#native-sandboxes-bwrap-and-seatbelt) explains what a native sandbox does.
+The Seatbelt sandbox provider and its options. [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider) explains what a native sandbox does.
 
 ## `seatbelt()`
 
@@ -24,7 +24,7 @@ Returns a native sandbox provider that runs each `exec` under macOS's `/usr/bin/
 
 - `options`: a [`SeatbeltOptions`](#seatbeltoptions).
 
-Each `exec` sees the host's toolchain read-only, and can write only the repo or its worktree, the git directories Sandcastle mounts, a private temp directory and a private home. Files Sandcastle copies to or from `/home/agent` land in the private home. Closing the sandbox removes both private directories and kills every process an `exec` started, except one that left its process group. An `exec` with `sudo: true` rejects, because the sandbox has no root. [Native sandboxes](./sandbox-providers.md#native-sandboxes-bwrap-and-seatbelt) lists what the agent can read and reach. [Containment](./sandbox-providers.md#containment) lists what Seatbelt doesn't hide.
+Each `exec` sees the host's toolchain read-only, and can write only the repo or its worktree, the git directories Sandcastle mounts, a private temp directory and a private home. Files Sandcastle copies to or from `/home/agent` land in the private home. Closing the sandbox removes both private directories and kills every process an `exec` started, except one that left its process group. An `exec` with `sudo: true` rejects, because the sandbox has no root. [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider) lists what the agent can read and reach. [Containment](./kinds-of-sandbox.md#containment) lists what Seatbelt doesn't hide.
 
 `seatbelt()` throws:
 
@@ -62,4 +62,4 @@ The options of [`seatbelt()`](#seatbelt). Every field is optional.
 | `maxOutputTailChars` | `65536` | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.                                                                                                     |
 | `mounts`             | none    | Extra host paths to make visible, such as a cache or a sibling checkout, each a [`MountConfig`](./option-types.md#mountconfig). Each appears at its own host path, so `sandboxPath` must equal `hostPath` once both resolve. `readonly` defaults to `false`.                          |
 
-[Native sandboxes](./sandbox-providers.md#native-sandboxes-bwrap-and-seatbelt) lists the paths the sandbox makes visible without `mounts`.
+[Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider) lists the paths the sandbox makes visible without `mounts`.

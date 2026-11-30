@@ -3,7 +3,7 @@
   "groups": [
     {
       "title": "Learn",
-      "pages": ["why-sandcastle", "pieces-of-a-run"]
+      "pages": ["why-sandcastle", "pieces-of-a-run", "kinds-of-sandbox"]
     },
     {
       "title": "Concepts",

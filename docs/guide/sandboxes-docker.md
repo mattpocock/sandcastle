@@ -1,6 +1,6 @@
 # `@ai-hero/sandcastle/sandboxes/docker`
 
-The Docker sandbox provider, its options, and the helpers it exports. [Sandbox providers](./sandbox-providers.md) explains what a sandbox provider is.
+The Docker sandbox provider, its options, and the helpers it exports. [Sandbox provider](./pieces-of-a-run.md#sandbox-provider) explains what a sandbox provider is.
 
 ## `docker()`
 
@@ -36,7 +36,7 @@ Creating a sandbox rejects:
 - when the image isn't built: build it with [`sandcastle docker build-image`](./cli.md#sandcastle-docker-build-image);
 - when the image's `USER` is a numeric UID other than `containerUid`.
 
-See [Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image) for the image's lifecycle.
+See [Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image) for the image's lifecycle.
 
 ## `DockerOptions`
 
@@ -90,7 +90,7 @@ The options of [`docker()`](#docker). Every field is optional.
 | `memory`             | no limit                                  | The container's memory cap, such as `"2g"`, as `--memory`. It also sets `--memory-swap` to the same value, so the container gets no swap.                                                                                                                         |
 | `pidsLimit`          | no limit                                  | The most processes the container may run, as `--pids-limit`.                                                                                                                                                                                                      |
 
-[Containment](./sandbox-providers.md#containment) compares what a container protects against with the other kinds of sandbox.
+[Containment](./kinds-of-sandbox.md#containment) compares what a container protects against with the other kinds of sandbox.
 
 ## `defaultImageName()`
 
@@ -111,7 +111,7 @@ Returns the image name [`docker()`](#docker) uses when `imageName` is unset: `sa
 - `repoDir`: a path to the repo. Trailing `/` and `\` separators are ignored.
 - Returns `sandcastle:<dir>`, with `<dir>` lowercased and each character outside `a-z`, `0-9`, `_`, `.` and `-` replaced by `-`. An empty `<dir>` becomes `local`.
 
-[`sandcastle docker build-image`](./cli.md#sandcastle-docker-build-image) builds the same name by default. See [Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image).
+[`sandcastle docker build-image`](./cli.md#sandcastle-docker-build-image) builds the same name by default. See [Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image).
 
 ## `LinuxCapability`
 
@@ -171,4 +171,4 @@ true satisfies Same<LinuxCapability, Source>;
 // #endregion
 ```
 
-A Linux capability that [`DockerOptions`](#dockeroptions)' `capDrop` can drop. Names omit the `CAP_` prefix, as `docker run` takes them, so a misspelt name is a type error. `"ALL"` drops every capability, and `"NET_RAW"` drops raw sockets, which `ping` needs. See [Containment](./sandbox-providers.md#containment) for what a container protects against.
+A Linux capability that [`DockerOptions`](#dockeroptions)' `capDrop` can drop. Names omit the `CAP_` prefix, as `docker run` takes them, so a misspelt name is a type error. `"ALL"` drops every capability, and `"NET_RAW"` drops raw sockets, which `ping` needs. See [Containment](./kinds-of-sandbox.md#containment) for what a container protects against.

@@ -101,7 +101,7 @@ Creating the provider throws when:
 - a native provider's `sandboxPath` differs from its `hostPath`;
 - under `docker()` or `podman()`, a mounted file's parent directory in the sandbox is outside the sandbox's home.
 
-Learn: [Native sandboxes](./sandbox-providers.md#native-sandboxes-bwrap-and-seatbelt), whose example passes `mounts`.
+Learn: [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider), whose example passes `mounts`.
 
 ## `AgentStreamEvent`
 

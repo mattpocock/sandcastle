@@ -22,7 +22,8 @@ The scaffold templates contain template arguments, `{{KEY}}` placeholders that i
 
 ## Related terms
 
-- [Sandbox providers](./sandbox-providers.md): the providers init offers, and build-image
+- [Sandbox providers](./sandbox-providers.md): the providers init offers
+- [Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image): rebuilding the image
 - [Agent providers](./agent-providers.md): the agents init offers
 - [Prompts](./prompts.md): the scaffolded `prompt.md`
 - [Iterations](./iterations.md): an iteration works on one task from the issue tracker

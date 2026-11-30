@@ -182,4 +182,4 @@ A reusable sandbox, made with [`createSandbox()`](./create-sandbox.md#createsand
 
 </details>
 
-With an agent provider, a sandbox provider, a prompt and a login, you can run any agent in any sandbox. Next, [Sandbox providers](./sandbox-providers.md) covers each kind of sandbox, and what it lets the agent reach.
+With an agent provider, a sandbox provider, a prompt and a login, you can run any agent in any sandbox. Next, [Kinds of sandbox](./kinds-of-sandbox.md) covers each kind of sandbox, and what it lets the agent reach.

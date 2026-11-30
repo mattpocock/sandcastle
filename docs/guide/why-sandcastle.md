@@ -35,7 +35,7 @@ Inside the sandbox, the agent runs freely. Your other repos, your SSH keys and y
 <details>
 <summary>Does the sandbox run on the host?</summary>
 
-Not always. A container or an OS process sandbox runs on the host. A cloud sandbox runs on another machine. Sandcastle copies your code into a cloud sandbox, and brings the commits back out. [Sandbox providers](./sandbox-providers.md) covers each kind.
+Not always. A container or an OS process sandbox runs on the host. A cloud sandbox runs on another machine. Sandcastle copies your code into a cloud sandbox, and brings the commits back out. [Kinds of sandbox](./kinds-of-sandbox.md#isolated-sandbox-provider) covers each kind.
 
 </details>
 

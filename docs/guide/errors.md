@@ -71,7 +71,7 @@ const matches: Equal<NativeSandboxUnavailableError, Source> = true;
 
 A native sandbox provider can't run on this host: the OS is wrong, its tool isn't installed, or the kernel blocks it. `bwrap()` and `seatbelt()` check the host once per process, and throw it when called, before any worktree exists. `message` says why. `fixCommand` is a shell command that fixes the host, such as an install command, when there is one. Nothing wraps it, so `error instanceof NativeSandboxUnavailableError` matches it.
 
-Learn: [Native sandboxes](./sandbox-providers.md#native-sandboxes-bwrap-and-seatbelt).
+Learn: [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider).
 
 ## `SyncOutPathError`
 
@@ -94,4 +94,4 @@ const matches: Equal<SyncOutPathError, Source> = true;
 
 Sandcastle refused to bring a file back from an isolated sandbox, because its path would land outside the host worktree or inside its `.git`. The path was absolute, held a `..` segment, or led out through a symlink. The run fails, wrapped as above. `path` is the path as the sandbox reported it, and `message` says why it was refused.
 
-Learn: [Custom sandbox providers](./sandbox-providers.md#custom-sandbox-providers), on how an isolated sandbox syncs code in and out.
+Learn: [Custom sandbox providers](./kinds-of-sandbox.md#custom-sandbox-providers), on how an isolated sandbox syncs code in and out.

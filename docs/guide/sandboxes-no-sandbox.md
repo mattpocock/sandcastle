@@ -1,6 +1,6 @@
 # `@ai-hero/sandcastle/sandboxes/no-sandbox`
 
-The no-sandbox provider and its options. [Sandbox providers](./sandbox-providers.md) explains what a sandbox provider is.
+The no-sandbox provider and its options. [Sandbox provider](./pieces-of-a-run.md#sandbox-provider) explains what a sandbox provider is.
 
 ## `noSandbox()`
 
@@ -52,4 +52,4 @@ The options of [`noSandbox()`](#nosandbox). Every field is optional.
 | `env`                | none    | Environment variables for the agent, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). |
 | `maxOutputTailChars` | `65536` | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.            |
 
-See [Sandbox providers](./sandbox-providers.md) for when to run without a sandbox.
+See [No-sandbox provider](./kinds-of-sandbox.md#no-sandbox-provider) for when to run without a sandbox.

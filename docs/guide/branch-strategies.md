@@ -150,7 +150,7 @@ A prompt read from a file can use both, as `{{SOURCE_BRANCH}}` and `{{TARGET_BRA
 
 ## Related terms
 
-- [Sandbox providers](./sandbox-providers.md): bind-mount and isolated providers, and each one's default strategy
+- [Kinds of sandbox](./kinds-of-sandbox.md): bind-mount and isolated sandbox providers
 - [Prompts](./prompts.md#built-in-prompt-arguments): `{{SOURCE_BRANCH}}` and `{{TARGET_BRANCH}}`
 - [Agent sessions](./agent-sessions.md#session-fork): why concurrent forks need a distinct `branch` each
 - [Hooks](./hooks.md): `host.onWorktreeReady`, which runs in the worktree

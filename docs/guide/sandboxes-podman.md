@@ -1,6 +1,6 @@
 # `@ai-hero/sandcastle/sandboxes/podman`
 
-The Podman sandbox provider, its options, and the helpers it exports. [Sandbox providers](./sandbox-providers.md) explains what a sandbox provider is.
+The Podman sandbox provider, its options, and the helpers it exports. [Sandbox provider](./pieces-of-a-run.md#sandbox-provider) explains what a sandbox provider is.
 
 ## `podman()`
 
@@ -36,7 +36,7 @@ Creating a sandbox rejects:
 - on macOS and Windows, when Podman Machine isn't running;
 - when the image isn't built: build it with [`sandcastle podman build-image`](./cli.md#sandcastle-podman-build-image).
 
-See [Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image) for the image's lifecycle.
+See [Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image) for the image's lifecycle.
 
 ## `PodmanOptions`
 
@@ -92,7 +92,7 @@ The options of [`podman()`](#podman). Every field is optional.
 | `memory`             | no limit                                  | The container's memory cap, such as `"2g"`, as `--memory`. It also sets `--memory-swap` to the same value, so the container gets no swap.                                                                                                                         |
 | `pidsLimit`          | no limit                                  | The most processes the container may run, as `--pids-limit`.                                                                                                                                                                                                      |
 
-[Containment](./sandbox-providers.md#containment) compares what a container protects against with the other kinds of sandbox.
+[Containment](./kinds-of-sandbox.md#containment) compares what a container protects against with the other kinds of sandbox.
 
 ## `defaultImageName()`
 
@@ -108,7 +108,7 @@ true satisfies Same<typeof defaultImageName, typeof source>;
 // #endregion
 ```
 
-Returns the image name [`podman()`](#podman) uses when `imageName` is unset. It is the same function as the Docker entry point's [`defaultImageName()`](./sandboxes-docker.md#defaultimagename), which describes the name it returns. See [Build-image and remove-image](./sandbox-providers.md#build-image-and-remove-image).
+Returns the image name [`podman()`](#podman) uses when `imageName` is unset. It is the same function as the Docker entry point's [`defaultImageName()`](./sandboxes-docker.md#defaultimagename), which describes the name it returns. See [Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image).
 
 ## `LinuxCapability`
 
@@ -127,4 +127,4 @@ true satisfies Same<LinuxCapability, Source>;
 // #endregion
 ```
 
-A Linux capability that [`PodmanOptions`](#podmanoptions)' `capDrop` can drop. It is the same type as the Docker entry point's [`LinuxCapability`](./sandboxes-docker.md#linuxcapability), which lists every name. See [Containment](./sandbox-providers.md#containment).
+A Linux capability that [`PodmanOptions`](#podmanoptions)' `capDrop` can drop. It is the same type as the Docker entry point's [`LinuxCapability`](./sandboxes-docker.md#linuxcapability), which lists every name. See [Containment](./kinds-of-sandbox.md#containment).
