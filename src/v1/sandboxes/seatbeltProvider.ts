@@ -2,6 +2,7 @@
 
 import type { SandboxProvider } from "../SandboxProvider.js";
 import { createSandboxProvider } from "../SandboxProvider.js";
+import { checkMachServices } from "../../seatbeltMachServices.js";
 import { localSettings } from "./localToolchain.js";
 import type { SeatbeltNative } from "./seatbeltSandbox.js";
 import {
@@ -31,18 +32,19 @@ export interface SeatbeltCreateOptions {
    */
   readonly toolchainPaths?: readonly string[];
   /**
-   * Lets headless Chromium start (Playwright, Puppeteer,
-   * `chrome-headless-shell`), which fails by default with `bootstrap_check_in
-   * org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied
-   * (1100)` (default: `false`). It widens Mach IPC only: `mach-register` for
-   * names starting `org.chromium.` (Chromium registers its own service), and
-   * `mach-lookup` for names starting
-   * `org.chromium.Chromium.MachPortRendezvousServer.` (its child processes
-   * look it up). The browser must be readable (in `toolchainPaths`, or
-   * installed into the sandbox's home), and run with `--no-sandbox`. Tested
-   * with headless Chromium only.
+   * Extra Mach services the sandbox may register (`register`) or look up
+   * (`lookup`); by default it may register none and look up only a short
+   * list of system services. A name ending in `*` is a prefix:
+   * `"org.chromium.*"` matches every name starting `org.chromium.`. A bare
+   * `"*"` isn't allowed, and `seatbelt()` throws on a name with quotes,
+   * parens or whitespace. It widens Mach IPC only, never file or network
+   * access. Headless Chromium needs `register: ["org.chromium.*"]` and
+   * `lookup: ["org.chromium.Chromium.MachPortRendezvousServer.*"]`.
    */
-  readonly chromium?: boolean;
+  readonly machServices?: {
+    readonly register?: readonly string[];
+    readonly lookup?: readonly string[];
+  };
 }
 
 /** Options for `seatbelt()`. */
@@ -91,9 +93,14 @@ export interface SeatbeltOptions {
 export const seatbelt = (
   options: SeatbeltOptions = {},
 ): SandboxProvider<SeatbeltNative, true> => {
+  const machServices = options.create?.machServices ?? {};
+  checkMachServices("seatbelt", machServices);
   const settings = {
     ...localSettings("seatbelt", options.create),
-    chromium: options.create?.chromium === true,
+    machServices: {
+      register: [...(machServices.register ?? [])],
+      lookup: [...(machServices.lookup ?? [])],
+    },
   };
   return createSandboxProvider({
     name: "seatbelt",

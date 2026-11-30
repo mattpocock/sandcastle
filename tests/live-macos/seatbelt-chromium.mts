@@ -11,11 +11,13 @@
 // 1. seatbelt(), the default profile: Chromium must still be blocked, with
 //    the `bootstrap_check_in … Permission denied (1100)` failure. That
 //    block is the expected result, so it passes.
-// 2. seatbelt({ chromium: true }): it must print the page's DOM.
+// 2. seatbelt({ machServices }) with the Chromium recipe (register
+//    `org.chromium.*`, look up `org.chromium.Chromium.MachPortRendezvousServer.*`):
+//    it must print the page's DOM.
 // 3. and 4. The same two in v1's seatbelt(), with the browser shown through
-//    `create.toolchainPaths` and the option as `create.chromium`.
+//    `create.toolchainPaths` and the recipe as `create.machServices`.
 //
-// Exits 0 only if both hold; prints Chromium's output otherwise. Needs no
+// Exits 0 only if all four hold; prints Chromium's output otherwise. Needs no
 // agent and no token.
 //
 // Needs `npm run build` first (the package resolves to dist/ by its own
@@ -134,17 +136,22 @@ const command =
   `perl -e 'alarm shift; exec @ARGV' ${TIMEOUT_SECONDS} ${quote(executable)} ` +
   `--no-sandbox --user-data-dir="$TMPDIR/u" --dump-dom ${quote(PAGE)}`;
 const mounts = [{ hostPath: browsers, sandboxPath: browsers, readonly: true }];
+/** The Chromium recipe: it registers org.chromium.*, its children look up the rendezvous server. */
+const RECIPE = {
+  register: ["org.chromium.*"],
+  lookup: ["org.chromium.Chromium.MachPortRendezvousServer.*"],
+};
 
 /** Runs the browser in a fresh seatbelt() sandbox, printing what it did. */
 const runInside = async (
   label: string,
-  chromium: boolean,
+  machServices: typeof RECIPE | undefined,
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> => {
   let sandbox: Sandbox;
   try {
     sandbox = await createSandbox({
       branch: `live-check-${label}`,
-      sandbox: seatbelt({ mounts, chromium }),
+      sandbox: seatbelt({ mounts, machServices }),
       cwd: repo,
     });
   } catch (error) {
@@ -163,7 +170,7 @@ const runInside = async (
 const failures: string[] = [];
 
 // 1. The default profile still blocks it, at Chromium's Mach registration.
-const blocked = await runInside("default", false);
+const blocked = await runInside("default", undefined);
 const MACH_BLOCK =
   /bootstrap_check_in org\.chromium\.\S*MachPortRendezvousServer\S*: Permission denied \(1100\)/u;
 if (blocked.stdout.includes(EXPECTED)) {
@@ -179,24 +186,26 @@ if (blocked.stdout.includes(EXPECTED)) {
 }
 
 // 2. With the option, it renders the page.
-const allowed = await runInside("chromium", true);
+const allowed = await runInside("machServices", RECIPE);
 if (allowed.exitCode !== 0 || !allowed.stdout.includes(EXPECTED)) {
   failures.push(
-    "with chromium: true, headless Chromium didn't render the page",
+    "with the machServices recipe, headless Chromium didn't render the page",
   );
 } else {
   console.log(
-    "OK: headless Chromium renders a page under seatbelt({ chromium: true })",
+    "OK: headless Chromium renders a page under seatbelt({ machServices })",
   );
 }
 
 /** Runs the browser in a fresh v1 seatbelt() sandbox, printing what it did. */
 const runInsideV1 = async (
   label: string,
-  chromium: boolean,
+  machServices: typeof RECIPE | undefined,
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> => {
   await using sandbox = await createV1Sandbox({
-    provider: seatbeltV1({ create: { toolchainPaths: [browsers], chromium } }),
+    provider: seatbeltV1({
+      create: { toolchainPaths: [browsers], machServices },
+    }),
     timeLimitMinutes: 5,
   });
   const inside = await sandbox.exec({ command, allowFailure: true });
@@ -207,7 +216,7 @@ const runInsideV1 = async (
 };
 
 // 3. v1, the default profile: still blocked, at the Mach registration.
-const blockedV1 = await runInsideV1("v1 default", false);
+const blockedV1 = await runInsideV1("v1 default", undefined);
 if (blockedV1.stdout.includes(EXPECTED)) {
   failures.push("v1: the default profile let headless Chromium render a page");
 } else if (MACH_BLOCK.test(blockedV1.stderr)) {
@@ -221,14 +230,14 @@ if (blockedV1.stdout.includes(EXPECTED)) {
 }
 
 // 4. v1, with the option: it renders the page.
-const allowedV1 = await runInsideV1("v1 chromium", true);
+const allowedV1 = await runInsideV1("v1 machServices", RECIPE);
 if (allowedV1.exitCode !== 0 || !allowedV1.stdout.includes(EXPECTED)) {
   failures.push(
-    "v1: with create.chromium, headless Chromium didn't render the page",
+    "v1: with create.machServices, headless Chromium didn't render the page",
   );
 } else {
   console.log(
-    "OK: headless Chromium renders a page under v1's seatbelt({ create: { chromium: true } })",
+    "OK: headless Chromium renders a page under v1's seatbelt({ create: { machServices } })",
   );
 }
 

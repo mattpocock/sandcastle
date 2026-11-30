@@ -25,7 +25,13 @@ const Settings = Schema.Struct({
   network: Schema.Literal("host", "none"),
   toolchainPaths: Schema.Array(Schema.String),
   // Absent in a sandbox made before the option existed.
-  chromium: Schema.optionalWith(Schema.Boolean, { default: () => false }),
+  machServices: Schema.optionalWith(
+    Schema.Struct({
+      register: Schema.Array(Schema.String),
+      lookup: Schema.Array(Schema.String),
+    }),
+    { default: () => ({ register: [], lookup: [] }) },
+  ),
 });
 const decodeSettings = Schema.decodeUnknownEither(Settings);
 

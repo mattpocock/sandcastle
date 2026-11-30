@@ -19,8 +19,11 @@ import { SYSTEM_READ_ROOTS, sandboxPolicy } from "./seatbeltPolicy.js";
 
 /** What a sandbox is made of, kept in its folder so a reattach reads it back. */
 export type SeatbeltSettings = LocalSettings & {
-  /** `create.chromium`: headless Chromium's Mach rules. */
-  readonly chromium: boolean;
+  /** `create.machServices`: the extra Mach services it may register or look up. */
+  readonly machServices: {
+    readonly register: readonly string[];
+    readonly lookup: readonly string[];
+  };
 };
 
 const FALLBACK_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
@@ -84,7 +87,7 @@ const policyFor = async ({
     hiddenRoots: hidden.flat(),
     network: settings.network,
     hostHome: homedir(),
-    chromium: settings.chromium,
+    machServices: settings.machServices,
   });
 };
 

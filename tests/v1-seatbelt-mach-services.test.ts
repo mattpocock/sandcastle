@@ -15,9 +15,9 @@ import { createSandbox, reattachSandbox } from "@ai-hero/sandcastle/v1";
 import { seatbelt } from "@ai-hero/sandcastle/v1/sandboxes/seatbelt";
 import { seatbeltSkipsHere } from "./helpers/localAgents.js";
 
-// v1's seatbelt({ create: { chromium } }) (#1695), on the real
-// `sandbox-exec`: the Mach rules headless Chromium needs, and nothing past
-// them. A small C program, compiled on the host, registers or looks up a
+// v1's seatbelt({ create: { machServices } }) (#1695). The name checks run
+// on every OS, at construction. The rules run on the real `sandbox-exec`: a
+// small C program, compiled on the host, registers or looks up a
 // Mach service by name and prints the kern_return_t. macOS only (it needs
 // `cc`); the macOS CI job runs it. The macOS live check (seatbelt-chromium)
 // runs a real browser.
@@ -47,8 +47,50 @@ const HAS_CC =
   process.platform === "darwin" &&
   spawnSync("cc", ["--version"], { stdio: "ignore" }).status === 0;
 
+type MachServices = NonNullable<
+  NonNullable<Parameters<typeof seatbelt>[0]>["create"]
+>["machServices"];
+
+/** The message seatbelt() throws at construction, or "" if it doesn't throw. */
+const constructionError = (machServices: MachServices): string => {
+  try {
+    seatbelt({ create: { machServices } });
+    return "";
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+};
+
+describe("seatbelt({ create: { machServices } }) names (v1)", () => {
+  it.each([
+    ["a bare *", "*"],
+    ["an empty name", ""],
+    ["a quote", 'com.example."x'],
+    ["a backslash", String.raw`com.example.\x`],
+    ["a paren", "com.example.(x)"],
+    ["a space", "com.example x"],
+    ["a * that isn't last", "com.*.example"],
+  ])("rejects %s, in register and in lookup, on every OS", (_, name) => {
+    expect(constructionError({ register: [name] })).toMatch(
+      /^seatbelt\(\): machServices\.register has an invalid Mach service name/u,
+    );
+    expect(constructionError({ lookup: [name] })).toMatch(
+      /^seatbelt\(\): machServices\.lookup has an invalid Mach service name/u,
+    );
+  });
+
+  it("accepts plain names and prefixes", () => {
+    expect(
+      constructionError({
+        register: ["org.chromium.*", "com.example.Service-1_a"],
+        lookup: ["org.chromium.Chromium.MachPortRendezvousServer.*"],
+      }),
+    ).not.toMatch(/invalid Mach service name/u);
+  });
+});
+
 describe.skipIf(seatbeltSkipsHere() || !HAS_CC)(
-  "seatbelt({ create: { chromium } }) (v1)",
+  "seatbelt({ create: { machServices } }) (v1)",
   () => {
     let tools = "";
     let probe = "";
@@ -78,13 +120,19 @@ describe.skipIf(seatbeltSkipsHere() || !HAS_CC)(
       rmSync(tools, { recursive: true, force: true });
     });
 
-    const provider = (chromium: boolean): ReturnType<typeof seatbelt> =>
-      seatbelt({ create: { toolchainPaths: [tools], chromium } });
+    const RECIPE = {
+      register: ["org.chromium.*"],
+      lookup: ["org.chromium.Chromium.MachPortRendezvousServer.*"],
+    };
+    const provider = (
+      machServices: MachServices,
+    ): ReturnType<typeof seatbelt> =>
+      seatbelt({ create: { toolchainPaths: [tools], machServices } });
 
-    /** The sandbox by id, reattached with chromium off, failing the test when it's gone. */
+    /** The sandbox by id, reattached with no machServices, failing the test when it's gone. */
     const reattachOrFail = async (sandboxId: string) => {
       const handle = await reattachSandbox({
-        provider: provider(false),
+        provider: provider(undefined),
         sandboxId,
       });
       if (handle === undefined) {
@@ -116,8 +164,8 @@ describe.skipIf(seatbeltSkipsHere() || !HAS_CC)(
       expect(results).toStrictEqual([NOT_PRIVILEGED, NOT_PRIVILEGED]);
     });
 
-    it("with chromium: true, allows registering org.chromium.* and looking up only the rendezvous server", async () => {
-      await using sandbox = await createSandbox({ provider: provider(true) });
+    it("with the Chromium recipe, allows registering org.chromium.* and looking up only the rendezvous server", async () => {
+      await using sandbox = await createSandbox({ provider: provider(RECIPE) });
 
       const results = [
         await run(sandbox, "register", RENDEZVOUS),
@@ -136,13 +184,30 @@ describe.skipIf(seatbeltSkipsHere() || !HAS_CC)(
       ]);
     });
 
-    it("keeps chromium on reattach, which reads it back from the sandbox", async () => {
-      await using sandbox = await createSandbox({ provider: provider(true) });
+    it("keeps machServices on reattach, which reads them back from the sandbox", async () => {
+      await using sandbox = await createSandbox({ provider: provider(RECIPE) });
       const again = await reattachOrFail(sandbox.sandboxId);
 
-      const result = await run(again, "register", RENDEZVOUS);
+      const results = [
+        await run(again, "register", RENDEZVOUS),
+        await run(again, "lookup", RENDEZVOUS),
+      ];
 
-      expect(result).toBe(SUCCESS);
+      expect(results).toStrictEqual([SUCCESS, UNKNOWN_SERVICE]);
+    });
+
+    it("keeps the register and lookup lists apart", async () => {
+      await using sandbox = await createSandbox({
+        provider: provider({ register: ["com.example.sandcastle.regonly.*"] }),
+      });
+
+      const result = await run(
+        sandbox,
+        "lookup",
+        "com.example.sandcastle.regonly",
+      );
+
+      expect(result).toBe(NOT_PRIVILEGED);
     });
   },
 );

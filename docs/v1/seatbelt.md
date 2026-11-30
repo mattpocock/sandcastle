@@ -57,21 +57,31 @@ It kills by process group, never with `kill -1`, which on macOS would be every p
 
 Detached work, the session supervisor and its sessions, runs under the keeper, so it carries on after your process exits. It doesn't outlive the machine or your login: a reboot or a logout ends it, and `reattachSandbox` then rejects with `SandboxUnavailableError`.
 
-`reattachSandbox({ provider: seatbelt(), sandboxId })` finds the sandbox from any process on the same machine, as the same user. It ignores `create`: the sandbox keeps the network, toolchain and `chromium` setting it was made with.
+`reattachSandbox({ provider: seatbelt(), sandboxId })` finds the sandbox from any process on the same machine, as the same user. It ignores `create`: the sandbox keeps the network, toolchain and `machServices` it was made with.
 
 ## Egress
 
 The sandbox shares the host's network by default, so it reaches anything the host can, including a finish report receiver on `localhost`. There's no domain allowlist. `create: { network: "none" }` allows no IP traffic at all, not even to `localhost`, which a Seatbelt sandbox shares with the host. That rules out cloning, the agent's API and finish reports.
 
-## Headless Chromium
+## Mach services
 
-Chromium on macOS registers its own Mach service at startup, which the profile denies, so Playwright, Puppeteer and `chrome-headless-shell` fail with `bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)`. Opt in with `create: { chromium: true }`, and show the browser with `create.toolchainPaths` (or install it into the sandbox's home):
+By default a sandbox may register no Mach services and may look up only a short list of system ones. `create.machServices` allows more: `register` for services the sandbox registers itself, and `lookup` for services it connects to. A name ending in `*` is a prefix. A bare `"*"` isn't allowed, and neither is a name with quotes, parens or whitespace. It widens Mach access only, not file or network access.
+
+Headless Chromium (Playwright, Puppeteer, `chrome-headless-shell`) registers its own Mach service at startup, so by default it fails with `bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)`. Show it the browser with `create.toolchainPaths` (or install the browser into the sandbox's home), and allow its services:
 
 ```ts
-seatbelt({ create: { chromium: true, toolchainPaths: [browsersDir] } });
+seatbelt({
+  create: {
+    toolchainPaths: [browsersDir],
+    machServices: {
+      register: ["org.chromium.*"],
+      lookup: ["org.chromium.Chromium.MachPortRendezvousServer.*"],
+    },
+  },
+});
 ```
 
-It adds two Mach rules and nothing else: `mach-register` for names starting `org.chromium.`, so Chromium can register its service, and `mach-lookup` for names starting `org.chromium.Chromium.MachPortRendezvousServer.`, so its child processes can reach it. File and network access don't change. Run the browser with `--no-sandbox`, since macOS refuses to nest Seatbelt sandboxes. It's tested with headless Chromium only.
+Run the browser with `--no-sandbox`, because macOS refuses to nest Seatbelt sandboxes. This recipe has been tested with headless Chromium only.
 
 ## What's left behind, and cleaning it up
 

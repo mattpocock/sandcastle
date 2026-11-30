@@ -11,7 +11,10 @@ export const seatbelt: (options?: SeatbeltOptions) => SandboxProvider<SeatbeltNa
 
 // @public
 export interface SeatbeltCreateOptions {
-    readonly chromium?: boolean;
+    readonly machServices?: {
+        readonly register?: readonly string[];
+        readonly lookup?: readonly string[];
+    };
     readonly network?: "host" | "none";
     readonly toolchainPaths?: readonly string[];
 }
