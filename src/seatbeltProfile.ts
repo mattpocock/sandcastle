@@ -38,6 +38,8 @@ export interface SeatbeltPolicyInput {
   readonly protectedPaths: readonly string[];
   /** The host home dir, for the container-engine socket denies. */
   readonly hostHome: string;
+  /** Adds the Mach rules headless Chromium needs to start (`seatbelt({ chromium: true })`). */
+  readonly chromium?: boolean;
 }
 
 /** A Seatbelt profile and the `-D` parameters its `(param …)`s name. */
@@ -183,6 +185,11 @@ const BASE = String.raw`(version 1)
 (allow system-socket
   (require-all (socket-domain AF_SYSTEM) (socket-protocol 2)))`;
 
+/** `seatbelt({ chromium: true })`: Chromium registers its own Mach service, and its children look it up. */
+const CHROMIUM = String.raw`; Opt-in: headless Chromium's own Mach services.
+(allow mach-register (global-name-prefix "org.chromium."))
+(allow mach-lookup (global-name-prefix "org.chromium.Chromium.MachPortRendezvousServer."))`;
+
 const isWithin = (path: string, root: string): boolean =>
   root === "/" || path === root || path.startsWith(`${root}/`);
 
@@ -263,6 +270,7 @@ export const buildSeatbeltPolicy = (
     ...allowSubpaths("file-read* file-map-executable", readable),
     "; Read/write: the worktree, the writable git dirs, the private home and temp dir.",
     ...allowSubpaths("file-read* file-write* file-map-executable", writable),
+    ...(input.chromium === true ? [CHROMIUM] : []),
     "; No way into a container engine, which would be a way out.",
     `(deny file-read* file-write* network-outbound process-exec\n${engineFilters})`,
     '(deny mach-lookup (xpc-service-name-prefix ""))',

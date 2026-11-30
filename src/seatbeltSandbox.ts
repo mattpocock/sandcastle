@@ -112,7 +112,10 @@ const realMount = (
 export const sandboxSetup = (
   options: BindMountCreateOptions,
   dirs: PrivateDirs,
-  userMounts: readonly IdentityMount[],
+  provider: {
+    readonly userMounts: readonly IdentityMount[];
+    readonly chromium: boolean;
+  },
 ): Effect.Effect<SandboxSetup, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -122,7 +125,7 @@ export const sandboxSetup = (
     });
     const developerDir = yield* Effect.option(fs.realPath(XCODE_SELECT_LINK));
     const mounts = (yield* Effect.all(
-      [...options.mounts, ...userMounts].map((m) => realMount(fs, m)),
+      [...options.mounts, ...provider.userMounts].map((m) => realMount(fs, m)),
     )).flatMap((m) => (Option.isSome(m) ? [m.value] : []));
     const policy = buildSeatbeltPolicy({
       readableRoots: [
@@ -138,6 +141,7 @@ export const sandboxSetup = (
       ],
       protectedPaths: mounts.filter((m) => m.readonly).map((m) => m.hostPath),
       hostHome: homedir(),
+      chromium: provider.chromium,
     });
     const env = {
       // Claude Code ignores TMPDIR and writes under CLAUDE_CODE_TMPDIR, or

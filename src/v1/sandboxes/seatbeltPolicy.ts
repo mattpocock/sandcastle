@@ -31,6 +31,8 @@ export interface SandboxPolicyInput {
   readonly network: "host" | "none";
   /** The host home, for 0.x's container-engine denies. */
   readonly hostHome: string;
+  /** 0.x's Chromium Mach rules (`create.chromium`). */
+  readonly chromium: boolean;
 }
 
 /** The DNS resolver's socket: name lookups go through it. */
@@ -127,6 +129,7 @@ export const sandboxPolicy = (input: SandboxPolicyInput): SeatbeltPolicy =>
       writableRoots: input.writableRoots,
       protectedPaths: [],
       hostHome: input.hostHome,
+      chromium: input.chromium,
     }),
     input,
   );

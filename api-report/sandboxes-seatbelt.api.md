@@ -11,6 +11,7 @@ export const seatbelt: (options?: SeatbeltOptions) => BindMountSandboxProvider;
 
 // @public
 export interface SeatbeltOptions {
+    readonly chromium?: boolean;
     readonly env?: Record<string, string>;
     readonly maxOutputTailChars?: number;
     // Warning: (ae-forgotten-export) The symbol "MountConfig" needs to be exported by the entry point seatbelt.d.ts

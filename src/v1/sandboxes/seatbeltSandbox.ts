@@ -24,6 +24,8 @@ type SeatbeltProviderSandbox = ProviderSandbox<SeatbeltNative>;
 const Settings = Schema.Struct({
   network: Schema.Literal("host", "none"),
   toolchainPaths: Schema.Array(Schema.String),
+  // Absent in a sandbox made before the option existed.
+  chromium: Schema.optionalWith(Schema.Boolean, { default: () => false }),
 });
 const decodeSettings = Schema.decodeUnknownEither(Settings);
 

@@ -30,6 +30,19 @@ export interface SeatbeltCreateOptions {
    * are refused. One that doesn't exist is skipped.
    */
   readonly toolchainPaths?: readonly string[];
+  /**
+   * Lets headless Chromium start (Playwright, Puppeteer,
+   * `chrome-headless-shell`), which fails by default with `bootstrap_check_in
+   * org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied
+   * (1100)` (default: `false`). It widens Mach IPC only: `mach-register` for
+   * names starting `org.chromium.` (Chromium registers its own service), and
+   * `mach-lookup` for names starting
+   * `org.chromium.Chromium.MachPortRendezvousServer.` (its child processes
+   * look it up). The browser must be readable (in `toolchainPaths`, or
+   * installed into the sandbox's home), and run with `--no-sandbox`. Tested
+   * with headless Chromium only.
+   */
+  readonly chromium?: boolean;
 }
 
 /** Options for `seatbelt()`. */
@@ -78,7 +91,10 @@ export interface SeatbeltOptions {
 export const seatbelt = (
   options: SeatbeltOptions = {},
 ): SandboxProvider<SeatbeltNative, true> => {
-  const settings = localSettings("seatbelt", options.create);
+  const settings = {
+    ...localSettings("seatbelt", options.create),
+    chromium: options.create?.chromium === true,
+  };
   return createSandboxProvider({
     name: "seatbelt",
     create: async (createOptions) =>

@@ -104,6 +104,18 @@ Or, more bluntly, allow user namespaces for every program: `sudo sysctl -w kerne
 
 **`seatbelt()` on macOS.** It needs macOS 14 or later and runs the system `/usr/bin/sandbox-exec`, so there's nothing to install. macOS refuses to nest Seatbelt sandboxes, so `seatbelt()` can't start inside another one; the error says so.
 
+**Headless Chromium under `seatbelt()`.** Chromium on macOS registers its own Mach service at startup, which the default profile denies, so Playwright, Puppeteer and `chrome-headless-shell` fail with `bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)`. Opt in with `chromium: true`:
+
+```typescript
+seatbelt({
+  chromium: true,
+  // The browser must be readable: in the worktree, or mounted read-only.
+  mounts: [{ hostPath: browsers, sandboxPath: browsers, readonly: true }],
+});
+```
+
+It adds two Mach rules and nothing else: `mach-register` for names starting `org.chromium.`, so Chromium can register its service, and `mach-lookup` for names starting `org.chromium.Chromium.MachPortRendezvousServer.`, so its child processes can reach it. File and network access don't change. Run the browser with `--no-sandbox`, since macOS refuses to nest Seatbelt sandboxes. It's tested with headless Chromium only, not headed Chrome or other browsers.
+
 **Agents' own sandboxes.** The native sandbox is the containment layer, and Sandcastle already runs agents with their permission checks skipped, so turn off the agent's own sandboxing. An agent can't apply its own Seatbelt sandbox inside `seatbelt()`, because macOS refuses to nest them. Inside `bwrap()`, whether an agent's own Bubblewrap sandbox can start depends on your kernel.
 
 ## E2B: `e2b()`

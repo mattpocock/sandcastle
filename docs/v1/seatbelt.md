@@ -56,11 +56,21 @@ It kills by process group, never with `kill -1`, which on macOS would be every p
 
 Detached work, the session supervisor and its sessions, runs under the keeper, so it carries on after your process exits. It doesn't outlive the machine or your login: a reboot or a logout ends it, and `reattachSandbox` then rejects with `SandboxUnavailableError`.
 
-`reattachSandbox({ provider: seatbelt(), sandboxId })` finds the sandbox from any process on the same machine, as the same user. It ignores `create`: the sandbox keeps the network and toolchain it was made with.
+`reattachSandbox({ provider: seatbelt(), sandboxId })` finds the sandbox from any process on the same machine, as the same user. It ignores `create`: the sandbox keeps the network, toolchain and `chromium` setting it was made with.
 
 ## Egress
 
 The sandbox shares the host's network by default, so it reaches anything the host can, including a finish report receiver on `localhost`. There's no domain allowlist. `create: { network: "none" }` allows no IP traffic at all, not even to `localhost`, which a Seatbelt sandbox shares with the host. That rules out cloning, the agent's API and finish reports.
+
+## Headless Chromium
+
+Chromium on macOS registers its own Mach service at startup, which the profile denies, so Playwright, Puppeteer and `chrome-headless-shell` fail with `bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)`. Opt in with `create: { chromium: true }`, and show the browser with `create.toolchainPaths` (or install it into the sandbox's home):
+
+```ts
+seatbelt({ create: { chromium: true, toolchainPaths: [browsersDir] } });
+```
+
+It adds two Mach rules and nothing else: `mach-register` for names starting `org.chromium.`, so Chromium can register its service, and `mach-lookup` for names starting `org.chromium.Chromium.MachPortRendezvousServer.`, so its child processes can reach it. File and network access don't change. Run the browser with `--no-sandbox`, since macOS refuses to nest Seatbelt sandboxes. It's tested with headless Chromium only.
 
 ## What's left behind, and cleaning it up
 
