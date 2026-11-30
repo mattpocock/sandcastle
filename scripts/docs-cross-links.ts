@@ -65,6 +65,13 @@ const entryTargetsOf = (
   referencePages: readonly GuidePage[],
 ): Map<string, Set<string>> => {
   const targets = new Map<string, Set<string>>();
+  // Each page's anchors, worked out once rather than once per export.
+  const anchorsOf = new Map(
+    referencePages.map(({ markdown }) => [
+      markdown,
+      new Set(pageAnchors(markdown)),
+    ]),
+  );
   for (const { subpath, report } of entryPoints) {
     const pages = pagesOfEntryPoint(subpath, entryPoints, referencePages);
     for (const { name, deprecated } of exportsOf(report)) {
@@ -74,7 +81,11 @@ const entryTargetsOf = (
       const anchor = siteSlug(name);
       const forName = targets.get(name) ?? new Set();
       for (const { slug, markdown } of pages) {
-        if (pageAnchors(markdown).includes(anchor)) {
+        if (
+          (anchorsOf.get(markdown) ?? new Set(pageAnchors(markdown))).has(
+            anchor,
+          )
+        ) {
           forName.add(`${slug}#${anchor}`);
         }
       }
