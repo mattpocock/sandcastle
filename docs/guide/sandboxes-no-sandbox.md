@@ -50,6 +50,6 @@ The options of [`noSandbox()`](#nosandbox). Every field is optional.
 | Option               | Default | What it does                                                                                                                                                                                 |
 | -------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `env`                | none    | Environment variables for the agent, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). |
-| `maxOutputTailChars` | `65536` | How many characters of each streamed output stream an `exec` keeps for its `ExecResult`. The `onLine` callback still receives every line.                                                    |
+| `maxOutputTailChars` | `65536` | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.            |
 
 See [Sandbox providers](./sandbox-providers.md) for when to run without a sandbox.

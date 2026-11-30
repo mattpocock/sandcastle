@@ -29,7 +29,7 @@ Each `exec` sees the host's toolchain read-only, and can write only the repo or 
 `seatbelt()` throws:
 
 - when a `mounts` entry's `hostPath` doesn't exist, or its `sandboxPath` differs from its `hostPath`;
-- `NativeSandboxUnavailableError` when Seatbelt can't run here: on an OS other than macOS, on macOS before 14, or when `sandbox-exec` is missing or fails, as it does inside another Seatbelt sandbox.
+- [`NativeSandboxUnavailableError`](./errors.md#nativesandboxunavailableerror) when Seatbelt can't run here: on an OS other than macOS, on macOS before 14, or when `sandbox-exec` is missing or fails, as it does inside another Seatbelt sandbox.
 
 It checks Seatbelt once per process, before any worktree exists. It never falls back to running the agent unsandboxed.
 
@@ -59,7 +59,7 @@ The options of [`seatbelt()`](#seatbelt). Every field is optional.
 | Option               | Default | What it does                                                                                                                                                                                                                                                                          |
 | -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `env`                | none    | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). Setting `CLAUDE_CODE_TMPDIR` or `xcrun_db` here overrides the value `seatbelt()` sets. |
-| `maxOutputTailChars` | `65536` | How many characters of each streamed output stream an `exec` keeps for its `ExecResult`. The `onLine` callback still receives every line.                                                                                                                                             |
-| `mounts`             | none    | Extra host paths to make visible, such as a cache or a sibling checkout, each a `MountConfig`. Each appears at its own host path, so `sandboxPath` must equal `hostPath` once both resolve. `readonly` defaults to `false`.                                                           |
+| `maxOutputTailChars` | `65536` | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.                                                                                                     |
+| `mounts`             | none    | Extra host paths to make visible, such as a cache or a sibling checkout, each a [`MountConfig`](./option-types.md#mountconfig). Each appears at its own host path, so `sandboxPath` must equal `hostPath` once both resolve. `readonly` defaults to `false`.                          |
 
 [Native sandboxes](./sandbox-providers.md#native-sandboxes-bwrap-and-seatbelt) lists the paths the sandbox makes visible without `mounts`.

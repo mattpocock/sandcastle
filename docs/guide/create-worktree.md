@@ -25,7 +25,7 @@ Creates a [worktree](./branch-strategies.md#how-it-works) with no sandbox. It st
 
 - **Parameters**: `options`, a [`CreateWorktreeOptions`](#createworktreeoptions).
 - **Returns**: a [`Worktree`](#worktree).
-- **Errors**: rejects when `cwd` does not exist or is not a directory (`CwdError`), when a timeout is zero, negative or `NaN`, and when the worktree, the copy or a `host.onWorktreeReady` hook fails.
+- **Errors**: rejects when `cwd` does not exist or is not a directory ([`CwdError`](./errors.md#cwderror)), when a timeout is zero, negative or `NaN`, and when the worktree, the copy or a `host.onWorktreeReady` hook fails.
 
 ## `CreateWorktreeOptions`
 

@@ -29,7 +29,7 @@ Each `exec` is a new Bubblewrap process. It sees the host's toolchain read-only,
 `bwrap()` throws:
 
 - when a `mounts` entry's `hostPath` doesn't exist, or its `sandboxPath` differs from its `hostPath`;
-- `NativeSandboxUnavailableError` when Bubblewrap can't run here: on an OS other than Linux, when `bwrap` isn't on `PATH`, or when the kernel blocks unprivileged user namespaces. Its `fixCommand` holds the command that fixes it, when there is one.
+- [`NativeSandboxUnavailableError`](./errors.md#nativesandboxunavailableerror) when Bubblewrap can't run here: on an OS other than Linux, when `bwrap` isn't on `PATH`, or when the kernel blocks unprivileged user namespaces. Its `fixCommand` holds the command that fixes it, when there is one.
 
 It checks Bubblewrap once per process, before any worktree exists. It never falls back to running the agent unsandboxed.
 
@@ -56,10 +56,10 @@ true satisfies Same<BwrapOptions, Source>;
 
 The options of [`bwrap()`](#bwrap). Every field is optional.
 
-| Option               | Default | What it does                                                                                                                                                                                                                |
-| -------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `env`                | none    | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)).                              |
-| `maxOutputTailChars` | `65536` | How many characters of each streamed output stream an `exec` keeps for its `ExecResult`. The `onLine` callback still receives every line.                                                                                   |
-| `mounts`             | none    | Extra host paths to make visible, such as a cache or a sibling checkout, each a `MountConfig`. Each appears at its own host path, so `sandboxPath` must equal `hostPath` once both resolve. `readonly` defaults to `false`. |
+| Option               | Default | What it does                                                                                                                                                                                                                                                 |
+| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `env`                | none    | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)).                                                               |
+| `maxOutputTailChars` | `65536` | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.                                                                            |
+| `mounts`             | none    | Extra host paths to make visible, such as a cache or a sibling checkout, each a [`MountConfig`](./option-types.md#mountconfig). Each appears at its own host path, so `sandboxPath` must equal `hostPath` once both resolve. `readonly` defaults to `false`. |
 
 [Native sandboxes](./sandbox-providers.md#native-sandboxes-bwrap-and-seatbelt) lists the paths the sandbox makes visible without `mounts`.

@@ -23,7 +23,7 @@ Creates a [worktree](./branch-strategies.md#how-it-works) on `branch`, starts a 
 
 - **Parameters**: `options`, a [`CreateSandboxOptions`](#createsandboxoptions).
 - **Returns**: a [`Sandbox`](#sandbox).
-- **Errors**: rejects when `cwd` does not exist or is not a directory (`CwdError`), or when a timeout is zero, negative or `NaN`. It also rejects when creating the worktree, copying `copyToWorktree`, starting the sandbox or a hook fails.
+- **Errors**: rejects when `cwd` does not exist or is not a directory ([`CwdError`](./errors.md#cwderror)), or when a timeout is zero, negative or `NaN`. It also rejects when creating the worktree, copying `copyToWorktree`, starting the sandbox or a hook fails.
 
 ## `CreateSandboxOptions`
 
@@ -108,7 +108,7 @@ The handle [`createSandbox()`](#createsandbox) and [`Worktree.createSandbox()`](
 | `worktreePath`            | The host path of the worktree.                                                                                                                                                                                                                                                     |
 | `sandboxId`               | The sandbox provider's id for the sandbox, so a process outside this one can address it. See below.                                                                                                                                                                                |
 | `run(options)`            | Runs an agent in the sandbox, with a [`SandboxRunOptions`](#sandboxrunoptions), and resolves with a [`SandboxRunResult`](#sandboxrunresult).                                                                                                                                       |
-| `exec(command, options?)` | Runs a shell command in the sandbox, with a [`SandboxExecOptions`](#sandboxexecoptions), and resolves with its `ExecResult`. A non-zero `exitCode` resolves; it does not reject.                                                                                                   |
+| `exec(command, options?)` | Runs a shell command in the sandbox, with a [`SandboxExecOptions`](#sandboxexecoptions), and resolves with its [`ExecResult`](./sandbox-provider-api.md#execresult). A non-zero `exitCode` resolves; it does not reject.                                                           |
 | `close()`                 | Tears the sandbox down and resolves with a [`CloseResult`](#closeresult). From `createSandbox()`, it also removes the worktree, unless it has uncommitted changes. From `Worktree.createSandbox()`, it leaves the worktree to [`Worktree.close()`](./create-worktree.md#worktree). |
 | `[Symbol.asyncDispose]`   | Calls `close()`, so `await using` closes the sandbox when its block exits.                                                                                                                                                                                                         |
 

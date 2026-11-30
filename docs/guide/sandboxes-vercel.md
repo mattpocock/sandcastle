@@ -89,6 +89,6 @@ The options of [`vercel()`](#vercel). Every field is optional.
 | `ports`              | none                                                 | Up to 4 ports to expose from the sandbox.                                                                                                                                                      |
 | `networkPolicy`      | full internet access                                 | The sandbox's network policy, passed to Vercel.                                                                                                                                                |
 | `env`                | none                                                 | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). |
-| `maxOutputTailChars` | `65536`                                              | How many characters of each streamed output stream an `exec` keeps for its `ExecResult`. The `onLine` callback still receives every line.                                                      |
+| `maxOutputTailChars` | `65536`                                              | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.              |
 
 See [Sandbox providers](./sandbox-providers.md) for how an isolated sandbox provider syncs the repo.

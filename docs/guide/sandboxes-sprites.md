@@ -58,6 +58,6 @@ The options of [`sprites()`](#sprites). Every field is optional.
 | -------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `token`              | the `SPRITES_TOKEN` env var, then the `SPRITE_TOKEN` one | The Sprites API token.                                                                                                                                                                         |
 | `env`                | none                                                     | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). |
-| `maxOutputTailChars` | `65536`                                                  | How many characters of each streamed output stream an `exec` keeps for its `ExecResult`. The `onLine` callback still receives every line.                                                      |
+| `maxOutputTailChars` | `65536`                                                  | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.              |
 
 See [Fly.io Sprites](./sandbox-providers.md#flyio-sprites-sprites) for where to put the token.
