@@ -14,6 +14,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { pageAnchors, siteSlug } from "./docs-urls-core.ts";
 
 /** One package.json `exports` entry point and its API Extractor report. */
 export interface EntryPoint {
@@ -35,14 +36,6 @@ export interface CoverageGaps {
   /** Reference page -> anchors of entries that name no export, sorted. */
   readonly stale: Readonly<Record<string, readonly string[]>>;
 }
-
-/** The anchor the site gives a heading: lower case, punctuation dropped, spaces to `-`. */
-export const anchorOf = (heading: string): string =>
-  heading
-    .trim()
-    .toLowerCase()
-    .replaceAll(/[^\p{L}\p{N}\s_-]/gu, "")
-    .replaceAll(" ", "-");
 
 const exportPattern =
   /^export (?:declare )?(?:abstract )?(?:const|let|function|class|interface|type|enum|namespace) (?<name>[\w$]+)/u;
@@ -82,14 +75,6 @@ export const exportsOf = (report: string): Export[] => {
     deprecated,
   }));
 };
-
-/** The anchors of a page's headings below its `#` title, outside code blocks. */
-export const entriesOf = (markdown: string): string[] =>
-  [
-    ...markdown
-      .replaceAll(/^```[\s\S]*?^```/gmu, "")
-      .matchAll(/^#{2,6} (?<heading>.+)$/gmu),
-  ].map((match) => anchorOf(match.groups?.heading ?? ""));
 
 const unique = (names: readonly string[]): string[] =>
   [...new Set(names)].toSorted((a, b) => a.localeCompare(b, "en"));
@@ -134,16 +119,16 @@ export const findCoverageGaps = (input: {
   const stale: Record<string, string[]> = {};
   for (const { subpath, report } of input.entryPoints) {
     const exports = exportsOf(report);
-    const exported = new Set(exports.map(({ name }) => anchorOf(name)));
+    const exported = new Set(exports.map(({ name }) => siteSlug(name)));
     const pages = pagesOf(subpath);
     const entries = new Set(
-      pages.flatMap(({ markdown }) => entriesOf(markdown)),
+      pages.flatMap(({ markdown }) => pageAnchors(markdown)),
     );
 
     const names = unique(
       exports
         .filter(
-          ({ name, deprecated }) => !deprecated && !entries.has(anchorOf(name)),
+          ({ name, deprecated }) => !deprecated && !entries.has(siteSlug(name)),
         )
         .map(({ name }) => name),
     );
@@ -151,7 +136,7 @@ export const findCoverageGaps = (input: {
       missing[subpath] = names;
     }
     for (const { slug, markdown } of pages) {
-      const anchors = unique(entriesOf(markdown)).filter(
+      const anchors = unique(pageAnchors(markdown)).filter(
         (anchor) => !exported.has(anchor),
       );
       if (anchors.length > 0) {

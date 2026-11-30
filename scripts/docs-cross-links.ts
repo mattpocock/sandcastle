@@ -26,12 +26,11 @@ import {
 } from "./docs-markdown.ts";
 import type { EntryPoint } from "./docs-reference-coverage.ts";
 import {
-  anchorOf,
-  entriesOf,
   exportsOf,
   pagesOfEntryPoint,
   readCoverageInput,
 } from "./docs-reference-coverage.ts";
+import { pageAnchors, siteSlug } from "./docs-urls-core.ts";
 
 /** A page in the toc, with the title of the toc group it sits in. */
 export interface GuidePage {
@@ -72,10 +71,10 @@ const entryTargetsOf = (
       if (deprecated) {
         continue;
       }
-      const anchor = anchorOf(name);
+      const anchor = siteSlug(name);
       const forName = targets.get(name) ?? new Set();
       for (const { slug, markdown } of pages) {
-        if (entriesOf(markdown).includes(anchor)) {
+        if (pageAnchors(markdown).includes(anchor)) {
           forName.add(`${slug}#${anchor}`);
         }
       }

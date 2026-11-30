@@ -103,7 +103,7 @@
       "all-options",
       "automatic-cleanup-with-await-using",
       "basic-single-run-usage",
-      "createsandbox--reusable-sandbox",
+      "createsandbox-reusable-sandbox",
       "manual-close-with-closeresult",
       "multi-run-implement-then-review"
     ],

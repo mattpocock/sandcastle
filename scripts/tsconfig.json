@@ -21,6 +21,7 @@
     "docs-cross-links*.ts",
     "docs-markdown.ts",
     "docs-urls*.ts",
+    "docs-links*.ts",
     "docs-examples*.ts"
   ]
 }
