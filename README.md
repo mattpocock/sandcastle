@@ -20,7 +20,8 @@ Sandcastle is provider-agnostic. It ships with native sandboxes that use your OS
 
 The docs live in [`docs/guide`](./docs/guide) and are published at [aihero.dev/sandcastle](https://www.aihero.dev/sandcastle).
 
-- [Getting started](./docs/guide/getting-started.md): prerequisites and a quick start
+- [Quick start](./docs/guide/quick-start.md): install Sandcastle, run `sandcastle init`, and run your first agent
+- [Getting started](./docs/guide/getting-started.md): what Sandcastle is
 - Core: [Core concepts](./docs/guide/core-concepts.md)
 - Sandboxes: [Sandbox providers](./docs/guide/sandbox-providers.md)
 - Branching: [Branch strategies](./docs/guide/branch-strategies.md)
@@ -30,7 +31,7 @@ The docs live in [`docs/guide`](./docs/guide) and are published at [aihero.dev/s
 - Hooks: [Hooks](./docs/guide/hooks.md)
 - Init: [Init](./docs/guide/init.md)
 - Display: [Run logs](./docs/guide/run-logs.md)
-- Reference: [`run()` and `createSandbox()`](./docs/guide/run.md), [CLI commands](./docs/guide/cli.md), [Sandbox provider API](./docs/guide/sandbox-provider-api.md), [Branch strategy types](./docs/guide/branch-strategy-types.md), [Structured output API](./docs/guide/structured-output-api.md), [Session API](./docs/guide/session-api.md), [Option types](./docs/guide/option-types.md), [Errors](./docs/guide/errors.md)
+- Reference: [`run()` and `createSandbox()`](./docs/guide/run.md), [CLI commands](./docs/guide/cli.md), [Agent provider API](./docs/guide/agent-provider-api.md), [Sandbox provider API](./docs/guide/sandbox-provider-api.md), [Branch strategy types](./docs/guide/branch-strategy-types.md), [Structured output API](./docs/guide/structured-output-api.md), [Session API](./docs/guide/session-api.md), [Option types](./docs/guide/option-types.md), [Errors](./docs/guide/errors.md)
 
 ## Development
 
