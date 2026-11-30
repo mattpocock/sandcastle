@@ -7,7 +7,7 @@ This page assumes you know:
 - [The pieces of a run](./pieces-of-a-run.md): the agent provider, the sandbox provider and the prompt.
 - [No-sandbox provider](./kinds-of-sandbox.md#no-sandbox-provider): what running without a sandbox exposes.
 - [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env): the env the agent sees.
-- [Branch strategies](./branch-strategies.md): where the agent's commits land.
+- [Branch strategy](./where-commits-land.md#branch-strategy): where the agent's commits land.
 
 ## 1. Install the agent's CLI on the host
 
