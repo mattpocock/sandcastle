@@ -62,30 +62,25 @@ import { assertInteractiveSupported } from "./nativeSandboxProvider.js";
 import { raceAbortSignal } from "./raceAbortSignal.js";
 import { validateTimeoutOptions } from "./validateTimeouts.js";
 
+/**
+ * The options of `createSandbox()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#createsandboxoptions}
+ */
 export interface CreateSandboxOptions {
-  /** Explicit branch for the worktree (required). */
+  /** The branch the worktree is on. */
   readonly branch: string;
-  /**
-   * Ref to fork from when `branch` does not yet exist. Ignored when the branch
-   * already exists. Defaults to `HEAD`.
-   */
+  /** The git ref a new `branch` starts from, `HEAD` by default. */
   readonly baseBranch?: string;
-  /** Sandbox provider (e.g. docker({ imageName: "sandcastle:myrepo" })). */
+  /** The sandbox provider, such as `docker()`. */
   readonly sandbox: SandboxProvider;
-  /**
-   * Host repo directory. Replaces `process.cwd()` as the anchor for
-   * `.sandcastle/worktrees/`, `.sandcastle/.env`, and git operations.
-   *
-   * - Relative paths are resolved against `process.cwd()`.
-   * - Absolute paths are used as-is.
-   * - Defaults to `process.cwd()` when omitted.
-   */
+  /** The host repo directory, `process.cwd()` by default. */
   readonly cwd?: string;
   /** Lifecycle hooks grouped by execution location (host or sandbox). */
   readonly hooks?: SandboxHooks;
   /** Paths relative to the host repo root to copy into the worktree at creation time. */
   readonly copyToWorktree?: string[];
-  /** Override default timeouts for built-in lifecycle steps. Unset keys keep their defaults. */
+  /** Timeouts for the built-in steps of creating the sandbox. */
   readonly timeouts?: Timeouts;
   /** @internal Test-only overrides to bypass the sandbox provider. */
   readonly _test?: {
@@ -100,14 +95,9 @@ export interface CreateSandboxOptions {
 }
 
 /**
- * Options accepted by `SandboxRunResult.resume()` / `.fork()`. Mirrors
- * `ResumeRunResultOptions` in `run.ts` — drops the fields owned by the
- * captured run (prompt, iteration count, resumeSession/forkSession bookkeeping).
+ * The options of `SandboxRunResult.resume()` and `.fork()`.
  *
- * Defined as the base interface that `SandboxRunOptions` extends — the
- * interface-extends shape is cheaper for the TS checker than
- * `Omit<SandboxRunOptions, ...>` (which forces a mapped-type computation
- * on every reference).
+ * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#resumesandboxrunresultoptions}
  */
 export interface ResumeSandboxRunResultOptions {
   /** Key-value map for {{KEY}} placeholder substitution in prompts. */
@@ -116,24 +106,21 @@ export interface ResumeSandboxRunResultOptions {
   readonly completionSignal?: string | string[];
   /** Idle timeout in seconds. Default: 600. */
   readonly idleTimeoutSeconds?: number;
-  /** Grace window in seconds after a completion signal is observed but the agent process has not exited. See ADR 0019. Default: 60. */
+  /** How long, in seconds, the agent may produce no output after the completion signal before the iteration ends, 60 by default. */
   readonly completionTimeoutSeconds?: number;
   /** Display name for this run. */
   readonly name?: string;
   /** Logging mode. */
   readonly logging?: LoggingOption;
-  /**
-   * An `AbortSignal` that cancels the run when aborted.
-   *
-   * - Pre-aborted signal rejects immediately without setup.
-   * - Mid-iteration abort kills the in-flight agent subprocess.
-   * - The rejected promise surfaces `signal.reason` verbatim.
-   * - The `Sandbox` handle remains usable after abort — call `.run()` again
-   *   with a fresh signal, or `.close()` to tear down.
-   */
+  /** An `AbortSignal` that cancels the run, leaving the sandbox usable. */
   readonly signal?: AbortSignal;
 }
 
+/**
+ * The options of `Sandbox.run()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#sandboxrunoptions}
+ */
 export interface SandboxRunOptions extends ResumeSandboxRunResultOptions {
   /** Agent provider to use (e.g. claudeCode("claude-opus-4-8")). */
   readonly agent: AgentProvider;
@@ -143,7 +130,7 @@ export interface SandboxRunOptions extends ResumeSandboxRunResultOptions {
   readonly promptFile?: string;
   /** Maximum iterations to run (default: 1). */
   readonly maxIterations?: number;
-  /** Resume a prior agent session by id. The session JSONL must exist on the host (captured by a prior `sandbox.run()`). Incompatible with `maxIterations > 1`. */
+  /** The id of an agent session to resume in the first iteration. */
   readonly resumeSession?: string;
   /**
    * When true alongside `resumeSession`, fork the session instead of mutating
@@ -157,6 +144,11 @@ export interface SandboxRunOptions extends ResumeSandboxRunResultOptions {
   readonly forkSession?: boolean;
 }
 
+/**
+ * What `Sandbox.run()` resolves with.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#sandboxrunresult}
+ */
 export interface SandboxRunResult {
   /** Per-iteration results (use `iterations.length` for the count). */
   readonly iterations: IterationResult[];
@@ -168,22 +160,12 @@ export interface SandboxRunResult {
   readonly commits: { sha: string }[];
   /** Path to the log file, if logging was drained to a file. */
   readonly logFilePath?: string;
-  /**
-   * Continue the last captured agent session for exactly one iteration inside
-   * the same long-lived sandbox. Present only when the provider supports
-   * resume (`sessionStorage` populated) and a session id was captured.
-   */
+  /** Runs one more iteration in this sandbox that resumes the last captured agent session. */
   readonly resume?: (
     prompt: string,
     options?: ResumeSandboxRunResultOptions,
   ) => Promise<SandboxRunResult>;
-  /**
-   * Fork the last captured agent session for exactly one iteration inside the
-   * same long-lived sandbox: the parent session JSONL is left intact and the
-   * child run gets its own session id. Present only when the provider
-   * supports resume (`sessionStorage` populated) and a session id was
-   * captured. See ADR 0018 for fork semantics.
-   */
+  /** Runs one more iteration in this sandbox on a session fork of the last captured agent session. */
   readonly fork?: (
     prompt: string,
     options?: ResumeSandboxRunResultOptions,
@@ -230,40 +212,27 @@ export interface SandboxInteractiveResult {
   readonly exitCode: number;
 }
 
+/**
+ * What closing a sandbox or worktree resolves with.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#closeresult}
+ */
 export interface CloseResult {
   /** Host path to the preserved worktree, set when the worktree had uncommitted changes. */
   readonly preservedWorktreePath?: string;
 }
 
+/**
+ * A reusable sandbox on a worktree, for several runs.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#sandbox}
+ */
 export interface Sandbox {
   /** The branch the worktree is on. */
   readonly branch: string;
   /** Host path to the worktree. */
   readonly worktreePath: string;
-  /**
-   * The provider's id for this sandbox, for a supervisor outside this process
-   * (a run registry, a kill step for stuck runs) to address it with the
-   * provider's own tools:
-   *
-   * - `docker()`: the container name: `docker inspect <sandboxId>`,
-   *   `docker rm -f <sandboxId>`.
-   * - `podman()`: the container name: `podman inspect <sandboxId>`,
-   *   `podman rm -f <sandboxId>`.
-   * - `vercel()`: the Vercel sandbox's id (its `name` from `@vercel/sandbox`
-   *   2 on, its `sandboxId` in 1.x): pass it to the SDK's `Sandbox.get()`,
-   *   then call `stop()`.
-   * - `daytona()`: the Daytona sandbox id: `daytona.get(<sandboxId>)`, then
-   *   `delete()`, from `@daytona/sdk`.
-   * - `modal()`: the Modal sandbox id: `modal.sandboxes.fromId(<sandboxId>)`,
-   *   then `terminate()`, from `modal`.
-   * - `sprites()`: the Sprite's name: `client.getSprite(<sandboxId>)`, then
-   *   `delete()`, from `@fly/sprites`.
-   * - A custom provider: whatever its handle's `sandboxId` is.
-   *
-   * `undefined` for `noSandbox()` and the native `bwrap()` and `seatbelt()`
-   * sandboxes: their sandbox is a child process of this one, with nothing
-   * outside it to address.
-   */
+  /** The sandbox provider's id for the sandbox, so a process outside this one can address it. */
   readonly sandboxId?: string;
   /** Invoke an agent inside the existing sandbox. */
   run(options: SandboxRunOptions): Promise<SandboxRunResult>;
@@ -276,16 +245,7 @@ export interface Sandbox {
   interactive(
     options: SandboxInteractiveOptions,
   ): Promise<SandboxInteractiveResult>;
-  /**
-   * Execute a command inside the existing sandbox.
-   *
-   * `cwd` defaults to the sandbox repo path, so callers get the same working
-   * directory across providers. Pass `cwd` to override.
-   *
-   * Returns the full `ExecResult` — non-zero `exitCode` is surfaced, not
-   * thrown. Callers that want strict semantics should check `result.exitCode`
-   * themselves (matching the contract of `BindMountSandboxHandle.exec`).
-   */
+  /** Runs a shell command in the sandbox and resolves with its result, even on a non-zero exit code. */
   exec(command: string, options?: SandboxExecOptions): Promise<ExecResult>;
   /** Tear down the sandbox and worktree. */
   close(): Promise<CloseResult>;
@@ -293,7 +253,11 @@ export interface Sandbox {
   [Symbol.asyncDispose](): Promise<void>;
 }
 
-/** Options accepted by `Sandbox.exec()`. Mirrors the provider handle's `exec` options. */
+/**
+ * The options of `Sandbox.exec()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#sandboxexecoptions}
+ */
 export interface SandboxExecOptions {
   /** Per-line stdout callback for streaming output. */
   readonly onLine?: (line: string) => void;
@@ -301,7 +265,7 @@ export interface SandboxExecOptions {
   readonly cwd?: string;
   /** Run the whole command as root, when the provider supports it. */
   readonly sudo?: boolean;
-  /** Stdin payload — piped to the child process and then closed. Avoids the Linux 128 KB per-arg limit. */
+  /** Text piped to the command's stdin, which avoids the Linux 128 KB per-argument limit. */
   readonly stdin?: string;
 }
 
@@ -1295,9 +1259,9 @@ const closeSandboxAndWorktree = (target: {
   });
 
 /**
- * Eagerly creates a git worktree on the provided explicit branch and starts
- * a sandbox with the worktree bind-mounted. Returns a Sandbox handle that
- * can be reused across multiple `run()` calls.
+ * Creates a worktree on a branch and starts a sandbox on it that several runs can reuse.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#createsandbox}
  */
 export const createSandbox = async (
   options: CreateSandboxOptions,

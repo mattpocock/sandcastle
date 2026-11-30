@@ -2,7 +2,8 @@
 // resolves. A relative link must name a file that exists, and its anchor a
 // heading on that page under aihero.dev's heading-slug rule. An absolute
 // aihero.dev/sandcastle link must name a URL in docs/guide/urls.json, or one
-// it redirects or aliases.
+// it redirects or aliases. So must every aihero.dev/sandcastle URL in a
+// comment in the source, where TSDoc links each export to its entry.
 
 import path from "node:path";
 import { pageAnchors } from "./docs-urls-core.ts";
@@ -46,6 +47,16 @@ const served = (url: string, list: UrlList): boolean => {
     Object.hasOwn(list.aliases, url)
   );
 };
+
+/** Every aihero.dev/sandcastle URL in a source file's comments. */
+const commentLinksOf = (source: string): string[] =>
+  [...source.matchAll(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu)].flatMap(([comment]) =>
+    [
+      ...comment.matchAll(
+        /https?:\/\/(?:www\.)?aihero\.dev\/sandcastle(?:[/?#][^\s|}>)\]"'`]*)?/gu,
+      ),
+    ].map(([url]) => url),
+  );
 
 /** What is wrong with an absolute link to the site, if anything. */
 const siteLinkProblem = (target: string, list: UrlList): string[] => {
@@ -99,15 +110,19 @@ const linkProblems = (
 
 /**
  * Every link in the given markdown files that does not resolve, in page
- * order. `markdown` holds every markdown file a link may come from or point
+ * order, then every docs URL in a source file's comments that the URL list
+ * lacks. `markdown` holds every markdown file a link may come from or point
  * at, by repo-relative path; `exists` says whether any other file does.
+ * `sources` holds the TypeScript source files, by repo-relative path.
  */
 export const findBrokenLinks = ({
   markdown,
+  sources = {},
   exists,
   urlList,
 }: {
   readonly markdown: Readonly<Record<string, string>>;
+  readonly sources?: Readonly<Record<string, string>>;
   readonly exists: (file: string) => boolean;
   readonly urlList: UrlList;
 }): BrokenLink[] => {
@@ -119,13 +134,24 @@ export const findBrokenLinks = ({
     cache.set(file, found);
     return found;
   };
-  return Object.entries(markdown).flatMap(([page, text]) =>
-    targetsOf(text).flatMap((target) =>
-      linkProblems({ page, target, anchors, exists, urlList }).map(
-        (problem) => ({ page, target, problem }),
+  return [
+    ...Object.entries(markdown).flatMap(([page, text]) =>
+      targetsOf(text).flatMap((target) =>
+        linkProblems({ page, target, anchors, exists, urlList }).map(
+          (problem) => ({ page, target, problem }),
+        ),
       ),
     ),
-  );
+    ...Object.entries(sources).flatMap(([page, source]) =>
+      commentLinksOf(source).flatMap((target) =>
+        siteLinkProblem(target, urlList).map((problem) => ({
+          page,
+          target,
+          problem,
+        })),
+      ),
+    ),
+  ];
 };
 
 /** The committed allowlist of today's broken links: page -> targets, sorted. */
