@@ -49,6 +49,8 @@ await using sandbox = await createSandbox({
 
 Each listed socket is allowed by its exact path. Nothing else in its folder becomes visible, and a container engine's socket stays denied even if you list it. A socket opens whatever its server does: with your ssh-agent, the sandbox can sign with your keys (though it can't read them).
 
+Watching a folder (`fs.watch` on a directory, and the recursive watch mode of test runners, bundlers and dev servers) uses FSEvents on macOS, which the sandbox can't reach by default, so those watchers fail at once, often with `EMFILE: too many open files, watch`. Watching a single file still works. `create.fsevents: true` allows FSEvents, but it also lets the sandbox see the names of files outside what it can read, and when they change, so turn it on only if you're fine with that. Otherwise, switch the watcher to polling, which reads only the files it watches: `CHOKIDAR_USEPOLLING=1` for chokidar-based tools, `server.watch.usePolling` in Vite and Vitest, or `watchOptions.poll` in webpack.
+
 There's no root: `exec` with `sudo: true` rejects, saying so. Install tools on the host, or into the sandbox's home.
 
 There's no PID namespace on macOS, so the sandbox's processes appear in the host's process list, though they can't signal the host's.
@@ -67,7 +69,7 @@ It kills by process group, never with `kill -1`, which on macOS would be every p
 
 Detached work, the session supervisor and its sessions, runs under the keeper, so it carries on after your process exits. It doesn't outlive the machine or your login: a reboot or a logout ends it, and `reattachSandbox` then rejects with `SandboxUnavailableError`.
 
-`reattachSandbox({ provider: seatbelt(), sandboxId })` finds the sandbox from any process on the same machine, as the same user. It ignores `create`: the sandbox keeps the network, toolchain, `machServices` and `unixSockets` it was made with.
+`reattachSandbox({ provider: seatbelt(), sandboxId })` finds the sandbox from any process on the same machine, as the same user. It ignores `create`: the sandbox keeps the network, toolchain, `machServices`, `unixSockets` and `fsevents` it was made with.
 
 ## Egress
 
