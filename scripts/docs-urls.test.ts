@@ -22,5 +22,6 @@ describe("docs/guide/urls.json", () => {
     const pages = readUrlList().urls.filter((url) => !url.includes("#"));
     expect(pages.toSorted()).toStrictEqual([...new Set(tocPages)].toSorted());
     expect(pages).not.toContain("glossary");
+    expect(pages).toContain("quick-start");
   });
 });
