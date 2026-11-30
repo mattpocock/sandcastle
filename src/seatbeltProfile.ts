@@ -38,6 +38,8 @@ export interface SeatbeltPolicyInput {
   readonly protectedPaths: readonly string[];
   /** The host home dir, for the container-engine socket denies. */
   readonly hostHome: string;
+  /** `"none"` denies all IP traffic, the host loopback included (`seatbelt({ network })`). */
+  readonly network?: "host" | "none";
 }
 
 /** A Seatbelt profile and the `-D` parameters its `(param …)`s name. */
@@ -183,6 +185,14 @@ const BASE = String.raw`(version 1)
 (allow system-socket
   (require-all (socket-domain AF_SYSTEM) (socket-protocol 2)))`;
 
+/** `network: "none"`: after BASE's `(allow network*)`, so these win. */
+const NO_IP = [
+  '; network "none": no IP traffic, the host loopback included.',
+  '(deny network-outbound (remote ip "*:*"))',
+  '(deny network-inbound (local ip "*:*"))',
+  '(deny network-bind (local ip "*:*"))',
+];
+
 const isWithin = (path: string, root: string): boolean =>
   root === "/" || path === root || path.startsWith(`${root}/`);
 
@@ -263,6 +273,7 @@ export const buildSeatbeltPolicy = (
     ...allowSubpaths("file-read* file-map-executable", readable),
     "; Read/write: the worktree, the writable git dirs, the private home and temp dir.",
     ...allowSubpaths("file-read* file-write* file-map-executable", writable),
+    ...(input.network === "none" ? NO_IP : []),
     "; No way into a container engine, which would be a way out.",
     `(deny file-read* file-write* network-outbound process-exec\n${engineFilters})`,
     '(deny mach-lookup (xpc-service-name-prefix ""))',

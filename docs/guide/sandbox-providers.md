@@ -54,7 +54,7 @@ A native sandbox contains the agent with your OS's own process sandbox instead o
 - **Logins.** Each sandbox gets a fresh private home, removed on close, so the agent can't use the logins stored in your home directory: `~/.claude`, `~/.codex`, `~/.config/gh`. `seatbelt()` doesn't promise to keep the agent away from your macOS Keychain, so don't rely on it for that. Put the agent's login in `.sandcastle/.env` (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY` and so on), and a `GH_TOKEN` there for `gh`. Your git identity is still copied in, so commits carry your name.
 - **Env.** The agent sees only the env vars Sandcastle passes in, plus `PATH`, `HOME` and `TMPDIR`. `seatbelt()` also sets `CLAUDE_CODE_TMPDIR` to the private temp dir, since Claude Code ignores `TMPDIR` and `/tmp` isn't writable, and `xcrun_db` to a file there, since the Xcode shims cache their lookups in your user temp dir instead; set either in the env to override.
 - **Processes.** The agent can't signal your processes, and every process it started is killed when the sandbox closes. Under `seatbelt()`, a process that leaves its process group (by calling `setsid` or `setpgid`) is the exception: see [Containment](#containment).
-- **Network.** Open, including your host's localhost.
+- **Network.** Open, including your host's localhost. `seatbelt({ network: "none" })` allows no IP traffic at all, not even to localhost, so nothing can be cloned or installed and the agent can't reach its API. Unix sockets still work.
 - **No root.** `exec` and hooks with `sudo: true` reject, pointing to `docker()`. There's no image to install system packages into, so install them on your host.
 - **No interactive sessions.** `wt.interactive()` and `sandbox.interactive()` with a native provider throw `NativeInteractiveNotSupportedError`. Use `run()`, or pass `docker()` or `noSandbox()`.
 
@@ -188,7 +188,7 @@ What a sandbox protects you from depends on the provider. Native sandboxes are b
 They don't protect against:
 
 - **Kernel escapes.** A native sandbox is a shared-kernel process sandbox. On Linux, `bwrap()` is about as strong as a runc container (Docker on Linux). On macOS, `seatbelt()` is weaker than Docker Desktop, which runs containers in a VM.
-- **Services on your host's localhost.** The network is open, and the sandbox can reach anything listening on `127.0.0.1`, such as a dev server or a local database.
+- **Services on your host's localhost.** The network is open, and the sandbox can reach anything listening on `127.0.0.1`, such as a dev server or a local database. `seatbelt({ network: "none" })` closes it, along with every other IP connection.
 - **Process listing on macOS.** Seatbelt has no PID namespace. The agent can't signal your processes, and `ps`, `pgrep` and the process-list sysctl are blocked, but your processes aren't hidden the way they are in `bwrap()`'s own PID namespace. Paths outside the sandbox are visible as metadata: the agent can check that a path exists and read its size and timestamps, but not its contents.
 - **Detached processes on macOS.** `seatbelt()` kills each `exec`'s process group. A process that leaves that group, by calling `setsid` or `setpgid`, survives `close()` and your Node process being killed. It is still under the Seatbelt profile, so it can still write the worktree and reach the network, until it exits or you kill it.
 

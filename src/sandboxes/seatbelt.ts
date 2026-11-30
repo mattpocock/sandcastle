@@ -67,6 +67,13 @@ export interface SeatbeltOptions {
    * otherwise. `readonly` defaults to `false`.
    */
   readonly mounts?: readonly MountConfig[];
+  /**
+   * `"host"` (the default) shares the host's network, its `localhost`
+   * included. `"none"` allows no IP traffic at all, not even to `localhost`,
+   * which a Seatbelt sandbox shares with the host: no clone, no package
+   * install, no agent API. Unix sockets are unchanged.
+   */
+  readonly network?: "host" | "none";
 }
 
 type ExecOptions = Parameters<BindMountSandboxHandle["exec"]>[1];
@@ -152,6 +159,13 @@ const runInSeatbelt = async (
   }
 };
 
+/** What every sandbox of one `seatbelt()` provider shares. */
+interface HandleConfig {
+  readonly maxTailChars: number;
+  readonly userMounts: readonly IdentityMount[];
+  readonly network: "host" | "none";
+}
+
 /** Runs a file-system Effect on the host's file system. */
 const runOnHost = async <A, E>(
   effect: Effect.Effect<A, E, FileSystem.FileSystem>,
@@ -161,11 +175,11 @@ const runOnHost = async <A, E>(
 /** Creates the sandbox's private dirs and the policy and env every exec shares. */
 const prepare = async (
   options: BindMountCreateOptions,
-  userMounts: readonly IdentityMount[],
+  config: HandleConfig,
 ): Promise<{ dirs: PrivateDirs; setup: SandboxSetup }> =>
   Effect.gen(function* () {
     const dirs = yield* makePrivateDirs;
-    const setup = yield* sandboxSetup(options, dirs, userMounts);
+    const setup = yield* sandboxSetup(options, dirs, config);
     return { dirs, setup };
   }).pipe(runOnHost);
 
@@ -182,10 +196,10 @@ const reportedDirs = (
 
 const createHandle = async (
   options: BindMountCreateOptions,
-  config: { maxTailChars: number; userMounts: readonly IdentityMount[] },
+  config: HandleConfig,
 ): Promise<BindMountSandboxHandle> => {
-  const { maxTailChars, userMounts } = config;
-  const { dirs, setup } = await prepare(options, userMounts);
+  const { maxTailChars } = config;
+  const { dirs, setup } = await prepare(options, config);
   const live = new Set<ChildProcess>();
   const killAll = (): void => {
     for (const proc of live) {
@@ -248,7 +262,7 @@ const createHandle = async (
  * host watchdog per `exec` does that). The toolchain comes from the host
  * `PATH`: each `PATH` dir (never the home dir or an ancestor of it) and the
  * install root of each executable symlinked from one. Add other paths with `mounts`. The network is
- * open, including the host's localhost. It has no root: `exec` with
+ * open, including the host's localhost, unless `network` is `"none"`. It has no root: `exec` with
  * `sudo: true` rejects.
  *
  * Checks once per process that Seatbelt is usable, and throws
@@ -260,9 +274,15 @@ const createHandle = async (
 export const seatbelt = (
   options?: SeatbeltOptions,
 ): BindMountSandboxProvider => {
-  // Reject a sandboxPath/hostPath mismatch before the preflight, so the
-  // config error surfaces on every OS.
+  // Reject a sandboxPath/hostPath mismatch or an unknown network before the
+  // preflight, so the config error surfaces on every OS.
   const userMounts = seatbeltMounts(options?.mounts ?? []);
+  const network = options?.network ?? "host";
+  if (network !== "host" && network !== "none") {
+    throw new TypeError(
+      `seatbelt(): network must be "host" or "none", got ${JSON.stringify(network)}`,
+    );
+  }
   assertSeatbeltUsable();
   const maxTailChars = options?.maxOutputTailChars ?? MAX_TAIL_CHARS;
   return markNativeSandboxProvider(
@@ -271,7 +291,7 @@ export const seatbelt = (
       env: options?.env ?? {},
       sandboxHomedir: SANDBOX_HOME,
       create: async (createOptions) =>
-        createHandle(createOptions, { maxTailChars, userMounts }),
+        createHandle(createOptions, { maxTailChars, userMounts, network }),
     }),
   );
 };
