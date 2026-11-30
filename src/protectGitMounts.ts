@@ -2,10 +2,10 @@
  * Read-only overlays for the git files a bind-mount sandbox must not write.
  *
  * The sandbox needs the host repo's `.git` writable to commit (objects, refs,
- * the worktree's admin dir). But `config`, `config.worktree`, `hooks` and
- * `info` there, each linked worktree's `config.worktree`, the worktree's
- * `.git` pointer file and its `commondir` decide what git commands on the
- * host read and run. Each one is mounted again, read-only, at every
+ * the worktree's admin dir). But `config`, `config.worktree`, `hooks`, `info`
+ * and `commondir` there, each linked worktree's `config.worktree`,
+ * `commondir` and `gitdir`, and the worktree's `.git` pointer file decide
+ * what git commands on the host read and run. Each one is mounted again, read-only, at every
  * place it is visible inside the sandbox, and each dir between it and the
  * writable mount that holds it is bound onto itself, so it can't be moved
  * aside by renaming a parent.
@@ -53,21 +53,39 @@ const relativeWithin = (
     : Option.some(rel);
 };
 
-/**
- * `config.worktree` in `dir`, created empty if missing: git reads it once
- * `extensions.worktreeConfig` is set, so a file the sandbox created there
- * would apply to the host's later git runs. As a real path, like every
- * control path; skipped if it is not a file and can't be created.
- */
-const worktreeConfigIn = (dir: string) =>
+/** `p` as a real path, like every control path, if it is a file. */
+const fileAt = (p: string) =>
   Effect.gen(function* () {
-    yield* ensureFile(join(dir, "config.worktree"));
-    const real = yield* realPath(join(dir, "config.worktree"));
+    const real = yield* realPath(p);
     if (Option.isNone(real)) {
       return [];
     }
     const stat = yield* statOf(real.value);
     return Option.isSome(stat) && stat.value.isFile() ? [real.value] : [];
+  });
+
+/**
+ * `config.worktree` in `dir`, created empty if missing: git reads it once
+ * `extensions.worktreeConfig` is set, so a file the sandbox created there
+ * would apply to the host's later git runs. Skipped if it is not a file and
+ * can't be created.
+ */
+const worktreeConfigIn = (dir: string) =>
+  Effect.gen(function* () {
+    yield* ensureFile(join(dir, "config.worktree"));
+    return yield* fileAt(join(dir, "config.worktree"));
+  });
+
+/**
+ * A common dir's own `commondir`, created as `.` (the common dir itself) if
+ * missing: git reads it to find the common dir, so one the sandbox created
+ * there would point the host's later git runs elsewhere. It is never empty:
+ * git fails on an empty `commondir`.
+ */
+const ownCommondirIn = (commonDir: string) =>
+  Effect.gen(function* () {
+    yield* ensureFile(join(commonDir, "commondir"), ".\n");
+    return yield* fileAt(join(commonDir, "commondir"));
   });
 
 /** Each linked worktree's admin dir under a common dir. */
@@ -86,20 +104,30 @@ const adminDirsOf = (commonDir: string) =>
   });
 
 /**
- * `config`, `config.worktree`, `hooks` and `info` of a common dir, and the
- * `config.worktree` of each linked worktree; missing ones are created.
+ * `config`, `config.worktree`, `hooks`, `info` and `commondir` of a common
+ * dir, all created if missing, and the `config.worktree` (created if
+ * missing), `commondir` and `gitdir` of each linked worktree. A linked
+ * worktree's `commondir` and `gitdir` are only covered if they exist: git
+ * writes them when it adds the worktree.
  */
 const commonDirControlPaths = (commonDir: string) =>
   Effect.gen(function* () {
     yield* ensureDir(join(commonDir, "hooks"));
     yield* ensureDir(join(commonDir, "info"));
-    const worktreeConfigs = yield* worktreeConfigIn(commonDir);
+    const files = [
+      ...(yield* ownCommondirIn(commonDir)),
+      ...(yield* worktreeConfigIn(commonDir)),
+    ];
     for (const adminDir of yield* adminDirsOf(commonDir)) {
-      worktreeConfigs.push(...(yield* worktreeConfigIn(adminDir)));
+      files.push(
+        ...(yield* worktreeConfigIn(adminDir)),
+        ...(yield* fileAt(join(adminDir, "commondir"))),
+        ...(yield* fileAt(join(adminDir, "gitdir"))),
+      );
     }
     return [
       ...["config", "hooks", "info"].map((name) => join(commonDir, name)),
-      ...worktreeConfigs,
+      ...files,
     ];
   });
 

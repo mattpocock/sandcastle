@@ -7,6 +7,7 @@ import type { LocalSetup } from "./localProviderSandbox.js";
 import type { LocalSandboxFolder } from "./localSandboxState.js";
 import type { LocalSettings } from "./localToolchain.js";
 import { hostPathDirs, hostToolchain, requireTools } from "./localToolchain.js";
+import { hostDeveloperDirRoots } from "./seatbeltDeveloperDir.js";
 import type { SeatbeltPolicy } from "./seatbeltPolicy.js";
 import { SYSTEM_READ_ROOTS, sandboxPolicy } from "./seatbeltPolicy.js";
 
@@ -23,9 +24,6 @@ export type SeatbeltSettings = LocalSettings & {
 };
 
 const FALLBACK_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
-
-/** Where `xcode-select` points: the developer dir `/usr/bin/git` and friends run from. */
-const XCODE_SELECT_LINK = "/var/db/xcode_select_link";
 
 /** Folders whose contents the sandbox never sees, beyond what it's given. */
 const HIDDEN_ROOTS = [
@@ -77,7 +75,7 @@ const policyFor = async ({
   return sandboxPolicy({
     readableRoots: [
       ...SYSTEM_READ_ROOTS,
-      ...(await realOrNothing(XCODE_SELECT_LINK)),
+      ...(await hostDeveloperDirRoots()),
       ...toolchain.readableDirs,
       ...extraReal.flat(),
     ],
@@ -89,6 +87,30 @@ const policyFor = async ({
     chromium: settings.chromium,
   });
 };
+
+/**
+ * A command's env: the sandbox's folders, then the sandbox's and command's
+ * env, which win. Claude Code ignores TMPDIR and writes under
+ * CLAUDE_CODE_TMPDIR, or /tmp, which the policy denies. xcrun (behind
+ * /usr/bin/git) caches its lookups in the host's per-user temp dir, not
+ * TMPDIR, and prints an error on every call when it can't: `xcrun_db` moves
+ * the cache file into the sandbox's tmp.
+ */
+const commandEnv = (
+  dirs: {
+    readonly path: readonly string[];
+    readonly home: string;
+    readonly tmp: string;
+  },
+  env: Readonly<Record<string, string>>,
+): Record<string, string> => ({
+  PATH: dirs.path.join(":"),
+  HOME: dirs.home,
+  TMPDIR: dirs.tmp,
+  CLAUDE_CODE_TMPDIR: dirs.tmp,
+  xcrun_db: join(dirs.tmp, "xcrun_db"),
+  ...env,
+});
 
 /**
  * How to run commands in the sandbox in `folder`. Rejects, before anything
@@ -129,15 +151,7 @@ export const seatbeltSetup = async (
           command,
           workingDirectory,
         ],
-        // Claude Code ignores TMPDIR and writes under CLAUDE_CODE_TMPDIR, or
-        // /tmp, which the policy denies. The sandbox's and command's env win.
-        env: {
-          PATH: path.join(":"),
-          HOME: home,
-          TMPDIR: tmp,
-          CLAUDE_CODE_TMPDIR: tmp,
-          ...env,
-        },
+        env: commandEnv({ path, home, tmp }, env),
         endGroupOnExit: true,
       };
     },
