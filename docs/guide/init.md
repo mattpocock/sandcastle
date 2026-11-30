@@ -16,10 +16,6 @@ Init is the one-time setup command, `sandcastle init`. The [Quick start](./quick
 
 Select a template during `sandcastle init` when prompted, or re-run init in a fresh repo to try a different one.
 
-## Template arguments
-
-The scaffold templates contain template arguments, `{{KEY}}` placeholders that init replaces with your choices as it writes the files: for example, `{{ISSUE_TRACKER_TOOLS}}` in the Dockerfile becomes the setup for the issue tracker you chose. They use the same `{{KEY}}` syntax as [prompt arguments](./prompts.md#prompt-arguments-with-key), but init fills them in once, when it writes the file.
-
 ## Related terms
 
 - [Sandbox providers](./sandbox-providers.md): the providers init offers

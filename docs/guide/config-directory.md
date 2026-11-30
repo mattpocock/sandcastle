@@ -38,7 +38,7 @@ worktrees/
 
 ## `.sandcastle/main.mts`
 
-The TypeScript file that runs Sandcastle: it imports `@ai-hero/sandcastle`, and calls [`run()`](./run.md) with the [agent provider](./agent-providers.md), [sandbox provider](./pieces-of-a-run.md#sandbox-provider) and [prompt](./prompts.md) files you chose ([The pieces of a run](./pieces-of-a-run.md)). Run it with `npx tsx .sandcastle/main.mts`. Init names it `main.mts` so it runs as an ES module in any package. In a package whose `package.json` has `"type": "module"`, init names it [`main.ts`](#sandcastlemaints) instead.
+The TypeScript file that runs Sandcastle: it imports `@ai-hero/sandcastle`, and calls [`run()`](./run.md) with the [agent provider](./agent-providers.md), [sandbox provider](./pieces-of-a-run.md#sandbox-provider) and [prompt template](./prompts.md#prompt-template) files you chose ([The pieces of a run](./pieces-of-a-run.md)). Run it with `npx tsx .sandcastle/main.mts`. Init names it `main.mts` so it runs as an ES module in any package. In a package whose `package.json` has `"type": "module"`, init names it [`main.ts`](#sandcastlemaints) instead.
 
 ## `.sandcastle/main.ts`
 
@@ -46,23 +46,23 @@ The same file as [`.sandcastle/main.mts`](#sandcastlemainmts), under the name in
 
 ## `.sandcastle/prompt.md`
 
-The [prompt](./prompts.md) the `blank` and `simple-loop` templates pass as [`promptFile`](./run.md#runoptions).
+The [prompt template](./prompts.md#prompt-template) the `blank` and `simple-loop` templates pass as [`promptFile`](./run.md#runoptions).
 
 ## `.sandcastle/plan-prompt.md`
 
-The [prompt](./prompts.md) of the planner templates' first run, which picks the tasks that can be worked on in parallel.
+The [prompt template](./prompts.md#prompt-template) of the planner templates' first run, which picks the tasks that can be worked on in parallel.
 
 ## `.sandcastle/implement-prompt.md`
 
-The [prompt](./prompts.md) of each run that works on one task, in the `sequential-reviewer` and planner templates.
+The [prompt template](./prompts.md#prompt-template) of each run that works on one task, in the `sequential-reviewer` and planner templates.
 
 ## `.sandcastle/review-prompt.md`
 
-The [prompt](./prompts.md) of the run that reviews a task's commits, in the `sequential-reviewer` and `parallel-planner-with-review` templates. It points the agent at [`.sandcastle/CODING_STANDARDS.md`](#sandcastlecoding-standardsmd).
+The [prompt template](./prompts.md#prompt-template) of the run that reviews a task's commits, in the `sequential-reviewer` and `parallel-planner-with-review` templates. It points the agent at [`.sandcastle/CODING_STANDARDS.md`](#sandcastlecoding-standardsmd).
 
 ## `.sandcastle/merge-prompt.md`
 
-The [prompt](./prompts.md) of the planner templates' last run, which merges each task's branch.
+The [prompt template](./prompts.md#prompt-template) of the planner templates' last run, which merges each task's branch.
 
 ## `.sandcastle/CODING_STANDARDS.md`
 

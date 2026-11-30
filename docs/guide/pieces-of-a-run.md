@@ -86,7 +86,7 @@ await run({
 });
 ```
 
-A prompt from `promptFile` is a [prompt template](./prompts.md): Sandcastle fills it in before the agent sees it.
+A prompt from `promptFile` is a [prompt template](./prompts.md#prompt-template): Sandcastle fills it in before the agent sees it.
 
 ## Iteration
 
