@@ -89,5 +89,5 @@ Sandcastle also reads [`.sandcastle/.env`](./config-directory.md#sandcastleenv) 
 - [Core concepts](./core-concepts.md): the agent
 - [Agent sessions](./agent-sessions.md): `captureSessions`, and which providers resume and fork
 - [Sandbox providers](./sandbox-providers.md): the sandbox provider's own `env`, and the native sandbox's logins
-- [Init](./init.md): choosing an agent during init
+- [Quick start](./quick-start.md#2-run-init): choosing an agent during init
 - [`run()` reference](./run.md#runoptions): the `agent` option

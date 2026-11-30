@@ -85,8 +85,6 @@
     "environment-variables#vercel-team-id",
     "environment-variables#vercel-token",
     "getting-started",
-    "getting-started#prerequisites",
-    "getting-started#quick-start",
     "getting-started#what-is-sandcastle",
     "hooks",
     "hooks#related-terms",
@@ -94,7 +92,6 @@
     "init#related-terms",
     "init#template-arguments",
     "init#templates",
-    "init#what-init-does",
     "iterations",
     "iterations#early-termination-with-promise-complete-promise",
     "iterations#hanging-processes-after-the-completion-signal",
@@ -105,6 +102,15 @@
     "prompts#prompt-arguments-with-key",
     "prompts#prompt-resolution",
     "prompts#related-terms",
+    "quick-start",
+    "quick-start#1-install-sandcastle",
+    "quick-start#2-run-init",
+    "quick-start#3-add-the-agents-login",
+    "quick-start#4-write-the-prompt",
+    "quick-start#5-run-the-main-file",
+    "quick-start#6-see-the-agents-commits",
+    "quick-start#the-main-file",
+    "quick-start#what-you-need",
     "run",
     "run#all-options",
     "run#automatic-cleanup-with-await-using",
@@ -150,6 +156,8 @@
   "aliases": {
     "branch-strategies#worktree": "run#worktree",
     "branch-strategies#worktreeinteractiveoptions": "branch-strategies",
+    "getting-started#prerequisites": "quick-start#what-you-need",
+    "getting-started#quick-start": "quick-start",
     "glossary#agent": "getting-started",
     "glossary#agent-provider": "getting-started",
     "glossary#agent-session": "getting-started",
@@ -198,6 +206,7 @@
     "glossary#terminal-mode": "getting-started",
     "glossary#worktree": "getting-started",
     "init#config-directory-sandcastle": "config-directory",
-    "init#custom-dockerfile": "config-directory#sandcastledockerfile"
+    "init#custom-dockerfile": "config-directory#sandcastledockerfile",
+    "init#what-init-does": "cli#sandcastle-init"
   }
 }

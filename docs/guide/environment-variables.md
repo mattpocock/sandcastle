@@ -59,7 +59,7 @@ The API key OpenCode logs in with ([Agent providers](./agent-providers.md)).
 GH_TOKEN=<token>
 ```
 
-The GitHub token the agent's `gh` uses inside the sandbox, to read and manage issues ([What init does](./init.md#what-init-does)). A fine-grained token needs these repository permissions:
+The GitHub token the agent's `gh` uses inside the sandbox, to read and manage issues ([Templates](./init.md#templates)). A fine-grained token needs these repository permissions:
 
 - Issues: read and write.
 - Metadata: read.
@@ -71,7 +71,7 @@ The GitHub token the agent's `gh` uses inside the sandbox, to read and manage is
 GH_HOST=github.example.com
 ```
 
-The hostname of your GitHub Enterprise Server, for the agent's `gh` ([What init does](./init.md#what-init-does)). Leave it empty for github.com.
+The hostname of your GitHub Enterprise Server, for the agent's `gh` ([Templates](./init.md#templates)). Leave it empty for github.com.
 
 ## `GH_ENTERPRISE_TOKEN`
 
@@ -79,7 +79,7 @@ The hostname of your GitHub Enterprise Server, for the agent's `gh` ([What init 
 GH_ENTERPRISE_TOKEN=<token>
 ```
 
-The token `gh` uses for a GitHub Enterprise Server, in place of [`GH_TOKEN`](#gh-token) ([What init does](./init.md#what-init-does)). Init writes it commented out.
+The token `gh` uses for a GitHub Enterprise Server, in place of [`GH_TOKEN`](#gh-token) ([Templates](./init.md#templates)). Init writes it commented out.
 
 ## `E2B_API_KEY`
 

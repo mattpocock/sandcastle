@@ -11,13 +11,13 @@ sandcastle init [--agent <name>] [--model <model>] [--sandbox <name>]
   [--install-template-deps true|false]
 ```
 
-Scaffolds the [config directory](./config-directory.md) in the current directory, then offers to build the image. [Init](./init.md#what-init-does) explains what it asks and writes.
+Scaffolds the [config directory](./config-directory.md) in the current directory, then offers to build the image. The [Quick start](./quick-start.md#2-run-init) walks through it with its default answers.
 
 Each choice comes from its flag, or init asks for it. Without a TTY, init asks nothing. Before it writes anything, it checks for every flag it would ask for, and fails with one error that names each missing flag.
 
 Errors:
 
-- `.sandcastle/` already exists. Remove it to run init again.
+- `.sandcastle/` already exists, so init never overwrites your changes. It checks after you answer its questions. Remove the directory to run init again.
 - A flag names an agent, sandbox provider, issue tracker or template that doesn't exist. The error lists the ones that do.
 - A flag is missing and there is no TTY.
 
@@ -43,7 +43,7 @@ The model the main file passes to the [agent provider](./agent-providers.md), su
 --sandbox bwrap|seatbelt|docker|podman
 ```
 
-The [sandbox provider](./sandbox-providers.md) the main file calls. `docker` writes [`.sandcastle/Dockerfile`](./config-directory.md#sandcastledockerfile), and `podman` writes [`.sandcastle/Containerfile`](./config-directory.md#sandcastlecontainerfile). `bwrap` and `seatbelt` write neither. Init asks when it is omitted, with your OS's native sandbox provider selected on Linux and macOS.
+The [sandbox provider](./sandbox-providers.md) the main file calls. `docker` writes [`.sandcastle/Dockerfile`](./config-directory.md#sandcastledockerfile), and `podman` writes [`.sandcastle/Containerfile`](./config-directory.md#sandcastlecontainerfile). `bwrap` and `seatbelt` write neither. With `bwrap` or `seatbelt`, init checks your machine. It warns when the sandbox tool doesn't work yet, or when the agent's CLI isn't on your `PATH`. Each warning names the command that fixes it, and init writes the files either way. Init asks when it is omitted, with your OS's native sandbox provider selected on Linux and macOS.
 
 ### `--issue-tracker`
 
@@ -51,7 +51,7 @@ The [sandbox provider](./sandbox-providers.md) the main file calls. `docker` wri
 --issue-tracker github-issues|beads|custom
 ```
 
-Where the agent finds its tasks ([Templates](./init.md#templates)). Init writes the tracker's commands to list, view and close tasks into the prompts. It writes the tracker's variables into `.sandcastle/.env.example`. `custom` writes [`.sandcastle/SETUP_ISSUE_TRACKER.md`](./config-directory.md#sandcastlesetup-issue-trackermd) in place of working commands. Init asks when it is omitted, with `github-issues` selected.
+Where the agent finds its tasks ([Templates](./init.md#templates)). Init writes the tracker's commands to list, view and close tasks into the prompts. It writes the tracker's variables into `.sandcastle/.env.example`. `custom` writes [`.sandcastle/SETUP_ISSUE_TRACKER.md`](./config-directory.md#sandcastlesetup-issue-trackermd) in place of working commands. `beads` with `bwrap` or `seatbelt` writes a main file that mounts your `.beads/` at its host path, so the agent uses your own `bd`. Init asks when it is omitted, with `github-issues` selected.
 
 ### `--template`
 
@@ -91,7 +91,7 @@ Whether to build the image now, as [`sandcastle docker build-image`](#sandcastle
 --install-template-deps true|false
 ```
 
-Whether to install the host packages the template's main file imports, with your package manager ([What init does](./init.md#what-init-does)). Only the planner templates import one, `zod`. Init asks only when your `package.json` lacks it.
+Whether to install the host packages the template's main file imports ([Templates](./init.md#templates)). Only the planner templates import one, [Zod](https://zod.dev). Init asks only when your `package.json` lacks it. It installs with the package manager your `packageManager` field or lockfile names, or with npm.
 
 ## `sandcastle docker build-image`
 

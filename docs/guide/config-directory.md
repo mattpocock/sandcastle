@@ -1,6 +1,6 @@
 # Config directory
 
-The config directory is `.sandcastle/`, at the root of your repo. [`sandcastle init`](./cli.md#sandcastle-init) writes it, and [Init](./init.md#what-init-does) explains what it holds. Which files you get depends on the [template](./init.md#templates), [sandbox provider](./sandbox-providers.md) and issue tracker you choose.
+The config directory is `.sandcastle/`, at the root of your repo. [`sandcastle init`](./cli.md#sandcastle-init) writes it, and the [Quick start](./quick-start.md#2-run-init) shows it being written. Which files you get depends on the [template](./init.md#templates), [sandbox provider](./sandbox-providers.md) and issue tracker you choose.
 
 Every file init writes is yours to edit. Sandcastle reads `.env` on its own. It reads the other files only where your main file or a [CLI](./cli.md) command names them. It writes `logs/` and `worktrees/`.
 
@@ -24,11 +24,11 @@ The [environment variables](./environment-variables.md) the agent gets inside th
 
 ## `.sandcastle/.env.example`
 
-The variables the agent and the issue tracker you chose need, each with a comment saying where to get it ([What init does](./init.md#what-init-does)). Init writes it with every value empty. Sandcastle never reads it. Copy it to [`.sandcastle/.env`](#sandcastleenv), and fill that in. It is safe to commit.
+The variables the agent and the issue tracker you chose need, each with a comment saying where to get it ([Provider `env`](./agent-providers.md#provider-env)). Init writes it with every value empty. Sandcastle never reads it. Copy it to [`.sandcastle/.env`](#sandcastleenv), and fill that in. It is safe to commit.
 
 ## `.sandcastle/.gitignore`
 
-Keeps [`.env`](#sandcastleenv), [`logs/`](#sandcastlelogs) and [`worktrees/`](#sandcastleworktrees) out of git ([What init does](./init.md#what-init-does)):
+Keeps [`.env`](#sandcastleenv), [`logs/`](#sandcastlelogs) and [`worktrees/`](#sandcastleworktrees) out of git ([Init](./init.md)):
 
 ```text
 .env
