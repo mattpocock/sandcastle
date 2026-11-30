@@ -24,6 +24,15 @@ The user docs are the markdown pages in `docs/guide/`. [aihero.dev/sandcastle](h
 - `docs/guide/toc.json` orders and groups the pages for the sidebar. `start` is the page a new reader opens first. `groups` lists every other page as `{ "title": "...", "pages": ["slug", ...] }`, in sidebar order.
 - To add a page, write `docs/guide/<slug>.md`, add its slug to a group in `toc.json`, and link it from the Documentation list in `README.md`. Renaming or removing a page touches the same three places.
 - Link between pages with relative paths (`./prompts.md#built-in-prompt-arguments`), and to other repo files relative to the page (`../../src/sandboxes/docker.ts`).
+- Every fenced block in `docs/guide/` and the README has a language. TypeScript blocks (`ts`, `typescript`) are code: `scripts/docs-examples.test.ts` type-checks each one as its own module against `src/` (`@ai-hero/sandcastle` and its `sandboxes/*` entry points resolve there), so write complete examples, imports included. Mark everything else with a non-code language (`bash`, `text`, `markdown`). Never cut lines with `// ...`: that fails the check. Fold them instead, between two whole-line marker comments, which aihero.dev renders collapsed for the reader to expand:
+
+  ```ts
+  // #region imports
+  import { run } from "@ai-hero/sandcastle";
+  // #endregion
+  ```
+
+  The label after `#region` (`imports`, `setup`) is optional, and folds don't nest. Today's failing blocks are counted per page in `scripts/docs-examples-allowlist.json`. The check fails when a page has more failing blocks than its count, and when it has fewer, so a fix lowers the count in the same change.
 - `tests/docs-guide.test.ts` fails when the three drift apart: a page missing from `toc.json` or `README.md`, a listed page with no file, a page without its `# Title`, a glossary entry whose name `GLOSSARY.md` does not define, a `glossary.md#…` link anywhere in `docs/` or the README to an entry that does not exist, a first mention of a glossary term that is not linked, a glossary entry whose `First explained in` line does not name its home, an ADR reference in the user docs, or a relative link to a file or a guide heading that does not exist.
 
 ## Agent skills

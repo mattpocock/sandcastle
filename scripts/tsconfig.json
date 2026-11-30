@@ -16,6 +16,7 @@
     "coverage-floor*.ts",
     "api-report.ts",
     "ensure-build.ts",
-    "entry-points.ts"
+    "entry-points.ts",
+    "docs-examples*.ts"
   ]
 }
