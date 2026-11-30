@@ -67,7 +67,7 @@ try {
 
 ## Related terms
 
-- [Iterations](./iterations.md): the completion signal, which carries no payload
+- [Completion signal](./loops-tasks-and-timeouts.md#completion-signal): it carries no payload
 - [Agent sessions](./agent-sessions.md#session-resume): resuming a session, which `maxRetries` uses
 - [Prompts](./prompts.md): the prompt must contain the configured tag
 - [`run()` reference](./run.md#runoptions): the `output` option and `RunResult.output`

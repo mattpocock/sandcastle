@@ -99,27 +99,27 @@ true satisfies Equal<RunOptions, Omit<sandcastle.RunOptions, "forkSession">>;
 
 The options of [`run()`](#run).
 
-| Option                     | Default                                              | What it does                                                                                                                                                                                          |
-| -------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent`                    | required                                             | The [agent provider](./agent-providers.md).                                                                                                                                                           |
-| `sandbox`                  | required                                             | The [sandbox provider](./pieces-of-a-run.md#sandbox-provider).                                                                                                                                        |
-| `cwd`                      | `process.cwd()`                                      | The host repo directory. Sandcastle finds the [config directory](./pieces-of-a-run.md#config-directory) here and runs git here. A relative path resolves against `process.cwd()`.                     |
-| `prompt`                   | none                                                 | An [inline prompt](./prompts.md#prompt-template). Set this or `promptFile`.                                                                                                                           |
-| `promptFile`               | none                                                 | The path of a [prompt template](./prompts.md#prompt-template). It resolves against `process.cwd()`, not `cwd`. Set this or `prompt`.                                                                  |
-| `promptArgs`               | none                                                 | The [prompt arguments](./prompts.md#prompt-arguments) for the prompt template.                                                                                                                        |
-| `maxIterations`            | `1`                                                  | The most [iterations](./iterations.md) the run takes.                                                                                                                                                 |
-| `completionSignal`         | `"<promise>COMPLETE</promise>"`                      | The [completion signal](./iterations.md#early-termination-with-promise-complete-promise): one string, or an array of them. The loop stops at the first one the agent outputs.                         |
-| `idleTimeoutSeconds`       | `600`                                                | How long the agent may produce no output before the run fails. Each output event restarts it. See [hanging processes](./iterations.md#hanging-processes-after-the-completion-signal).                 |
-| `completionTimeoutSeconds` | `60`                                                 | The [completion timeout](./iterations.md#hanging-processes-after-the-completion-signal): how long the agent may produce no output after the completion signal before the iteration ends successfully. |
-| `branchStrategy`           | `{ type: "head" }` or `{ type: "merge-to-head" }`    | The [branch strategy](./where-commits-land.md#branch-strategy). The default depends on the sandbox provider's kind.                                                                                   |
-| `copyToWorktree`           | none                                                 | Host paths, relative to the repo, to copy into the [worktree](./where-commits-land.md#worktree) before the sandbox starts. Not allowed with the head branch strategy.                                 |
-| `hooks`                    | none                                                 | The [host hooks](./hooks.md#host-hooks) and [sandbox hooks](./hooks.md#sandbox-hooks).                                                                                                                |
-| `name`                     | none                                                 | A display name, shown as a prefix in the [run log](./run-logs.md).                                                                                                                                    |
-| `logging`                  | [log-to-file mode](./run-logs.md#the-logging-option) | Where progress goes: a [`LoggingOption`](#loggingoption).                                                                                                                                             |
-| `resumeSession`            | none                                                 | The id of an [agent session](./agent-sessions.md#session-resume) to resume in the first iteration.                                                                                                    |
-| `output`                   | none                                                 | The [structured output](./structured-output.md) to read from the agent's output: `Output.object()` or `Output.string()`.                                                                              |
-| `signal`                   | none                                                 | An `AbortSignal` that cancels the run. Aborting it kills the agent process and stops the hooks. The worktree stays on disk.                                                                           |
-| `timeouts`                 | see [`Timeouts`](#timeouts)                          | Timeouts for the built-in steps of the run.                                                                                                                                                           |
+| Option                     | Default                                              | What it does                                                                                                                                                                                                                                                                  |
+| -------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent`                    | required                                             | The [agent provider](./agent-providers.md).                                                                                                                                                                                                                                   |
+| `sandbox`                  | required                                             | The [sandbox provider](./pieces-of-a-run.md#sandbox-provider).                                                                                                                                                                                                                |
+| `cwd`                      | `process.cwd()`                                      | The host repo directory. Sandcastle finds the [config directory](./pieces-of-a-run.md#config-directory) here and runs git here. A relative path resolves against `process.cwd()`.                                                                                             |
+| `prompt`                   | none                                                 | An [inline prompt](./prompts.md#prompt-template). Set this or `promptFile`.                                                                                                                                                                                                   |
+| `promptFile`               | none                                                 | The path of a [prompt template](./prompts.md#prompt-template). It resolves against `process.cwd()`, not `cwd`. Set this or `prompt`.                                                                                                                                          |
+| `promptArgs`               | none                                                 | The [prompt arguments](./prompts.md#prompt-arguments) for the prompt template.                                                                                                                                                                                                |
+| `maxIterations`            | `1`                                                  | The most [iterations](./pieces-of-a-run.md#iteration) the run takes.                                                                                                                                                                                                          |
+| `completionSignal`         | `"<promise>COMPLETE</promise>"`                      | The [completion signal](./loops-tasks-and-timeouts.md#completion-signal): one string, or an array of them. The loop stops after any iteration whose output holds one. `completionSignal` in [`RunResult`](#runresult) holds the first, in array order, that the output holds. |
+| `idleTimeoutSeconds`       | `600`                                                | The [idle timeout](./loops-tasks-and-timeouts.md#idle-timeout): how long the agent may produce no output before the run fails. Each output event restarts it.                                                                                                                 |
+| `completionTimeoutSeconds` | `60`                                                 | The [completion timeout](./loops-tasks-and-timeouts.md#idle-timeout): how long the agent may produce no output after the completion signal before the iteration ends successfully.                                                                                            |
+| `branchStrategy`           | `{ type: "head" }` or `{ type: "merge-to-head" }`    | The [branch strategy](./where-commits-land.md#branch-strategy). The default depends on the sandbox provider's kind.                                                                                                                                                           |
+| `copyToWorktree`           | none                                                 | Host paths, relative to the repo, to copy into the [worktree](./where-commits-land.md#worktree) before the sandbox starts. Not allowed with the head branch strategy.                                                                                                         |
+| `hooks`                    | none                                                 | The [host hooks](./hooks.md#host-hooks) and [sandbox hooks](./hooks.md#sandbox-hooks).                                                                                                                                                                                        |
+| `name`                     | none                                                 | A display name, shown as a prefix in the [run log](./run-logs.md).                                                                                                                                                                                                            |
+| `logging`                  | [log-to-file mode](./run-logs.md#the-logging-option) | Where progress goes: a [`LoggingOption`](#loggingoption).                                                                                                                                                                                                                     |
+| `resumeSession`            | none                                                 | The id of an [agent session](./agent-sessions.md#session-resume) to resume in the first iteration.                                                                                                                                                                            |
+| `output`                   | none                                                 | The [structured output](./structured-output.md) to read from the agent's output: `Output.object()` or `Output.string()`.                                                                                                                                                      |
+| `signal`                   | none                                                 | An `AbortSignal` that [cancels the run](./loops-tasks-and-timeouts.md#idle-timeout). Aborting it kills the agent process and stops the hooks. A worktree stays on disk.                                                                                                       |
+| `timeouts`                 | see [`Timeouts`](#timeouts)                          | Timeouts for the built-in steps of the run.                                                                                                                                                                                                                                   |
 
 ## `RunResult`
 
@@ -161,8 +161,8 @@ What [`run()`](#run) resolves with.
 
 | Field                   | What it holds                                                                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `iterations`            | One [`IterationResult`](#iterationresult) per [iteration](./iterations.md) the run took.                                                                            |
-| `completionSignal`      | The [completion signal](./iterations.md#early-termination-with-promise-complete-promise) that stopped the loop, or `undefined` if none did.                         |
+| `iterations`            | One [`IterationResult`](#iterationresult) per [iteration](./pieces-of-a-run.md#iteration) the run took.                                                             |
+| `completionSignal`      | The [completion signal](./loops-tasks-and-timeouts.md#completion-signal) that stopped the loop, or `undefined` if none did.                                         |
 | `stdout`                | The agent's output from every iteration.                                                                                                                            |
 | `commits`               | The SHA of each commit the agent made.                                                                                                                              |
 | `branch`                | The branch the commits are on: the named branch under `{ type: "branch" }`, otherwise the [target branch](./where-commits-land.md#source-branch-and-target-branch). |
@@ -197,7 +197,7 @@ true satisfies Equal<IterationResult, sandcastle.IterationResult>;
 // #endregion
 ```
 
-One [iteration](./iterations.md) of a run.
+One [iteration](./pieces-of-a-run.md#iteration) of a run.
 
 | Field             | What it holds                                                                                                                                                                  |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -227,7 +227,7 @@ true satisfies Equal<IterationUsage, sandcastle.IterationUsage>;
 // #endregion
 ```
 
-The token counts of an [iteration](./iterations.md)'s last assistant message, read from its [captured agent session](./agent-sessions.md#session-capture).
+The token counts of an [iteration](./pieces-of-a-run.md#iteration)'s last assistant message, read from its [captured agent session](./agent-sessions.md#session-capture).
 
 | Field                      | What it holds                           |
 | -------------------------- | --------------------------------------- |
@@ -255,7 +255,7 @@ true satisfies Equal<ContextWindow, sandcastle.ContextWindow>;
 // #endregion
 ```
 
-The input tokens of an [iteration](./iterations.md)'s last model call. After a run, Sandcastle prints it for each iteration as `Context window: NNNk`.
+The input tokens of an [iteration](./pieces-of-a-run.md#iteration)'s last model call. After a run, Sandcastle prints it for each iteration as `Context window: NNNk`.
 
 | Field    | What it holds                                                                                          |
 | -------- | ------------------------------------------------------------------------------------------------------ |

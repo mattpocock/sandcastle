@@ -9,7 +9,8 @@
         "kinds-of-sandbox",
         "where-commits-land",
         "hooks",
-        "prompts"
+        "prompts",
+        "loops-tasks-and-timeouts"
       ]
     },
     {
@@ -23,7 +24,7 @@
     },
     {
       "title": "Running",
-      "pages": ["iterations", "structured-output", "run-logs", "init"]
+      "pages": ["structured-output", "run-logs"]
     },
     {
       "title": "Guides",

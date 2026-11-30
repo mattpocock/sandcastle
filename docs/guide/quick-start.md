@@ -31,8 +31,8 @@ Init asks five questions. Pick these answers:
 
 1. **Select an agent**: Claude Code. This picks the [agent provider](./agent-providers.md).
 2. **Select a sandbox provider**: the first choice, marked "(recommended)". It is Bubblewrap on Linux and WSL2, and Seatbelt on macOS. On Windows outside WSL2, pick Docker. This picks the [sandbox provider](./pieces-of-a-run.md#sandbox-provider).
-3. **Select an issue tracker**: GitHub Issues. The [issue tracker](./init.md#templates) is where the agent finds its tasks.
-4. **Select a template**: `blank`. A [template](./init.md#templates) scaffolds a prompt and a main file for one workflow.
+3. **Select an issue tracker**: GitHub Issues. The [issue tracker](./loops-tasks-and-timeouts.md#issue-tracker) is where the agent finds its tasks.
+4. **Select a template**: `blank`. An [init template](./loops-tasks-and-timeouts.md#init-templates) scaffolds a prompt and a main file for one workflow.
 5. **Create a "Sandcastle" GitHub label?**: No.
 
 Other answers add or change questions. [`sandcastle init`](./cli.md#sandcastle-init) lists each one, with the flag that answers it.

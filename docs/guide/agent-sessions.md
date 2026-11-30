@@ -103,5 +103,5 @@ const [reviewA, reviewB] = await Promise.all([
 - [Agent providers](./agent-providers.md): `captureSessions` on each provider
 - [Structured output](./structured-output.md): `maxRetries`, which resumes the session to fix bad output
 - [Where commits land](./where-commits-land.md): giving each fork its own branch
-- [Iterations](./iterations.md): only the first iteration resumes
+- [Iteration](./pieces-of-a-run.md#iteration): only the first iteration resumes
 - [`run()` reference](./run.md#iterationresult): `sessionId` and `sessionFilePath` on each iteration
