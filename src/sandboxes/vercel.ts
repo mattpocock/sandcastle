@@ -27,28 +27,17 @@ import type { RunCommandParams } from "./vercelExec.js";
 const VERCEL_REPO_PATH = "/vercel/sandbox/workspace";
 
 /**
- * Options for creating a Vercel sandbox provider.
+ * The options of `vercel()`, which include the `@vercel/sandbox` SDK's `Sandbox.create()` options.
  *
- * All `@vercel/sandbox` `Sandbox.create()` options are accepted as pass-through,
- * plus Sandcastle-specific options for auth and branch strategy.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-vercel#verceloptions}
  */
 export interface VercelOptions {
-  /**
-   * Vercel access token.
-   *
-   * Falls back to the `VERCEL_TOKEN` environment variable. A token needs a
-   * team and project id too (`teamId`/`VERCEL_TEAM_ID`,
-   * `projectId`/`VERCEL_PROJECT_ID`). With no token at all, the SDK's OIDC
-   * auth applies, which reads `VERCEL_OIDC_TOKEN`.
-   */
+  /** The Vercel access token, from `VERCEL_TOKEN` by default. */
   readonly token?: string;
 
   // ---- Pass-through @vercel/sandbox Sandbox.create() options ----
 
-  /**
-   * The source of the sandbox (git repo, tarball, or snapshot).
-   * Omit to start an empty sandbox.
-   */
+  /** What the sandbox starts from, a git repo, a tarball or a snapshot, or nothing by default. */
   readonly source?:
     | {
         type: "git";
@@ -67,80 +56,42 @@ export interface VercelOptions {
         snapshotId: string;
       };
 
-  /** Array of port numbers to expose from the sandbox (up to 4). */
+  /** Up to 4 ports to expose from the sandbox. */
   readonly ports?: number[];
 
-  /** Timeout in milliseconds before the sandbox auto-terminates. */
+  /** How long the sandbox lives, in milliseconds. */
   readonly timeout?: number;
 
-  /**
-   * Resources to allocate to the sandbox.
-   * Each vCPU gets 2048 MB of memory.
-   */
+  /** The vCPUs to allocate, each with 2048 MB of memory. */
   readonly resources?: {
     vcpus: number;
   };
 
-  /**
-   * The runtime of the sandbox (e.g. `"node24"`, `"node22"`, `"python3.13"`).
-   *
-   * Omit it to get Vercel's default image (`vercel/sandbox/universal` as of
-   * `@vercel/sandbox` 3.x), which ships coding agent CLIs such as `claude`.
-   * The named runtimes ship none: install your agent's CLI in an
-   * `onSandboxReady` hook.
-   */
+  /** The sandbox image, such as `"node24"`, or by default Vercel's image that ships agent CLIs. */
   readonly runtime?: string;
 
-  /**
-   * Network policy for the sandbox.
-   * Defaults to full internet access if not specified.
-   */
+  /** The sandbox's network policy, full internet access by default. */
   readonly networkPolicy?: Record<string, unknown>;
 
-  /**
-   * Vercel project ID to associate sandbox operations with.
-   * Falls back to the `VERCEL_PROJECT_ID` environment variable when a token is used.
-   */
+  /** The Vercel project the sandboxes belong to, from `VERCEL_PROJECT_ID` when a token is set. */
   readonly projectId?: string;
 
-  /**
-   * Vercel team ID to associate sandbox operations with.
-   * Falls back to the `VERCEL_TEAM_ID` environment variable when a token is used.
-   */
+  /** The Vercel team the sandboxes belong to, from `VERCEL_TEAM_ID` when a token is set. */
   readonly teamId?: string;
 
-  /**
-   * Timeout in milliseconds (alias for `timeout`, kept for discoverability).
-   */
+  /** Another name for `timeout`. */
   readonly timeoutMs?: number;
 
-  /**
-   * Sandbox template shorthand (e.g. `"node-22"`).
-   * Maps to the `runtime` option.
-   */
+  /** Another name for `runtime`. */
   readonly template?: string;
 
-  /**
-   * Whether Vercel keeps the sandbox's filesystem when it stops (default:
-   * `false`).
-   *
-   * Vercel snapshots a persistent sandbox each time it stops, and the snapshot
-   * counts against your snapshot storage. Sandcastle makes one sandbox per
-   * run, so it turns this off unless you set it.
-   */
+  /** Whether Vercel keeps the sandbox's filesystem when it stops, `false` by default. */
   readonly persistent?: boolean;
 
-  /** Environment variables injected by this provider. Merged at launch time with env resolver and agent provider env. */
+  /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
   readonly env?: Record<string, string>;
 
-  /**
-   * Maximum number of characters of streamed `exec` output retained per stream
-   * (stdout and stderr) when an `onLine` callback is supplied (default: 64KiB).
-   *
-   * Output is delivered live to `onLine` regardless; this only bounds the tail
-   * returned in `ExecResult`, preventing a long-running agent's output from
-   * overflowing V8's max string length and crashing the run.
-   */
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
 }
 
@@ -303,12 +254,9 @@ const makeHandle = (
 });
 
 /**
- * Create a Vercel isolated sandbox provider.
+ * Returns an isolated sandbox provider that runs the agent in a Vercel Sandbox, a Firecracker microVM.
  *
- * The returned provider creates Vercel Firecracker microVM sandboxes via
- * the `@vercel/sandbox` SDK. Each sandbox is ephemeral — one sandbox per run.
- *
- * Requires `@vercel/sandbox` to be installed as a peer dependency.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-vercel#vercel}
  */
 export const vercel = (options?: VercelOptions): IsolatedSandboxProvider =>
   createIsolatedSandboxProvider({

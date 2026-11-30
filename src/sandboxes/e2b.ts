@@ -15,25 +15,15 @@ import { makeExec } from "./e2bExec.js";
 import { makeCopyIn, runToEnd } from "./e2bFiles.js";
 
 /**
- * Options for the E2B sandbox provider.
+ * The options of `e2b()`, which include the E2B SDK's `Sandbox.create()` options except `envs` and `lifecycle`.
  *
- * All `Sandbox.create()` options from the `e2b` SDK pass through (`template`,
- * `timeoutMs`, `apiKey`, `metadata`, `network`, ...), except `envs` and
- * `lifecycle`, which the provider controls.
- *
- * `apiKey` falls back to the `E2B_API_KEY` environment variable. `timeoutMs`
- * defaults to 30 minutes; the sandbox is killed when it expires, so it must
- * cover setup, the agent run and syncing changes back.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-e2b#e2boptions}
  */
 export interface E2BOptions extends Omit<SandboxOpts, "envs" | "lifecycle"> {
-  /** Environment variables injected by this provider. Merged at launch time with env resolver and agent provider env. */
+  /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
   readonly env?: Record<string, string>;
 
-  /**
-   * Maximum characters of streamed `exec` output kept per stream for
-   * `ExecResult` when `onLine` is supplied (default: 64KiB). `onLine` still
-   * gets every line.
-   */
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
 }
 
@@ -72,14 +62,9 @@ const prepareWorktree = async (sandbox: Sandbox): Promise<string> => {
 };
 
 /**
- * Create an E2B isolated sandbox provider.
+ * Returns an isolated sandbox provider that runs the agent in an E2B sandbox.
  *
- * Each sandbox is ephemeral: `create()` starts a new E2B sandbox and
- * `close()` kills it. Pausing is never enabled. Requires `e2b` to be
- * installed as a peer dependency, and `E2B_API_KEY` in the host environment
- * (or the `apiKey` option). E2B's default template has no agent CLI: use a
- * template that ships one (such as `"claude"` or `"codex"`), or install it in
- * an `onSandboxReady` hook.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-e2b#e2b}
  */
 export const e2b = (options?: E2BOptions): IsolatedSandboxProvider => {
   const {

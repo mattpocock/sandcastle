@@ -1,12 +1,11 @@
 import { CwdError as CwdErrorImpl } from "./resolveCwd.js";
 
+// Re-declares the public shape of the internal `Data.TaggedError` as a plain
+// `Error` subclass, so Effect's types stay out of the published `.d.ts` files.
 /**
- * The provided `cwd` path does not exist or is not a directory.
+ * The `cwd` option names a path that doesn't exist, or isn't a directory.
  *
- * Public-facing type for `CwdError`. The runtime class is the same
- * `Data.TaggedError` from `resolveCwd.ts`, but we re-declare its public
- * shape here as a plain `Error` subclass so that Effect's type machinery
- * does not leak into Sandcastle's published `.d.ts` files.
+ * @see {@link https://www.aihero.dev/sandcastle/errors#cwderror}
  */
 export interface CwdError extends Error {
   readonly _tag: "CwdError";
@@ -19,5 +18,9 @@ interface CwdErrorConstructor {
   readonly prototype: CwdError;
 }
 
-/** The provided `cwd` path does not exist or is not a directory. */
+/**
+ * The `cwd` option names a path that doesn't exist, or isn't a directory.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/errors#cwderror}
+ */
 export const CwdError: CwdErrorConstructor = CwdErrorImpl;

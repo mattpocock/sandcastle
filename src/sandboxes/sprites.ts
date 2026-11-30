@@ -29,27 +29,19 @@ const SPRITE_HOME = "/home/sprite";
 /** Worktree path inside the Sprite. */
 const SPRITES_REPO_PATH = posix.join(SPRITE_HOME, "workspace");
 
-/** Options for the Fly.io Sprites sandbox provider. */
+/**
+ * The options of `sprites()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-sprites#spritesoptions}
+ */
 export interface SpritesOptions {
-  /**
-   * Sprites API token.
-   *
-   * Falls back to the `SPRITES_TOKEN` environment variable, then to
-   * `SPRITE_TOKEN` (the name the Sprites CLI uses).
-   */
+  /** The Sprites API token, from `SPRITES_TOKEN` or `SPRITE_TOKEN` by default. */
   readonly token?: string;
 
-  /** Environment variables injected by this provider. Merged at launch time with env resolver and agent provider env. */
+  /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
   readonly env?: Record<string, string>;
 
-  /**
-   * Maximum number of characters of streamed `exec` output retained per stream
-   * (stdout and stderr) when an `onLine` callback is supplied (default: 64KiB).
-   *
-   * Output is delivered live to `onLine` regardless; this only bounds the tail
-   * returned in `ExecResult`, preventing a long-running agent's output from
-   * overflowing V8's max string length and crashing the run.
-   */
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
 }
 
@@ -183,23 +175,9 @@ const makeWorktreeDir = async (sprite: Sprite): Promise<void> => {
 };
 
 /**
- * Create a Fly.io Sprites isolated sandbox provider.
+ * Returns an isolated sandbox provider that runs each sandbox in a new Fly.io Sprite.
  *
- * Each `create()` makes a new Sprite, and `close()` deletes it. Sprites
- * persist until deleted, so Sandcastle also deletes the Sprite when setup
- * fails, and when the process is interrupted or exits without closing it.
- * The default Sprite image ships `git`, Node and the `claude` CLI; install
- * other agent CLIs in an `onSandboxReady` hook.
- *
- * Requires `@fly/sprites` to be installed as a peer dependency (it asks for
- * Node 24 or later).
- *
- * @example
- * ```ts
- * import { sprites } from "@ai-hero/sandcastle/sandboxes/sprites";
- *
- * const provider = sprites({ env: { MY_VAR: "value" } });
- * ```
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-sprites#sprites}
  */
 export const sprites = (options?: SpritesOptions): IsolatedSandboxProvider =>
   createIsolatedSandboxProvider({
