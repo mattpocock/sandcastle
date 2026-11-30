@@ -43,7 +43,7 @@ await run({
 });
 ```
 
-You can also [create your own provider](#custom-sandbox-providers) using `createBindMountSandboxProvider` or `createIsolatedSandboxProvider`.
+You can also [create your own provider](#custom-sandbox-providers) using [`createBindMountSandboxProvider()`](./sandbox-provider-api.md#createbindmountsandboxprovider) or [`createIsolatedSandboxProvider()`](./sandbox-provider-api.md#createisolatedsandboxprovider).
 
 ## Native sandboxes: `bwrap()` and `seatbelt()`
 
@@ -76,7 +76,7 @@ bwrap({
 });
 ```
 
-Constructing a native provider checks, once per process, that your machine can run it. If it can't, it throws `NativeSandboxUnavailableError`, with a `fixCommand` when there's one to run. It throws before any worktree exists, and it never falls back to running the agent unsandboxed.
+Constructing a native provider checks that your machine can run it. If it can't, it throws [`NativeSandboxUnavailableError`](./errors.md#nativesandboxunavailableerror), and it never falls back to running the agent unsandboxed.
 
 ```typescript
 import { NativeSandboxUnavailableError } from "@ai-hero/sandcastle";
@@ -203,38 +203,7 @@ Sandcastle ships with built-in providers (see the [table above](#sandbox-provide
 - **Bind-mount** — the sandbox can mount a host directory. Sandcastle creates a worktree on the host and the provider mounts it in. No file sync needed. Use this for Docker, Podman, or any local container runtime.
 - **Isolated** — the sandbox has its own filesystem (e.g. a cloud VM). The provider handles syncing code in and out via `copyIn` and `copyFileOut`. Use this when the sandbox cannot access the host filesystem.
 
-### The sandbox handle contract
-
-Both provider types return a **sandbox handle** from their `create()` function. The handle exposes:
-
-| Method           | Required             | Description                                                                                                                      |
-| ---------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `exec`           | Both                 | Run a command, optionally streaming stdout line-by-line via `options.onLine`                                                     |
-| `close`          | Both                 | Tear down the sandbox                                                                                                            |
-| `copyFileIn`     | Bind-mount           | Copy a single file from the host into the sandbox                                                                                |
-| `copyFileOut`    | Both                 | Copy a single file from the sandbox to the host                                                                                  |
-| `copyIn`         | Isolated             | Copy a file or directory from the host into the sandbox                                                                          |
-| `worktreePath`   | Both                 | Absolute path to the repo directory inside the sandbox                                                                           |
-| `sandboxHomedir` | Bind-mount, optional | The agent's home as commands inside the sandbox see it. Defaults to `/home/agent`                                                |
-| `sandboxTmpdir`  | Bind-mount, optional | A writable temp dir as commands inside the sandbox see it. Defaults to `/tmp`                                                    |
-| `sandboxId`      | Both, optional       | An id outside tools can address the sandbox by, such as a container name or a vendor sandbox id. Surfaced as `Sandbox.sandboxId` |
-
-### `ExecResult`
-
-Every `exec` call returns an `ExecResult`:
-
-```typescript
-interface ExecResult {
-  readonly stdout: string;
-  readonly stderr: string;
-  readonly exitCode: number;
-}
-```
-
-The Docker and Podman providers return `exitCode: 1` when their command process
-is terminated by a signal. Numeric exit codes are preserved, including `0` for
-success. Custom providers should also report signal termination as a non-zero
-exit code.
+Each kind's `create()` function returns a sandbox handle, the object Sandcastle drives the sandbox through. [`BindMountSandboxHandle`](./sandbox-provider-api.md#bindmountsandboxhandle) and [`IsolatedSandboxHandle`](./sandbox-provider-api.md#isolatedsandboxhandle) list what each must do.
 
 ### Bind-mount provider example
 

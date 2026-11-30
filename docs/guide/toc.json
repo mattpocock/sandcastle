@@ -22,6 +22,18 @@
         "init"
       ]
     },
-    { "title": "Reference", "pages": ["run", "cli"] }
+    {
+      "title": "Reference",
+      "pages": [
+        "run",
+        "cli",
+        "sandbox-provider-api",
+        "branch-strategy-types",
+        "structured-output-api",
+        "session-api",
+        "option-types",
+        "errors"
+      ]
+    }
   ]
 }

@@ -1,16 +1,16 @@
 {
   "agent-providers": 12,
-  "agent-sessions": 17,
-  "branch-strategies": 14,
+  "agent-sessions": 14,
+  "branch-strategies": 13,
   "cli": 4,
   "core-concepts": 6,
   "getting-started": 7,
-  "hooks": 12,
+  "hooks": 11,
   "init": 5,
   "iterations": 6,
   "prompts": 5,
   "run": 14,
   "run-logs": 2,
-  "sandbox-providers": 63,
-  "structured-output": 10
+  "sandbox-providers": 59,
+  "structured-output": 8
 }

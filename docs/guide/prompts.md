@@ -33,7 +33,7 @@ You must provide exactly one of:
 
 `prompt` and `promptFile` are mutually exclusive — providing both is an error. If neither is provided, `run()` throws an error asking you to supply one.
 
-**Inline prompts (`prompt: "..."`) are passed to the agent literally.** No `{{KEY}}` substitution, no `` !`command` `` expansion, no built-in `{{SOURCE_BRANCH}}` / `{{TARGET_BRANCH}}` injection. If you need values interpolated into an inline prompt, build the string in JavaScript (`` `Work on ${branch}…` ``). Passing `promptArgs` alongside an inline prompt is an error — switch to `promptFile` to use substitution.
+**Inline prompts (`prompt: "..."`) are passed to the agent literally.** No `{{KEY}}` substitution, no `` !`command` `` expansion, no built-in `{{SOURCE_BRANCH}}` / `{{TARGET_BRANCH}}` injection. If you need values interpolated into an inline prompt, build the string in JavaScript (`` `Work on ${branch}…` ``). To use substitution, switch to `promptFile`.
 
 The substitution and expansion features below apply **only** to prompts sourced from `promptFile`.
 
@@ -84,7 +84,7 @@ Prompt argument substitution, the step that swaps each `{{KEY}}` for its value, 
 !`gh issue view {{ISSUE_NUMBER}} --json body -q .body`
 ```
 
-A `{{KEY}}` placeholder with no matching prompt argument is an error. Unused prompt arguments produce a warning.
+[`PromptArgs`](./option-types.md#promptargs) lists the checks a run makes on prompt arguments.
 
 `` !`command` `` expansion only runs on shell blocks written in the prompt file itself. Any `` !`…` `` pattern that appears inside an argument value is treated as inert text — it won't be executed against the host shell. This makes it safe to pass user-authored content (issue titles, PR descriptions, docs excerpts) through `promptArgs`.
 
@@ -103,7 +103,7 @@ Use them in your prompt without passing them via `promptArgs`:
 You are working on {{SOURCE_BRANCH}}. When diffing, compare against {{TARGET_BRANCH}}.
 ```
 
-Passing `SOURCE_BRANCH` or `TARGET_BRANCH` in `promptArgs` is an error — built-in prompt arguments cannot be overridden.
+Built-in prompt arguments can't be overridden: see [`PromptArgs`](./option-types.md#promptargs).
 
 ## Related terms
 

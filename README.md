@@ -30,7 +30,7 @@ The docs live in [`docs/guide`](./docs/guide) and are published at [aihero.dev/s
 - Hooks: [Hooks](./docs/guide/hooks.md)
 - Init: [Init](./docs/guide/init.md)
 - Display: [Run logs](./docs/guide/run-logs.md)
-- Reference: [`run()` and `createSandbox()`](./docs/guide/run.md), [CLI commands](./docs/guide/cli.md)
+- Reference: [`run()` and `createSandbox()`](./docs/guide/run.md), [CLI commands](./docs/guide/cli.md), [Sandbox provider API](./docs/guide/sandbox-provider-api.md), [Branch strategy types](./docs/guide/branch-strategy-types.md), [Structured output API](./docs/guide/structured-output-api.md), [Session API](./docs/guide/session-api.md), [Option types](./docs/guide/option-types.md), [Errors](./docs/guide/errors.md)
 
 ## Development
 
