@@ -1,6 +1,6 @@
 # Hooks
 
-Pass `hooks` to `run()`. Here a sandbox hook, a shell command Sandcastle runs inside the sandbox while it starts, installs dependencies before the agent starts:
+Pass `hooks` to [`run()`](./run.md#run). Here a sandbox hook, a shell command Sandcastle runs inside the sandbox while it starts, installs dependencies before the agent starts:
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";
@@ -59,4 +59,4 @@ hooks: {
 - [Branch strategies](./branch-strategies.md): the worktree that host hooks run in
 - [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider): why a native sandbox has no root
 - [Prompts](./prompts.md#dynamic-context-with--command-): shell expressions, which run after sandbox hooks
-- [`run()` reference](./run.md#runoptions): the `hooks` option
+- [`RunOptions`](./run.md#runoptions): the `hooks` option of [`run()`](./run.md#run)

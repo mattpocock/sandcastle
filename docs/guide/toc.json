@@ -26,6 +26,10 @@
       ]
     },
     {
+      "title": "Guides",
+      "pages": ["guide-docker", "guide-podman"]
+    },
+    {
       "title": "Reference",
       "pages": [
         "run",
