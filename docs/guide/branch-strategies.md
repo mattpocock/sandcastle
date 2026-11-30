@@ -36,7 +36,7 @@ From your point of view, you just configure `branchStrategy: { type: 'branch', b
 
 ## Choosing a strategy
 
-A branch strategy controls where the agent's commits land. Pass it to `run()` or `interactive()` (or `createWorktree()`, which requires one); if you leave it out, the provider's kind picks the default:
+A branch strategy controls where the agent's commits land. Pass it to `run()` (or `createWorktree()`, which requires one); if you leave it out, the provider's kind picks the default:
 
 | Strategy        | Behavior                                                                 | Bind-mount | Isolated  |
 | --------------- | ------------------------------------------------------------------------ | ---------- | --------- |
@@ -126,7 +126,7 @@ await sandbox.close();
 // wt.close() cleans up the worktree
 ```
 
-`wt.close()` checks for uncommitted changes: if the worktree is dirty, it's preserved on disk; if clean, it's removed. `await using` calls `close()` automatically. The worktree persists after `run()`, `interactive()`, and `createSandbox()` complete, so you can hand it to another agent or inspect it.
+`wt.close()` checks for uncommitted changes: if the worktree is dirty, it's preserved on disk; if clean, it's removed. `await using` calls `close()` automatically. The worktree persists after `wt.run()`, `wt.interactive()`, and `wt.createSandbox()` complete, so you can hand it to another agent or inspect it.
 
 With `branchStrategy: { type: "merge-to-head" }`, each `wt.run()` / `wt.interactive()` merges the agent's commits back to the host's current branch before returning, and the worktree's branch is preserved across calls so subsequent ones can reuse the same handle. (This differs from top-level `run()`, where the temp branch is deleted after the merge.) `wt.close()` deletes it, unless it holds commits that are on no other branch (for example after a failed merge), in which case it is kept.
 
