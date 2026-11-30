@@ -32,9 +32,10 @@ What it does see, read-only and at their own paths:
 
 - the host's system folders: `/usr`, `/bin`, `/sbin`, `/System`, `/Library`, `/opt` and `/private/etc`;
 - the folders on the host `PATH` that hold `node`, `git`, `gh` or an agent CLI, and the install folders their symlinks point to. Where those are in your home (an `nvm` Node, `~/.local/bin/claude`), only those folders show, never the rest of your home or the home itself;
+- the active developer dir, which `/usr/bin/git` and the other Xcode shims run from: the one `xcode-select` points at, or what `xcode-select -p` prints when it was never set. When that's inside an Xcode.app, the app's whole `Contents` folder shows, since Xcode's shims run its `xcodebuild`. A `DEVELOPER_DIR` in `env` isn't added; if it's outside the system folders, add it with `create.toolchainPaths`;
 - any folders you add with `create.toolchainPaths`, for a tool installed outside the `PATH`.
 
-Seatbelt can't remap paths, so the sandbox's own home and working directory are at their real paths on the host: `HOME` is `<sandbox.native.stateDirectory>/home`, and `sandbox.workingDirectory` is its `workspace`, which starts empty. Those and the sandbox's own tmp (`TMPDIR`) are the only places it can write. `CLAUDE_CODE_TMPDIR` points at that tmp too, since Claude Code ignores `TMPDIR` and `/tmp` isn't writable; set it in `env` to override.
+Seatbelt can't remap paths, so the sandbox's own home and working directory are at their real paths on the host: `HOME` is `<sandbox.native.stateDirectory>/home`, and `sandbox.workingDirectory` is its `workspace`, which starts empty. Those and the sandbox's own tmp (`TMPDIR`) are the only places it can write. `CLAUDE_CODE_TMPDIR` points at that tmp too, since Claude Code ignores `TMPDIR` and `/tmp` isn't writable, and so does `xcrun_db`, since the Xcode shims (`/usr/bin/git`) cache their lookups in your user temp dir instead; set either in `env` to override.
 
 Unix sockets reach only those in the sandbox's own folders (the session supervisor's), and the system's DNS resolver: not your SSH agent, a container engine, or another sandbox's keeper.
 
