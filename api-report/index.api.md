@@ -314,7 +314,7 @@ export interface InteractiveOptions {
     readonly timeouts?: Timeouts;
 }
 
-// @public (undocumented)
+// @public @deprecated
 export interface InteractiveResult {
     readonly branch: string;
     readonly commits: {
@@ -625,6 +625,7 @@ export interface Sandbox {
     readonly branch: string;
     close(): Promise<CloseResult>;
     exec(command: string, options?: SandboxExecOptions): Promise<ExecResult>;
+    // @deprecated
     interactive(options: SandboxInteractiveOptions): Promise<SandboxInteractiveResult>;
     run(options: SandboxRunOptions): Promise<SandboxRunResult>;
     readonly sandboxId?: string;
@@ -662,7 +663,7 @@ export interface SandboxHooks {
     };
 }
 
-// @public (undocumented)
+// @public @deprecated
 export interface SandboxInteractiveOptions {
     readonly agent: AgentProvider;
     readonly name?: string;
@@ -672,7 +673,7 @@ export interface SandboxInteractiveOptions {
     readonly signal?: AbortSignal;
 }
 
-// @public (undocumented)
+// @public @deprecated
 export interface SandboxInteractiveResult {
     readonly commits: {
         sha: string;
@@ -761,6 +762,7 @@ export interface Worktree {
     readonly branch: string;
     close(): Promise<CloseResult>;
     createSandbox(options: WorktreeCreateSandboxOptions): Promise<Sandbox>;
+    // @deprecated
     interactive(options: WorktreeInteractiveOptions): Promise<InteractiveResult>;
     run(options: WorktreeRunOptions): Promise<WorktreeRunResult>;
     readonly worktreePath: string;
@@ -777,7 +779,7 @@ export interface WorktreeCreateSandboxOptions {
     readonly timeouts?: Timeouts;
 }
 
-// @public (undocumented)
+// @public @deprecated
 export interface WorktreeInteractiveOptions {
     readonly agent: AgentProvider;
     readonly env?: Record<string, string>;

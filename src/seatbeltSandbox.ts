@@ -14,8 +14,12 @@ import { hostPathToolchainFromEnv } from "./hostPathToolchain.js";
 import { resolveIdentityMounts } from "./identityMounts.js";
 import type { IdentityMount, MountConfig } from "./identityMounts.js";
 import { developerDirReadRoot } from "./seatbeltDeveloperDir.js";
-import { SYSTEM_READ_ROOTS, buildSeatbeltPolicy } from "./seatbeltProfile.js";
-import type { SeatbeltPolicy } from "./seatbeltProfile.js";
+import {
+  SYSTEM_READ_ROOTS,
+  buildSeatbeltPolicy,
+  checkMachServices,
+} from "./seatbeltProfile.js";
+import type { SeatbeltPolicy, SeatbeltPolicyInput } from "./seatbeltProfile.js";
 import { SeatbeltError } from "./errors.js";
 
 /** The construction check, from its own module (it runs a process, synchronously). */
@@ -40,6 +44,43 @@ const isWithin = (path: string, root: string): boolean =>
  * Checks `seatbelt()`'s `mounts` option: each mount, after resolution, must
  * sit at its own host path. Throws at construction otherwise.
  */
+/** What every sandbox of one `seatbelt()` provider shares, from its options. */
+export interface ProviderConfig {
+  readonly userMounts: readonly IdentityMount[];
+  readonly network: "host" | "none";
+  readonly machServices: SeatbeltPolicyInput["machServices"];
+}
+
+/**
+ * Checks `seatbelt()`'s `mounts`, `network` and `machServices`, and throws
+ * on a bad one. Runs before the macOS check, so the error shows on every OS.
+ */
+export const providerConfig = (options: {
+  readonly mounts?: readonly MountConfig[];
+  readonly network?: unknown;
+  readonly machServices?: SeatbeltPolicyInput["machServices"];
+}): ProviderConfig => {
+  checkMachServices("seatbelt", options.machServices ?? {});
+  return {
+    userMounts: seatbeltMounts(options.mounts ?? []),
+    network: seatbeltNetwork(options.network),
+    machServices: options.machServices,
+  };
+};
+
+/** Checks `seatbelt()`'s `network` option: `"host"` (the default) or `"none"`. */
+export const seatbeltNetwork = (network: unknown): "host" | "none" => {
+  if (network === undefined || network === "host") {
+    return "host";
+  }
+  if (network === "none") {
+    return network;
+  }
+  throw new TypeError(
+    `seatbelt(): network must be "host" or "none", got ${JSON.stringify(network)}`,
+  );
+};
+
 export const seatbeltMounts = (
   mounts: readonly MountConfig[],
 ): IdentityMount[] => resolveIdentityMounts("seatbelt", mounts, SANDBOX_HOME);
@@ -129,10 +170,7 @@ const sandboxEnv = (
 export const sandboxSetup = (
   options: BindMountCreateOptions,
   dirs: PrivateDirs,
-  provider: {
-    readonly userMounts: readonly IdentityMount[];
-    readonly network: "host" | "none";
-  },
+  provider: ProviderConfig,
 ): Effect.Effect<SandboxSetup, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -162,6 +200,7 @@ export const sandboxSetup = (
       protectedPaths: mounts.filter((m) => m.readonly).map((m) => m.hostPath),
       hostHome: homedir(),
       network: provider.network,
+      machServices: provider.machServices,
     });
     return {
       policy,

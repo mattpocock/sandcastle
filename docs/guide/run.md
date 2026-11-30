@@ -310,7 +310,7 @@ await sandbox.run({
 });
 ```
 
-`cwd` defaults to the sandbox repo path, matching `sandbox.interactive()`. Pass `cwd` to override.
+`cwd` defaults to the sandbox repo path. Pass `cwd` to override.
 
 ### Automatic cleanup with `await using`
 
@@ -349,7 +349,6 @@ if (closeResult.preservedWorktreePath) {
 | `worktreePath`          | string                                                                   | Host path to the worktree                                                                                                                                                                                                                                                                                              |
 | `sandboxId`             | string \| undefined                                                      | The provider's id for the sandbox, so a supervisor outside the process can address it: the container name for `docker()`/`podman()` (`docker rm -f <sandboxId>`), the sandbox id for `vercel()`, `daytona()` and `modal()`, the Sprite name for `sprites()`. `undefined` for `noSandbox()`, `bwrap()` and `seatbelt()` |
 | `run(options)`          | `(SandboxRunOptions) => Promise<SandboxRunResult>`                       | Invoke an agent inside the existing sandbox                                                                                                                                                                                                                                                                            |
-| `interactive(options)`  | `(SandboxInteractiveOptions) => Promise<SandboxInteractiveResult>`       | Launch an interactive session in the sandbox                                                                                                                                                                                                                                                                           |
 | `exec(cmd, options?)`   | `(command: string, options?: SandboxExecOptions) => Promise<ExecResult>` | Run a shell command in the sandbox. `cwd` defaults to the sandbox repo path. Non-zero `exitCode` is returned, not thrown.                                                                                                                                                                                              |
 | `close()`               | `() => Promise<CloseResult>`                                             | Tear down the container and sandbox                                                                                                                                                                                                                                                                                    |
 | `[Symbol.asyncDispose]` | `() => Promise<void>`                                                    | Auto teardown via `await using`                                                                                                                                                                                                                                                                                        |

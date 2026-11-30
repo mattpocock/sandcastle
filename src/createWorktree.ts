@@ -93,6 +93,12 @@ export interface CreateWorktreeOptions {
   readonly timeouts?: Timeouts;
 }
 
+/**
+ * Options for {@link Worktree.interactive}.
+ *
+ * @deprecated `wt.interactive()` is unsupported and will be removed in a
+ * future minor release.
+ */
 export interface WorktreeInteractiveOptions {
   /** Agent provider to use (e.g. claudeCode("claude-opus-4-8")) */
   readonly agent: AgentProvider;
@@ -201,7 +207,12 @@ export interface Worktree {
   readonly worktreePath: string;
   /** Run an AFK agent in this worktree with a required sandbox. */
   run(options: WorktreeRunOptions): Promise<WorktreeRunResult>;
-  /** Run an interactive agent session in this worktree. */
+  /**
+   * Run an interactive agent session in this worktree.
+   *
+   * @deprecated `wt.interactive()` is unsupported and will be removed in a
+   * future minor release.
+   */
   interactive(options: WorktreeInteractiveOptions): Promise<InteractiveResult>;
   /** Create a long-lived sandbox backed by this worktree's worktree. */
   createSandbox(options: WorktreeCreateSandboxOptions): Promise<Sandbox>;

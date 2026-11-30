@@ -14,7 +14,7 @@ The `sandbox` option on `run()` and `createSandbox()` accepts any [sandbox provi
 | Vercel     | `@ai-hero/sandcastle/sandboxes/vercel`     | Isolated            | `run()`, `createSandbox()` |
 | No-sandbox | `@ai-hero/sandcastle/sandboxes/no-sandbox` | None                | `run()`, `createSandbox()` |
 
-[Worktree](./glossary.md#worktree) methods (`wt.run()`, `wt.interactive()`, `wt.createSandbox()`) accept the same providers as their top-level counterparts. `wt.interactive()` defaults to `noSandbox()` when no [sandbox](./glossary.md#sandbox) is specified.
+[Worktree](./glossary.md#worktree) methods (`wt.run()`, `wt.createSandbox()`) accept the same providers as their top-level counterparts.
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";
@@ -47,7 +47,7 @@ You can also [create your own provider](#custom-sandbox-providers) using `create
 
 ## Native sandboxes: `bwrap()` and `seatbelt()`
 
-A native sandbox contains the agent with your OS's own process sandbox instead of a container: Bubblewrap on Linux and WSL2, Seatbelt on macOS. There's no image to build and no daemon to run. Each `exec` is a fresh sandboxed process that runs your host's own tools, read-only.
+A native [sandbox](./glossary.md#sandbox) contains the agent with your OS's own process sandbox instead of a container: Bubblewrap on Linux and WSL2, Seatbelt on macOS. There's no image to build and no daemon to run. Each `exec` is a fresh sandboxed process that runs your host's own tools, read-only.
 
 - **Files.** The agent can write only the repo (or its worktree), the git dirs Sandcastle mounts, a private temp dir and a private home. Your home directory, SSH keys, agent logins and other repos are hidden. The repo appears at its real host path, as it does under `noSandbox()`.
 - **Toolchain.** Every directory on your host `PATH` is readable, plus the install root of each executable symlinked from one, so a `claude` in `~/.local/bin` or an nvm-installed `codex` just works. The install root is the executable's package when it's installed under a `node_modules` dir, and otherwise only the executable's own directory, so an `npm link`ed checkout isn't exposed. A `PATH` entry equal to your home directory or an ancestor of it, and an install root holding a `.git`, are never mounted. Add other paths with `mounts`. On macOS, `seatbelt()` also makes the active developer dir readable, so `/usr/bin/git` and the other Xcode shims work: `DEVELOPER_DIR` from the sandbox's env, else the one `xcode-select` points at, else what `xcode-select -p` prints. When that's inside an Xcode.app, the app's whole `Contents` dir is readable, since Xcode's shims run its `xcodebuild`.
@@ -56,7 +56,6 @@ A native sandbox contains the agent with your OS's own process sandbox instead o
 - **Processes.** The agent can't signal your processes, and every process it started is killed when the sandbox closes. Under `seatbelt()`, a process that leaves its process group (by calling `setsid` or `setpgid`) is the exception: see [Containment](#containment).
 - **Network.** Open, including your host's localhost. `seatbelt({ network: "none" })` allows no IP traffic at all, not even to localhost, so nothing can be cloned or installed and the agent can't reach its API. Unix sockets still work.
 - **No root.** `exec` and hooks with `sudo: true` reject, pointing to `docker()`. There's no image to install system packages into, so install them on your host.
-- **No interactive sessions.** `wt.interactive()` and `sandbox.interactive()` with a native provider throw `NativeInteractiveNotSupportedError`. Use `run()`, or pass `docker()` or `noSandbox()`.
 
 Both take the same small set of options:
 
@@ -105,6 +104,25 @@ Or, more bluntly, allow user namespaces for every program: `sudo sysctl -w kerne
 
 **`seatbelt()` on macOS.** It needs macOS 14 or later and runs the system `/usr/bin/sandbox-exec`, so there's nothing to install. macOS refuses to nest Seatbelt sandboxes, so `seatbelt()` can't start inside another one; the error says so.
 
+**Mach services under `seatbelt()`.** By default a sandbox may register no Mach services and may look up only a short list of system ones. `machServices` allows more: `register` for services the sandbox registers itself, and `lookup` for services it connects to. A name ending in `*` is a prefix. A bare `"*"` isn't allowed, and neither is a name with quotes, parens or whitespace. This option widens Mach access only, not file or network access, and the profile's container-engine and git-file denies still win.
+
+Headless Chromium (Playwright, Puppeteer, `chrome-headless-shell`) registers its own Mach service at startup, so by default it fails with `bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)`. This setup lets it run:
+
+```typescript
+seatbelt({
+  machServices: {
+    // Chromium registers its own services…
+    register: ["org.chromium.*"],
+    // …and its child processes look up the rendezvous one.
+    lookup: ["org.chromium.Chromium.MachPortRendezvousServer.*"],
+  },
+  // The browser must be readable: in the worktree, or mounted read-only.
+  mounts: [{ hostPath: browsers, sandboxPath: browsers, readonly: true }],
+});
+```
+
+Run the browser with `--no-sandbox`, because macOS refuses to nest Seatbelt sandboxes. This setup has been tested with headless Chromium only, not with headed Chrome or other browsers.
+
 **Agents' own sandboxes.** The native sandbox is the containment layer, and Sandcastle already runs agents with their permission checks skipped, so turn off the agent's own sandboxing. An agent can't apply its own Seatbelt sandbox inside `seatbelt()`, because macOS refuses to nest them. Inside `bwrap()`, whether an agent's own Bubblewrap sandbox can start depends on your kernel.
 
 ## E2B: `e2b()`
@@ -124,7 +142,7 @@ await run({
 });
 ```
 
-`e2b()` accepts the SDK's `Sandbox.create()` options (`template`, `timeoutMs`, `apiKey`, `metadata`, `network`, ...) except `envs` and `lifecycle`, which the provider sets. The repo lands in `$HOME/workspace`. Each sandbox is killed on `close()`, or when `timeoutMs` (default 30 minutes) runs out, so the timeout must cover setup, the agent run and syncing the commits back. E2B's free Hobby plan caps a sandbox at 1 hour. The handle's `sandboxId` is the E2B sandbox id. Interactive sessions aren't supported yet.
+`e2b()` accepts the SDK's `Sandbox.create()` options (`template`, `timeoutMs`, `apiKey`, `metadata`, `network`, ...) except `envs` and `lifecycle`, which the provider sets. The repo lands in `$HOME/workspace`. Each sandbox is killed on `close()`, or when `timeoutMs` (default 30 minutes) runs out, so the timeout must cover setup, the agent run and syncing the commits back. E2B's free Hobby plan caps a sandbox at 1 hour. The handle's `sandboxId` is the E2B sandbox id.
 
 ## Fly.io Sprites: `sprites()`
 
@@ -140,7 +158,6 @@ npm install @fly/sprites
 - **Teardown.** A Sprite keeps running until it's deleted. `close()` deletes it, and so does a failed setup. If the process is interrupted (`SIGINT`/`SIGTERM`) or exits without closing the sandbox, Sandcastle deletes the Sprite from a background process.
 - **`sandboxId`** is the Sprite's name, which the Sprites CLI and API take.
 - **`sudo: true`** uses the Sprite's own passwordless `sudo`.
-- **No interactive sessions.** Use `run()` or `createSandbox()`.
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";

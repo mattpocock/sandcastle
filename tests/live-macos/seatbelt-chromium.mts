@@ -1,15 +1,22 @@
 // A live check, run by .github/workflows/macos-live.yml on a macOS runner:
-// headless Chromium under seatbelt() (#1695).
+// headless Chromium under seatbelt() (#1695), in two modes.
 //
-// In a fresh temp git repo, it creates a seatbelt() sandbox with
-// createSandbox(), installs Playwright's Chromium headless shell into the
-// sandbox's worktree (on the host, so the sandbox can read it), checks that
-// it renders a page outside the sandbox, then runs it inside:
+// In a fresh temp git repo, it installs Playwright's Chromium headless shell
+// into the repo (on the host, so the sandbox's worktree can read it), checks
+// that it renders a page outside the sandbox, then runs it inside two
+// seatbelt() sandboxes made with createSandbox():
 //
 //   chrome-headless-shell --no-sandbox --user-data-dir=$TMPDIR/u --dump-dom "data:text/html,<h1>hi</h1>"
 //
-// Exits 0 only if that prints the page's DOM in the sandbox; prints
-// Chromium's output otherwise. Needs no agent and no token.
+// 1. seatbelt(), the default profile: Chromium must still be blocked, with
+//    the `bootstrap_check_in … Permission denied (1100)` failure. That
+//    block is the expected result, so it passes.
+// 2. seatbelt({ machServices }) with the Chromium recipe (register
+//    `org.chromium.*`, look up `org.chromium.Chromium.MachPortRendezvousServer.*`):
+//    it must print the page's DOM.
+//
+// Exits 0 only if both hold; prints Chromium's output otherwise. Needs no
+// agent and no token.
 //
 // Needs `npm run build` first (the package resolves to dist/ by its own
 // name), and network access to download the browser.
@@ -21,6 +28,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Sandbox } from "@ai-hero/sandcastle";
 import { createSandbox } from "@ai-hero/sandcastle";
+import type { SeatbeltOptions } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 
 const PAGE = "data:text/html,<h1>hi</h1>";
@@ -75,25 +83,11 @@ await hostOk("git", ["config", "user.email", "live-check@example.com"], {
   cwd: repo,
 });
 await writeFile(path.join(repo, "README.md"), "# Live check\n");
-await writeFile(path.join(repo, ".gitignore"), "browsers/\n");
-await hostOk("git", ["add", "README.md", ".gitignore"], { cwd: repo });
+await hostOk("git", ["add", "README.md"], { cwd: repo });
 await hostOk("git", ["commit", "-q", "-m", "initial"], { cwd: repo });
 
-let sandbox: Sandbox;
-try {
-  sandbox = await createSandbox({
-    branch: "live-check",
-    sandbox: seatbelt(),
-    cwd: repo,
-  });
-} catch (error) {
-  console.error("createSandbox() failed:");
-  console.error(error);
-  process.exit(1);
-}
-
-// The browser must sit inside a readable root: the worktree.
-const browsers = path.join(sandbox.worktreePath, "browsers");
+// The browser must sit inside a readable root: a read-only mount.
+const browsers = await mkdtemp(path.join(tmpdir(), "sandcastle-browsers-"));
 console.log(`Installing Chromium headless shell into ${browsers}`);
 await hostOk(
   "npx",
@@ -134,21 +128,71 @@ if (!control.stdout.includes(EXPECTED)) {
   process.exit(1);
 }
 
-// The check: inside seatbelt(), killed after a timeout in case it hangs.
+// Inside seatbelt(), killed after a timeout in case it hangs.
 const command =
   `perl -e 'alarm shift; exec @ARGV' ${TIMEOUT_SECONDS} ${quote(executable)} ` +
   `--no-sandbox --user-data-dir="$TMPDIR/u" --dump-dom ${quote(PAGE)}`;
-const inside = await sandbox.exec(command);
-console.log(`Sandboxed run: exit ${inside.exitCode}`);
-console.log(`  stdout: ${inside.stdout.trim()}`);
-console.log(`  stderr (tail):\n${tail(inside.stderr)}`);
+const mounts = [{ hostPath: browsers, sandboxPath: browsers, readonly: true }];
 
-await sandbox.close();
+/** Runs the browser in a fresh seatbelt() sandbox, printing what it did. */
+const runInside = async (
+  label: string,
+  machServices: SeatbeltOptions["machServices"],
+): Promise<{ exitCode: number; stdout: string; stderr: string }> => {
+  let sandbox: Sandbox;
+  try {
+    sandbox = await createSandbox({
+      branch: `live-check-${label}`,
+      sandbox: seatbelt({ mounts, machServices }),
+      cwd: repo,
+    });
+  } catch (error) {
+    console.error(`${label}: createSandbox() failed:`);
+    console.error(error);
+    process.exit(1);
+  }
+  const inside = await sandbox.exec(command);
+  console.log(`${label}: exit ${inside.exitCode}`);
+  console.log(`  stdout: ${inside.stdout.trim()}`);
+  console.log(`  stderr (tail):\n${tail(inside.stderr)}`);
+  await sandbox.close();
+  return inside;
+};
 
-if (inside.exitCode !== 0 || !inside.stdout.includes(EXPECTED)) {
-  console.error(
-    "FAIL: headless Chromium didn't render the page under seatbelt()",
+const failures: string[] = [];
+
+// 1. The default profile still blocks it, at Chromium's Mach registration.
+const blocked = await runInside("default", undefined);
+const MACH_BLOCK =
+  /bootstrap_check_in org\.chromium\.\S*MachPortRendezvousServer\S*: Permission denied \(1100\)/u;
+if (blocked.stdout.includes(EXPECTED)) {
+  failures.push("the default profile let headless Chromium render a page");
+} else if (MACH_BLOCK.test(blocked.stderr)) {
+  console.log(
+    "OK (expected block): the default profile blocks headless Chromium",
   );
+} else {
+  failures.push(
+    "under the default profile, Chromium failed, but not at its Mach registration",
+  );
+}
+
+// 2. With the option, it renders the page.
+const allowed = await runInside("machServices", {
+  register: ["org.chromium.*"],
+  lookup: ["org.chromium.Chromium.MachPortRendezvousServer.*"],
+});
+if (allowed.exitCode !== 0 || !allowed.stdout.includes(EXPECTED)) {
+  failures.push(
+    "with the machServices recipe, headless Chromium didn't render the page",
+  );
+} else {
+  console.log(
+    "OK: headless Chromium renders a page under seatbelt({ machServices })",
+  );
+}
+
+if (failures.length > 0) {
+  console.error(`FAIL:\n- ${failures.join("\n- ")}`);
   process.exit(1);
 }
-console.log("OK: headless Chromium renders a page under seatbelt()");

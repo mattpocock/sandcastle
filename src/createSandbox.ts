@@ -190,6 +190,12 @@ export interface SandboxRunResult {
   ) => Promise<SandboxRunResult>;
 }
 
+/**
+ * Options for {@link Sandbox.interactive}.
+ *
+ * @deprecated `sandbox.interactive()` is unsupported and will be removed in a
+ * future minor release.
+ */
 export interface SandboxInteractiveOptions {
   /** Agent provider to use (e.g. claudeCode("claude-opus-4-8")). */
   readonly agent: AgentProvider;
@@ -211,6 +217,12 @@ export interface SandboxInteractiveOptions {
   readonly signal?: AbortSignal;
 }
 
+/**
+ * Result of {@link Sandbox.interactive}.
+ *
+ * @deprecated `sandbox.interactive()` is unsupported and will be removed in a
+ * future minor release.
+ */
 export interface SandboxInteractiveResult {
   /** List of commits made during the interactive session. */
   readonly commits: { sha: string }[];
@@ -255,16 +267,20 @@ export interface Sandbox {
   readonly sandboxId?: string;
   /** Invoke an agent inside the existing sandbox. */
   run(options: SandboxRunOptions): Promise<SandboxRunResult>;
-  /** Launch an interactive agent session inside the existing sandbox. */
+  /**
+   * Launch an interactive agent session inside the existing sandbox.
+   *
+   * @deprecated `sandbox.interactive()` is unsupported and will be removed in
+   * a future minor release.
+   */
   interactive(
     options: SandboxInteractiveOptions,
   ): Promise<SandboxInteractiveResult>;
   /**
    * Execute a command inside the existing sandbox.
    *
-   * `cwd` defaults to the sandbox repo path (same default `interactive()`
-   * uses), so callers get the same working directory across providers. Pass
-   * `cwd` to override.
+   * `cwd` defaults to the sandbox repo path, so callers get the same working
+   * directory across providers. Pass `cwd` to override.
    *
    * Returns the full `ExecResult` — non-zero `exitCode` is surfaced, not
    * thrown. Callers that want strict semantics should check `result.exitCode`
