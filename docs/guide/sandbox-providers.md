@@ -484,4 +484,4 @@ For real-world examples, see:
 - [Quick start](./quick-start.md#2-run-init): choosing a provider during init
 - [Init](./init.md): the custom Dockerfile
 - [CLI commands](./cli.md): build-image and remove-image
-- [`createSandbox()`](./run.md#createsandbox--reusable-sandbox): one sandbox for several runs
+- [`createSandbox()`](./create-sandbox.md#createsandbox): one sandbox for several runs

@@ -28,7 +28,13 @@
     },
     {
       "title": "Reference",
-      "pages": ["run", "cli", "agent-provider-api"]
+      "pages": [
+        "run",
+        "create-sandbox",
+        "create-worktree",
+        "cli",
+        "agent-provider-api"
+      ]
     }
   ]
 }
