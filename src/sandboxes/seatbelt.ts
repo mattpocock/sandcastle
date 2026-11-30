@@ -21,18 +21,17 @@ import {
   SANDBOX_EXEC,
   SANDBOX_HOME,
   assertSeatbeltUsable,
-  checkMachServices,
   collectOutput,
   copyCreatingParents,
   makePrivateDirs,
+  providerConfig,
   removePrivateDirs,
   sandboxExecArgs,
   sandboxSetup,
-  seatbeltMounts,
   toHostPath,
 } from "../seatbeltSandbox.js";
 import type {
-  IdentityMount,
+  ProviderConfig,
   MountConfig,
   PrivateDirs,
   SandboxSetup,
@@ -68,6 +67,11 @@ export interface SeatbeltOptions {
    * otherwise. `readonly` defaults to `false`.
    */
   readonly mounts?: readonly MountConfig[];
+  /**
+   * `"host"` (default) shares the host's network, `localhost` included.
+   * `"none"` allows no IP traffic, not even to `localhost`. Unix sockets stay.
+   */
+  readonly network?: "host" | "none";
   /**
    * Extra Mach services the sandbox may register or look up (by default:
    * none, and a few system services). A trailing `*` makes a prefix; a bare
@@ -165,10 +169,8 @@ const runInSeatbelt = async (
 };
 
 /** What every sandbox of one `seatbelt()` provider shares. */
-interface HandleConfig {
+interface HandleConfig extends ProviderConfig {
   readonly maxTailChars: number;
-  readonly userMounts: readonly IdentityMount[];
-  readonly machServices: SeatbeltOptions["machServices"];
 }
 
 /** Runs a file-system Effect on the host's file system. */
@@ -267,7 +269,7 @@ const createHandle = async (
  * host watchdog per `exec` does that). The toolchain comes from the host
  * `PATH`: each `PATH` dir (never the home dir or an ancestor of it) and the
  * install root of each executable symlinked from one. Add other paths with `mounts`. The network is
- * open, including the host's localhost. It has no root: `exec` with
+ * open, including the host's localhost, unless `network` is `"none"`. It has no root: `exec` with
  * `sudo: true` rejects. Allow more Mach services with `machServices`.
  *
  * Checks once per process that Seatbelt is usable, and throws
@@ -279,11 +281,7 @@ const createHandle = async (
 export const seatbelt = (
   options?: SeatbeltOptions,
 ): BindMountSandboxProvider => {
-  // Reject a sandboxPath/hostPath mismatch or a bad Mach service name before
-  // the preflight, so the config error surfaces on every OS.
-  const userMounts = seatbeltMounts(options?.mounts ?? []);
-  const machServices = options?.machServices;
-  checkMachServices("seatbelt", machServices ?? {});
+  const config = providerConfig(options ?? {});
   assertSeatbeltUsable();
   const maxTailChars = options?.maxOutputTailChars ?? MAX_TAIL_CHARS;
   return markNativeSandboxProvider(
@@ -292,7 +290,7 @@ export const seatbelt = (
       env: options?.env ?? {},
       sandboxHomedir: SANDBOX_HOME,
       create: async (createOptions) =>
-        createHandle(createOptions, { maxTailChars, userMounts, machServices }),
+        createHandle(createOptions, { ...config, maxTailChars }),
     }),
   );
 };

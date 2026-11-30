@@ -23,7 +23,7 @@
  */
 
 import { posix } from "node:path";
-import { machServiceRules } from "./seatbeltMachServices.js";
+import { optInRules } from "./seatbeltOptIn.js";
 import type { SeatbeltMachServices } from "./seatbeltMachServices.js";
 
 export { checkMachServices } from "./seatbeltMachServices.js";
@@ -42,6 +42,8 @@ export interface SeatbeltPolicyInput {
   readonly protectedPaths: readonly string[];
   /** The host home dir, for the container-engine socket denies. */
   readonly hostHome: string;
+  /** `"none"` denies all IP traffic, the host loopback included (`seatbelt({ network })`). */
+  readonly network?: "host" | "none";
   /** Extra Mach services to allow (`seatbelt({ machServices })`), already checked. */
   readonly machServices?: SeatbeltMachServices;
 }
@@ -269,7 +271,7 @@ export const buildSeatbeltPolicy = (
     ...allowSubpaths("file-read* file-map-executable", readable),
     "; Read/write: the worktree, the writable git dirs, the private home and temp dir.",
     ...allowSubpaths("file-read* file-write* file-map-executable", writable),
-    ...machServiceRules(input.machServices),
+    ...optInRules(input),
     "; No way into a container engine, which would be a way out.",
     `(deny file-read* file-write* network-outbound process-exec\n${engineFilters})`,
     '(deny mach-lookup (xpc-service-name-prefix ""))',
