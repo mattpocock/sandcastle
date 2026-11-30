@@ -3,7 +3,6 @@ import { once } from "node:events";
 import { open } from "node:fs/promises";
 import { connect } from "node:net";
 import type { Socket } from "node:net";
-import { createInterface } from "node:readline";
 import { Either } from "effect";
 import type { ProviderExecResult } from "../SandboxProvider.js";
 import type { KeeperReply, KeeperRequest } from "./localKeeperProtocol.js";
@@ -22,6 +21,7 @@ import {
   keeperSocket,
   removeSandboxFolder,
 } from "./localSandboxState.js";
+import { forEachLine, lineStream } from "../../streamLines.js";
 
 // The host's side of a local sandbox's keeper (localKeeperMain.ts): start
 // it, and ask it to run, start or close. Provider-agnostic: a provider hands
@@ -87,8 +87,8 @@ export const startKeeper = async (
     keeper.kill("SIGKILL");
     throw keeperFailed("started with no stdout");
   }
-  const lines = createInterface({ input: stdout });
-  const ready = once(lines, "line").then(([line]: unknown[]) => {
+  const lines = lineStream(stdout);
+  const ready = once(lines, "data").then(([line]: unknown[]) => {
     if (line !== KEEPER_READY) {
       throw keeperFailed(`said ${String(line)} instead of ${KEEPER_READY}`);
     }
@@ -109,7 +109,7 @@ export const startKeeper = async (
     keeper.kill("SIGKILL");
     throw error;
   } finally {
-    lines.close();
+    lines.destroy();
     stdout.destroy();
     keeper.unref();
   }
@@ -153,12 +153,12 @@ const ask = async (
   socket.on("error", () => undefined);
   const closed = once(socket, "close");
   socket.write(encodeKeeperLine(request));
-  for await (const line of createInterface({ input: socket })) {
+  forEachLine(socket, (line) => {
     const reply = decodeKeeperReply(line);
     if (Either.isRight(reply)) {
       onReply(reply.right);
     }
-  }
+  });
   await closed;
   abortSignal?.removeEventListener("abort", abort);
   return true;

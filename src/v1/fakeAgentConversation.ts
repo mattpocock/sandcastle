@@ -1,5 +1,5 @@
-import { createInterface } from "node:readline";
 import { Duration, Effect, Option, Schema } from "effect";
+import { lineStream } from "../streamLines.js";
 
 // A fake Claude Code taking streaming input (`--input-format stream-json`),
 // shaped on the real CLI's: it reads its prompt as the first message on
@@ -183,12 +183,13 @@ const talk = async (
 
 /** Runs the conversation until stdin closes; resolves with the exit code. */
 export const converse = async (conversation: Conversation): Promise<number> => {
-  const input = createInterface({ input: process.stdin });
   try {
-    return await talk(conversation, input[Symbol.asyncIterator]());
+    return await talk(
+      conversation,
+      lineStream(process.stdin)[Symbol.asyncIterator](),
+    );
   } finally {
     // An open stdin would keep the process alive past its exit code.
-    input.close();
     process.stdin.destroy();
   }
 };
