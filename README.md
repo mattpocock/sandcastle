@@ -15,12 +15,11 @@ A TypeScript library that runs your coding agent in a sandbox, so you can leave 
 The docs live in [`docs/guide`](./docs/guide) and are published at [aihero.dev/sandcastle](https://www.aihero.dev/sandcastle).
 
 - [Quick start](./docs/guide/quick-start.md): install Sandcastle, run `sandcastle init`, and run your first agent
-- Learn: [Why Sandcastle](./docs/guide/why-sandcastle.md), [The pieces of a run](./docs/guide/pieces-of-a-run.md), [Kinds of sandbox](./docs/guide/kinds-of-sandbox.md), [Where commits land](./docs/guide/where-commits-land.md), [Hooks](./docs/guide/hooks.md)
+- Learn: [Why Sandcastle](./docs/guide/why-sandcastle.md), [The pieces of a run](./docs/guide/pieces-of-a-run.md), [Kinds of sandbox](./docs/guide/kinds-of-sandbox.md), [Where commits land](./docs/guide/where-commits-land.md), [Hooks](./docs/guide/hooks.md), [Prompts](./docs/guide/prompts.md)
 - Sandboxes: [Sandbox providers](./docs/guide/sandbox-providers.md)
 - Reuse: [Reusable sandboxes and worktrees](./docs/guide/branch-strategies.md)
 - Agents: [Agent providers](./docs/guide/agent-providers.md), [Agent sessions](./docs/guide/agent-sessions.md)
 - Execution: [Iterations](./docs/guide/iterations.md), [Structured output](./docs/guide/structured-output.md)
-- Prompts: [Prompts](./docs/guide/prompts.md)
 - Init: [Init](./docs/guide/init.md)
 - Display: [Run logs](./docs/guide/run-logs.md)
 - Guides: [Run Sandcastle with Docker](./docs/guide/guide-docker.md), [Run Sandcastle with Podman](./docs/guide/guide-podman.md), [Run Sandcastle with Bubblewrap on Linux](./docs/guide/guide-bwrap.md), [Run Sandcastle with Seatbelt on macOS](./docs/guide/guide-seatbelt.md), [Run Sandcastle without a sandbox](./docs/guide/guide-no-sandbox.md), [Run Sandcastle on E2B](./docs/guide/guide-e2b.md), [Run Sandcastle on Modal](./docs/guide/guide-modal.md), [Run Sandcastle on Fly.io Sprites](./docs/guide/guide-sprites.md), [Run Sandcastle on Vercel Sandbox](./docs/guide/guide-vercel.md), [Run Sandcastle on Daytona](./docs/guide/guide-daytona.md)

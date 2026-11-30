@@ -2,6 +2,5 @@
   "agent-providers": 1,
   "agent-sessions": 14,
   "iterations": 5,
-  "prompts": 2,
   "structured-output": 8
 }

@@ -65,7 +65,7 @@ The sandbox hides the logins stored on your machine, so the agent [logs in only 
 
 ## 4. Write the prompt
 
-Open `.sandcastle/prompt.md`, the [prompt](./prompts.md). Under `# Task`, write a small change for the agent to make and commit:
+Open `.sandcastle/prompt.md`, the [prompt](./pieces-of-a-run.md#prompt). Under `# Task`, write a small change for the agent to make and commit:
 
 ```markdown
 # Task

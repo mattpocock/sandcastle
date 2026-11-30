@@ -129,11 +129,11 @@ A **prompt** sourced from a file via the `promptFile` option. May contain `{{KEY
 _Avoid_: "prompt file" (refers to the option, not the concept), "template prompt"
 
 **Prompt argument**:
-A runtime **template argument** passed via `promptArgs` in `run()` that substitutes a `{{KEY}}` placeholder in a **prompt**.
+A `{{KEY}}` placeholder in a **prompt template**, filled in on every run from the `promptArgs` option of `run()`, or by Sandcastle for a **built-in prompt argument**.
 _Avoid_: "prompt variable" (ambiguous with env vars), "template variable", "parameter"
 
 **Prompt argument substitution**:
-**Template argument substitution** applied to a **prompt** at runtime, using the **prompt arguments** map.
+The step that replaces each **prompt argument** in a **prompt template** with its value from `promptArgs`, on the **host**, before **prompt expansion**.
 _Avoid_: "template expansion", "interpolation", "variable substitution"
 
 **Prompt expansion**:
@@ -173,7 +173,7 @@ A pluggable source of **tasks** for the **agent**, selected during **init** (e.g
 _Avoid_: "backlog manager" (retired name), "task source"
 
 **Template argument**:
-A named `{{KEY}}` placeholder in a scaffold template (Dockerfile, prompt `.md` file) that **init** replaces with a value derived from the user's choices.
+A `{{KEY}}` placeholder in a scaffold template (Dockerfile, prompt `.md` file) that **init** replaces once, as it writes the file, with a value derived from the user's choices. Unlike a **prompt argument**, it is gone before any run starts.
 _Avoid_: "placeholder", "variable"
 
 **Template argument substitution**:

@@ -8,7 +8,8 @@
         "pieces-of-a-run",
         "kinds-of-sandbox",
         "where-commits-land",
-        "hooks"
+        "hooks",
+        "prompts"
       ]
     },
     {
@@ -22,13 +23,7 @@
     },
     {
       "title": "Running",
-      "pages": [
-        "prompts",
-        "iterations",
-        "structured-output",
-        "run-logs",
-        "init"
-      ]
+      "pages": ["iterations", "structured-output", "run-logs", "init"]
     },
     {
       "title": "Guides",

@@ -25,7 +25,7 @@ The type of the `promptArgs` option: each key fills the `{{KEY}}` placeholders o
 
 A key the prompt template doesn't use logs a warning.
 
-Learn: [Prompt arguments](./prompts.md#prompt-arguments-with-key).
+Learn: [Prompt arguments](./prompts.md#prompt-arguments).
 
 ## `SandboxHooks`
 
