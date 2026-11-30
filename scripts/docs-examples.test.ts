@@ -5,6 +5,8 @@ import allowlist from "./docs-examples-allowlist.json" with { type: "json" };
 import { checkExamples, compareToAllowlist } from "./docs-examples.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
+/** Each check runs the compiler, which is slow beside the rest of the suite. */
+const compiles = { timeout: 60_000 };
 
 /** The user docs: the README and every guide page. */
 const userDocs = [
@@ -15,7 +17,7 @@ const userDocs = [
     .map((file) => `docs/guide/${file}`),
 ];
 
-describe("the user docs' TypeScript examples", () => {
+describe("the user docs' TypeScript examples", compiles, () => {
   it("type-check against the source, but for the allowlisted blocks", async () => {
     const failures = await checkExamples(
       userDocs.map((file) => ({
@@ -29,7 +31,7 @@ describe("the user docs' TypeScript examples", () => {
 
 const ts = (code: string) => ["```ts", code, "```"].join("\n");
 
-describe("checkExamples", () => {
+describe("checkExamples", compiles, () => {
   it("passes a block that imports from a subpath entry point", async () => {
     const markdown = ts(
       [
