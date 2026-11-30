@@ -36,7 +36,7 @@ true satisfies Equal<typeof run, typeof sandcastle.run>;
 Creates a sandbox, runs the agent in it for up to `maxIterations` iterations, and tears the sandbox down.
 
 - **Parameters**: `options`, a [`RunOptions`](#runoptions).
-- **Returns**: a [`RunResult`](#runresult). With `output` set, the result's `output` holds the [structured output](./structured-output.md): the parsed object for `Output.object()`, the string for `Output.string()`.
+- **Returns**: a [`RunResult`](#runresult). With `output` set, the result's `output` holds the [structured output](./sessions-and-structured-output.md#structured-output): the parsed object for `Output.object()`, the string for `Output.string()`.
 - **Errors**: `run()` rejects before it creates the sandbox when:
   - `prompt` and `promptFile` are both set, or neither is;
   - `promptFile` can't be read;
@@ -116,8 +116,8 @@ The options of [`run()`](#run).
 | `hooks`                    | none                                                 | The [host hooks](./hooks.md#host-hooks) and [sandbox hooks](./hooks.md#sandbox-hooks).                                                                                                                                                                                        |
 | `name`                     | none                                                 | A display name, shown as a prefix in the [run log](./run-logs.md).                                                                                                                                                                                                            |
 | `logging`                  | [log-to-file mode](./run-logs.md#the-logging-option) | Where progress goes: a [`LoggingOption`](#loggingoption).                                                                                                                                                                                                                     |
-| `resumeSession`            | none                                                 | The id of an [agent session](./agent-sessions.md#session-resume) to resume in the first iteration.                                                                                                                                                                            |
-| `output`                   | none                                                 | The [structured output](./structured-output.md) to read from the agent's output: `Output.object()` or `Output.string()`.                                                                                                                                                      |
+| `resumeSession`            | none                                                 | The id of an [agent session](./sessions-and-structured-output.md#session-resume) to resume in the first iteration.                                                                                                                                                            |
+| `output`                   | none                                                 | The [structured output](./sessions-and-structured-output.md#structured-output) to read from the agent's output: `Output.object()` or `Output.string()`.                                                                                                                       |
 | `signal`                   | none                                                 | An `AbortSignal` that [cancels the run](./loops-tasks-and-timeouts.md#idle-timeout). Aborting it kills the agent process and stops the hooks. A worktree stays on disk.                                                                                                       |
 | `timeouts`                 | see [`Timeouts`](#timeouts)                          | Timeouts for the built-in steps of the run.                                                                                                                                                                                                                                   |
 
@@ -168,10 +168,10 @@ What [`run()`](#run) resolves with.
 | `branch`                | The branch the commits are on: the named branch under `{ type: "branch" }`, otherwise the [target branch](./where-commits-land.md#source-branch-and-target-branch). |
 | `logFilePath`           | The path of the [run log](./run-logs.md), in log-to-file mode only.                                                                                                 |
 | `preservedWorktreePath` | The host path of the worktree, when the run succeeded but left uncommitted changes in it.                                                                           |
-| `resume`                | Runs one more iteration that [resumes](./agent-sessions.md#session-resume) the last captured agent session.                                                         |
-| `fork`                  | Runs one more iteration on a [session fork](./agent-sessions.md#session-fork) of the last captured agent session.                                                   |
+| `resume`                | Runs one more iteration that [resumes](./sessions-and-structured-output.md#session-resume) the last captured agent session.                                         |
+| `fork`                  | Runs one more iteration on a [session fork](./sessions-and-structured-output.md#session-resume) of the last captured agent session.                                 |
 
-`resume` and `fork` take a new inline prompt and, optionally, these options of `run()`: `cwd`, `promptArgs`, `completionSignal`, `idleTimeoutSeconds`, `completionTimeoutSeconds`, `branchStrategy`, `copyToWorktree`, `hooks`, `name`, `logging`, `output`, `signal` and `timeouts`. [Session resume](./agent-sessions.md#session-resume) says which options carry over from the first run.
+`resume` and `fork` take a new inline prompt and, optionally, these options of `run()`: `cwd`, `promptArgs`, `completionSignal`, `idleTimeoutSeconds`, `completionTimeoutSeconds`, `branchStrategy`, `copyToWorktree`, `hooks`, `name`, `logging`, `output`, `signal` and `timeouts`. Any option you don't pass carries over from the first run, except `promptArgs` and `output`, which reset. To read structured output from the follow-up, pass `output` again, and ask for its tag in the new prompt.
 
 Both reject when the last iteration captured no session id, or when the agent provider can't resume. `fork` also rejects with [`ForkNotSupportedError`](./errors.md#forknotsupportederror) when the agent provider can't fork.
 
@@ -201,8 +201,8 @@ One [iteration](./pieces-of-a-run.md#iteration) of a run.
 
 | Field             | What it holds                                                                                                                                                                  |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sessionId`       | The id of the iteration's [agent session](./agent-sessions.md), or `undefined` when the agent provider reports none.                                                           |
-| `sessionFilePath` | The host path of the [captured](./agent-sessions.md#session-capture) session file, or `undefined` when capture is off.                                                         |
+| `sessionId`       | The id of the iteration's [agent session](./sessions-and-structured-output.md#agent-session), or `undefined` when the agent provider reports none.                             |
+| `sessionFilePath` | The host path of the [captured](./sessions-and-structured-output.md#agent-session) session file, or `undefined` when capture is off.                                           |
 | `usage`           | The token counts of the session's last assistant message, an [`IterationUsage`](#iterationusage). `undefined` when capture is off, or when the agent provider can't read them. |
 | `contextWindow`   | How full the context window got, a [`ContextWindow`](#contextwindow). `undefined` when the agent reports no per-call figure.                                                   |
 
@@ -227,7 +227,7 @@ true satisfies Equal<IterationUsage, sandcastle.IterationUsage>;
 // #endregion
 ```
 
-The token counts of an [iteration](./pieces-of-a-run.md#iteration)'s last assistant message, read from its [captured agent session](./agent-sessions.md#session-capture).
+The token counts of an [iteration](./pieces-of-a-run.md#iteration)'s last assistant message, read from its [captured agent session](./sessions-and-structured-output.md#agent-session).
 
 | Field                      | What it holds                           |
 | -------------------------- | --------------------------------------- |

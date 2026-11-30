@@ -189,7 +189,7 @@ true satisfies Equal<
 // #endregion
 ```
 
-The options of [`SandboxRunResult.resume()` and `fork()`](#sandboxrunresult), and part of [`SandboxRunOptions`](#sandboxrunoptions). Each works as the [`RunOptions`](./run.md#runoptions) option of the same name. See [session resume](./agent-sessions.md#session-resume).
+The options of [`SandboxRunResult.resume()` and `fork()`](#sandboxrunresult), and part of [`SandboxRunOptions`](#sandboxrunoptions). Each works as the [`RunOptions`](./run.md#runoptions) option of the same name. See [session resume](./sessions-and-structured-output.md#session-resume).
 
 ## `SandboxRunResult`
 
@@ -227,7 +227,7 @@ true satisfies Equal<SandboxRunResult, sandcastle.SandboxRunResult>;
 
 What [`Sandbox.run()`](#sandbox) resolves with. Its fields hold what the [`RunResult`](./run.md#runresult) fields of the same name hold.
 
-`resume` and `fork` run one more iteration in the same sandbox, on the last captured [agent session](./agent-sessions.md#session-resume): `resume` continues it, and `fork` continues a [session fork](./agent-sessions.md#session-fork) of it. They take a new inline prompt and a [`ResumeSandboxRunResultOptions`](#resumesandboxrunresultoptions). Each is present only when the agent provider can resume and a session id was captured.
+`resume` and `fork` run one more iteration in the same sandbox, on the last captured [agent session](./sessions-and-structured-output.md#agent-session): `resume` continues it, and `fork` continues a [session fork](./sessions-and-structured-output.md#session-resume) of it. They take a new inline prompt and a [`ResumeSandboxRunResultOptions`](#resumesandboxrunresultoptions). Each is present only when the agent provider can resume and a session id was captured.
 
 ## `SandboxExecOptions`
 

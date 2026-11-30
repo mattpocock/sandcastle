@@ -181,4 +181,4 @@ await run({
 
 </details>
 
-[Structured output](./structured-output.md) is the other way for an agent to report back. [Agent sessions](./agent-sessions.md) cover what each iteration's agent remembers.
+[Sessions and structured output](./sessions-and-structured-output.md) covers what each iteration's agent remembers, and the other way for an agent to report back.

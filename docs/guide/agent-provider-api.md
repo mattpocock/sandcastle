@@ -60,13 +60,13 @@ export const same: Same<ClaudeCodeOptions, Exported> = true;
 
 The options of [`claudeCode()`](#claudecode).
 
-| Option            | Default | Description                                                                                                                                                                                                                      |
-| ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `effort`          | —       | Passed as `--effort`.                                                                                                                                                                                                            |
-| `env`             | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                                                      |
-| `captureSessions` | `true`  | Copies the agent session to the host after each iteration. See [Session capture](./agent-sessions.md#session-capture).                                                                                                           |
-| `sessionStorage`  | —       | Overrides the directory that holds Claude Code's projects, on the host (`hostProjectsDir`) and in the sandbox (`sandboxProjectsDir`). The host defaults are listed under [Session capture](./agent-sessions.md#session-capture). |
-| `permissionMode`  | —       | Passed as `--permission-mode`, in place of `--dangerously-skip-permissions`. `"auto"` lets Claude Code approve or deny each tool call itself, with no bypass.                                                                    |
+| Option            | Default | Description                                                                                                                                                                                                                                                                               |
+| ----------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `effort`          | —       | Passed as `--effort`.                                                                                                                                                                                                                                                                     |
+| `env`             | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                                                                                                               |
+| `captureSessions` | `true`  | Copies the [agent session](./sessions-and-structured-output.md#agent-session) to the host after each iteration in a bind-mount sandbox. A failed copy fails the run. Subagent transcripts under `<session-id>/subagents/` are copied too, and a failed subagent copy only logs a warning. |
+| `sessionStorage`  | —       | Overrides the directory that holds Claude Code's projects, on the host (`hostProjectsDir`) and in the sandbox (`sandboxProjectsDir`). The host default is `~/.claude/projects`, where each session is `<encoded-path>/<session-id>.jsonl`.                                                |
+| `permissionMode`  | —       | Passed as `--permission-mode`, in place of `--dangerously-skip-permissions`. `"auto"` lets Claude Code approve or deny each tool call itself, with no bypass.                                                                                                                             |
 
 ## `codex()`
 
@@ -116,8 +116,8 @@ The options of [`codex()`](#codex).
 | ------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `effort`            | —       | Passed as Codex's `model_reasoning_effort` config.                                                                                                                                                                                                  |
 | `env`               | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                                                                         |
-| `captureSessions`   | `true`  | Copies the agent session to the host after each iteration. See [Session capture](./agent-sessions.md#session-capture).                                                                                                                              |
-| `sessionStorage`    | —       | Overrides the directory that holds Codex's sessions, on the host (`hostSessionsDir`) and in the sandbox (`sandboxSessionsDir`). The host defaults are listed under [Session capture](./agent-sessions.md#session-capture).                          |
+| `captureSessions`   | `true`  | Copies the [agent session](./sessions-and-structured-output.md#agent-session) to the host after each iteration in a bind-mount sandbox. A failed copy fails the run.                                                                                |
+| `sessionStorage`    | —       | Overrides the directory that holds Codex's sessions, on the host (`hostSessionsDir`) and in the sandbox (`sandboxSessionsDir`). The host default is `~/.codex/sessions`, where each session is `YYYY/MM/DD/rollout-*-<session-id>.jsonl`.           |
 | `approvalsReviewer` | —       | `"auto_review"` replaces `--dangerously-bypass-approvals-and-sandbox` with `-a on-request -s danger-full-access`, and sets Codex's `approvals_reviewer` config. Codex's reviewer agent then judges each approval request. `"user"` changes nothing. |
 
 ## `copilot()`
@@ -135,7 +135,7 @@ Returns an [`AgentProvider`](#agentprovider) for GitHub Copilot CLI. Each iterat
 
 The prompt is a command-line argument, so it has a limit of 122,880 bytes. A longer prompt throws an `Error` before the agent starts.
 
-A [session fork](./agent-sessions.md#session-fork) throws `ForkNotSupportedError`, because Copilot CLI cannot fork an agent session.
+A [session fork](./sessions-and-structured-output.md#session-resume) throws `ForkNotSupportedError`, because Copilot CLI cannot fork an agent session.
 
 ## `CopilotOptions`
 
@@ -165,12 +165,12 @@ export const same: Same<CopilotOptions, Exported> = true;
 
 The options of [`copilot()`](#copilot).
 
-| Option            | Default | Description                                                                                                                                                                                                          |
-| ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `effort`          | —       | Passed as `--effort`.                                                                                                                                                                                                |
-| `env`             | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                                          |
-| `captureSessions` | `true`  | Copies the agent session to the host after each iteration. See [Session capture](./agent-sessions.md#session-capture).                                                                                               |
-| `sessionStorage`  | —       | Overrides Copilot's `session-state` directory, on the host (`hostSessionsDir`) and in the sandbox (`sandboxSessionsDir`). The host defaults are listed under [Session capture](./agent-sessions.md#session-capture). |
+| Option            | Default | Description                                                                                                                                                                                                                  |
+| ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `effort`          | —       | Passed as `--effort`.                                                                                                                                                                                                        |
+| `env`             | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                                                  |
+| `captureSessions` | `true`  | Copies the [agent session](./sessions-and-structured-output.md#agent-session) to the host after each iteration in a bind-mount sandbox. A failed copy fails the run.                                                         |
+| `sessionStorage`  | —       | Overrides Copilot's `session-state` directory, on the host (`hostSessionsDir`) and in the sandbox (`sandboxSessionsDir`). The host default is `~/.copilot/session-state`, where each session is `<session-id>/events.jsonl`. |
 
 ## `cursor()`
 
@@ -187,7 +187,7 @@ Returns an [`AgentProvider`](#agentprovider) for Cursor's CLI. Each iteration ru
 
 The prompt is a command-line argument, so it has a limit of 122,880 bytes. A longer prompt throws an `Error` before the agent starts.
 
-A [session fork](./agent-sessions.md#session-fork) throws `ForkNotSupportedError`, because Cursor's CLI cannot fork an agent session.
+A [session fork](./sessions-and-structured-output.md#session-resume) throws `ForkNotSupportedError`, because Cursor's CLI cannot fork an agent session.
 
 ## `CursorOptions`
 
@@ -216,11 +216,11 @@ export const same: Same<CursorOptions, Exported> = true;
 
 The options of [`cursor()`](#cursor).
 
-| Option            | Default | Description                                                                                                                                                                                           |
-| ----------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `env`             | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                           |
-| `captureSessions` | `true`  | Copies the agent session to the host after each iteration. See [Session capture](./agent-sessions.md#session-capture).                                                                                |
-| `sessionStorage`  | —       | Overrides Cursor's `chats` directory, on the host (`hostChatsDir`) and in the sandbox (`sandboxChatsDir`). The host defaults are listed under [Session capture](./agent-sessions.md#session-capture). |
+| Option            | Default | Description                                                                                                                                                                                                             |
+| ----------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env`             | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                                             |
+| `captureSessions` | `true`  | Copies the [agent session](./sessions-and-structured-output.md#agent-session) to the host after each iteration in a bind-mount sandbox. A failed copy fails the run.                                                    |
+| `sessionStorage`  | —       | Overrides Cursor's `chats` directory, on the host (`hostChatsDir`) and in the sandbox (`sandboxChatsDir`). The host default is `~/.cursor/chats`, where each chat is an SQLite file, `<md5-of-cwd>/<chat-id>/store.db`. |
 
 ## `opencode()`
 
@@ -264,13 +264,13 @@ export const same: Same<OpenCodeOptions, Exported> = true;
 
 The options of [`opencode()`](#opencode).
 
-| Option            | Default | Description                                                                                                                                                                                                                                                      |
-| ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `variant`         | —       | Passed as `--variant`: the model's reasoning effort, such as `"high"` or `"minimal"`.                                                                                                                                                                            |
-| `agent`           | —       | Passed as `--agent`: the mode OpenCode runs in (OpenCode calls it an agent), such as `"build"` or `"plan"`. It is not the `sandcastle init --agent` flag.                                                                                                        |
-| `env`             | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                                                                                      |
-| `captureSessions` | `true`  | Copies the agent session to the host after each iteration. See [Session capture](./agent-sessions.md#session-capture).                                                                                                                                           |
-| `sessionStorage`  | —       | Overrides the directory that holds exported sessions on the host (`hostSessionsDir`), and the directory the export is written to in the sandbox (`sandboxExportDir`). The host defaults are listed under [Session capture](./agent-sessions.md#session-capture). |
+| Option            | Default | Description                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `variant`         | —       | Passed as `--variant`: the model's reasoning effort, such as `"high"` or `"minimal"`.                                                                                                                                                                                                                                                                                                |
+| `agent`           | —       | Passed as `--agent`: the mode OpenCode runs in (OpenCode calls it an agent), such as `"build"` or `"plan"`. It is not the `sandcastle init --agent` flag.                                                                                                                                                                                                                            |
+| `env`             | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                                                                                                                                                                                                          |
+| `captureSessions` | `true`  | Copies the [agent session](./sessions-and-structured-output.md#agent-session) to the host after each iteration in a bind-mount sandbox. A failed copy fails the run.                                                                                                                                                                                                                 |
+| `sessionStorage`  | —       | Overrides the directory that holds exported sessions on the host (`hostSessionsDir`), and the directory the export is written to in the sandbox (`sandboxExportDir`). OpenCode keeps sessions in a database, so Sandcastle runs `opencode export <id>` in the sandbox. The host default is `~/.local/share/opencode/sandcastle-sessions`, where each session is `<session-id>.json`. |
 
 ## `pi()`
 
@@ -313,12 +313,12 @@ export const same: Same<PiOptions, Exported> = true;
 
 The options of [`pi()`](#pi).
 
-| Option            | Default | Description                                                                                                                                                                                                             |
-| ----------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `thinking`        | —       | Passed as `--thinking`. Without it, Pi uses its own default, `medium`.                                                                                                                                                  |
-| `env`             | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                                             |
-| `captureSessions` | `true`  | Copies the agent session to the host after each iteration. See [Session capture](./agent-sessions.md#session-capture).                                                                                                  |
-| `sessionStorage`  | —       | Overrides the directory that holds Pi's sessions, on the host (`hostSessionsDir`) and in the sandbox (`sandboxSessionsDir`). The host defaults are listed under [Session capture](./agent-sessions.md#session-capture). |
+| Option            | Default | Description                                                                                                                                                                                                                                        |
+| ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `thinking`        | —       | Passed as `--thinking`. Without it, Pi uses its own default, `medium`.                                                                                                                                                                             |
+| `env`             | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                                                                        |
+| `captureSessions` | `true`  | Copies the [agent session](./sessions-and-structured-output.md#agent-session) to the host after each iteration in a bind-mount sandbox. A failed copy fails the run.                                                                               |
+| `sessionStorage`  | —       | Overrides the directory that holds Pi's sessions, on the host (`hostSessionsDir`) and in the sandbox (`sandboxSessionsDir`). The host default is `~/.pi/agent/sessions`, where each session is `--<encoded-cwd>--/<timestamp>_<session-id>.jsonl`. |
 
 Some models reject Pi's default `thinking`. With Pi 0.73.1, `anthropic/claude-haiku-5-5` fails with a 400 error (`"thinking.type.enabled" is not supported for this model`). Pass `{ thinking: "off" }` for such a model.
 
@@ -388,8 +388,8 @@ What Sandcastle passes to [`buildPrintCommand()`](#agentprovider) for one iterat
 
 - `prompt`: the fully resolved prompt, after prompt argument substitution and prompt expansion.
 - `dangerouslySkipPermissions`: whether the agent skips its permission prompts. Sandcastle always passes `true`.
-- `resumeSession`: the ID of the agent session to continue. See [Session resume](./agent-sessions.md#session-resume).
-- `forkSession`: `true` to fork `resumeSession` instead of continuing it. See [Session fork](./agent-sessions.md#session-fork).
+- `resumeSession`: the ID of the agent session to continue. See [Session resume](./sessions-and-structured-output.md#session-resume).
+- `forkSession`: `true` to fork `resumeSession` instead of continuing it. See [Session fork](./sessions-and-structured-output.md#session-resume).
 
 ## `PrintCommand`
 
