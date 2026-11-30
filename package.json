@@ -81,7 +81,8 @@
     "coverage:floor": "tsx scripts/coverage-floor.ts",
     "preapi:report": "tsx scripts/ensure-build.ts",
     "api:report": "tsx scripts/api-report.ts",
-    "docs:coverage": "tsx scripts/docs-reference-coverage.ts"
+    "docs:coverage": "tsx scripts/docs-reference-coverage.ts",
+    "docs:cross-links": "tsx scripts/docs-cross-links.ts"
   },
   "keywords": [
     "cli",
