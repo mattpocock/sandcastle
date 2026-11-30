@@ -15,8 +15,10 @@
 //
 //   npm run docs:cross-links -- --write   rewrite the allowlist from today's failures
 
-import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { FileSystem } from "@effect/platform";
+import { NodeContext, NodeRuntime } from "@effect/platform-node";
+import { Effect } from "effect";
 import { z } from "zod";
 import {
   codeSpansOf,
@@ -24,12 +26,10 @@ import {
   proseLinesOf,
   targetOf,
 } from "./docs-markdown.ts";
-import type { EntryPoint } from "./docs-reference-coverage.ts";
-import {
-  exportsOf,
-  pagesOfEntryPoint,
-  readCoverageInput,
-} from "./docs-reference-coverage.ts";
+import type { EntryPoint } from "./docs-reference-coverage-gaps.ts";
+import { pagesOfEntryPoint } from "./docs-reference-coverage-gaps.ts";
+import { exportsOf } from "./docs-reference-coverage-sources.ts";
+import { readEntryPoints } from "./docs-reference-coverage.ts";
 import { pageAnchors, siteSlug } from "./docs-urls-core.ts";
 
 /** A page in the toc, with the title of the toc group it sits in. */
@@ -232,13 +232,15 @@ const Toc = z.object({
 });
 
 /** This repo's entry points with their API reports, and every page in its toc. */
-export const readCrossLinkInput = async (): Promise<{
-  entryPoints: EntryPoint[];
-  pages: GuidePage[];
-}> => {
-  const { entryPoints } = await readCoverageInput();
+export const readCrossLinkInput: Effect.Effect<
+  { entryPoints: EntryPoint[]; pages: GuidePage[] },
+  unknown,
+  FileSystem.FileSystem
+> = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const entryPoints = yield* readEntryPoints;
   const toc = Toc.parse(
-    JSON.parse(await readFile(path.join(GUIDE, "toc.json"), "utf8")),
+    JSON.parse(yield* fs.readFileString(path.join(GUIDE, "toc.json"))),
   );
   const grouped = [
     { slug: toc.start, group: "Quick start" },
@@ -246,29 +248,41 @@ export const readCrossLinkInput = async (): Promise<{
       pages.map((slug) => ({ slug, group: title })),
     ),
   ];
-  const pages = await Promise.all(
-    grouped.map(async ({ slug, group }) => ({
-      slug,
-      group,
-      markdown: await readFile(path.join(GUIDE, `${slug}.md`), "utf8"),
-    })),
+  const pages = yield* Effect.all(
+    grouped.map(({ slug, group }) =>
+      Effect.map(
+        fs.readFileString(path.join(GUIDE, `${slug}.md`)),
+        (markdown) => ({ slug, group, markdown }),
+      ),
+    ),
   );
   return { entryPoints, pages };
-};
+});
 
 /** The committed allowlist of today's failures. */
-export const readAllowlist = async (): Promise<CrossLinkAllowlist> =>
-  z
+export const readAllowlist: Effect.Effect<
+  CrossLinkAllowlist,
+  unknown,
+  FileSystem.FileSystem
+> = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  return z
     .record(z.string(), z.number().int().positive())
-    .parse(JSON.parse(await readFile(ALLOWLIST, "utf8")));
+    .parse(JSON.parse(yield* fs.readFileString(ALLOWLIST)));
+});
 
 if (process.argv[1] === import.meta.filename) {
   if (!process.argv.includes("--write")) {
     throw new Error("usage: npm run docs:cross-links -- --write");
   }
-  const failures = findCrossLinkFailures(await readCrossLinkInput());
-  await writeFile(
-    ALLOWLIST,
-    `${JSON.stringify(countByPage(failures), null, 2)}\n`,
+  NodeRuntime.runMain(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const failures = findCrossLinkFailures(yield* readCrossLinkInput);
+      yield* fs.writeFileString(
+        ALLOWLIST,
+        `${JSON.stringify(countByPage(failures), null, 2)}\n`,
+      );
+    }).pipe(Effect.provide(NodeContext.layer)),
   );
 }

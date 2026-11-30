@@ -64,12 +64,20 @@ const renderedText = (markdown: string): string =>
     })
     .join("");
 
+/** A `##`-and-below heading: its level (2 to 6) and the anchor the site gives it. */
+export interface PageHeading {
+  readonly level: number;
+  readonly anchor: string;
+  /** The heading's slug before the site numbers a repeat: `options` for `options-1`. */
+  readonly slug: string;
+}
+
 /**
- * The anchors aihero.dev gives a page's `##`-and-below headings, in page
- * order (the `# Title` renders without one).
+ * A page's `##`-and-below headings, in page order (the `# Title` renders
+ * without an anchor), each with the anchor aihero.dev gives it.
  */
-export const pageAnchors = (markdown: string): string[] => {
-  const anchors: string[] = [];
+export const pageHeadings = (markdown: string): PageHeading[] => {
+  const headings: PageHeading[] = [];
   const seen = new Map<string, number>();
   let fence: string | undefined;
   for (const line of markdown.split("\n")) {
@@ -91,10 +99,18 @@ export const pageAnchors = (markdown: string): string[] => {
     const base = siteSlug(renderedText(heading.text));
     const count = seen.get(base) ?? 0;
     seen.set(base, count + 1);
-    anchors.push(count === 0 ? base : `${base}-${count}`);
+    headings.push({
+      level: heading.level?.length ?? 0,
+      anchor: count === 0 ? base : `${base}-${count}`,
+      slug: base,
+    });
   }
-  return anchors;
+  return headings;
 };
+
+/** The anchors aihero.dev gives a page's `##`-and-below headings, in page order. */
+export const pageAnchors = (markdown: string): string[] =>
+  pageHeadings(markdown).map(({ anchor }) => anchor);
 
 /**
  * Every URL the site publishes for these pages: each toc page, and each of

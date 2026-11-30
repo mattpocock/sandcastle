@@ -1,3 +1,5 @@
+import { NodeFileSystem } from "@effect/platform-node";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import {
   compareWithAllowlist,
@@ -248,9 +250,13 @@ describe("compareWithAllowlist", () => {
 
 describe("the docs", () => {
   it("link every export mention to its entry, and every entry to Learn, but for the allowlist", async () => {
-    const failures = findCrossLinkFailures(await readCrossLinkInput());
-    expect(compareWithAllowlist(failures, await readAllowlist())).toStrictEqual(
-      [],
+    const [input, allowlist] = await Effect.runPromise(
+      Effect.all([readCrossLinkInput, readAllowlist]).pipe(
+        Effect.provide(NodeFileSystem.layer),
+      ),
     );
+    expect(
+      compareWithAllowlist(findCrossLinkFailures(input), allowlist),
+    ).toStrictEqual([]);
   });
 });
