@@ -31,7 +31,13 @@
         "guide-modal",
         "guide-sprites",
         "guide-vercel",
-        "guide-daytona"
+        "guide-daytona",
+        "guide-claude-code",
+        "guide-codex",
+        "guide-copilot",
+        "guide-cursor",
+        "guide-opencode",
+        "guide-pi"
       ]
     },
     {

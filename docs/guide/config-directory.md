@@ -38,7 +38,7 @@ worktrees/
 
 ## `.sandcastle/main.mts`
 
-The TypeScript file that runs Sandcastle: it imports `@ai-hero/sandcastle`, and calls [`run()`](./run.md) with the [agent provider](./agent-providers.md), [sandbox provider](./pieces-of-a-run.md#sandbox-provider) and [prompt template](./prompts.md#prompt-template) files you chose ([The pieces of a run](./pieces-of-a-run.md)). Run it with `npx tsx .sandcastle/main.mts`. Init names it `main.mts` so it runs as an ES module in any package. In a package whose `package.json` has `"type": "module"`, init names it [`main.ts`](#sandcastlemaints) instead.
+The TypeScript file that runs Sandcastle: it imports `@ai-hero/sandcastle`, and calls [`run()`](./run.md) with the [agent provider](./pieces-of-a-run.md#agent-provider), [sandbox provider](./pieces-of-a-run.md#sandbox-provider) and [prompt template](./prompts.md#prompt-template) files you chose ([The pieces of a run](./pieces-of-a-run.md)). Run it with `npx tsx .sandcastle/main.mts`. Init names it `main.mts` so it runs as an ES module in any package. In a package whose `package.json` has `"type": "module"`, init names it [`main.ts`](#sandcastlemaints) instead.
 
 ## `.sandcastle/main.ts`
 

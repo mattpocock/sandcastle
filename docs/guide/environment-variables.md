@@ -11,7 +11,7 @@ Sandcastle meets environment variables in two places:
 ANTHROPIC_API_KEY=<key>
 ```
 
-An Anthropic API key. Pi logs in with it ([Agent providers](./agent-providers.md)). Claude Code uses it in place of `CLAUDE_CODE_OAUTH_TOKEN`. Init writes it commented out for Claude Code.
+An Anthropic API key ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). Pi logs in with it, as [Run Sandcastle with Pi](./guide-pi.md) shows. Claude Code uses it in place of `CLAUDE_CODE_OAUTH_TOKEN`, as [Run Sandcastle with Claude Code](./guide-claude-code.md) shows. Init writes it commented out for Claude Code.
 
 ## `CLAUDE_CODE_OAUTH_TOKEN`
 
@@ -19,7 +19,7 @@ An Anthropic API key. Pi logs in with it ([Agent providers](./agent-providers.md
 CLAUDE_CODE_OAUTH_TOKEN=<token>
 ```
 
-The token Claude Code logs in with, so the agent uses your Claude subscription in place of an API key ([Agent providers](./agent-providers.md)). Get one by running `claude setup-token` on your host.
+The token Claude Code logs in with, so the agent uses your Claude subscription in place of an API key ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). Get one by running `claude setup-token` on your host. [Run Sandcastle with Claude Code](./guide-claude-code.md) sets it up.
 
 ## `CODEX_API_KEY`
 
@@ -27,7 +27,7 @@ The token Claude Code logs in with, so the agent uses your Claude subscription i
 CODEX_API_KEY=<key>
 ```
 
-The OpenAI API key Codex logs in with, from platform.openai.com ([Agent providers](./agent-providers.md)).
+The OpenAI API key Codex logs in with, from platform.openai.com ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). [Run Sandcastle with Codex](./guide-codex.md) sets it up.
 
 ## `COPILOT_GITHUB_TOKEN`
 
@@ -35,7 +35,7 @@ The OpenAI API key Codex logs in with, from platform.openai.com ([Agent provider
 COPILOT_GITHUB_TOKEN=<token>
 ```
 
-The GitHub token the GitHub Copilot CLI logs in with ([Agent providers](./agent-providers.md)). It needs the "Copilot Requests" permission: use a fine-grained token, or any token from `gh auth login`. The Copilot CLI reads it before [`GH_TOKEN`](#gh-token) and `GITHUB_TOKEN`, so it stays the agent's login when `GH_TOKEN` holds the issue tracker's token.
+The GitHub token the GitHub Copilot CLI logs in with ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). [Run Sandcastle with GitHub Copilot CLI](./guide-copilot.md) sets it up. It needs the "Copilot Requests" permission: use a fine-grained token, or any token from `gh auth login`. The Copilot CLI reads it before [`GH_TOKEN`](#gh-token) and `GITHUB_TOKEN`, so it stays the agent's login when `GH_TOKEN` holds the issue tracker's token.
 
 ## `CURSOR_API_KEY`
 
@@ -43,7 +43,7 @@ The GitHub token the GitHub Copilot CLI logs in with ([Agent providers](./agent-
 CURSOR_API_KEY=<key>
 ```
 
-The API key Cursor logs in with ([Agent providers](./agent-providers.md)).
+The API key Cursor logs in with ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). [Run Sandcastle with Cursor](./guide-cursor.md) sets it up.
 
 ## `OPENCODE_API_KEY`
 
@@ -51,7 +51,7 @@ The API key Cursor logs in with ([Agent providers](./agent-providers.md)).
 OPENCODE_API_KEY=<key>
 ```
 
-The API key OpenCode logs in with ([Agent providers](./agent-providers.md)).
+The API key OpenCode logs in with ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). [Run Sandcastle with OpenCode](./guide-opencode.md) sets it up.
 
 ## `GH_TOKEN`
 

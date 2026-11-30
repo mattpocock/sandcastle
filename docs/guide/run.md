@@ -101,7 +101,7 @@ The options of [`run()`](#run).
 
 | Option                     | Default                                           | What it does                                                                                                                                                                                                                                                                  |
 | -------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent`                    | required                                          | The [agent provider](./agent-providers.md).                                                                                                                                                                                                                                   |
+| `agent`                    | required                                          | The [agent provider](./pieces-of-a-run.md#agent-provider).                                                                                                                                                                                                                    |
 | `sandbox`                  | required                                          | The [sandbox provider](./pieces-of-a-run.md#sandbox-provider).                                                                                                                                                                                                                |
 | `cwd`                      | `process.cwd()`                                   | The host repo directory. Sandcastle finds the [config directory](./pieces-of-a-run.md#config-directory) here and runs git here. A relative path resolves against `process.cwd()`.                                                                                             |
 | `prompt`                   | none                                              | An [inline prompt](./prompts.md#prompt-template). Set this or `promptFile`.                                                                                                                                                                                                   |
@@ -262,7 +262,7 @@ The input tokens of an [iteration](./pieces-of-a-run.md#iteration)'s last model 
 | `tokens` | The input tokens of the last model call, cached and uncached together. It is never a total for a turn. |
 | `limit`  | The size of the model's context window, only when the agent reports it. Only `codex()` does.           |
 
-Where the figure comes from depends on the [agent provider](./agent-providers.md):
+Where the figure comes from depends on the [agent provider](./pieces-of-a-run.md#agent-provider):
 
 - `claudeCode()`, `pi()`, `opencode()` and `copilot()` read it from the agent's output, on any sandbox.
 - `codex()` reads it from its captured session, so it needs a bind-mount sandbox provider and `captureSessions` on.
