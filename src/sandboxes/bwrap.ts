@@ -49,25 +49,17 @@ import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { markNativeSandboxProvider } from "../nativeSandboxProvider.js";
 import { registerNativeSandboxShutdown } from "../nativeSandboxShutdown.js";
 
-/** Options for {@link bwrap}. */
+/**
+ * The options of `bwrap()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-bwrap#bwrapoptions}
+ */
 export interface BwrapOptions {
-  /** Environment variables injected by this provider. Merged at launch time. */
+  /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
   readonly env?: Record<string, string>;
-  /**
-   * Maximum number of characters of streamed `exec` output retained per stream
-   * (stdout and stderr) when an `onLine` callback is supplied (default: 64KiB).
-   *
-   * Output is delivered live to `onLine` regardless; this only bounds the tail
-   * returned in `ExecResult`, preventing a long-running agent's output from
-   * overflowing V8's max string length and crashing the run.
-   */
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
-  /**
-   * Extra host paths to make visible in the sandbox (a cache, a sibling
-   * checkout, `.beads/`). Each appears at its own host path, so after
-   * resolution `sandboxPath` must equal `hostPath`; `bwrap()` throws
-   * otherwise. `readonly` defaults to `false`.
-   */
+  /** Extra host paths to make visible in the sandbox, each at its own host path. */
   readonly mounts?: readonly MountConfig[];
 }
 
@@ -185,22 +177,9 @@ const createHandle = async (
 };
 
 /**
- * Create a Bubblewrap sandbox provider (Linux and WSL2).
+ * Returns a native sandbox provider that runs each `exec` under Bubblewrap, on Linux and WSL2.
  *
- * The agent runs the host's own toolchain, read-only, and can write only the
- * worktree, the git dirs Sandcastle mounts, a private `/tmp` and a private
- * home at `/home/agent`. Both private dirs are removed on close, and so is
- * every process the sandbox started. The toolchain comes from the host
- * `PATH`: each `PATH` dir (never the home dir or an ancestor of it) and the
- * install root of each executable symlinked from one. Add other paths with
- * `mounts`. It has no root: `exec` with
- * `sudo: true` rejects. All three branch strategies are supported.
- *
- * Checks once per process that Bubblewrap is usable, and throws
- * `NativeSandboxUnavailableError` (with a `fixCommand` when there is
- * one) if it isn't: on a non-Linux OS, when `bwrap` isn't on `PATH`, or when
- * the kernel blocks unprivileged user namespaces. It never falls back to
- * running unsandboxed.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-bwrap#bwrap}
  */
 export const bwrap = (options?: BwrapOptions): BindMountSandboxProvider => {
   // Reject a sandboxPath/hostPath mismatch before the preflight, so the

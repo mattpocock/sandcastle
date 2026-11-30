@@ -336,15 +336,19 @@ export interface OrchestrateOptions {
   readonly keepSourceBranch?: boolean;
 }
 
-/** Per-iteration result carrying an optional session ID. */
+/**
+ * One iteration of a run: its agent session, token usage and context window.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/run#iterationresult}
+ */
 export interface IterationResult {
-  /** Claude Code session ID extracted from the init line, or undefined for non-Claude agents. */
+  /** The id of the iteration's agent session, or undefined when the agent provider reports none. */
   readonly sessionId?: string;
-  /** Absolute host path to the captured session JSONL, or undefined when capture is disabled or provider is non-Claude. */
+  /** The host path of the captured session file, or undefined when capture is off. */
   readonly sessionFilePath?: string;
-  /** Token usage snapshot from the last assistant message in the session, or undefined when capture is disabled or provider does not support usage parsing. */
+  /** The token counts of the session's last assistant message, or undefined when they can't be read. */
   readonly usage?: IterationUsage;
-  /** Input tokens of the iteration's last model call (cache included), plus the model's limit when the agent reports it. Undefined when the agent reports no per-call figure. */
+  /** How full the context window got, or undefined when the agent reports no per-call figure. */
   readonly contextWindow?: ContextWindow;
 }
 

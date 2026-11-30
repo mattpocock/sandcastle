@@ -1,17 +1,9 @@
 import { Context, Effect, Layer } from "effect";
 
 /**
- * A single event in the agent's output stream, surfaced to callers of `run()`
- * so they can forward it to their own observability system.
+ * One event in the agent's output stream: a text chunk, a tool call or a raw output line.
  *
- * Emitted only in log-to-file mode when an `onAgentStreamEvent` callback is
- * provided via `logging`. See `run()`.
- *
- * The `"raw"` variant carries every stdout line the agent emits, verbatim and
- * before parsing — including lines that the provider's stream parser would
- * otherwise drop (e.g. tool-use blocks for unrecognised tools). Intended for
- * debugging when the typed `"text"` / `"toolCall"` events don't surface
- * enough detail.
+ * @see {@link https://www.aihero.dev/sandcastle/option-types#agentstreamevent}
  */
 export type AgentStreamEvent =
   | {
