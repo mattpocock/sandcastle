@@ -145,4 +145,4 @@ One agent stream event: what the `onAgentStreamEvent` callback of a log-to-file 
 
 Every event carries the `iteration` it came from, counted from 1, and the `timestamp` it was emitted at.
 
-Learn: [Run logs](./run-logs.md).
+Learn: [Run log](./run-logs.md#run-log).

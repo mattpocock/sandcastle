@@ -11,16 +11,13 @@
         "hooks",
         "prompts",
         "loops-tasks-and-timeouts",
-        "sessions-and-structured-output"
+        "sessions-and-structured-output",
+        "run-logs"
       ]
     },
     {
       "title": "Concepts",
       "pages": ["sandbox-providers", "branch-strategies", "agent-providers"]
-    },
-    {
-      "title": "Running",
-      "pages": ["run-logs"]
     },
     {
       "title": "Guides",
