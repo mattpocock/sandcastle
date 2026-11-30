@@ -113,7 +113,7 @@ console.log(result.iterations.length); // the iterations the run took
 console.log(result.commits); // the commits from every iteration
 ```
 
-The agent can end the loop before `maxIterations` with the [completion signal](./iterations.md#early-termination-with-promise-complete-promise). [Iterations](./iterations.md) covers the loop.
+The agent can end the loop before `maxIterations` with the [completion signal](./loops-tasks-and-timeouts.md#completion-signal). [Loops, tasks and timeouts](./loops-tasks-and-timeouts.md) covers the loop.
 
 ## Config directory
 

@@ -51,7 +51,7 @@ The [sandbox provider](./pieces-of-a-run.md#sandbox-provider) the main file call
 --issue-tracker github-issues|beads|custom
 ```
 
-Where the agent finds its tasks ([Templates](./init.md#templates)). Init writes the tracker's commands to list, view and close tasks into the prompts. It writes the tracker's variables into `.sandcastle/.env.example`. `custom` writes [`.sandcastle/SETUP_ISSUE_TRACKER.md`](./config-directory.md#sandcastlesetup-issue-trackermd) in place of working commands. `beads` with `bwrap` or `seatbelt` writes a main file that mounts your `.beads/` at its host path, so the agent uses your own `bd`. Init asks when it is omitted, with `github-issues` selected.
+Where the agent finds its tasks ([Issue tracker](./loops-tasks-and-timeouts.md#issue-tracker)). Init writes the tracker's commands to list, view and close tasks into the prompts. It writes the tracker's variables into `.sandcastle/.env.example`. `custom` writes [`.sandcastle/SETUP_ISSUE_TRACKER.md`](./config-directory.md#sandcastlesetup-issue-trackermd) in place of working commands. `beads` with `bwrap` or `seatbelt` writes a main file that mounts your `.beads/` at its host path, so the agent uses your own `bd`. Init asks when it is omitted, with `github-issues` selected.
 
 ### `--template`
 
@@ -59,7 +59,7 @@ Where the agent finds its tasks ([Templates](./init.md#templates)). Init writes 
 --template blank|simple-loop|sequential-reviewer|parallel-planner|parallel-planner-with-review
 ```
 
-The [template](./init.md#templates) to scaffold: the main file and its prompts. Init asks when it is omitted, with `blank` selected.
+The [init template](./loops-tasks-and-timeouts.md#init-templates) to scaffold: the main file and its prompts. Init asks when it is omitted, with `blank` selected.
 
 ### `--image-name`
 
@@ -75,7 +75,7 @@ The name of the image init builds. Init also writes it into the main file, as th
 --create-label true|false
 ```
 
-Whether to create a `Sandcastle` label in the GitHub repo, with `gh`. The templates' prompts list only the issues that carry it ([Templates](./init.md#templates)). With `false`, init removes that filter from the prompts. Init asks only with `--issue-tracker github-issues`.
+Whether to create a `Sandcastle` label in the GitHub repo, with `gh`. The init templates' prompts list only the issues that carry it ([Issue tracker](./loops-tasks-and-timeouts.md#issue-tracker)). With `false`, init removes that filter from the prompts. Init asks only with `--issue-tracker github-issues`.
 
 ### `--build-image`
 
@@ -91,7 +91,7 @@ Whether to build the image now, as [`sandcastle docker build-image`](#sandcastle
 --install-template-deps true|false
 ```
 
-Whether to install the host packages the template's main file imports ([Templates](./init.md#templates)). Only the planner templates import one, [Zod](https://zod.dev). Init asks only when your `package.json` lacks it. It installs with the package manager your `packageManager` field or lockfile names, or with npm.
+Whether to install the host packages the init template's main file imports ([Init templates](./loops-tasks-and-timeouts.md#init-templates)). Only the planner init templates import one, [Zod](https://zod.dev). Init asks only when your `package.json` lacks it. It installs with the package manager your `packageManager` field or lockfile names, or with npm.
 
 ## `sandcastle docker build-image`
 

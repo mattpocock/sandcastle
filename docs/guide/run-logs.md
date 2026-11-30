@@ -33,6 +33,6 @@ console.log(result.logFilePath); // ".sandcastle/logs/my-run.log"
 
 ## Related terms
 
-- [Iterations](./iterations.md): each agent stream event carries its iteration number
-- [Init](./init.md): the config directory, whose `.gitignore` ignores `logs/`
+- [Iteration](./pieces-of-a-run.md#iteration): each agent stream event carries its iteration number
+- [Config directory](./pieces-of-a-run.md#config-directory): its `.gitignore` ignores `logs/`
 - [`LoggingOption`](./run.md#loggingoption): the `logging` option in full

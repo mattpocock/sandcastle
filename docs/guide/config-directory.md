@@ -1,6 +1,6 @@
 # Config directory
 
-The [config directory](./pieces-of-a-run.md#config-directory) is `.sandcastle/`, at the root of your repo. [`sandcastle init`](./cli.md#sandcastle-init) writes it, and the [Quick start](./quick-start.md#2-run-init) shows it being written. Which files you get depends on the [template](./init.md#templates), [sandbox provider](./pieces-of-a-run.md#sandbox-provider) and issue tracker you choose.
+The [config directory](./pieces-of-a-run.md#config-directory) is `.sandcastle/`, at the root of your repo. [`sandcastle init`](./cli.md#sandcastle-init) writes it, and the [Quick start](./quick-start.md#2-run-init) shows it being written. Which files you get depends on the [init template](./loops-tasks-and-timeouts.md#init-templates), [sandbox provider](./pieces-of-a-run.md#sandbox-provider) and [issue tracker](./loops-tasks-and-timeouts.md#issue-tracker) you choose.
 
 Every file init writes is yours to edit. Sandcastle reads `.env` on its own. It reads the other files only where your main file or a [CLI](./cli.md) command names them. It writes `logs/` and `worktrees/`.
 
@@ -28,7 +28,7 @@ The variables the agent and the issue tracker you chose need, each with a commen
 
 ## `.sandcastle/.gitignore`
 
-Keeps [`.env`](#sandcastleenv), [`logs/`](#sandcastlelogs) and [`worktrees/`](#sandcastleworktrees) out of git ([Init](./init.md)):
+Keeps [`.env`](#sandcastleenv), [`logs/`](#sandcastlelogs) and [`worktrees/`](#sandcastleworktrees) out of git ([Config directory](./pieces-of-a-run.md#config-directory)):
 
 ```text
 .env
@@ -66,7 +66,7 @@ The [prompt template](./prompts.md#prompt-template) of the planner templates' la
 
 ## `.sandcastle/CODING_STANDARDS.md`
 
-Your project's coding standards, which the review prompt tells the agent to follow ([Templates](./init.md#templates)). Init writes a starting point with the `sequential-reviewer` and `parallel-planner-with-review` templates. Replace it with your own.
+Your project's coding standards, which the review prompt tells the agent to follow ([Init templates](./loops-tasks-and-timeouts.md#init-templates)). Init writes a starting point with the `sequential-reviewer` and `parallel-planner-with-review` init templates. Replace it with your own.
 
 ## `.sandcastle/Dockerfile`
 
@@ -87,7 +87,7 @@ The image [`podman()`](./sandboxes-podman.md#podman) runs the agent in, written 
 
 ## `.sandcastle/SETUP_ISSUE_TRACKER.md`
 
-Instructions for finishing the `custom` issue tracker, written when you choose it ([Templates](./init.md#templates)). They cover the commands to list, view and close tasks, which the scaffold leaves out. Until those are filled in, every run fails on purpose.
+Instructions for finishing the `custom` issue tracker, written when you choose it ([Issue tracker](./loops-tasks-and-timeouts.md#issue-tracker)). They cover the commands to list, view and close tasks, which the scaffold leaves out. Until those are filled in, every run fails on purpose.
 
 ## `.sandcastle/logs/`
 
