@@ -22,8 +22,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Node 22 runs every check. A Node 24 leg runs the tests only: Node's
+  # readline changed in 24 (#1608), and only a test on that Node catches such
+  # a change. The Node 22 leg keeps the plain `ci` name, the required check.
   ci:
+    name: ${{ matrix.node == 22 && 'ci' || format('ci (node {0})', matrix.node) }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
     steps:
       # Full history: `npm run lint` checks that no baseline grew against
       # origin/main and finds the files a branch changed from its merge-base
@@ -36,12 +44,13 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
       - run: npm ci
       # Biome's format check, right after install so unformatted code fails
       # fast, before Bubblewrap, the build or the tests run.
       # Fix locally with `npm run format`.
       - run: npm run format:check
+        if: matrix.node == 22
       # bwrap() is proven here under real Bubblewrap (#1272): the containment
       # suite fails, rather than skips, when CI is set and bwrap can't run.
       # Ubuntu 24.04's AppArmor blocks the unprivileged user namespaces bwrap
@@ -53,6 +62,7 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --ro-bind / / true
       - run: npm run typecheck
+        if: matrix.node == 22
       # Tests run the CLI from dist, so build before test. Lint too: the scripts
       # in .sandcastle/ and .factory/ import @ai-hero/sandcastle, whose types
       # come from dist, so without it type-aware rules see them as any.
@@ -63,12 +73,17 @@ jobs:
       # api-report/ must match the built .d.ts: a public API change shows up
       # in the PR as a report diff, which CODEOWNERS routes to Matt.
       - run: npm run api:report -- --check
+        if: matrix.node == 22
       - run: npm run lint
+        if: matrix.node == 22
       # `npm test`, split so the e2e tests run once: the floor runs them with
       # coverage, fails on a failing test, and holds their line coverage to
       # scripts/coverage-baseline.json (see scripts/coverage-floor.ts).
       - run: npx vitest run --project tooling --project legacy
+      - run: npx vitest run --project e2e
+        if: matrix.node != 22
       - run: npm run coverage:floor
+        if: matrix.node == 22
 
   # Everything that runs on a real Windows host, in one job: real cmd.exe and
   # Windows argv rules for noSandbox (#940), plus the end-to-end tests
