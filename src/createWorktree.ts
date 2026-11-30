@@ -2,6 +2,7 @@ import { NodeContext, NodeFileSystem } from "@effect/platform-node";
 import { join } from "node:path";
 import { assertInteractiveSupported } from "./nativeSandboxProvider.js";
 import { Effect, Layer } from "effect";
+import { unwrapping } from "./unwrapped.js";
 import type { AgentProvider } from "./AgentProvider.js";
 import { ClackDisplay, Display, FileDisplay } from "./Display.js";
 import { preprocessPrompt } from "./PromptPreprocessor.js";
@@ -65,6 +66,9 @@ import type { PromptArgs } from "./PromptArgumentSubstitution.js";
 import { noSandbox } from "./sandboxes/no-sandbox.js";
 import { raceAbortSignal } from "./raceAbortSignal.js";
 import { validateTimeoutOptions } from "./validateTimeouts.js";
+
+/** Runs an Effect, rejecting with its own error (not a `FiberFailure`). */
+const runPromise = unwrapping(Effect.runPromise);
 
 /** Branch strategies valid for createWorktree — head is excluded. */
 export type WorktreeBranchStrategy =
@@ -488,7 +492,7 @@ export const createWorktree = async (
       yield* runHostHooks(onWorktreeReady, info.path);
     }
     return { hostRepoDir: repoDir, worktreeInfo: info };
-  }).pipe(Effect.provide(NodeContext.layer), Effect.runPromise);
+  }).pipe(Effect.provide(NodeContext.layer), runPromise);
 
   let closed = false;
 
@@ -522,7 +526,7 @@ export const createWorktree = async (
       }
 
       return { preservedWorktreePath: undefined };
-    }).pipe(Effect.runPromise);
+    }).pipe(runPromise);
   };
 
   const worktreeInteractive = async (
@@ -712,7 +716,7 @@ export const createWorktree = async (
     });
 
     try {
-      return await Effect.runPromise(
+      return await runPromise(
         inner.pipe(
           Effect.provide(
             Layer.mergeAll(
@@ -891,7 +895,7 @@ export const createWorktree = async (
     });
 
     try {
-      return await Effect.runPromise(
+      return await runPromise(
         inner.pipe(
           Effect.provide(
             Layer.mergeAll(

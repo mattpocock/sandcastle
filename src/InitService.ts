@@ -1509,14 +1509,17 @@ const detectMainFilename = (
       : "main.mts";
   });
 
-/** Creates `.sandcastle/`, failing when it already exists. */
-const createConfigDir = (
-  configDir: string,
+/**
+ * Fails when `repoDir` already has a `.sandcastle/`. `init` runs it before
+ * it prompts or changes anything (the GitHub label included).
+ */
+export const requireNoConfigDir = (
+  repoDir: string,
 ): Effect.Effect<void, InitError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const exists = yield* fs
-      .exists(configDir)
+      .exists(join(repoDir, ".sandcastle"))
       .pipe(Effect.mapError((e) => new InitError({ message: e.message })));
     if (exists) {
       return yield* new InitError({
@@ -1524,6 +1527,16 @@ const createConfigDir = (
           ".sandcastle/ directory already exists. Remove it first if you want to re-initialize.",
       });
     }
+  });
+
+/** Creates `.sandcastle/`, failing when it already exists. */
+const createConfigDir = (
+  repoDir: string,
+  configDir: string,
+): Effect.Effect<void, InitError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    yield* requireNoConfigDir(repoDir);
     yield* fs
       .makeDirectory(configDir, { recursive: false })
       .pipe(Effect.mapError((e) => new InitError({ message: e.message })));
@@ -1612,7 +1625,7 @@ export const scaffold = (
     const configDir = join(repoDir, ".sandcastle");
     // Reads package.json only, so it can run before the directory exists.
     const mainFilename = yield* detectMainFilename(repoDir);
-    yield* createConfigDir(configDir);
+    yield* createConfigDir(repoDir, configDir);
 
     const templateDir = yield* getTemplateDir(templateName);
     const choices: MainFileChoices = {
