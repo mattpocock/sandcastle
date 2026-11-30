@@ -26,6 +26,8 @@ Returns a native sandbox provider that runs each `exec` under Bubblewrap, on Lin
 
 Each `exec` is a new Bubblewrap process. It sees the host's toolchain read-only, and can write only the repo or its worktree, the git directories Sandcastle mounts, a private `/tmp` and a private home at `/home/agent`. Closing the sandbox removes both private directories and kills every process the sandbox started. An `exec` with `sudo: true` rejects, because the sandbox has no root. [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider) lists what the agent can read and reach.
 
+Under WSL2, the sandbox also hides `/mnt`, `/run/WSL` and `WSL_INTEROP`, so the agent can't run a Windows `.exe`.
+
 `bwrap()` throws:
 
 - when a `mounts` entry's `hostPath` doesn't exist, or its `sandboxPath` differs from its `hostPath`;

@@ -1,6 +1,6 @@
 # Run logs
 
-Pass `logging` to `run()`. Here Sandcastle writes a run log, a log file of the run's progress and the agent's output, and forwards each agent stream event, one piece of that output such as a text chunk or a tool call, to your own code:
+Pass `logging` to [`run()`](./run.md#run). Here Sandcastle writes a run log, a log file of the run's progress and the agent's output, and forwards each agent stream event, one piece of that output such as a text chunk or a tool call, to your own code:
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";
