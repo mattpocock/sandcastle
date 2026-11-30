@@ -82,7 +82,7 @@ await run({
 - When `env` is not provided, it defaults to `{}`
 - Under `createSandbox()` and `worktree.createSandbox()`, the container starts before any agent is chosen, so each `sandbox.run()` applies its agent's `env` to that run's agent process only. `sandbox.exec()` and hooks don't see it
 
-Environment variables are also resolved automatically from `.sandcastle/.env` and `process.env` — no need to pass them to the API. The required variables depend on the **agent provider** (see `sandcastle init` output for details).
+Sandcastle also reads [`.sandcastle/.env`](./config-directory.md#sandcastleenv) on its own, so you don't pass its variables to the API. Each agent's login is listed under [Environment variables](./environment-variables.md).
 
 ## Related terms
 

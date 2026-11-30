@@ -20,7 +20,7 @@ You choose a sandbox provider during init. Init lists your OS's native sandbox f
 
 Init detects your host package manager (npm, pnpm, yarn, or bun) from a `packageManager` field or lockfile, defaulting to npm. Templates whose `main` file imports a host dependency — the planner templates import [Zod](https://zod.dev) for their `<plan>` output schema — ask you to install it with that package manager when it isn't already in your `package.json`, so the first `npx tsx .sandcastle/main.ts` doesn't fail with `ERR_MODULE_NOT_FOUND`.
 
-Every interactive question has a paired `--flag` so the entire init can run non-interactively (e.g. in CI or a scripted setup). When stdin is not a TTY, init checks every flag it would otherwise ask for before it writes anything, and fails with one error naming all the missing flags rather than wedging on a question or leaving a half-written `.sandcastle/` behind.
+Every question has a flag, so init can run in CI or a script: see [`sandcastle init`](./cli.md#sandcastle-init).
 
 Creates the following files:
 
@@ -33,13 +33,7 @@ Creates the following files:
 └── .gitignore      # Ignores .env, logs/, worktrees/
 ```
 
-Errors if `.sandcastle/` already exists to prevent overwriting customizations.
-
-Every flag is listed under [`sandcastle init`](./cli.md#sandcastle-init).
-
-## Config directory (`.sandcastle/`)
-
-All per-repo sandbox configuration lives in `.sandcastle/`. Run `sandcastle init` to create it.
+Each file is described in the [config directory](./config-directory.md) reference.
 
 ## Templates
 
@@ -59,29 +53,11 @@ Select a template during `sandcastle init` when prompted, or re-run init in a fr
 
 The scaffold templates contain template arguments, `{{KEY}}` placeholders that init replaces with your choices as it writes the files: for example, `{{ISSUE_TRACKER_TOOLS}}` in the Dockerfile becomes the setup for the issue tracker you chose. They use the same `{{KEY}}` syntax as [prompt arguments](./prompts.md#prompt-arguments-with-key), but init fills them in once, when it writes the file.
 
-## Custom Dockerfile
-
-The `.sandcastle/Dockerfile` controls the sandbox environment. The default template installs:
-
-- **Node.js 22** (base image)
-- **git**, **curl**, **jq** (system dependencies)
-- **GitHub CLI** (`gh`)
-- **Claude Code CLI**
-- A non-root `agent` user (required — Claude runs as this user)
-
-When customizing the Dockerfile, ensure you keep:
-
-- A non-root user (the default `agent` user) for Claude to run as
-- `git` (required for commits and branch operations)
-- `gh` (required for issue fetching)
-- Claude Code CLI installed and on PATH
-
-Add your project-specific dependencies (e.g., language runtimes, build tools) to the Dockerfile as needed.
-
 ## Related terms
 
 - [Sandbox providers](./sandbox-providers.md): the providers init offers, and build-image
 - [Agent providers](./agent-providers.md): the agents init offers
 - [Prompts](./prompts.md): the scaffolded `prompt.md`
 - [Iterations](./iterations.md): an iteration works on one task from the issue tracker
-- [CLI commands](./cli.md): every `sandcastle init` flag
+- [CLI](./cli.md): every `sandcastle init` flag
+- [Config directory](./config-directory.md): every file init writes, and the Dockerfile
