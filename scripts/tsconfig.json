@@ -18,6 +18,8 @@
     "ensure-build.ts",
     "entry-points.ts",
     "docs-reference-coverage*.ts",
+    "docs-cross-links*.ts",
+    "docs-markdown.ts",
     "docs-urls*.ts",
     "docs-examples*.ts"
   ]

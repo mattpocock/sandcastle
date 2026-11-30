@@ -82,6 +82,7 @@
     "preapi:report": "tsx scripts/ensure-build.ts",
     "api:report": "tsx scripts/api-report.ts",
     "docs:coverage": "tsx scripts/docs-reference-coverage.ts",
+    "docs:cross-links": "tsx scripts/docs-cross-links.ts",
     "docs:urls": "tsx scripts/docs-urls.ts"
   },
   "keywords": [

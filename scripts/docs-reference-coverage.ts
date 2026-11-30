@@ -47,7 +47,8 @@ export const anchorOf = (heading: string): string =>
 const exportPattern =
   /^export (?:declare )?(?:abstract )?(?:const|let|function|class|interface|type|enum|namespace) (?<name>[\w$]+)/u;
 
-interface Export {
+/** A top-level export of an entry point. */
+export interface Export {
   readonly name: string;
   readonly deprecated: boolean;
 }
@@ -56,7 +57,7 @@ interface Export {
  * A report's top-level exports. An export is deprecated when the `// @public`
  * line in the comments just above it says `@deprecated`, on every overload.
  */
-const exportsOf = (report: string): Export[] => {
+export const exportsOf = (report: string): Export[] => {
   const deprecatedByName = new Map<string, boolean>();
   let comments: string[] = [];
   for (const line of report.split("\n")) {
@@ -83,7 +84,7 @@ const exportsOf = (report: string): Export[] => {
 };
 
 /** The anchors of a page's headings below its `#` title, outside code blocks. */
-const entriesOf = (markdown: string): string[] =>
+export const entriesOf = (markdown: string): string[] =>
   [
     ...markdown
       .replaceAll(/^```[\s\S]*?^```/gmu, "")
@@ -101,20 +102,33 @@ const unique = (names: readonly string[]): string[] =>
 export const referencePageOf = (subpath: string): string =>
   subpath.slice(2).replaceAll("/", "-");
 
+/**
+ * The Reference pages that hold an entry point's entries: a sandbox entry
+ * point's own page, or, for the main entry point, every page no sandbox
+ * entry point owns.
+ */
+export const pagesOfEntryPoint = <Page extends { readonly slug: string }>(
+  subpath: string,
+  entryPoints: readonly Pick<EntryPoint, "subpath">[],
+  referencePages: readonly Page[],
+): Page[] => {
+  const owned = new Set(
+    entryPoints
+      .filter((entryPoint) => entryPoint.subpath !== ".")
+      .map((entryPoint) => referencePageOf(entryPoint.subpath)),
+  );
+  return referencePages.filter(({ slug }) =>
+    subpath === "." ? !owned.has(slug) : slug === referencePageOf(subpath),
+  );
+};
+
 /** Every export with no entry, and every entry that names no export. */
 export const findCoverageGaps = (input: {
   readonly entryPoints: readonly EntryPoint[];
   readonly referencePages: readonly ReferencePage[];
 }): CoverageGaps => {
-  const owned = new Set(
-    input.entryPoints
-      .filter(({ subpath }) => subpath !== ".")
-      .map(({ subpath }) => referencePageOf(subpath)),
-  );
   const pagesOf = (subpath: string) =>
-    input.referencePages.filter(({ slug }) =>
-      subpath === "." ? !owned.has(slug) : slug === referencePageOf(subpath),
-    );
+    pagesOfEntryPoint(subpath, input.entryPoints, input.referencePages);
 
   const missing: Record<string, string[]> = {};
   const stale: Record<string, string[]> = {};
