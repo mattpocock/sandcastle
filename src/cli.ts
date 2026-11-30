@@ -14,6 +14,7 @@ import {
 } from "./PodmanLifecycle.js";
 import {
   scaffold,
+  requireNoConfigDir,
   listTemplates,
   listAgents,
   getAgent,
@@ -567,18 +568,19 @@ const selectInitChoices = (
 /**
  * Offer to create the "Sandcastle" label on the repo (skip for non-GitHub
  * issue trackers). CLI flag > interactive confirm. The flag is only
- * meaningful for the github-issues tracker. Returns whether it was chosen.
+ * meaningful for the github-issues tracker. Returns whether it was chosen;
+ * `createSandcastleLabel` creates it once the scaffold is written.
  */
 const offerSandcastleLabel = (
   selection: InitSelection,
   choice: Option.Option<boolean>,
-  context: { readonly cwd: string; readonly isInteractive: boolean },
+  context: { readonly isInteractive: boolean },
 ): Effect.Effect<boolean, InitError> =>
   Effect.gen(function* () {
     if (selection.issueTracker.name !== "github-issues") {
       return false;
     }
-    const shouldCreateLabel = yield* resolveConfirmFlag({
+    return yield* resolveConfirmFlag({
       choice,
       flag: "--create-label",
       isInteractive: context.isInteractive,
@@ -586,19 +588,18 @@ const offerSandcastleLabel = (
         'Create a "Sandcastle" GitHub label? (Templates filter issues by this label)',
       cancelMessage: "Label selection cancelled.",
     });
-
-    if (shouldCreateLabel) {
-      yield* Effect.try({
-        try: () =>
-          execSync(
-            'gh label create "Sandcastle" --description "Issues for Sandcastle to work on" --color "F9A825"',
-            { cwd: context.cwd, stdio: "ignore" },
-          ),
-        catch: () => undefined,
-      }).pipe(Effect.ignore);
-    }
-    return shouldCreateLabel;
   });
+
+/** Creates the "Sandcastle" label on the repo; a failure is ignored. */
+const createSandcastleLabel = (cwd: string): Effect.Effect<void> =>
+  Effect.try({
+    try: () =>
+      execSync(
+        'gh label create "Sandcastle" --description "Issues for Sandcastle to work on" --color "F9A825"',
+        { cwd, stdio: "ignore" },
+      ),
+    catch: () => undefined,
+  }).pipe(Effect.ignore);
 
 /**
  * Warns about host tools the chosen setup needs but doesn't find: the native
@@ -793,6 +794,9 @@ const decideInit = (
     const cwd = process.cwd();
     // Early validation of CLI flags before interactive prompts
     yield* validateRegistryFlags(flags);
+    // An existing .sandcastle/ fails init, so check it before any prompt or
+    // side effect (the GitHub label is created on the repo, not on disk).
+    yield* requireNoConfigDir(cwd);
 
     const choices: InitConfirmChoices = {
       createLabel: choiceToTriBool(flags.createLabel),
@@ -943,6 +947,12 @@ const initCommand = Command.make(
           customImageName: Option.getOrUndefined(flags.imageName),
         }),
       );
+
+      // Only once the scaffold is written, so a failed init leaves the
+      // GitHub repo as it was.
+      if (shouldCreateLabel) {
+        yield* createSandcastleLabel(cwd);
+      }
 
       yield* warnHostPrerequisites(selection, cwd);
 
