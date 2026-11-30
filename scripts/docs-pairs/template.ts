@@ -3,76 +3,114 @@
 // leaves it, so the generated-output test compares it byte for byte.
 
 import type { AgentData, Pair, SandboxData } from "../docs-pairs-core.ts";
+import { siteSlug } from "../docs-urls-core.ts";
 
 const fence = "```";
 
 const agentEntry = (agent: AgentData) =>
-  `[\`${agent.factory}()\`](./agent-provider-api.md#${agent.factory.toLowerCase()})`;
+  `[\`${agent.factory}()\`](./agent-provider-api.md#${siteSlug(agent.factory)})`;
 
 const sandboxEntry = (sandbox: SandboxData) =>
-  `[\`${sandbox.factory}()\`](./sandboxes-${sandbox.id}.md#${sandbox.factory.toLowerCase()})`;
+  `[\`${sandbox.factory}()\`](./sandboxes-${sandbox.id}.md#${siteSlug(sandbox.factory)})`;
 
-const agentGuideLink = ({ agent, agentGuideTitle }: Pair, anchor = "") =>
-  `[${agentGuideTitle}](./guide-${agent.id}.md${anchor === "" ? "" : `#${anchor}`})`;
+/** A link to a provider's Guide, or to a step on it. */
+const guideLink = (title: string, id: string, anchor = "") =>
+  `[${title}](./guide-${id}.md${anchor === "" ? "" : `#${anchor}`})`;
 
-const sandboxGuideLink = ({ sandbox, sandboxGuideTitle }: Pair, anchor = "") =>
-  `[${sandboxGuideTitle}](./guide-${sandbox.id}.md${anchor === "" ? "" : `#${anchor}`})`;
+/**
+ * Where the agent's CLI comes from in this sandbox, worked out once: the image
+ * init writes, the host (with the option the agent's Guide sets when nothing
+ * guards the host), an image that ships it, or an `onSandboxReady` hook.
+ */
+type CliSource =
+  | { readonly kind: "init-image" }
+  | {
+      readonly kind: "host";
+      readonly unguardedOption: AgentData["unguardedHostOption"];
+    }
+  | {
+      readonly kind: "image";
+      readonly image: NonNullable<SandboxData["cliImages"]>[string];
+    }
+  | { readonly kind: "hook" };
+
+const cliSourceOf = ({ agent, sandbox }: Pair): CliSource => {
+  switch (sandbox.cliFrom) {
+    case "init-image": {
+      return { kind: "init-image" };
+    }
+    case "host": {
+      return {
+        kind: "host",
+        unguardedOption:
+          sandbox.leavesHostUnguarded === true
+            ? agent.unguardedHostOption
+            : undefined,
+      };
+    }
+    case "provider-image": {
+      const image = sandbox.cliImages?.[agent.id];
+      return image === undefined ? { kind: "hook" } : { kind: "image", image };
+    }
+  }
+};
 
 /** The init step, for a sandbox provider init scaffolds. */
-const initSection = ({ agent, sandbox }: Pair): string[] =>
-  sandbox.init
+const initSection = (pair: Pair): string[] =>
+  pair.sandbox.init
     ? [
         `## Run init
 
 Run init from the root of your repo, with both providers:
 
 ${fence}bash
-npx @ai-hero/sandcastle init --agent ${agent.id} --sandbox ${sandbox.id}
+npx @ai-hero/sandcastle init --agent ${pair.agent.id} --sandbox ${pair.sandbox.id}
 ${fence}
-${sandbox.cliFrom === "init-image" ? "\nSay yes when init offers to build the image.\n" : ""}`,
+${cliSourceOf(pair).kind === "init-image" ? "\nSay yes when init offers to build the image.\n" : ""}`,
       ]
     : [];
 
 /** Where the agent's CLI comes from in this sandbox: the pair's own fact. */
 const cliSection = (pair: Pair): string => {
-  const { agent, sandbox } = pair;
-  const installStep = agentGuideLink(pair, agent.installStep);
-  switch (sandbox.cliFrom) {
+  const { agent, sandbox, agentGuideTitle, sandboxGuideTitle } = pair;
+  const installStep = guideLink(agentGuideTitle, agent.id, agent.installStep);
+  const source = cliSourceOf(pair);
+  switch (source.kind) {
     case "init-image": {
       return `The [image](./kinds-of-sandbox.md#image) init writes installs ${agent.cli}, as ${installStep} shows.`;
     }
     case "host": {
+      const unguarded = source.unguardedOption;
       return [
         `The agent runs ${agent.cli} on your host. Install it there, as ${installStep} shows.`,
-        ...(agent.unguarded === undefined || sandbox.unguarded !== true
+        ...(unguarded === undefined
           ? []
           : [
-              `The example sets \`${agent.unguarded.option}\`, as ${agentGuideLink(pair, agent.unguarded.step)} advises when nothing else guards your host.`,
+              `The example sets \`${unguarded.option}\`, as ${guideLink(agentGuideTitle, agent.id, unguarded.step)} advises when nothing else guards your host.`,
             ]),
       ].join("\n\n");
     }
-    case "provider-image": {
-      const ships = sandbox.ships?.[agent.id];
-      return ships === undefined
-        ? `The example installs ${agent.cli} in an \`onSandboxReady\` [sandbox hook](./hooks.md#sandbox-hooks), with the install command from ${installStep}.`
-        : `${ships.fact}, as ${sandboxGuideLink(pair, sandbox.cliStep)} shows.`;
+    case "image": {
+      return `${source.image.fact}, as ${guideLink(sandboxGuideTitle, sandbox.id, sandbox.cliStep)} shows.`;
+    }
+    case "hook": {
+      return `The example installs ${agent.cli} in an \`onSandboxReady\` [sandbox hook](./hooks.md#sandbox-hooks), with the install command from ${installStep}.`;
     }
   }
 };
 
-const example = ({ agent, sandbox }: Pair): string => {
-  const ships =
-    sandbox.cliFrom === "provider-image"
-      ? sandbox.ships?.[agent.id]
-      : undefined;
-  const agentOptions =
-    sandbox.unguarded === true ? agent.unguarded?.options : undefined;
+const example = (pair: Pair): string => {
+  const { agent, sandbox } = pair;
+  const source = cliSourceOf(pair);
+  const unguarded = source.kind === "host" ? source.unguardedOption : undefined;
   const sandboxOptions = [
-    ...(ships?.option === undefined ? [] : [ships.option]),
+    ...(source.kind === "image" && source.image.option !== undefined
+      ? [source.image.option]
+      : []),
     ...(sandbox.options ?? []),
   ];
   const hook =
-    sandbox.cliFrom === "provider-image" && ships === undefined
+    source.kind === "hook"
       ? [
           "  hooks: {",
           "    sandbox: {",
@@ -94,7 +132,7 @@ const example = ({ agent, sandbox }: Pair): string => {
     "// #endregion",
     "",
     "await run({",
-    `  agent: ${agent.factory}("${agent.model}"${agentOptions === undefined ? "" : `, ${agentOptions}`}),`,
+    `  agent: ${agent.factory}("${agent.model}"${unguarded === undefined ? "" : `, { ${unguarded.option}: ${unguarded.value} }`}),`,
     `  sandbox: ${sandbox.factory}(${sandboxOptions.length === 0 ? "" : `{ ${sandboxOptions.join(", ")} }`}),`,
     '  promptFile: "./.sandcastle/prompt.md",',
     ...hook,
@@ -113,8 +151,8 @@ By the end of this page, ${agent.name} runs ${sandbox.phrase}, through ${agentEn
 
 ## Before you start
 
-- ${agentGuideLink(pair)}: installing the agent's CLI, and its login.
-- ${sandboxGuideLink(pair)}: the sandbox provider's setup and options.
+- ${guideLink(pair.agentGuideTitle, agent.id)}: installing the agent's CLI, and its login.
+- ${guideLink(pair.sandboxGuideTitle, sandbox.id)}: the sandbox provider's setup and options.
 `,
     ...initSection(pair),
     `## Where the agent's CLI comes from

@@ -90,7 +90,7 @@ A prompt from `promptFile` is a [prompt template](./prompts.md#prompt-template):
 
 ## Iteration
 
-A large job outgrows one pass of the agent. Its context fills up before the work is done.
+Some work is too large for one pass of the agent. Its context fills up before the work is done.
 
 An iteration is one invocation of the agent inside the sandbox, from its start to its exit. Each iteration starts with the prompt, in a fresh context. When the agent exits, Sandcastle collects its commits.
 

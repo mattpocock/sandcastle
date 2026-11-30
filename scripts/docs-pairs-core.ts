@@ -25,12 +25,12 @@ export interface AgentData {
   /** The anchor of the install step on the agent's Guide. */
   readonly installStep: string;
   /**
-   * The option the agent's Guide sets when nothing else guards the host, as
-   * the agent provider's options object, with the anchor of that step.
+   * The option the agent's Guide sets when nothing else guards the host: its
+   * name, its value as code (`"auto"`), and the anchor of that step.
    */
-  readonly unguarded?: {
+  readonly unguardedHostOption?: {
     readonly option: string;
-    readonly options: string;
+    readonly value: string;
     readonly step: string;
   };
 }
@@ -50,7 +50,7 @@ export interface SandboxData {
    */
   readonly cliFrom: "init-image" | "host" | "provider-image";
   /** True when nothing but the agent's own checks guards the host. */
-  readonly unguarded?: true;
+  readonly leavesHostUnguarded?: true;
   /** True when `sandcastle init --sandbox <id>` scaffolds this provider. */
   readonly init: boolean;
   /**
@@ -64,7 +64,7 @@ export interface SandboxData {
    * The isolated sandbox's images that ship an agent's CLI, by agent id: the
    * option that picks it (none for the default), and the fact, as a clause.
    */
-  readonly ships?: Readonly<
+  readonly cliImages?: Readonly<
     Record<string, { readonly option?: string; readonly fact: string }>
   >;
 }

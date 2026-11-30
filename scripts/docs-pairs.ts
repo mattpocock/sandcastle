@@ -10,15 +10,12 @@
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { z } from "zod";
 import { agents } from "./docs-pairs/agents/index.ts";
 import { sandboxes } from "./docs-pairs/sandboxes/index.ts";
 import { generatePairDocs, guideSlugOf } from "./docs-pairs-core.ts";
+import { TOC_FILE, readToc } from "./docs-urls-core.ts";
 
 const GUIDE = path.resolve(import.meta.dirname, "..", "docs", "guide");
-const TOC = path.join(GUIDE, "toc.json");
-
-const Toc = z.looseObject({ offMenu: z.array(z.string()).optional() });
 
 const read = (slug: string) =>
   readFileSync(path.join(GUIDE, `${slug}.md`), "utf8");
@@ -36,11 +33,12 @@ export const readPairInput = () => {
     .filter((file) => file.startsWith("guide-") && file.endsWith(".md"))
     .map((file) => path.basename(file, ".md"))
     .filter((slug) => !providerGuides.includes(slug));
-  const toc = Toc.parse(JSON.parse(readFileSync(TOC, "utf8")));
+  const toc = readToc();
   return {
+    toc,
     input: { agents, sandboxes, guides },
     committed: {
-      offMenu: toc.offMenu ?? [],
+      offMenu: toc.offMenu,
       pages: Object.fromEntries(pairPages.map((slug) => [slug, read(slug)])),
       guides,
     },
@@ -48,7 +46,7 @@ export const readPairInput = () => {
 };
 
 if (process.argv[1] === import.meta.filename) {
-  const { input, committed } = readPairInput();
+  const { toc, input, committed } = readPairInput();
   const generated = generatePairDocs(input);
   for (const slug of Object.keys(committed.pages)) {
     if (!Object.hasOwn(generated.pages, slug)) {
@@ -63,10 +61,9 @@ if (process.argv[1] === import.meta.filename) {
   })) {
     writeFileSync(path.join(GUIDE, `${slug}.md`), markdown);
   }
-  const toc: unknown = JSON.parse(readFileSync(TOC, "utf8"));
   writeFileSync(
-    TOC,
-    `${JSON.stringify({ ...Toc.parse(toc), offMenu: generated.offMenu }, null, 2)}\n`,
+    TOC_FILE,
+    `${JSON.stringify({ ...toc, offMenu: generated.offMenu }, null, 2)}\n`,
   );
   console.log(`Wrote ${Object.keys(generated.pages).length} pair pages`);
 }

@@ -8,9 +8,9 @@ export const codex: AgentData = {
   cli: "the Codex CLI",
   install: "npm install -g @openai/codex",
   installStep: "2-install-the-codex-cli",
-  unguarded: {
+  unguardedHostOption: {
     option: "approvalsReviewer",
-    options: '{ approvalsReviewer: "auto_review" }',
+    value: '"auto_review"',
     step: "4-set-the-options-you-need",
   },
 };

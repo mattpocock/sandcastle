@@ -103,7 +103,7 @@ Each native sandbox provider takes `mounts`, for host paths beyond these. [`Bwra
 <details>
 <summary>Which tools on my PATH can the agent run?</summary>
 
-Every directory on your `PATH` is readable. So is the install root of each executable symlinked from one. A `claude` in `~/.local/bin`, or a Codex CLI installed with nvm, then just works.
+Every directory on your `PATH` is readable. So is the install root of each executable symlinked from one. A `claude` in `~/.local/bin`, or a Codex CLI installed with nvm, can then run.
 
 The install root is the executable's package when it sits under a `node_modules` directory. Otherwise it is only the executable's own directory, so an `npm link`ed checkout stays hidden.
 
@@ -420,11 +420,10 @@ function runCommand(
 // #endregion
 ```
 
-The providers Sandcastle ships are written the same way:
+The providers Sandcastle ships are built on the same API:
 
-- [`src/sandboxes/docker.ts`](../../src/sandboxes/docker.ts) and [`src/sandboxes/podman.ts`](../../src/sandboxes/podman.ts): bind-mount sandbox providers on containers.
-- [`src/sandboxes/e2b.ts`](../../src/sandboxes/e2b.ts), [`src/sandboxes/modal.ts`](../../src/sandboxes/modal.ts) and [`src/sandboxes/vercel.ts`](../../src/sandboxes/vercel.ts): isolated sandbox providers on cloud services.
-- [`src/sandboxes/test-isolated.ts`](../../src/sandboxes/test-isolated.ts): an isolated sandbox provider on temp directories, used in tests.
+- [`docker()`](./sandboxes-docker.md#docker) and [`podman()`](./sandboxes-podman.md#podman): bind-mount sandbox providers on containers.
+- [`e2b()`](./sandboxes-e2b.md#e2b), [`modal()`](./sandboxes-modal.md#modal) and [`vercel()`](./sandboxes-vercel.md#vercel): isolated sandbox providers on cloud services.
 
 </details>
 

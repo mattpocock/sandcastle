@@ -149,7 +149,7 @@ await run({
 <details>
 <summary>What if the agent outputs the completion signal, then never exits?</summary>
 
-That agent is a hanging process. It has said it is done, but its process stays alive. Usually a child it started, such as a `gh` command or an MCP server, keeps the agent's output open. On the idle timeout alone, the run would fail, though the agent had finished.
+That agent is a hanging process. It has said it is done, but its process stays alive. The cause is a child process it started, such as a `gh` command or an MCP server, that keeps the agent's output open. On the idle timeout alone, the run would fail, though the agent had finished.
 
 So once the completion signal appears, a completion timeout takes over from the idle timeout. Each line of output starts it again. So output that follows the signal, such as token usage, is still captured.
 

@@ -235,7 +235,7 @@ const blocksWord = (count: number) =>
  * rise lists the page's failing blocks; a fall asks for the lower count, so
  * the allowlist only shrinks.
  */
-export const compareToAllowlist = (
+export const compareWithAllowlist = (
   failures: readonly BlockFailure[],
   allowlist: Allowlist,
 ): string[] => {

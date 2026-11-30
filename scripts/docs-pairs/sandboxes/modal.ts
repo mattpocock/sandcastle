@@ -9,7 +9,7 @@ export const modal: SandboxData = {
   init: false,
   options: ["timeoutMs: 2 * 60 * 60 * 1000"],
   cliStep: "3-pick-an-image-with-your-agents-cli",
-  ships: {
+  cliImages: {
     "claude-code": {
       fact: "The image [`modal()`](./sandboxes-modal.md#modal) builds when you pass no `image` ships the `claude` CLI",
     },

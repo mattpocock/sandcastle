@@ -9,7 +9,7 @@ export const vercel: SandboxData = {
   init: false,
   options: ["timeout: 45 * 60 * 1000"],
   cliStep: "3-use-the-default-images-agent-cli",
-  ships: {
+  cliImages: {
     "claude-code": {
       fact: "Vercel's default image ships the `claude` CLI",
     },

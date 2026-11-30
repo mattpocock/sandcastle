@@ -7,6 +7,7 @@ import {
   readAllowlist,
   readCrossLinkInput,
 } from "./docs-cross-links.ts";
+import type { GuidePage } from "./docs-cross-links.ts";
 
 /** An API Extractor report holding the given declarations. */
 const report = (...declarations: string[]) =>
@@ -30,9 +31,9 @@ const entryPoints = [
   },
 ];
 
-const runPage = {
+const runPage: GuidePage = {
   slug: "run",
-  group: "Reference",
+  section: "Reference",
   markdown:
     "# Run\n\n## `run()`\n\nRuns an agent. See [Iterations](./iterations.md).\n\n## `RunOptions`\n\nOptions, see [Iterations](./iterations.md#loop).\n",
 };
@@ -45,7 +46,7 @@ describe("findCrossLinkFailures", () => {
         runPage,
         {
           slug: "iterations",
-          group: "Concepts",
+          section: "Learn",
           markdown: "# Iterations\n\nCall `run()` to start.\n",
         },
       ],
@@ -66,7 +67,7 @@ describe("findCrossLinkFailures", () => {
         runPage,
         {
           slug: "iterations",
-          group: "Concepts",
+          section: "Learn",
           markdown:
             "# Iterations\n\nCall [`run()`](./run.md#run), then [`run()`](run.md#run) with [`RunOptions`](./run.md#runoptions).\n",
         },
@@ -82,7 +83,7 @@ describe("findCrossLinkFailures", () => {
         runPage,
         {
           slug: "iterations",
-          group: "Concepts",
+          section: "Learn",
           markdown:
             "# Iterations\n\n[`run()` and `RunOptions`](./run.md) and [`run()`](./run.md#runoptions)\n",
         },
@@ -114,7 +115,7 @@ describe("findCrossLinkFailures", () => {
         runPage,
         {
           slug: "iterations",
-          group: "Concepts",
+          section: "Learn",
           markdown: [
             "# `run()`",
             "",
@@ -152,15 +153,15 @@ describe("findCrossLinkFailures", () => {
         runPage,
         {
           slug: "getting-started",
-          group: "Quick start",
+          section: "Quick start",
           markdown: "# Start\n\nUse `docker()`, not `interactive()`.\n",
         },
         {
           slug: "docker",
-          group: "Guides",
+          section: "Guides",
           markdown: "# Docker\n\nUse `RunOptions`.\n",
         },
-        { slug: "iterations", group: "Running", markdown: "# Iterations\n" },
+        { slug: "iterations", section: "Learn", markdown: "# Iterations\n" },
       ],
     });
     expect(failures).toStrictEqual([
@@ -183,7 +184,7 @@ describe("findCrossLinkFailures", () => {
       pages: [
         {
           slug: "run",
-          group: "Reference",
+          section: "Reference",
           markdown: [
             "# Run",
             "",
@@ -202,8 +203,8 @@ describe("findCrossLinkFailures", () => {
             "See [Iterations](./iterations.md#loop).",
           ].join("\n"),
         },
-        { slug: "iterations", group: "Running", markdown: "# Iterations\n" },
-        { slug: "docker", group: "Guides", markdown: "# Docker\n" },
+        { slug: "iterations", section: "Learn", markdown: "# Iterations\n" },
+        { slug: "docker", section: "Guides", markdown: "# Docker\n" },
       ],
     });
     expect(failures).toStrictEqual([
@@ -255,7 +256,7 @@ describe("the docs", () => {
     );
     const offMenu = pages.filter(({ slug }) => slug.startsWith("guide-codex-"));
     expect(offMenu.map(({ slug }) => slug)).toContain("guide-codex-e2b");
-    expect(new Set(offMenu.map(({ group }) => group))).toStrictEqual(
+    expect(new Set(offMenu.map(({ section }) => section))).toStrictEqual(
       new Set(["Guides"]),
     );
   });

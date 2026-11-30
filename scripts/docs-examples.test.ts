@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import allowlist from "./docs-examples-allowlist.json" with { type: "json" };
-import { checkExamples, compareToAllowlist } from "./docs-examples.ts";
+import { checkExamples, compareWithAllowlist } from "./docs-examples.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 /** Each check runs the compiler, which is slow beside the rest of the suite. */
@@ -25,7 +25,7 @@ describe("the user docs' TypeScript examples", compiles, () => {
         markdown: readFileSync(path.join(root, file), "utf8"),
       })),
     );
-    expect(compareToAllowlist(failures, allowlist)).toStrictEqual([]);
+    expect(compareWithAllowlist(failures, allowlist)).toStrictEqual([]);
   });
 });
 
@@ -171,7 +171,7 @@ describe("checkExamples", compiles, () => {
   });
 });
 
-describe("compareToAllowlist", () => {
+describe("compareWithAllowlist", () => {
   const failure = (file: string, block: number) => ({
     file,
     block,
@@ -181,7 +181,7 @@ describe("compareToAllowlist", () => {
 
   it("passes when each page fails exactly as many blocks as it allows", () => {
     expect(
-      compareToAllowlist([failure("a.md", 1), failure("a.md", 2)], {
+      compareWithAllowlist([failure("a.md", 1), failure("a.md", 2)], {
         "a.md": 2,
       }),
     ).toStrictEqual([]);
@@ -189,7 +189,7 @@ describe("compareToAllowlist", () => {
 
   it("fails when a page's count rises, listing its failing blocks", () => {
     expect(
-      compareToAllowlist([failure("a.md", 1), failure("b.md", 3)], {
+      compareWithAllowlist([failure("a.md", 1), failure("b.md", 3)], {
         "a.md": 1,
       }),
     ).toStrictEqual([
@@ -202,7 +202,7 @@ describe("compareToAllowlist", () => {
 
   it("fails when the allowlist is higher than needed, so a fix lowers it", () => {
     expect(
-      compareToAllowlist([failure("a.md", 1)], { "a.md": 2, "gone.md": 1 }),
+      compareWithAllowlist([failure("a.md", 1)], { "a.md": 2, "gone.md": 1 }),
     ).toStrictEqual([
       "a.md: 1 failing TypeScript block, 2 allowed: lower its allowlist count to 1",
       "gone.md: 0 failing TypeScript blocks, 1 allowed: lower its allowlist count to 0",
