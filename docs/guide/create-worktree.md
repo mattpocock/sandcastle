@@ -64,6 +64,32 @@ The options of [`createWorktree()`](#createworktree).
 | `hooks`          | none                                | [Hooks](./hooks.md). Only `host.onWorktreeReady` runs, once the worktree exists. Pass the others to `Worktree.run()` or `Worktree.createSandbox()`.                          |
 | `timeouts`       | see [`Timeouts`](./run.md#timeouts) | Timeouts for the built-in steps.                                                                                                                                             |
 
+## `WorktreeBranchStrategy`
+
+```ts
+// #region imports
+import type {
+  MergeToHeadBranchStrategy,
+  NamedBranchStrategy,
+} from "@ai-hero/sandcastle";
+// #endregion
+
+type WorktreeBranchStrategy = MergeToHeadBranchStrategy | NamedBranchStrategy;
+
+// #region check
+import type { WorktreeBranchStrategy as Source } from "@ai-hero/sandcastle";
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+const matches: Equal<WorktreeBranchStrategy, Source> = true;
+// #endregion
+```
+
+The branch strategies [`createWorktree()`](#createworktree) accepts: a [`MergeToHeadBranchStrategy`](./branch-strategy-types.md#mergetoheadbranchstrategy) or a [`NamedBranchStrategy`](./branch-strategy-types.md#namedbranchstrategy). It is the type of the `branchStrategy` option on [`CreateWorktreeOptions`](#createworktreeoptions). It excludes the head branch strategy, which uses no worktree.
+
+Learn: [Branch strategy](./where-commits-land.md#branch-strategy).
+
 ## `Worktree`
 
 ```ts
@@ -148,23 +174,23 @@ true satisfies Equal<WorktreeRunOptions, sandcastle.WorktreeRunOptions>;
 
 The options of [`Worktree.run()`](#worktree). Each works as the [`RunOptions`](./run.md#runoptions) option of the same name, except `env`, and `hooks`, whose `host.onWorktreeReady` does not run.
 
-| Option                     | Default                                              |
-| -------------------------- | ---------------------------------------------------- |
-| `agent`                    | required                                             |
-| `sandbox`                  | required                                             |
-| `prompt`                   | none                                                 |
-| `promptFile`               | none                                                 |
-| `promptArgs`               | none                                                 |
-| `maxIterations`            | `1`                                                  |
-| `completionSignal`         | `"<promise>COMPLETE</promise>"`                      |
-| `idleTimeoutSeconds`       | `600`                                                |
-| `completionTimeoutSeconds` | `60`                                                 |
-| `name`                     | none                                                 |
-| `logging`                  | [log-to-file mode](./run-logs.md#the-logging-option) |
-| `hooks`                    | none                                                 |
-| `env`                      | none                                                 |
-| `resumeSession`            | none                                                 |
-| `signal`                   | none                                                 |
+| Option                     | Default                                   |
+| -------------------------- | ----------------------------------------- |
+| `agent`                    | required                                  |
+| `sandbox`                  | required                                  |
+| `prompt`                   | none                                      |
+| `promptFile`               | none                                      |
+| `promptArgs`               | none                                      |
+| `maxIterations`            | `1`                                       |
+| `completionSignal`         | `"<promise>COMPLETE</promise>"`           |
+| `idleTimeoutSeconds`       | `600`                                     |
+| `completionTimeoutSeconds` | `60`                                      |
+| `name`                     | none                                      |
+| `logging`                  | [log-to-file mode](./run-logs.md#run-log) |
+| `hooks`                    | none                                      |
+| `env`                      | none                                      |
+| `resumeSession`            | none                                      |
+| `signal`                   | none                                      |
 
 `env` holds environment variables for the sandbox. They win over [provider `env`](./pieces-of-a-run.md#agent-logins-and-env) and `.sandcastle/.env` for the same keys.
 

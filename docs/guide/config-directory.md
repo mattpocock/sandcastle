@@ -91,7 +91,7 @@ Instructions for finishing the `custom` issue tracker, written when you choose i
 
 ## `.sandcastle/logs/`
 
-Where a run writes its [run log](./run-logs.md) when you don't pass [`logging`](./run-logs.md#the-logging-option). Each file is named for the run's branch, and for its [`name`](./run.md#runoptions) when it has one. It is git-ignored.
+Where a run writes its [run log](./run-logs.md#run-log) when you don't pass [`logging`](./run.md#loggingoption). Each file is named for the run's branch, and for its [`name`](./run.md#runoptions) when it has one. It is git-ignored.
 
 ## `.sandcastle/worktrees/`
 

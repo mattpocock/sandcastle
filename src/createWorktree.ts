@@ -66,7 +66,11 @@ import { noSandbox } from "./sandboxes/no-sandbox.js";
 import { raceAbortSignal } from "./raceAbortSignal.js";
 import { validateTimeoutOptions } from "./validateTimeouts.js";
 
-/** The branch strategies `createWorktree()` accepts: every one but head. */
+/**
+ * The branch strategies `createWorktree()` accepts: every one but head.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-worktree#worktreebranchstrategy}
+ */
 export type WorktreeBranchStrategy =
   | MergeToHeadBranchStrategy
   | NamedBranchStrategy;

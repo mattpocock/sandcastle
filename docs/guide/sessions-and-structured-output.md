@@ -151,4 +151,4 @@ To write your own retry, catch the [`StructuredOutputError`](./structured-output
 
 </details>
 
-Next, [Run logs](./run-logs.md) show what the agent does while a run is under way.
+Next, [Watching a run](./run-logs.md) covers how to see what the agent did.

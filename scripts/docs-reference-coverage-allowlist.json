@@ -1,10 +1,6 @@
 {
   "missing": {
-    ".": [
-      "InteractiveExecOptions",
-      "NativeInteractiveNotSupportedError",
-      "WorktreeBranchStrategy"
-    ]
+    ".": ["InteractiveExecOptions", "NativeInteractiveNotSupportedError"]
   },
   "stale": {}
 }
