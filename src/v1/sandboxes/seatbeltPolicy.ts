@@ -44,6 +44,8 @@ export interface SandboxPolicyInput {
   readonly unixSockets: readonly string[];
   /** 0.x's opt-in Mach rules (`create.machServices`), already checked. */
   readonly machServices: SeatbeltPolicyInput["machServices"];
+  /** `create.fsevents`: allow FSEvents, which reports changes anywhere under a watched folder. */
+  readonly fsevents: boolean;
 }
 
 /** The DNS resolver's socket: name lookups go through it. */
@@ -121,6 +123,12 @@ const NO_IP = [
   '(deny network-bind (local ip "*:*"))',
 ];
 
+/** `create.fsevents`: folder watching, which shows names outside the readable paths. */
+const FSEVENTS = [
+  "; create.fsevents: folder watching.",
+  '(allow mach-lookup (global-name "com.apple.FSEvents"))',
+];
+
 /** Appends v1's rules, and their `-D` parameters, to 0.x's policy. */
 const appendRules = (
   policy: SeatbeltPolicy,
@@ -158,6 +166,7 @@ const appendRules = (
     ...socketRules(ref("DNS", DNS_SOCKET), ownSockets),
     ...unixSocketRules(input.unixSockets, input.hostHome, ref),
     ...(input.network === "none" ? NO_IP : []),
+    ...(input.fsevents ? FSEVENTS : []),
     "",
   ];
   return { profile: `${policy.profile}${rules.join("\n")}`, params };

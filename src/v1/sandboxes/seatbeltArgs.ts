@@ -26,6 +26,8 @@ export type SeatbeltSettings = LocalSettings & {
     readonly register: readonly string[];
     readonly lookup: readonly string[];
   };
+  /** `create.fsevents`: whether it may use FSEvents, to watch a folder. */
+  readonly fsevents: boolean;
 };
 
 const FALLBACK_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
@@ -105,6 +107,7 @@ const policyFor = async ({
       settings.unixSockets.map(async (path) => realSocketPath(path)),
     ),
     machServices: settings.machServices,
+    fsevents: settings.fsevents,
   });
 };
 
