@@ -83,6 +83,10 @@ export interface SeatbeltOptions {
     readonly register?: readonly string[];
     readonly lookup?: readonly string[];
   };
+  /**
+   * `true` allows FSEvents, so `fs.watch` on a dir and watch mode work, but shows the sandbox names of files outside its readable paths, and when they change.
+   */
+  readonly fsevents?: boolean;
 }
 
 type ExecOptions = Parameters<BindMountSandboxHandle["exec"]>[1];

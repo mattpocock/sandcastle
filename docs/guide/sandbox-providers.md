@@ -123,6 +123,8 @@ seatbelt({
 
 Run the browser with `--no-sandbox`, because macOS refuses to nest Seatbelt sandboxes. This setup has been tested with headless Chromium only, not with headed Chrome or other browsers.
 
+**Watching a folder under `seatbelt()`.** On macOS, `fs.watch` on a directory, and the recursive watch mode of test runners, bundlers and dev servers, uses FSEvents. By default the sandbox can't reach it, so those watchers fail at once, often with `EMFILE: too many open files, watch`. Watching a single file still works. `seatbelt({ fsevents: true })` allows FSEvents, but it also lets the sandbox see the names of files outside its readable paths, and when they change, so turn it on only if you're fine with that. Otherwise, switch the watcher to polling, which reads only the files it watches: `CHOKIDAR_USEPOLLING=1` for chokidar-based tools, `server.watch.usePolling` in Vite and Vitest, or `watchOptions.poll` in webpack.
+
 **Agents' own sandboxes.** The native sandbox is the containment layer, and Sandcastle already runs agents with their permission checks skipped, so turn off the agent's own sandboxing. An agent can't apply its own Seatbelt sandbox inside `seatbelt()`, because macOS refuses to nest them. Inside `bwrap()`, whether an agent's own Bubblewrap sandbox can start depends on your kernel.
 
 ## E2B: `e2b()`
