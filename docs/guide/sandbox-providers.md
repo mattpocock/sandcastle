@@ -478,7 +478,7 @@ For real-world examples, see:
 
 ## Related terms
 
-- [Core concepts](./core-concepts.md): sandbox, host and agent
+- [Why Sandcastle](./why-sandcastle.md#the-sandbox): sandbox, host and agent
 - [Branch strategies](./branch-strategies.md): how a worktree is mounted into a bind-mount sandbox, or synced with an isolated one
 - [Hooks](./hooks.md): commands that run inside the sandbox as it starts, and `sudo: true` on each provider
 - [Quick start](./quick-start.md#2-run-init): choosing a provider during init

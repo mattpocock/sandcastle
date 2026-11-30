@@ -55,7 +55,7 @@ hooks: {
 
 ## Related terms
 
-- [Core concepts](./core-concepts.md): the host and the sandbox
+- [Why Sandcastle](./why-sandcastle.md#the-host): the host and the sandbox
 - [Branch strategies](./branch-strategies.md): the worktree that host hooks run in
 - [Sandbox providers](./sandbox-providers.md): which providers support `sudo: true`
 - [Prompts](./prompts.md#dynamic-context-with--command-): shell expressions, which run after sandbox hooks

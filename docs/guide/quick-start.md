@@ -1,6 +1,6 @@
 # Quick start
 
-By the end of this page, an agent has run in a sandbox on your machine and committed to your repo. You install Sandcastle, scaffold its files with `sandcastle init`, then run the TypeScript file init writes.
+By the end of this page, an [agent](./why-sandcastle.md#the-agent) has run in a [sandbox](./why-sandcastle.md#the-sandbox) on your machine and committed to your repo. You install Sandcastle, scaffold its files with `sandcastle init`, then run the TypeScript file init writes.
 
 ## What you need
 

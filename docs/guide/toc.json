@@ -2,9 +2,12 @@
   "start": "quick-start",
   "groups": [
     {
+      "title": "Learn",
+      "pages": ["why-sandcastle"]
+    },
+    {
       "title": "Concepts",
       "pages": [
-        "getting-started",
         "core-concepts",
         "sandbox-providers",
         "branch-strategies",

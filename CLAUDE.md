@@ -50,7 +50,7 @@ A concept's home is a heading with a stable anchor. Never mention a concept befo
 
 Each section runs problem → concept → working example → what it unlocks: it opens with something the reader tries to do, introduces the concept as the answer, shows it solving the problem, and points to the sections that build on it.
 
-Depth a first-time reader can skip (edge cases, leaves such as `maxRetries` or session fork) goes in an aside: a collapsible block, closed by default.
+Depth a first-time reader can skip (edge cases, leaves such as `maxRetries` or session fork) goes in an aside: a collapsible block, closed by default. Write it as a `<details>` element whose first line is a `<summary>` naming the question it answers, with a blank line after the `<summary>` line and before `</details>` so the Markdown inside renders.
 
 ### Reference entries
 

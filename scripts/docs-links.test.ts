@@ -18,6 +18,6 @@ describe("links in docs/guide and the README", () => {
   it("are read from the README and every guide page", () => {
     const pages = Object.keys(readDocsLinksInput().markdown);
     expect(pages).toContain("README.md");
-    expect(pages).toContain("docs/guide/getting-started.md");
+    expect(pages).toContain("docs/guide/quick-start.md");
   });
 });

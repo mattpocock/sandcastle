@@ -39,7 +39,7 @@ Environment variables are also resolved automatically from `.sandcastle/.env` an
 
 ## Related terms
 
-- [Core concepts](./core-concepts.md): the agent
+- [Why Sandcastle](./why-sandcastle.md#the-agent): the agent
 - [Agent sessions](./agent-sessions.md): `captureSessions`, and which providers resume and fork
 - [Sandbox providers](./sandbox-providers.md): the sandbox provider's own `env`, and the native sandbox's logins
 - [Quick start](./quick-start.md#2-run-init): choosing an agent during init

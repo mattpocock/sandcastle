@@ -8,20 +8,14 @@
 
 ## What is Sandcastle?
 
-A TypeScript library for orchestrating AI coding agents in isolated sandboxes:
-
-1. You invoke agents with a single `sandcastle.run()`.
-2. Sandcastle handles sandboxing the agent with a configurable branch strategy.
-3. The commits made on the branches get merged back.
-
-Sandcastle is provider-agnostic. It ships with native sandboxes that use your OS's own process sandbox (Bubblewrap on Linux and WSL2, Seatbelt on macOS), image-based providers for Docker and Podman, and cloud providers for Daytona, E2B, Fly.io Sprites, Modal and Vercel, and you can create your own. Great for parallelizing multiple AFK agents, creating review pipelines, or even just orchestrating your own agents.
+A TypeScript library that runs your coding agent in a sandbox, so you can leave it to work. [Why Sandcastle](./docs/guide/why-sandcastle.md) explains the problem it solves.
 
 ## Documentation
 
 The docs live in [`docs/guide`](./docs/guide) and are published at [aihero.dev/sandcastle](https://www.aihero.dev/sandcastle).
 
 - [Quick start](./docs/guide/quick-start.md): install Sandcastle, run `sandcastle init`, and run your first agent
-- [Getting started](./docs/guide/getting-started.md): what Sandcastle is
+- Learn: [Why Sandcastle](./docs/guide/why-sandcastle.md)
 - Core: [Core concepts](./docs/guide/core-concepts.md)
 - Sandboxes: [Sandbox providers](./docs/guide/sandbox-providers.md)
 - Branching: [Branch strategies](./docs/guide/branch-strategies.md)
