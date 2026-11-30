@@ -1,6 +1,6 @@
 import { realpath } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { SANDBOX_EXEC, sandboxExecArgs } from "../../seatbeltSandbox.js";
 import { LIFELINE_FD } from "./localKeeperServer.js";
 import type { LocalSetup } from "./localProviderSandbox.js";
@@ -19,6 +19,8 @@ import { SYSTEM_READ_ROOTS, sandboxPolicy } from "./seatbeltPolicy.js";
 
 /** What a sandbox is made of, kept in its folder so a reattach reads it back. */
 export type SeatbeltSettings = LocalSettings & {
+  /** `create.unixSockets`: Unix sockets it may connect to beyond its own. */
+  readonly unixSockets: readonly string[];
   /** `create.machServices`: the extra Mach services it may register or look up. */
   readonly machServices: {
     readonly register: readonly string[];
@@ -40,6 +42,18 @@ const realOrNothing = async (path: string): Promise<string[]> =>
   realpath(path).then(
     (real) => [real],
     () => [],
+  );
+
+/**
+ * A socket's real path, as Seatbelt matches it (`/tmp/…` is
+ * `/private/tmp/…`): its folder's real path and its own name, so a socket
+ * that doesn't exist yet still resolves. The path as given if its folder
+ * doesn't exist.
+ */
+const realSocketPath = async (path: string): Promise<string> =>
+  realpath(dirname(path)).then(
+    (dir) => join(dir, basename(path)),
+    () => path,
   );
 
 /**
@@ -87,6 +101,9 @@ const policyFor = async ({
     hiddenRoots: hidden.flat(),
     network: settings.network,
     hostHome: homedir(),
+    unixSockets: await Promise.all(
+      settings.unixSockets.map(async (path) => realSocketPath(path)),
+    ),
     machServices: settings.machServices,
   });
 };

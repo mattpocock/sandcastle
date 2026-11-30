@@ -3,7 +3,10 @@ import type {
   SeatbeltPolicy,
   SeatbeltPolicyInput,
 } from "../../seatbeltProfile.js";
-import { buildSeatbeltPolicy } from "../../seatbeltProfile.js";
+import {
+  buildSeatbeltPolicy,
+  containerEnginePaths,
+} from "../../seatbeltProfile.js";
 
 export type { SeatbeltPolicy } from "../../seatbeltProfile.js";
 export { SYSTEM_READ_ROOTS } from "../../seatbeltProfile.js";
@@ -18,6 +21,9 @@ export { SYSTEM_READ_ROOTS } from "../../seatbeltProfile.js";
 //   another sandbox's, not an agent's or a container engine's.
 // - Hidden roots (the caller's home, its tmp): not even a path's metadata
 //   shows, except the folders on the way to a root the sandbox may read.
+// - `unixSockets`: the caller's own sockets (an ssh-agent, a gpg-agent),
+//   after the socket deny above, with the container-engine denies again
+//   after them, so listing an engine's socket doesn't reopen it.
 // - `network: "none"`: no IP traffic at all, not even to the host's
 //   loopback, which a Seatbelt sandbox shares.
 
@@ -34,6 +40,8 @@ export interface SandboxPolicyInput {
   readonly network: "host" | "none";
   /** The host home, for 0.x's container-engine denies. */
   readonly hostHome: string;
+  /** Unix sockets it may connect to beyond its own (`create.unixSockets`), at their real paths. */
+  readonly unixSockets: readonly string[];
   /** 0.x's opt-in Mach rules (`create.machServices`), already checked. */
   readonly machServices: SeatbeltPolicyInput["machServices"];
 }
@@ -77,6 +85,34 @@ const socketRules = (dns: string, own: readonly string[]): string[] => [
   `(allow network-outbound\n  (literal ${dns})\n${own.join("\n")})`,
 ];
 
+/**
+ * `unixSockets`: allowed by literal path, then the container engines denied
+ * again. Nothing, and no parameters, when none are listed.
+ */
+const unixSocketRules = (
+  sockets: readonly string[],
+  hostHome: string,
+  ref: (prefix: string, value: string) => string,
+): string[] => {
+  if (sockets.length === 0) {
+    return [];
+  }
+  const allowed = [...new Set(sockets)].map(
+    (path) => `  (literal ${ref("UNIX", path)})`,
+  );
+  const engines = containerEnginePaths(hostHome);
+  const denied = [
+    ...engines.sockets.map((path) => `  (literal ${ref("ENGINE", path)})`),
+    ...engines.dirs.map((path) => `  (subpath ${ref("ENGINE", path)})`),
+  ];
+  return [
+    "; v1: create.unixSockets, the caller's own sockets (an ssh-agent, a gpg-agent).",
+    `(allow network-outbound\n${allowed.join("\n")})`,
+    "; Still no way into a container engine, even one listed above.",
+    `(deny network-outbound\n${denied.join("\n")})`,
+  ];
+};
+
 /** `network: "none"`. */
 const NO_IP = [
   '; v1: network "none": no IP traffic, the host loopback included.',
@@ -97,9 +133,11 @@ const appendRules = (
     return `(param "${key}")`;
   };
   const roots = [...input.readableRoots, ...input.writableRoots];
-  const lookups = [...input.lookupPaths, ...input.hiddenRoots];
+  // A listed socket's path, and the folders on the way to it, are looked up.
+  const lookupPaths = [...input.lookupPaths, ...input.unixSockets];
+  const lookups = [...lookupPaths, ...input.hiddenRoots];
   const onTheWay = input.hiddenRoots.flatMap((hidden) =>
-    [...roots, ...input.lookupPaths]
+    [...roots, ...lookupPaths]
       .filter((root) => isWithin(root, hidden))
       .flatMap((root) => ancestorsWithin(root, hidden)),
   );
@@ -118,6 +156,7 @@ const appendRules = (
   const rules = [
     ...metadataRules(hidden, [...literals, ...subpaths]),
     ...socketRules(ref("DNS", DNS_SOCKET), ownSockets),
+    ...unixSocketRules(input.unixSockets, input.hostHome, ref),
     ...(input.network === "none" ? NO_IP : []),
     "",
   ];

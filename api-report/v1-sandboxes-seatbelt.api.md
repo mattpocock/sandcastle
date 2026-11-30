@@ -17,6 +17,7 @@ export interface SeatbeltCreateOptions {
     };
     readonly network?: "host" | "none";
     readonly toolchainPaths?: readonly string[];
+    readonly unixSockets?: readonly string[];
 }
 
 // @public

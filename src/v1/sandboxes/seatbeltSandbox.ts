@@ -25,6 +25,9 @@ const Settings = Schema.Struct({
   network: Schema.Literal("host", "none"),
   toolchainPaths: Schema.Array(Schema.String),
   // Absent in a sandbox made before the option existed.
+  unixSockets: Schema.optionalWith(Schema.Array(Schema.String), {
+    default: () => [],
+  }),
   machServices: Schema.optionalWith(
     Schema.Struct({
       register: Schema.Array(Schema.String),

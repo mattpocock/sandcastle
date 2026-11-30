@@ -80,6 +80,20 @@ const CONTAINER_ENGINE_SOCKETS = [
   "/private/var/run/com.docker.vmnetd.sock",
 ];
 
+/**
+ * The container-engine sockets (literal) and state dirs under `hostHome`
+ * (subpaths) the profile denies, for a profile that re-denies them later.
+ */
+export const containerEnginePaths = (
+  hostHome: string,
+): {
+  readonly sockets: readonly string[];
+  readonly dirs: readonly string[];
+} => ({
+  sockets: CONTAINER_ENGINE_SOCKETS,
+  dirs: CONTAINER_ENGINE_HOME_DIRS.map((name) => posix.join(hostHome, name)),
+});
+
 /** Deny-default, processes, sysctls and system services (after Codex's base policy). */
 const BASE = String.raw`(version 1)
 (deny default)
@@ -247,12 +261,9 @@ export const buildSeatbeltPolicy = (
   const writable = [...new Set(input.writableRoots)].map((p) =>
     params.ref("WRITE", p),
   );
-  const engineSockets = CONTAINER_ENGINE_SOCKETS.map((socket) =>
-    params.ref("ENGINE", socket),
-  );
-  const engineDirs = CONTAINER_ENGINE_HOME_DIRS.map((name) =>
-    params.ref("ENGINE", posix.join(input.hostHome, name)),
-  );
+  const engine = containerEnginePaths(input.hostHome);
+  const engineSockets = engine.sockets.map((s) => params.ref("ENGINE", s));
+  const engineDirs = engine.dirs.map((d) => params.ref("ENGINE", d));
   const protectedRefs = [...new Set(input.protectedPaths)].map((p) =>
     params.ref("PROTECTED", p),
   );

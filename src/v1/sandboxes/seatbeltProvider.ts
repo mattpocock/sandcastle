@@ -32,6 +32,15 @@ export interface SeatbeltCreateOptions {
    */
   readonly toolchainPaths?: readonly string[];
   /**
+   * Host Unix sockets the sandbox may connect to, by absolute path: an
+   * ssh-agent's (`SSH_AUTH_SOCK`) or a gpg-agent's, say. By default it may
+   * connect only to sockets in its own folders and the DNS resolver's. Each
+   * is allowed by its exact path, and nothing else in its folder shows. A
+   * container engine's socket stays denied even if listed. A socket opens
+   * whatever its server does: an ssh-agent signs with your keys.
+   */
+  readonly unixSockets?: readonly string[];
+  /**
    * Extra Mach services the sandbox may register (`register`) or look up
    * (`lookup`); by default it may register none and look up only a short
    * list of system services. A name ending in `*` is a prefix:
@@ -46,6 +55,17 @@ export interface SeatbeltCreateOptions {
     readonly lookup?: readonly string[];
   };
 }
+
+/** `create.unixSockets`, checked: each an absolute path. */
+const unixSocketPaths = (paths: readonly string[]): string[] =>
+  paths.map((path) => {
+    if (!path.startsWith("/") || path.includes("\0")) {
+      throw new TypeError(
+        `seatbelt(): create.unixSockets must be absolute paths, got ${JSON.stringify(path)}`,
+      );
+    }
+    return path;
+  });
 
 /** Options for `seatbelt()`. */
 export interface SeatbeltOptions {
@@ -97,6 +117,7 @@ export const seatbelt = (
   checkMachServices("seatbelt", machServices);
   const settings = {
     ...localSettings("seatbelt", options.create),
+    unixSockets: unixSocketPaths(options.create?.unixSockets ?? []),
     machServices: {
       register: [...(machServices.register ?? [])],
       lookup: [...(machServices.lookup ?? [])],
