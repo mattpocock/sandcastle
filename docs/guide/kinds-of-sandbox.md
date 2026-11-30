@@ -98,7 +98,7 @@ Inside a native sandbox, the agent reaches this much of your machine:
 - **Network.** The network is open, including your host's localhost. Under Seatbelt, the [`network`](./sandboxes-seatbelt.md#seatbeltoptions) option can close it.
 - **Root.** Nothing in the sandbox runs as root, so a [hook](./hooks.md) with `sudo: true` rejects.
 
-Each native sandbox provider takes `mounts`, for host paths beyond these. [`BwrapOptions`](./sandboxes-bwrap.md#bwrapoptions) and [`SeatbeltOptions`](./sandboxes-seatbelt.md#seatbeltoptions) list the options. [Sandbox providers](./sandbox-providers.md#bubblewrap-bwrap) covers what each one needs on its OS.
+Each native sandbox provider takes `mounts`, for host paths beyond these. [`BwrapOptions`](./sandboxes-bwrap.md#bwrapoptions) and [`SeatbeltOptions`](./sandboxes-seatbelt.md#seatbeltoptions) list the options. [Run Sandcastle with Bubblewrap on Linux](./guide-bwrap.md) and [Run Sandcastle with Seatbelt on macOS](./guide-seatbelt.md) set each provider up on its OS.
 
 <details>
 <summary>Which tools on my PATH can the agent run?</summary>
@@ -205,6 +205,7 @@ A native sandbox guards against accidents and prompt-injection attacks. An agent
 - **Services on your host's localhost.** The network is open. The agent can reach anything listening on `127.0.0.1`, such as a dev server or a local database. [`seatbelt({ network: "none" })`](./sandboxes-seatbelt.md#seatbeltoptions) closes it, along with every other IP connection.
 - **Process listing on macOS.** Seatbelt has no PID namespace. Your processes aren't hidden the way they are in [`bwrap()`](./sandboxes-bwrap.md#bwrap)'s own PID namespace. Seatbelt blocks `ps`, `pgrep` and the process-list sysctl instead.
 - **File metadata on macOS.** Under [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt), the agent can check that a path outside the sandbox exists, and read its size and timestamps. It can't read the file's contents.
+- **Keychain on macOS.** Don't rely on [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) to keep the agent away from your macOS Keychain.
 - **Detached processes on macOS.** [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) kills each command's process group. A process that leaves that group, by calling `setsid` or `setpgid`, survives the sandbox closing and your Node process being killed. It is still under the Seatbelt profile. Until it exits, it can still write the repo and reach the network.
 
 For a boundary stronger than a shared kernel, use an isolated sandbox provider such as [`vercel()`](./sandboxes-vercel.md#vercel). It runs the agent in its own Firecracker microVM.
