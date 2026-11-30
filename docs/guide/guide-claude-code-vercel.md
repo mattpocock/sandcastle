@@ -21,7 +21,7 @@ import { vercel } from "@ai-hero/sandcastle/sandboxes/vercel";
 
 await run({
   agent: claudeCode("claude-opus-4-8"),
-  sandbox: vercel({ timeout: 60 * 60 * 1000 }),
+  sandbox: vercel({ timeout: 45 * 60 * 1000 }),
   promptFile: "./.sandcastle/prompt.md",
 });
 ```

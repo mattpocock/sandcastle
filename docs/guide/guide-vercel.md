@@ -59,11 +59,11 @@ import { vercel } from "@ai-hero/sandcastle/sandboxes/vercel";
 // #endregion
 
 const sandbox = vercel({
-  timeout: 60 * 60 * 1000, // one hour
+  timeout: 45 * 60 * 1000, // 45 minutes, the Hobby plan's cap
 });
 ```
 
-[Vercel's docs](https://vercel.com/docs/vercel-sandbox) give the default and your plan's cap. Sandcastle stops the sandbox when the run ends. An interrupted run leaves it running until its `timeout` stops it.
+Vercel rejects a `timeout` above your plan's cap, and the run fails before the agent starts. [Vercel's docs](https://vercel.com/docs/vercel-sandbox) give the default and each plan's cap. Sandcastle stops the sandbox when the run ends. An interrupted run leaves it running until its `timeout` stops it.
 
 ## 5. Run the main file
 
@@ -82,7 +82,7 @@ import { vercel } from "@ai-hero/sandcastle/sandboxes/vercel";
 await run({
   agent: claudeCode("claude-opus-4-8"),
   sandbox: vercel({
-    timeout: 60 * 60 * 1000,
+    timeout: 45 * 60 * 1000,
   }),
   promptFile: "./.sandcastle/prompt.md",
 });
