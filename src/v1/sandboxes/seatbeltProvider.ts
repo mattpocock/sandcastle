@@ -54,6 +54,14 @@ export interface SeatbeltCreateOptions {
     readonly register?: readonly string[];
     readonly lookup?: readonly string[];
   };
+  /**
+   * `true` allows FSEvents, so watching a folder works: `fs.watch` on a
+   * directory, and recursive watch mode in test runners and dev servers.
+   * Off by default, because it also lets the sandbox see the names of files
+   * outside its readable paths, and when they change. Without it, such a
+   * watcher fails at once; use a polling watcher instead.
+   */
+  readonly fsevents?: boolean;
 }
 
 /** `create.unixSockets`, checked: each an absolute path. */
@@ -66,6 +74,16 @@ const unixSocketPaths = (paths: readonly string[]): string[] =>
     }
     return path;
   });
+
+/** `create.fsevents`, checked: a boolean, `false` when absent. */
+const fseventsOption = (fsevents: unknown): boolean => {
+  if (fsevents !== undefined && typeof fsevents !== "boolean") {
+    throw new TypeError(
+      `seatbelt(): create.fsevents must be a boolean, got ${JSON.stringify(fsevents)}`,
+    );
+  }
+  return fsevents === true;
+};
 
 /** Options for `seatbelt()`. */
 export interface SeatbeltOptions {
@@ -122,6 +140,7 @@ export const seatbelt = (
       register: [...(machServices.register ?? [])],
       lookup: [...(machServices.lookup ?? [])],
     },
+    fsevents: fseventsOption(options.create?.fsevents),
   };
   return createSandboxProvider({
     name: "seatbelt",

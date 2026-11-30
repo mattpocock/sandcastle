@@ -35,6 +35,7 @@ const Settings = Schema.Struct({
     }),
     { default: () => ({ register: [], lookup: [] }) },
   ),
+  fsevents: Schema.optionalWith(Schema.Boolean, { default: () => false }),
 });
 const decodeSettings = Schema.decodeUnknownEither(Settings);
 

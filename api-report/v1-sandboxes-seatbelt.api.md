@@ -11,6 +11,7 @@ export const seatbelt: (options?: SeatbeltOptions) => SandboxProvider<SeatbeltNa
 
 // @public
 export interface SeatbeltCreateOptions {
+    readonly fsevents?: boolean;
     readonly machServices?: {
         readonly register?: readonly string[];
         readonly lookup?: readonly string[];
