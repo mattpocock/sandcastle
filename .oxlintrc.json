@@ -144,7 +144,14 @@
     "typescript/no-deprecated": [
       "error",
       {
-        "allow": ["interactive", "InteractiveOptions"]
+        "allow": [
+          "interactive",
+          "InteractiveOptions",
+          "InteractiveResult",
+          "WorktreeInteractiveOptions",
+          "SandboxInteractiveOptions",
+          "SandboxInteractiveResult"
+        ]
       }
     ],
     // The rule's default names are callback, cb and next. Every `next` it
