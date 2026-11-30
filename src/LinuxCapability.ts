@@ -1,7 +1,8 @@
 /**
- * A Linux capability name as `docker run --cap-drop` and `podman run --cap-drop`
- * accept it: without the `CAP_` prefix (see capabilities(7)), or `"ALL"` for
- * every capability.
+ * A Linux capability name without its `CAP_` prefix, or `"ALL"`, as `--cap-drop` accepts it.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-docker#linuxcapability}
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-podman#linuxcapability}
  */
 export type LinuxCapability =
   | "ALL"

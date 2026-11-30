@@ -19,14 +19,18 @@ export {
   createIsolatedSandboxProvider,
 } from "./createSandboxProvider.js";
 
-/** Result of executing a command inside a sandbox. */
+/**
+ * The stdout, stderr and exit code of a command run in a sandbox.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#execresult}
+ */
 export interface ExecResult {
   readonly stdout: string;
   readonly stderr: string;
   readonly exitCode: number;
 }
 
-/** Options for interactiveExec — the streams the provider should wire to the spawned process. */
+/** The streams a handle's `interactiveExec` wires to the process it spawns. */
 export interface InteractiveExecOptions {
   readonly stdin: NodeJS.ReadableStream;
   readonly stdout: NodeJS.WritableStream;
@@ -34,42 +38,21 @@ export interface InteractiveExecOptions {
   readonly cwd?: string;
 }
 
-/** Handle to a running bind-mount sandbox. */
+/**
+ * The running sandbox a bind-mount sandbox provider's `create` resolves to.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#bindmountsandboxhandle}
+ */
 export interface BindMountSandboxHandle {
   /** Absolute path to the worktree inside the sandbox. */
   readonly worktreePath: string;
-  /**
-   * The id a supervisor outside this process can use to address the sandbox
-   * with the runtime's own tools, e.g. `docker()` and `podman()` set it to the
-   * container name (`docker rm -f <sandboxId>`). Surfaced as
-   * `Sandbox.sandboxId`. Omit it when there is nothing outside the process to
-   * address, as for the native `bwrap()` and `seatbelt()` sandboxes, whose
-   * sandbox is a child process of this one.
-   */
+  /** An id that tools outside Sandcastle can address the sandbox by, such as a container name. */
   readonly sandboxId?: string;
-  /**
-   * Absolute path to the agent's home directory, as commands running inside
-   * the sandbox see it. Sandcastle runs commands there to find and place agent
-   * session files. Omit when it is `/home/agent`, as in the Docker image.
-   */
+  /** The agent's home directory as commands inside the sandbox see it, `/home/agent` by default. */
   readonly sandboxHomedir?: string;
-  /**
-   * Absolute path to a writable temp directory, as commands running inside
-   * the sandbox see it. Omit when it is `/tmp`.
-   */
+  /** A writable temp directory as commands inside the sandbox see it, `/tmp` by default. */
   readonly sandboxTmpdir?: string;
-  /**
-   * Execute a command in the sandbox.
-   *
-   * Implementations MUST support line-by-line streaming via `onLine`. This is
-   * how Sandcastle delivers live feedback to the user and enforces idle timeouts —
-   * without a streaming implementation, neither will work. A buffered/batch
-   * implementation that only calls `onLine` after the process exits does NOT
-   * satisfy this contract.
-   *
-   * When `stdin` is set, the implementation pipes the string to the child
-   * process's stdin and closes it. This avoids the Linux 128 KB per-arg limit.
-   */
+  /** Runs a command in the sandbox, calling `onLine` with each stdout line as it arrives. */
   exec(
     command: string,
     options?: {
@@ -79,12 +62,7 @@ export interface BindMountSandboxHandle {
       stdin?: string;
     },
   ): Promise<ExecResult>;
-  /**
-   * Launch an interactive process inside the sandbox.
-   * Optional — providers that support interactive sessions implement this.
-   * The provider detects TTY mode from the streams (e.g. stdin.isTTY) and
-   * allocates a pseudo-terminal accordingly.
-   */
+  /** Launches an interactive process inside the sandbox, with a pseudo-terminal when stdin is a TTY. */
   interactiveExec?(
     args: string[],
     options: InteractiveExecOptions,
@@ -97,7 +75,11 @@ export interface BindMountSandboxHandle {
   close(): Promise<void>;
 }
 
-/** Options passed to a bind-mount provider's `create` function. */
+/**
+ * What Sandcastle passes to a bind-mount sandbox provider's `create`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#bindmountcreateoptions}
+ */
 export interface BindMountCreateOptions {
   /** Host-side path to the worktree directory. */
   readonly worktreePath: string;
@@ -113,17 +95,17 @@ export interface BindMountCreateOptions {
   readonly env: Record<string, string>;
 }
 
-/** Configuration for createBindMountSandboxProvider. */
+/**
+ * The configuration `createBindMountSandboxProvider()` takes.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#bindmountsandboxproviderconfig}
+ */
 export interface BindMountSandboxProviderConfig {
   /** Human-readable name for this provider (e.g. "docker", "podman"). */
   readonly name: string;
   /** Environment variables injected by this provider. Merged at launch time. */
   readonly env?: Record<string, string>;
-  /**
-   * Absolute path to the home directory inside the sandbox (e.g. `"/home/agent"`).
-   * Used to expand `~` in user-provided `sandboxPath` mount configs.
-   * Set to `undefined` for providers that do not have a fixed home directory.
-   */
+  /** The agent's home directory inside the sandbox, such as `/home/agent`. */
   readonly sandboxHomedir?: string;
   /** Create a sandbox handle from the given options. */
   readonly create: (
@@ -131,30 +113,17 @@ export interface BindMountSandboxProviderConfig {
   ) => Promise<BindMountSandboxHandle>;
 }
 
-/** Handle to a running isolated sandbox (extends bind-mount with file transfer). */
+/**
+ * The running sandbox an isolated sandbox provider's `create` resolves to.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#isolatedsandboxhandle}
+ */
 export interface IsolatedSandboxHandle {
   /** Absolute path to the worktree inside the sandbox. */
   readonly worktreePath: string;
-  /**
-   * The vendor's id for the sandbox, so a supervisor outside this process can
-   * address it with the vendor's own CLI or API, e.g. `vercel()`,
-   * `daytona()` and `modal()` set it to the Vercel, Daytona and Modal sandbox
-   * ids. Surfaced as
-   * `Sandbox.sandboxId`. Omit it when the provider has no such id.
-   */
+  /** The vendor's id for the sandbox, for its own CLI or API. */
   readonly sandboxId?: string;
-  /**
-   * Execute a command in the sandbox.
-   *
-   * Implementations MUST support line-by-line streaming via `onLine`. This is
-   * how Sandcastle delivers live feedback to the user and enforces idle timeouts —
-   * without a streaming implementation, neither will work. A buffered/batch
-   * implementation that only calls `onLine` after the process exits does NOT
-   * satisfy this contract.
-   *
-   * When `stdin` is set, the implementation pipes the string to the child
-   * process's stdin and closes it. This avoids the Linux 128 KB per-arg limit.
-   */
+  /** Runs a command in the sandbox, calling `onLine` with each stdout line as it arrives. */
   exec(
     command: string,
     options?: {
@@ -164,12 +133,7 @@ export interface IsolatedSandboxHandle {
       stdin?: string;
     },
   ): Promise<ExecResult>;
-  /**
-   * Launch an interactive process inside the sandbox.
-   * Optional — providers that support interactive sessions implement this.
-   * The provider detects TTY mode from the streams (e.g. stdin.isTTY) and
-   * allocates a pseudo-terminal accordingly.
-   */
+  /** Launches an interactive process inside the sandbox, with a pseudo-terminal when stdin is a TTY. */
   interactiveExec?(
     args: string[],
     options: InteractiveExecOptions,
@@ -182,13 +146,21 @@ export interface IsolatedSandboxHandle {
   close(): Promise<void>;
 }
 
-/** Options passed to an isolated provider's `create` function. */
+/**
+ * What Sandcastle passes to an isolated sandbox provider's `create`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#isolatedcreateoptions}
+ */
 export interface IsolatedCreateOptions {
   /** Environment variables to inject into the sandbox. */
   readonly env: Record<string, string>;
 }
 
-/** Configuration for createIsolatedSandboxProvider. */
+/**
+ * The configuration `createIsolatedSandboxProvider()` takes.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#isolatedsandboxproviderconfig}
+ */
 export interface IsolatedSandboxProviderConfig {
   /** Human-readable name for this provider (e.g. "daytona", "e2b"). */
   readonly name: string;
@@ -200,7 +172,11 @@ export interface IsolatedSandboxProviderConfig {
   ) => Promise<IsolatedSandboxHandle>;
 }
 
-/** A bind-mount sandbox provider. */
+/**
+ * A sandbox provider that mounts the worktree into the sandbox.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#bindmountsandboxprovider}
+ */
 export interface BindMountSandboxProvider {
   /** @internal Discriminator for internal dispatch. */
   readonly tag: "bind-mount";
@@ -208,10 +184,7 @@ export interface BindMountSandboxProvider {
   readonly name: string;
   /** Environment variables injected by this provider. */
   readonly env: Record<string, string>;
-  /**
-   * Absolute path to the home directory inside the sandbox (e.g. `"/home/agent"`).
-   * `undefined` when the provider does not declare a sandbox home directory.
-   */
+  /** The agent's home directory inside the sandbox, if the provider declares one. */
   readonly sandboxHomedir: string | undefined;
   /** @internal Create a sandbox handle. */
   readonly create: (
@@ -219,7 +192,11 @@ export interface BindMountSandboxProvider {
   ) => Promise<BindMountSandboxHandle>;
 }
 
-/** An isolated sandbox provider. */
+/**
+ * A sandbox provider that copies the repo into the sandbox and syncs commits back.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#isolatedsandboxprovider}
+ */
 export interface IsolatedSandboxProvider {
   /** @internal Discriminator for internal dispatch. */
   readonly tag: "isolated";
@@ -233,20 +210,15 @@ export interface IsolatedSandboxProvider {
   ) => Promise<IsolatedSandboxHandle>;
 }
 
-/** Handle to a no-sandbox session — runs commands directly on the host. */
+/**
+ * The handle of the no-sandbox provider, which runs commands on the host.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#nosandboxhandle}
+ */
 export interface NoSandboxHandle {
   /** Absolute path to the worktree on the host. */
   readonly worktreePath: string;
-  /**
-   * Execute a command on the host.
-   *
-   * Implementations MUST support line-by-line streaming via `onLine`. This is
-   * how Sandcastle delivers live feedback to the user and enforces idle timeouts —
-   * without a streaming implementation, neither will work.
-   *
-   * When `stdin` is set, the implementation pipes the string to the child
-   * process's stdin and closes it. This avoids the Linux 128 KB per-arg limit.
-   */
+  /** Runs a command on the host, calling `onLine` with each stdout line as it arrives. */
   exec(
     command: string,
     options?: {
@@ -256,9 +228,7 @@ export interface NoSandboxHandle {
       stdin?: string;
     },
   ): Promise<ExecResult>;
-  /**
-   * Launch an interactive process on the host with inherited stdio.
-   */
+  /** Launches an interactive process on the host with inherited stdio. */
   interactiveExec(
     args: string[],
     options: InteractiveExecOptions,
@@ -267,7 +237,11 @@ export interface NoSandboxHandle {
   close(): Promise<void>;
 }
 
-/** A no-sandbox provider — runs the agent directly on the host with no container isolation. */
+/**
+ * The sandbox provider that runs the agent on the host, with no sandbox.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#nosandboxprovider}
+ */
 export interface NoSandboxProvider {
   /** @internal Discriminator for internal dispatch. */
   readonly tag: "none";
@@ -283,10 +257,9 @@ export interface NoSandboxProvider {
 }
 
 /**
- * A sandbox provider — the pluggable unit that `run()`, `interactive()`, and
- * `createSandbox()` accept. Tagged for internal dispatch: "bind-mount",
- * "isolated", or "none". When `NoSandboxProvider` is used, the agent runs
- * directly on the host with no container isolation — opt in at your own risk.
+ * Any sandbox provider: bind-mount, isolated or no-sandbox.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandbox-provider-api#sandboxprovider}
  */
 export type SandboxProvider =
   | BindMountSandboxProvider
