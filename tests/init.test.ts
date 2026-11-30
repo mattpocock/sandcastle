@@ -3,11 +3,12 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  mkdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempGitRepo, runCli } from "./helpers/runCli.js";
@@ -338,4 +339,67 @@ describe("sandcastle init (non-interactive)", () => {
     expect(`${result.stdout}${result.stderr}`).toContain("--sandbox");
     expect(existsSync(join(repo.dir, ".sandcastle"))).toBe(false);
   }, 60_000);
+
+  // The fake `gh` is a shell script, so this needs a POSIX host.
+  describe.skipIf(process.platform === "win32")("the GitHub label", () => {
+    // A `gh` on PATH that only records how it was called.
+    let binDir = "";
+    let ghCalls = "";
+
+    beforeEach(() => {
+      binDir = mkdtempSync(join(tmpdir(), "e2e-gh-"));
+      ghCalls = join(binDir, "gh-calls");
+      const gh = join(binDir, "gh");
+      writeFileSync(gh, `#!/bin/sh\necho "$*" >> '${ghCalls}'\n`);
+      chmodSync(gh, 0o755);
+    });
+
+    afterEach(() => {
+      rmSync(binDir, { recursive: true, force: true });
+    });
+
+    const initWithLabel = async () =>
+      runCli(
+        [
+          "init",
+          "--sandbox",
+          "docker",
+          "--agent",
+          "claude-code",
+          "--issue-tracker",
+          "github-issues",
+          "--create-label",
+          "true",
+          "--template",
+          "blank",
+          "--build-image",
+          "false",
+        ],
+        {
+          cwd: repo.dir,
+          path: [binDir, process.env["PATH"]].join(delimiter),
+        },
+      );
+
+    it("is created with --create-label true", async () => {
+      const result = await initWithLabel();
+
+      expect(result).toMatchObject({ exitCode: 0 });
+      expect(readFileSync(ghCalls, "utf8")).toContain(
+        "label create Sandcastle",
+      );
+    }, 60_000);
+
+    it("is not created when an existing .sandcastle/ fails init", async () => {
+      mkdirSync(join(repo.dir, ".sandcastle"));
+
+      const result = await initWithLabel();
+
+      expect(result.exitCode).not.toBe(0);
+      expect(`${result.stdout}${result.stderr}`).toContain(
+        ".sandcastle/ directory already exists",
+      );
+      expect(existsSync(ghCalls)).toBe(false);
+    }, 60_000);
+  });
 });
