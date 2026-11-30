@@ -32,7 +32,13 @@
     },
     {
       "title": "Guides",
-      "pages": ["guide-bwrap", "guide-seatbelt", "guide-no-sandbox"]
+      "pages": [
+        "guide-docker",
+        "guide-podman",
+        "guide-bwrap",
+        "guide-seatbelt",
+        "guide-no-sandbox"
+      ]
     },
     {
       "title": "Reference",
