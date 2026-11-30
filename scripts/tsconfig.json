@@ -17,6 +17,7 @@
     "api-report.ts",
     "ensure-build.ts",
     "entry-points.ts",
-    "docs-reference-coverage*.ts"
+    "docs-reference-coverage*.ts",
+    "docs-urls*.ts"
   ]
 }
