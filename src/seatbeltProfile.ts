@@ -74,6 +74,21 @@ const CONTAINER_ENGINE_SOCKETS = [
   "/private/var/run/com.docker.vmnetd.sock",
 ];
 
+/**
+ * The container-engine paths the profile denies: sockets, matched
+ * literally, and state dirs under `hostHome`, matched as subpaths. For a
+ * profile that appends allows and must deny these again after them.
+ */
+export const containerEnginePaths = (
+  hostHome: string,
+): {
+  readonly sockets: readonly string[];
+  readonly dirs: readonly string[];
+} => ({
+  sockets: CONTAINER_ENGINE_SOCKETS,
+  dirs: CONTAINER_ENGINE_HOME_DIRS.map((name) => posix.join(hostHome, name)),
+});
+
 /** Deny-default, processes, sysctls and system services (after Codex's base policy). */
 const BASE = String.raw`(version 1)
 (deny default)

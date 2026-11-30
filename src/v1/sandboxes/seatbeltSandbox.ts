@@ -24,6 +24,10 @@ type SeatbeltProviderSandbox = ProviderSandbox<SeatbeltNative>;
 const Settings = Schema.Struct({
   network: Schema.Literal("host", "none"),
   toolchainPaths: Schema.Array(Schema.String),
+  // Absent in a sandbox made before the option existed.
+  unixSockets: Schema.optionalWith(Schema.Array(Schema.String), {
+    default: () => [],
+  }),
 });
 const decodeSettings = Schema.decodeUnknownEither(Settings);
 

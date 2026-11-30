@@ -37,7 +37,17 @@ What it does see, read-only and at their own paths:
 
 Seatbelt can't remap paths, so the sandbox's own home and working directory are at their real paths on the host: `HOME` is `<sandbox.native.stateDirectory>/home`, and `sandbox.workingDirectory` is its `workspace`, which starts empty. Those and the sandbox's own tmp (`TMPDIR`) are the only places it can write. `CLAUDE_CODE_TMPDIR` points at that tmp too, since Claude Code ignores `TMPDIR` and `/tmp` isn't writable, and so does `xcrun_db`, since the Xcode shims (`/usr/bin/git`) cache their lookups in your user temp dir instead; set either in `env` to override.
 
-Unix sockets reach only those in the sandbox's own folders (the session supervisor's), and the system's DNS resolver: not your SSH agent, a container engine, or another sandbox's keeper.
+Unix sockets reach only those in the sandbox's own folders (the session supervisor's), and the system's DNS resolver: not your SSH agent, a container engine, or another sandbox's keeper. To let it reach your ssh-agent or gpg-agent, list the socket's absolute path in `create.unixSockets`, and pass the env var that points at it:
+
+```ts
+await using sandbox = await createSandbox({
+  provider: seatbelt({ create: { unixSockets: [process.env.SSH_AUTH_SOCK!] } }),
+  env: { SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK! },
+  timeLimitMinutes: 60,
+});
+```
+
+Each listed socket is allowed by its exact path. Nothing else in its folder becomes visible, and a container engine's socket stays denied even if you list it. A socket opens whatever its server does: with your ssh-agent, the sandbox can sign with your keys (though it can't read them).
 
 There's no root: `exec` with `sudo: true` rejects, saying so. Install tools on the host, or into the sandbox's home.
 
@@ -57,7 +67,7 @@ It kills by process group, never with `kill -1`, which on macOS would be every p
 
 Detached work, the session supervisor and its sessions, runs under the keeper, so it carries on after your process exits. It doesn't outlive the machine or your login: a reboot or a logout ends it, and `reattachSandbox` then rejects with `SandboxUnavailableError`.
 
-`reattachSandbox({ provider: seatbelt(), sandboxId })` finds the sandbox from any process on the same machine, as the same user. It ignores `create`: the sandbox keeps the network and toolchain it was made with.
+`reattachSandbox({ provider: seatbelt(), sandboxId })` finds the sandbox from any process on the same machine, as the same user. It ignores `create`: the sandbox keeps the network, toolchain and `unixSockets` it was made with.
 
 ## Egress
 

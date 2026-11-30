@@ -30,7 +30,27 @@ export interface SeatbeltCreateOptions {
    * are refused. One that doesn't exist is skipped.
    */
   readonly toolchainPaths?: readonly string[];
+  /**
+   * Host Unix sockets the sandbox may connect to, by absolute path: an
+   * ssh-agent's (`SSH_AUTH_SOCK`) or a gpg-agent's, say. By default it may
+   * connect only to sockets in its own folders and the DNS resolver's. Each
+   * is allowed by its exact path, and nothing else in its folder shows. A
+   * container engine's socket stays denied even if listed. A socket opens
+   * whatever its server does: an ssh-agent signs with your keys.
+   */
+  readonly unixSockets?: readonly string[];
 }
+
+/** `create.unixSockets`, checked: each an absolute path. */
+const unixSocketPaths = (paths: readonly string[]): string[] =>
+  paths.map((path) => {
+    if (!path.startsWith("/") || path.includes("\0")) {
+      throw new TypeError(
+        `seatbelt(): create.unixSockets must be absolute paths, got ${JSON.stringify(path)}`,
+      );
+    }
+    return path;
+  });
 
 /** Options for `seatbelt()`. */
 export interface SeatbeltOptions {
@@ -78,7 +98,10 @@ export interface SeatbeltOptions {
 export const seatbelt = (
   options: SeatbeltOptions = {},
 ): SandboxProvider<SeatbeltNative, true> => {
-  const settings = localSettings("seatbelt", options.create);
+  const settings = {
+    ...localSettings("seatbelt", options.create),
+    unixSockets: unixSocketPaths(options.create?.unixSockets ?? []),
+  };
   return createSandboxProvider({
     name: "seatbelt",
     create: async (createOptions) =>
