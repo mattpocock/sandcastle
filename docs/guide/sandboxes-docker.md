@@ -24,7 +24,7 @@ Returns a bind-mount sandbox provider that runs the agent in a Docker container.
 
 - `options`: a [`DockerOptions`](#dockeroptions).
 
-Each sandbox is a new container named `sandcastle-<uuid>`, started from the image that `imageName` names. The container runs as `containerUid:containerGid`, with `HOME` set to `/home/agent`. The repo, or its worktree, is mounted at `/home/agent/workspace`. Closing the sandbox removes the container. The process exiting, or receiving `SIGINT` or `SIGTERM`, removes it too.
+Each sandbox is a new container named `sandcastle-<uuid>`, started from the image that `imageName` names. The container runs as `containerUid:containerGid`, with `HOME` set to `/home/agent`. The repo, or its worktree, is mounted at `/home/agent/workspace`. An `exec` with `sudo: true` runs as the container's root user, so the image needs no `sudo` binary. Closing the sandbox removes the container. The process exiting, or receiving `SIGINT` or `SIGTERM`, removes it too.
 
 `docker()` throws:
 

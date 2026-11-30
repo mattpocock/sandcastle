@@ -1,18 +1,62 @@
 # Hooks
 
-Pass `hooks` to `run()`. Here a sandbox hook, a shell command Sandcastle runs inside the sandbox while it starts, installs dependencies before the agent starts:
+Under a [worktree](./where-commits-land.md#worktree) or an [isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider), the agent's repo has no installed dependencies and no `.env`. This page covers the commands that set the repo up before the agent starts.
+
+## Sandbox hooks
+
+Your prompt tells the agent to run the tests. In the sandbox the tests fail, because `node_modules` isn't there. A [worktree](./where-commits-land.md#worktree) holds only what git tracks. An [isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider) copies in your commits, not your installed dependencies. You could tell the agent to install them in the prompt. Then the agent spends its time on setup. A failed install also looks like failed work.
+
+A sandbox hook is the answer. It is a shell command Sandcastle runs inside the sandbox, once the sandbox has started and before the agent starts. Pass it to [`run()`](./run.md#run) in `hooks.sandbox.onSandboxReady`:
 
 ```typescript
+// #region imports
+import { run, claudeCode } from "@ai-hero/sandcastle";
+import { vercel } from "@ai-hero/sandcastle/sandboxes/vercel";
+// #endregion
+
+await run({
+  agent: claudeCode("claude-opus-4-8"),
+  sandbox: vercel(),
+  promptFile: "./.sandcastle/prompt.md",
+  hooks: {
+    sandbox: {
+      onSandboxReady: [{ command: "npm install", timeoutMs: 300_000 }],
+    },
+  },
+});
+```
+
+Each command runs in the repo inside the sandbox. `timeoutMs` gives a long command, such as a dependency install, more time. A run's sandbox hooks all start at once, and run in parallel. A hook that fails, or runs out of time, fails the run before the agent starts. [`SandboxHooks`](./option-types.md#sandboxhooks) lists each field and its default.
+
+Set `sudo: true` to run the whole command as root, for an `apt-get install` for example. Each sandbox provider's Reference entry says how it runs a command as root. A [native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider) has no root.
+
+## Host hooks
+
+Some setup needs your host. Your `.env` doesn't exist until a secret manager writes it. Only your host is logged in to that manager. The `copyToWorktree` option of [`RunOptions`](./run.md#runoptions) copies only a file that already exists.
+
+A host hook is the answer. It is a shell command Sandcastle runs on the host instead of in the sandbox. Host hooks go in `hooks.host`, at one of two points:
+
+| Hook                   | When it runs                                                      |
+| ---------------------- | ----------------------------------------------------------------- |
+| `host.onWorktreeReady` | After the worktree exists, before the sandbox starts.             |
+| `host.onSandboxReady`  | Once the sandbox has started, in parallel with the sandbox hooks. |
+
+Here a host hook writes `.env` into the worktree, and a [bind-mount sandbox provider](./kinds-of-sandbox.md#bind-mount-sandbox-provider) then mounts the worktree:
+
+```typescript
+// #region imports
 import { run, claudeCode } from "@ai-hero/sandcastle";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+// #endregion
 
 await run({
   agent: claudeCode("claude-opus-4-8"),
   sandbox: docker(),
-  promptFile: ".sandcastle/prompt.md",
+  branchStrategy: { type: "merge-to-head" },
+  promptFile: "./.sandcastle/prompt.md",
   hooks: {
     host: {
-      onSandboxReady: [{ command: "echo sandbox is up" }],
+      onWorktreeReady: [{ command: "op inject -i .env.tpl -o .env" }],
     },
     sandbox: {
       onSandboxReady: [{ command: "npm install", timeoutMs: 300_000 }],
@@ -21,42 +65,15 @@ await run({
 });
 ```
 
-Hooks are grouped by **where** they run — `host` (on the developer's machine) or `sandbox` (inside the sandbox):
+A host hook runs in the worktree. The head [branch strategy](./where-commits-land.md#branch-strategy) has no worktree, so there a host hook runs in your repo. The `host.onWorktreeReady` hooks run one at a time, in the order you list them. A host hook takes no `sudo`. No hook takes a `cwd`. To run one in another directory, `cd` in the command.
 
-```ts
-hooks: {
-  host: {
-    onWorktreeReady: [{ command: "cp .env.example .env" }],
-    onSandboxReady:  [{ command: "echo sandbox is up" }],
-  },
-  sandbox: {
-    onSandboxReady: [
-      { command: "npm install", timeoutMs: 300_000 },
-      { command: "apt-get install -y ffmpeg", sudo: true },
-    ],
-  },
-}
-```
+<details>
+<summary>Does an isolated sandbox see a file a host hook writes?</summary>
 
-| Hook                     | Runs on | When                                         | Working directory                           |
-| ------------------------ | ------- | -------------------------------------------- | ------------------------------------------- |
-| `host.onWorktreeReady`   | Host    | After `copyToWorktree`, before sandbox start | Worktree path (host repo root under `head`) |
-| `host.onSandboxReady`    | Host    | After sandbox is up                          | Worktree path (host repo root under `head`) |
-| `sandbox.onSandboxReady` | Sandbox | After sandbox is up                          | Sandbox repo directory                      |
+No. An isolated sandbox provider copies in your commits, and the `copyToWorktree` paths. It copies those paths from your repo, not from the worktree. So a file a host hook writes into the worktree stays on the host.
 
-**Ordering:** `copyToWorktree` -> `host.onWorktreeReady` (sequential) -> sandbox created -> `host.onSandboxReady` + `sandbox.onSandboxReady` (parallel).
+`host.onWorktreeReady` runs after `copyToWorktree` has copied into the worktree. Under an isolated sandbox provider it runs before the copy instead.
 
-- **Host hooks** run their command on your machine instead of in the sandbox. They take no `sudo` and no `cwd`: use `cd` or inline env in the command string.
-- **Sandbox hooks** can set `sudo: true` to run the whole command as root. On [`docker`](./sandboxes-docker.md#docker) and [`podman`](./sandboxes-podman.md#podman) this runs it as the container's root user, so the image needs no `sudo` binary; on [`daytona`](./sandboxes-daytona.md#daytona), [`sprites`](./sandboxes-sprites.md#sprites) and [`vercel`](./sandboxes-vercel.md#vercel) it uses the sandbox's own `sudo`; on [`modal`](./sandboxes-modal.md#modal) every command already runs as root. `sudo: true` isn't available on the native providers ([`bwrap`](./sandboxes-bwrap.md#bwrap), [`seatbelt`](./sandboxes-seatbelt.md#seatbelt)), which have no root: the hook fails, naming the provider and pointing to [`docker()`](./sandboxes-docker.md#docker). Install system packages on your host instead.
-- **`timeoutMs`** gives a long-running setup command, such as a dependency install, more time.
-- Within each hook point, sandbox hooks run in parallel; host hooks within `onSandboxReady` also run in parallel with sandbox hooks. `host.onWorktreeReady` hooks run sequentially in declared order.
+</details>
 
-[`SandboxHooks`](./option-types.md#sandboxhooks) lists each hook's fields, its default timeout, and what happens when a hook fails.
-
-## Related terms
-
-- [Why Sandcastle](./why-sandcastle.md#the-host): the host and the sandbox
-- [Where commits land](./where-commits-land.md): the worktree that host hooks run in
-- [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider): why a native sandbox has no root
-- [Prompts](./prompts.md#dynamic-context-with--command-): shell expressions, which run after sandbox hooks
-- [`run()` reference](./run.md#runoptions): the `hooks` option
+[Shell expressions](./prompts.md#dynamic-context-with-command) in a prompt run after the sandbox hooks, so they see what the hooks installed. A [reusable sandbox](./branch-strategies.md) runs its hooks once for several runs.

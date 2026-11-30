@@ -96,7 +96,7 @@ Inside a native sandbox, the agent reaches this much of your machine:
 - **Env.** The agent sees only the environment variables Sandcastle passes in, plus `PATH`, `HOME` and `TMPDIR`.
 - **Processes.** The agent can't signal your processes. Closing the sandbox kills the processes the agent started, with one exception under Seatbelt: see [Containment](#containment).
 - **Network.** The network is open, including your host's localhost. Under Seatbelt, the [`network`](./sandboxes-seatbelt.md#seatbeltoptions) option can close it.
-- **Root.** Nothing in the sandbox runs as root, so a [hook](./hooks.md) with `sudo: true` rejects.
+- **Root.** Nothing in the sandbox runs as root, so a [sandbox hook](./hooks.md#sandbox-hooks) with `sudo: true` rejects.
 
 Each native sandbox provider takes `mounts`, for host paths beyond these. [`BwrapOptions`](./sandboxes-bwrap.md#bwrapoptions) and [`SeatbeltOptions`](./sandboxes-seatbelt.md#seatbeltoptions) list the options. [Run Sandcastle with Bubblewrap on Linux](./guide-bwrap.md) and [Run Sandcastle with Seatbelt on macOS](./guide-seatbelt.md) set each provider up on its OS.
 
