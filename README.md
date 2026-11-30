@@ -31,6 +31,7 @@ The docs live in [`docs/guide`](./docs/guide) and are published at [aihero.dev/s
 - Init: [Init](./docs/guide/init.md)
 - Display: [Run logs](./docs/guide/run-logs.md)
 - Reference: [`run()` and `createSandbox()`](./docs/guide/run.md), [CLI commands](./docs/guide/cli.md)
+- Sandbox reference: [`sandboxes/bwrap`](./docs/guide/sandboxes-bwrap.md), [`sandboxes/seatbelt`](./docs/guide/sandboxes-seatbelt.md), [`sandboxes/docker`](./docs/guide/sandboxes-docker.md), [`sandboxes/podman`](./docs/guide/sandboxes-podman.md), [`sandboxes/e2b`](./docs/guide/sandboxes-e2b.md), [`sandboxes/modal`](./docs/guide/sandboxes-modal.md), [`sandboxes/sprites`](./docs/guide/sandboxes-sprites.md), [`sandboxes/vercel`](./docs/guide/sandboxes-vercel.md), [`sandboxes/daytona`](./docs/guide/sandboxes-daytona.md), [`sandboxes/no-sandbox`](./docs/guide/sandboxes-no-sandbox.md)
 
 ## Development
 

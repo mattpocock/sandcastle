@@ -73,26 +73,6 @@
       "WorktreeRunOptions",
       "WorktreeRunResult"
     ],
-    "./sandboxes/docker": [
-      "defaultImageName",
-      "docker",
-      "DockerOptions",
-      "LinuxCapability"
-    ],
-    "./sandboxes/e2b": ["e2b", "E2BOptions"],
-    "./sandboxes/vercel": ["vercel", "VercelOptions"],
-    "./sandboxes/podman": [
-      "defaultImageName",
-      "LinuxCapability",
-      "podman",
-      "PodmanOptions"
-    ],
-    "./sandboxes/daytona": ["daytona", "DaytonaOptions"],
-    "./sandboxes/modal": ["modal", "ModalOptions"],
-    "./sandboxes/no-sandbox": ["noSandbox", "NoSandboxOptions"],
-    "./sandboxes/bwrap": ["bwrap", "BwrapOptions"],
-    "./sandboxes/seatbelt": ["seatbelt", "SeatbeltOptions"],
-    "./sandboxes/sprites": ["sprites", "SpritesOptions"],
     "cli": [
       "sandcastle docker build-image --dockerfile",
       "sandcastle docker build-image --image-name",

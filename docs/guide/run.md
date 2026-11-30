@@ -57,42 +57,8 @@ const result = await run({
 
   // Sandbox provider — required. Any SandboxProvider works (docker, podman, vercel, or custom).
   // Provider-specific config (like imageName, mounts) lives inside the provider factory call.
-  sandbox: docker({
-    imageName: "sandcastle:local",
-    // Optional: override the UID/GID used for --user flag (defaults to host UID/GID).
-    // Must match the UID baked into the image. Pre-flight check catches mismatches.
-    // containerUid: 1000,
-    // containerGid: 1000,
-    // Optional: mount host directories into the sandbox (e.g. package manager caches)
-    // hostPath supports absolute, tilde-expanded (~), and relative paths (resolved from cwd).
-    // sandboxPath supports absolute and relative paths (resolved from the sandbox repo directory).
-    mounts: [
-      { hostPath: "~/.npm", sandboxPath: "/home/agent/.npm", readonly: true },
-      { hostPath: "data", sandboxPath: "data" }, // mounts <cwd>/data → <sandbox-repo>/data
-    ],
-    // Optional: SELinux volume label — "z" (default, shared), "Z" (private), or false (none).
-    // No-op on non-SELinux systems (Docker Desktop on macOS/Windows, Linux without SELinux).
-    selinuxLabel: "z",
-    // Optional: provider-level env vars merged at launch time
-    env: { DOCKER_SPECIFIC: "value" },
-    // Optional: attach container to Docker network(s) — string or string[]
-    network: "my-network",
-    // Optional: add the container user to supplementary groups via --group-add.
-    // Accepts group names or numeric GIDs (e.g. for a bind-mounted Docker socket).
-    groups: ["docker", 999],
-    // Optional: expose host devices via --device. Each entry is a full device
-    // spec in host[:container[:permissions]] form (e.g. "/dev/kvm").
-    devices: ["/dev/kvm"],
-    // Optional: drop Linux capabilities via --cap-drop (podman() takes the same).
-    // Names omit the CAP_ prefix; "ALL" drops every one. Typos are type errors.
-    capDrop: ["NET_RAW"],
-    // Optional: limit CPU resources via --cpus. Fractional values allowed (e.g. 1.5).
-    // cpus: 2,
-    // Optional: cap memory via --memory (--memory-swap is set to the same value,
-    // so there is no swap headroom) and the process count via --pids-limit.
-    // memory: "2g",
-    // pidsLimit: 256,
-  }),
+  // Every docker() option is in the DockerOptions Reference entry.
+  sandbox: docker({ imageName: "sandcastle:local" }),
 
   // Host repo directory — replaces process.cwd() as the anchor for
   // .sandcastle/ artifacts (worktrees, logs, env, patches) and git operations.

@@ -22,6 +22,22 @@
         "init"
       ]
     },
-    { "title": "Reference", "pages": ["run", "cli"] }
+    {
+      "title": "Reference",
+      "pages": [
+        "run",
+        "cli",
+        "sandboxes-bwrap",
+        "sandboxes-seatbelt",
+        "sandboxes-docker",
+        "sandboxes-podman",
+        "sandboxes-e2b",
+        "sandboxes-modal",
+        "sandboxes-sprites",
+        "sandboxes-vercel",
+        "sandboxes-daytona",
+        "sandboxes-no-sandbox"
+      ]
+    }
   ]
 }
