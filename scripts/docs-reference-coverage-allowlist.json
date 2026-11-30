@@ -1,0 +1,6 @@
+{
+  "missing": {
+    ".": ["InteractiveExecOptions", "NativeInteractiveNotSupportedError"]
+  },
+  "stale": {}
+}

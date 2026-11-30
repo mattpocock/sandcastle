@@ -80,7 +80,12 @@
     "coverage:gate": "tsx scripts/coverage-gate.ts",
     "coverage:floor": "tsx scripts/coverage-floor.ts",
     "preapi:report": "tsx scripts/ensure-build.ts",
-    "api:report": "tsx scripts/api-report.ts"
+    "api:report": "tsx scripts/api-report.ts",
+    "docs:coverage": "tsx scripts/docs-reference-coverage.ts",
+    "docs:cross-links": "tsx scripts/docs-cross-links.ts",
+    "docs:links": "tsx scripts/docs-links.ts",
+    "docs:pairs": "tsx scripts/docs-pairs.ts",
+    "docs:urls": "tsx scripts/docs-urls.ts"
   },
   "keywords": [
     "cli",
@@ -107,6 +112,7 @@
     "@effect/printer-ansi": "^0.48.0",
     "@fly/sprites": "^0.2.4",
     "@microsoft/api-extractor": "^7.60.1",
+    "@sindresorhus/slugify": "^2.2.1",
     "@types/node": "^25.5.0",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-v8": "^3.2.4",

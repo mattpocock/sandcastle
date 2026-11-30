@@ -41,11 +41,10 @@ export {
 export type SelinuxLabel = "z" | "Z" | false;
 
 /**
- * Derive the default image name from the repo directory.
- * Returns `sandcastle:<dir-name>` where dir-name is the last path segment,
- * lowercased and sanitized for image tag rules.
+ * Returns the default image name for a repo directory, `sandcastle:<dir-name>`.
  *
- * Handles both POSIX (`/`) and Windows (`\`) path separators.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-docker#defaultimagename}
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-podman#defaultimagename}
  */
 export const defaultImageName = (repoDir: string): string => {
   const dirName =

@@ -91,7 +91,7 @@ A single invocation of the **agent** inside the **sandbox**, producing at most o
 _Avoid_: "run" (ambiguous with the JS `run()` function), "cycle", "loop"
 
 **Task**:
-A work item from the **issue tracker** that the **agent** selects and works on during an **iteration**.
+The piece of work the **prompt** points the **agent** at during an **iteration**, often an item from the **issue tracker**.
 _Avoid_: "job", "work item", "ticket"
 
 **Completion signal**:
@@ -101,6 +101,10 @@ _Avoid_: "done flag", "exit signal", conflating with **structured output**
 **Hanging process**:
 An **agent** invocation that has emitted its **completion signal** but whose underlying process has not exited (typically because a spawned child -- a `gh`/git subprocess or long-lived MCP server -- inherited the exec's stdout pipe and is keeping it open). The signal is visible in the buffered stream; only EOF is missing. Resolved by the **completion timeout** rather than waiting out the full **idle timeout**. Distinct from a genuinely stuck **agent**, which has produced no output at all.
 _Avoid_: "stuck agent" (implies stuck _mid-work_, not done-but-not-exited), "zombie process", "lingering process", "hung sandbox"
+
+**Idle timeout**:
+How long the **agent** may produce no output before the run fails, until a **completion signal** is seen. Reset by every output line. Configured via `idleTimeoutSeconds`; default 600 seconds.
+_Avoid_: "inactivity timeout", "stall timeout"
 
 **Completion timeout**:
 A silence-based grace window that takes over from the **idle timeout** once a **completion signal** is detected in the **agent**'s output. Reset by every subsequent output line so trailing data (token-usage events, terminal `result` events, **structured output** tags emitted after the signal) is still captured. On expiry the run resolves **successfully** with a warning that the process is hanging -- in contrast to **idle timeout** expiry, which fails the run. Configured via `completionTimeoutSeconds`; default 60 seconds. Independent of `idleTimeoutSeconds` -- they cover different phases.
@@ -129,11 +133,11 @@ A **prompt** sourced from a file via the `promptFile` option. May contain `{{KEY
 _Avoid_: "prompt file" (refers to the option, not the concept), "template prompt"
 
 **Prompt argument**:
-A runtime **template argument** passed via `promptArgs` in `run()` that substitutes a `{{KEY}}` placeholder in a **prompt**.
+A `{{KEY}}` placeholder in a **prompt template**, filled in on every run from the `promptArgs` option of `run()`, or by Sandcastle for a **built-in prompt argument**.
 _Avoid_: "prompt variable" (ambiguous with env vars), "template variable", "parameter"
 
 **Prompt argument substitution**:
-**Template argument substitution** applied to a **prompt** at runtime, using the **prompt arguments** map.
+The step that replaces each **prompt argument** in a **prompt template** with its value from `promptArgs`, on the **host**, before **prompt expansion**.
 _Avoid_: "template expansion", "interpolation", "variable substitution"
 
 **Prompt expansion**:
@@ -172,8 +176,12 @@ _Avoid_: ".sandcastle folder", "sandcastle dir"
 A pluggable source of **tasks** for the **agent**, selected during **init** (e.g. GitHub Issues, Beads). Used loosely -- Beads is a dependency-aware task tracker rather than a literal issue tracker, but "issue tracker" is the umbrella term.
 _Avoid_: "backlog manager" (retired name), "task source"
 
+**Init template**:
+A main file and its **prompts** for one workflow (e.g. `simple-loop`, `parallel-planner`), scaffolded by **init**, which writes the **issue tracker**'s commands into the prompts.
+_Avoid_: "workflow template", "starter"
+
 **Template argument**:
-A named `{{KEY}}` placeholder in a scaffold template (Dockerfile, prompt `.md` file) that **init** replaces with a value derived from the user's choices.
+A `{{KEY}}` placeholder in a scaffold template (Dockerfile, prompt `.md` file) that **init** replaces once, as it writes the file, with a value derived from the user's choices. Unlike a **prompt argument**, it is gone before any run starts.
 _Avoid_: "placeholder", "variable"
 
 **Template argument substitution**:

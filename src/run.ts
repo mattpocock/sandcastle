@@ -205,43 +205,24 @@ export const buildCompletionMessage = (
 export { buildContextWindowLines } from "./ContextWindow.js";
 
 /**
- * Controls where Sandcastle writes iteration progress and agent output.
- * Use `"file"` (log-to-file mode) to write to a log file on disk, or
- * `"stdout"` (terminal mode) to render an interactive UI in the terminal.
+ * Where a run's progress and the agent's output go: a run log file, or the terminal.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/run#loggingoption}
  */
 export type LoggingOption =
   /** Write progress and agent output to a log file at the given path (log-to-file mode). */
   | {
       readonly type: "file";
       readonly path: string;
-      /**
-       * Optional callback invoked for each agent stream event (text chunk,
-       * tool call, or raw stdout line) in addition to being written to the
-       * log file. Intended for forwarding the agent's output stream to
-       * external observability systems. Errors thrown by the callback are
-       * swallowed.
-       */
+      /** Receives each agent stream event as well as the run log. */
       readonly onAgentStreamEvent?: (event: AgentStreamEvent) => void;
-      /**
-       * When `true`, every raw stdout line the agent emits is appended
-       * verbatim to the same log file at `path`, in real time. Includes
-       * lines the provider's stream parser would otherwise drop (e.g.
-       * tool-use blocks for unrecognised tools). Intended for debugging
-       * stuck or unexpected agent behavior — note that the raw JSON is
-       * interleaved with the human-readable log output. Default: `false`.
-       */
+      /** Also writes every raw output line of the agent to the run log, `false` by default. */
       readonly verbose?: boolean;
     }
   /** Render progress and agent output as an interactive UI in the terminal (terminal mode). */
   | {
       readonly type: "stdout";
-      /**
-       * When `true`, every raw stdout line the agent emits is written
-       * verbatim to `process.stdout`, in real time. Includes lines the
-       * provider's stream parser would otherwise drop. Intended for
-       * debugging stuck or unexpected agent behavior. Note: the raw output
-       * is interleaved with the interactive terminal UI. Default: `false`.
-       */
+      /** Also writes every raw output line of the agent to stdout, `false` by default. */
       readonly verbose?: boolean;
     };
 
@@ -336,74 +317,59 @@ const buildVerboseRawLineSink = (
   };
 };
 
-/** Override default timeouts for built-in lifecycle steps. Unset keys keep their defaults. */
+/**
+ * Timeouts in milliseconds for the built-in steps of a run.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/run#timeouts}
+ */
 export interface Timeouts {
-  /** Timeout (ms) for the host-side copy of `copyToWorktree` paths into the worktree. Default: 60_000. */
+  /** Timeout (ms) for copying the `copyToWorktree` paths into the worktree, 60_000 by default. */
   readonly copyToWorktreeMs?: number;
-  /** Timeout (ms) for each in-sandbox git setup command (safe.directory, user.name/email, branch discovery). Default: 10_000. */
+  /** Timeout (ms) for each git setup command in the sandbox, 10_000 by default. */
   readonly gitSetupMs?: number;
-  /** Timeout (ms) for collecting the commits produced during the run. Default: 30_000. */
+  /** Timeout (ms) for collecting the commits the agent made, 30_000 by default. */
   readonly commitCollectionMs?: number;
-  /** Timeout (ms) for merging the temp branch back to the host branch (merge-to-head strategy). Default: 30_000. */
+  /** Timeout (ms) for merging under the merge-to-head branch strategy, 30_000 by default. */
   readonly mergeToHostMs?: number;
 }
 
+/**
+ * The options of `run()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/run#runoptions}
+ */
 export interface RunOptions<A extends AgentProvider = AgentProvider> {
-  /** Agent provider to use (e.g. claudeCode("claude-opus-4-8")) */
+  /** The agent provider, such as `claudeCode("claude-opus-4-8")`. */
   readonly agent: A;
-  /** Sandbox provider (e.g. docker({ imageName: "sandcastle:myrepo" })). */
+  /** The sandbox provider, such as `docker()`. */
   readonly sandbox: SandboxProvider;
-  /**
-   * Host repo directory. Replaces `process.cwd()` as the anchor for
-   * `.sandcastle/worktrees/`, `.sandcastle/.env`, `.sandcastle/logs/`,
-   * `.sandcastle/patches/`, and git operations.
-   *
-   * - Relative paths are resolved against `process.cwd()`.
-   * - Absolute paths are used as-is.
-   * - Defaults to `process.cwd()` when omitted.
-   */
+  /** The host repo directory, `process.cwd()` by default. */
   readonly cwd?: string;
-  /** Inline prompt string (mutually exclusive with promptFile) */
+  /** An inline prompt; set this or `promptFile`. */
   readonly prompt?: string;
-  /**
-   * Path to a prompt file (mutually exclusive with prompt).
-   *
-   * **Note:** `promptFile` is always resolved against `process.cwd()`, not
-   * against the `cwd` option. If you set a custom `cwd`, pass an absolute
-   * `promptFile` to avoid ambiguity.
-   */
+  /** The path of a prompt template, resolved against `process.cwd()`; set this or `prompt`. */
   readonly promptFile?: string;
-  /** Maximum iterations to run (default: 1) */
+  /** The most iterations the run takes, 1 by default. */
   readonly maxIterations?: number;
   /** Lifecycle hooks grouped by execution location (host or sandbox). */
   readonly hooks?: SandboxHooks;
-  /** Key-value map for {{KEY}} placeholder substitution in prompts */
+  /** The prompt arguments that fill the prompt template's `{{KEY}}` placeholders. */
   readonly promptArgs?: PromptArgs;
-  /** Logging mode (default: { type: 'file' } with auto-generated path under .sandcastle/logs/) */
+  /** Where progress goes, log-to-file mode under `.sandcastle/logs/` by default. */
   readonly logging?: LoggingOption;
-  /** Substring(s) the agent emits to stop the iteration loop early. Matched via `includes` against agent output. (default: `"<promise>COMPLETE</promise>"`) */
+  /** The completion signal, or signals, that stop the loop, `"<promise>COMPLETE</promise>"` by default. */
   readonly completionSignal?: string | string[];
-  /** Idle timeout in seconds. If the agent produces no output for this long, it fails. Default: 600 (10 minutes) */
+  /** How long, in seconds, the agent may produce no output before the run fails, 600 by default. */
   readonly idleTimeoutSeconds?: number;
-  /**
-   * Grace window in seconds after a completion signal is observed in the
-   * agent's output. The agent process is expected to exit shortly after
-   * emitting the signal; if it does not (typically because a spawned child —
-   * a `gh`/git subprocess or long-lived MCP server — keeps stdout open),
-   * Sandcastle force-completes the iteration with a warning. Resets on every
-   * subsequent output line so trailing data (token-usage events, terminal
-   * `result` events, structured-output tags) is still captured. Independent
-   * of `idleTimeoutSeconds`. Default: 60.
-   */
+  /** How long, in seconds, the agent may produce no output after the completion signal before the iteration ends, 60 by default. */
   readonly completionTimeoutSeconds?: number;
-  /** Optional name for the run, shown as a prefix in log output */
+  /** A display name, shown as a prefix in the run log. */
   readonly name?: string;
-  /** Paths relative to the host repo root to copy into the worktree before sandbox start. */
+  /** Host paths, relative to the repo, to copy into the worktree before the sandbox starts. */
   readonly copyToWorktree?: string[];
-  /** Branch strategy — controls how the agent's changes relate to branches.
-   * Defaults to { type: "head" } for bind-mount providers and { type: "merge-to-head" } for isolated providers. */
+  /** The branch strategy, whose default depends on the sandbox provider's kind. */
   readonly branchStrategy?: BranchStrategy;
-  /** Resume a prior Claude Code session by ID. The session JSONL must exist on the host. Incompatible with maxIterations > 1. */
+  /** The id of an agent session to resume in the first iteration. */
   readonly resumeSession?: string;
   /**
    * When true alongside `resumeSession`, fork the session instead of mutating
@@ -414,35 +380,11 @@ export interface RunOptions<A extends AgentProvider = AgentProvider> {
    * @internal
    */
   readonly forkSession?: boolean;
-  /**
-   * An `AbortSignal` that cancels the run when aborted.
-   *
-   * - If `signal.aborted` is already `true` at entry, `run()` rejects
-   *   immediately without doing any setup work.
-   * - Aborting mid-iteration kills the in-flight agent subprocess.
-   * - Phase boundaries (between iterations) also check the signal.
-   * - The rejected promise surfaces `signal.reason` via
-   *   `signal.throwIfAborted()` — no Sandcastle-specific wrapping.
-   * - The worktree is preserved on disk after abort, even when it has no
-   *   uncommitted changes, and its path is printed to stderr.
-   */
+  /** An `AbortSignal` that cancels the run. */
   readonly signal?: AbortSignal;
-  /** Override default timeouts for built-in lifecycle steps. Unset keys keep their defaults. */
+  /** Timeouts for the built-in steps of the run. */
   readonly timeouts?: Timeouts;
-  /**
-   * Structured output definition. When provided, the agent's stdout is
-   * scanned for the configured XML tag after the iteration completes, and the
-   * result is parsed/validated and returned on `RunResult.output`.
-   *
-   * Use `Output.object({ tag, schema })` for JSON+schema or
-   * `Output.string({ tag })` for raw string extraction.
-   *
-   * Constraints:
-   * - `maxIterations` must be `1` (the default).
-   * - The resolved prompt must contain the configured opening tag literal.
-   *
-   * See ADR 0010 for design rationale.
-   */
+  /** The structured output to read from the agent's output, `Output.object()` or `Output.string()`. */
   readonly output?: OutputDefinition;
 }
 
@@ -460,6 +402,11 @@ export type ResumeRunResultOptions = Omit<
   | "maxIterations"
 >;
 
+/**
+ * What `run()` resolves with.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/run#runresult}
+ */
 export interface RunResult {
   /** Per-iteration results (use `iterations.length` for the count). */
   readonly iterations: IterationResult[];
@@ -475,28 +422,12 @@ export interface RunResult {
   readonly logFilePath?: string;
   /** Host path to the preserved worktree, set when the run succeeded but the worktree had uncommitted changes. */
   readonly preservedWorktreePath?: string;
-  /** Continue the last captured agent session for exactly one iteration.
-   *  Present only when the provider supports resume (`sessionStorage` populated).
-   *  `output` and `promptArgs` are not inherited: pass `output` again to get
-   *  structured output from the follow-up (its prompt must contain the tag). */
+  /** Runs one more iteration that resumes the last captured agent session. */
   readonly resume?: (
     prompt: string,
     options?: ResumeRunResultOptions,
   ) => Promise<RunResult>;
-  /**
-   * Fork the last captured agent session for exactly one iteration: the
-   * parent session JSONL is left intact and the child run gets its own
-   * session id, enabling fan-out patterns where multiple children diverge
-   * from a single parent. Present only when the provider supports resume
-   * (`sessionStorage` populated).
-   *
-   * Sessions only: fork isolates the agent session, not the branch or
-   * sandbox. Safe concurrent fan-out (`Promise.all([r.fork(a), r.fork(b)])`)
-   * requires the caller to give each fork a distinct `branch` — `head` and
-   * `merge-to-head` are not safe for concurrent forks. See ADR 0018.
-   *
-   * Like `resume`, `output` and `promptArgs` are not inherited.
-   */
+  /** Runs one more iteration on a session fork of the last captured agent session. */
   readonly fork?: (
     prompt: string,
     options?: ResumeRunResultOptions,
@@ -1020,15 +951,27 @@ const finishRun = async ({
   );
 };
 
-/** Overload: with `Output.object`, returns `RunResult` with typed `output: T`. */
+/**
+ * Runs an agent in a sandbox and resolves with its commits and the typed object from `Output.object()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/run#run}
+ */
 export function run<T, A extends AgentProvider>(
   options: RunOptions<A> & { output: OutputObjectDefinition<T> },
 ): Promise<RunResult & { output: T }>;
-/** Overload: with `Output.string`, returns `RunResult` with `output: string`. */
+/**
+ * Runs an agent in a sandbox and resolves with its commits and the string from `Output.string()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/run#run}
+ */
 export function run<A extends AgentProvider>(
   options: RunOptions<A> & { output: OutputStringDefinition },
 ): Promise<RunResult & { output: string }>;
-/** Overload: without `output`, returns the standard `RunResult`. */
+/**
+ * Runs an agent in a sandbox for up to `maxIterations` iterations and resolves with its commits.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/run#run}
+ */
 export function run<A extends AgentProvider>(
   options: RunOptions<A>,
 ): Promise<RunResult>;

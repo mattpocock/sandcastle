@@ -32,45 +32,30 @@ import type {
   CreateSandboxFromSnapshotParams,
 } from "@daytona/sdk";
 
-/** Options for the Daytona sandbox provider. */
+/**
+ * The options of `daytona()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-daytona#daytonaoptions}
+ */
 export interface DaytonaOptions {
-  /**
-   * Daytona API key for authentication.
-   * Falls back to the `DAYTONA_API_KEY` environment variable if not provided.
-   */
+  /** The Daytona API key, from `DAYTONA_API_KEY` by default. */
   readonly apiKey?: string;
 
-  /**
-   * Daytona API URL.
-   * Falls back to the `DAYTONA_API_URL` environment variable if not provided.
-   */
+  /** The Daytona API URL, from `DAYTONA_API_URL` by default. */
   readonly apiUrl?: string;
 
-  /**
-   * Target environment for sandboxes.
-   * Falls back to the `DAYTONA_TARGET` environment variable if not provided.
-   */
+  /** The Daytona target for sandboxes, from `DAYTONA_TARGET` by default. */
   readonly target?: string;
 
-  /**
-   * Options passed through to the Daytona SDK when creating a sandbox.
-   * Supports both image-based and snapshot-based creation.
-   */
+  /** Options passed to the Daytona SDK when creating a sandbox, from an image or a snapshot. */
   readonly create?:
     | CreateSandboxFromImageParams
     | CreateSandboxFromSnapshotParams;
 
-  /** Environment variables injected by this provider. Merged at launch time with env resolver and agent provider env. */
+  /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
   readonly env?: Record<string, string>;
 
-  /**
-   * Maximum number of characters of streamed `exec` output retained per stream
-   * (stdout and stderr) when an `onLine` callback is supplied (default: 64KiB).
-   *
-   * Output is delivered live to `onLine` regardless; this only bounds the tail
-   * returned in `ExecResult`, preventing a long-running agent's output from
-   * overflowing V8's max string length and crashing the run.
-   */
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
 }
 
@@ -234,17 +219,9 @@ const daytonaExec = async (
 };
 
 /**
- * Create a Daytona isolated sandbox provider.
+ * Returns an isolated sandbox provider that runs the agent in a Daytona sandbox.
  *
- * Sandboxes are ephemeral — each `create()` call spins up a new Daytona
- * sandbox and `close()` destroys it.
- *
- * @example
- * ```ts
- * import { daytona } from "@ai-hero/sandcastle/sandboxes/daytona";
- *
- * const provider = daytona({ apiKey: "dyt_my_key" });
- * ```
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-daytona#daytona}
  */
 export const daytona = (options?: DaytonaOptions): IsolatedSandboxProvider =>
   createIsolatedSandboxProvider({

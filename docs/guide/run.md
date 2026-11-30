@@ -1,389 +1,333 @@
-# `run()` and `createSandbox()`
+# `run()`
 
-Sandcastle exports a programmatic `run()` function for use in scripts, CI pipelines, or custom tooling. The examples below use `docker()`, but any `SandboxProvider` works in its place.
+`run()` and the types it takes and returns. [The pieces of a run](./pieces-of-a-run.md) teaches what a run is.
 
-```typescript
-import { run, claudeCode } from "@ai-hero/sandcastle";
-import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+## `run()`
 
-const result = await run({
-  agent: claudeCode("claude-opus-4-8"),
-  sandbox: docker(),
-  promptFile: ".sandcastle/prompt.md",
-});
-
-console.log(result.iterations.length); // number of iterations executed
-console.log(result.iterations); // per-iteration results with optional sessionId
-console.log(result.commits); // array of { sha } for commits created
-console.log(result.branch); // target branch name
+```ts
+// #region check
+import type * as sandcastle from "@ai-hero/sandcastle";
+import type {
+  AgentProvider,
+  OutputObjectDefinition,
+  OutputStringDefinition,
+  RunOptions,
+  RunResult,
+} from "@ai-hero/sandcastle";
+// #endregion
+declare function run<T, A extends AgentProvider>(
+  options: RunOptions<A> & { output: OutputObjectDefinition<T> },
+): Promise<RunResult & { output: T }>;
+declare function run<A extends AgentProvider>(
+  options: RunOptions<A> & { output: OutputStringDefinition },
+): Promise<RunResult & { output: string }>;
+declare function run<A extends AgentProvider>(
+  options: RunOptions<A>,
+): Promise<RunResult>;
+// #region check
+type Equal<X, Y> =
+  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2
+    ? true
+    : false;
+true satisfies Equal<typeof run, typeof sandcastle.run>;
+// #endregion
 ```
 
-Every option and result field below links to the page for its term.
+Creates a sandbox, runs the agent in it for up to `maxIterations` iterations, and tears the sandbox down.
+
+- **Parameters**: `options`, a [`RunOptions`](#runoptions).
+- **Returns**: a [`RunResult`](#runresult). With `output` set, the result's `output` holds the [structured output](./sessions-and-structured-output.md#structured-output): the parsed object for `Output.object()`, the string for `Output.string()`.
+- **Errors**: `run()` rejects before it creates the sandbox when:
+  - `prompt` and `promptFile` are both set, or neither is;
+  - `promptFile` can't be read;
+  - `promptArgs` is set with an inline `prompt`, or overrides a [built-in prompt argument](./prompts.md#built-in-prompt-arguments);
+  - `cwd` does not exist or is not a directory ([`CwdError`](./errors.md#cwderror));
+  - the branch strategy is head, passed or by default, and the sandbox provider is isolated or `copyToWorktree` is set;
+  - `resumeSession` is set with `maxIterations` above `1`, or with an agent provider that can't resume, or its session file is missing on the host;
+  - `output` is set with `maxIterations` other than `1`, or its tag is missing from the prompt;
+  - `output.maxRetries` is not a non-negative integer, or is above `0` with an agent provider that can't resume;
+  - a timeout option is zero, negative or `NaN`;
+  - `signal` is already aborted.
+
+  During the run, it rejects with `signal.reason` when `signal` aborts. It rejects when the agent produces no output for `idleTimeoutSeconds`. It rejects with [`StructuredOutputError`](./structured-output-api.md#structuredoutputerror) when `output` can't be parsed.
 
 ## `RunOptions`
 
-| Option                     | Type               | Default                       | Description                                                                                                                                                                                                                                                                                                     |
-| -------------------------- | ------------------ | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent`                    | AgentProvider      | —                             | **Required.** [Agent provider](./glossary.md#agent-provider) (e.g. `claudeCode("claude-opus-4-8")`, `pi("claude-sonnet-4-6")`, `codex("gpt-5.4")`, `cursor("composer-2")`, `opencode("opencode/big-pickle")`, `copilot("claude-sonnet-4.5")`). See [Agent providers](./agent-providers.md).                     |
-| `sandbox`                  | SandboxProvider    | —                             | **Required.** [Sandbox provider](./glossary.md#sandbox-provider) (e.g. `docker()`, `podman()`, `docker({ imageName: "sandcastle:local" })`). See [Sandbox providers](./sandbox-providers.md).                                                                                                                   |
-| `cwd`                      | string             | `process.cwd()`               | [Host](./glossary.md#host) repo directory — anchor for `.sandcastle/` artifacts and git operations. Relative paths resolve against `process.cwd()`. See [Core concepts](./core-concepts.md).                                                                                                                    |
-| `prompt`                   | string             | —                             | [Inline prompt](./glossary.md#inline-prompt) (mutually exclusive with `promptFile`). See [Prompts](./prompts.md).                                                                                                                                                                                               |
-| `promptFile`               | string             | —                             | Path to [prompt](./glossary.md#prompt) file (mutually exclusive with `prompt`). Resolves against `process.cwd()`, **not** `cwd`. See [Prompts](./prompts.md).                                                                                                                                                   |
-| `maxIterations`            | number             | `1`                           | Maximum [iterations](./glossary.md#iteration) to run. See [Iterations](./iterations.md).                                                                                                                                                                                                                        |
-| `hooks`                    | SandboxHooks       | —                             | Lifecycle hooks (`host.*`, `sandbox.*`). See [Hooks](./hooks.md).                                                                                                                                                                                                                                               |
-| `name`                     | string             | —                             | Display name for the run, shown as a prefix in log output. See [Run logs](./run-logs.md).                                                                                                                                                                                                                       |
-| `promptArgs`               | PromptArgs         | —                             | Key-value map for `{{KEY}}` placeholder substitution. See [Prompts](./prompts.md).                                                                                                                                                                                                                              |
-| `branchStrategy`           | BranchStrategy     | per-provider default          | [Branch strategy](./glossary.md#branch-strategy): `{ type: 'head' }`, `{ type: 'merge-to-head' }`, or `{ type: 'branch', branch: '…' }`. See [Branch strategies](./branch-strategies.md).                                                                                                                       |
-| `copyToWorktree`           | string[]           | —                             | Host-relative file paths to copy into the [sandbox](./glossary.md#sandbox) before start (not supported with `branchStrategy: { type: 'head' }`). See [Branch strategies](./branch-strategies.md).                                                                                                               |
-| `logging`                  | object             | file (auto-generated)         | `{ type: 'file', path }` or `{ type: 'stdout' }`. See [Run logs](./run-logs.md).                                                                                                                                                                                                                                |
-| `completionSignal`         | string \| string[] | `<promise>COMPLETE</promise>` | String or array of strings the [agent](./glossary.md#agent) emits to stop the iteration loop early. See [Iterations](./iterations.md).                                                                                                                                                                          |
-| `idleTimeoutSeconds`       | number             | `600`                         | Idle timeout in seconds — resets on each agent output event. See [Iterations](./iterations.md).                                                                                                                                                                                                                 |
-| `completionTimeoutSeconds` | number             | `60`                          | Grace window in seconds after the [completion signal](./glossary.md#completion-signal) is observed but the agent process has not exited ([hanging process](./glossary.md#hanging-process)). See [Hanging processes after the completion signal](./iterations.md#hanging-processes-after-the-completion-signal). |
-| `resumeSession`            | string             | —                             | Resume a prior session by ID for agents that support resume. Incompatible with `maxIterations > 1`. Session file must exist on host. See [Agent sessions](./agent-sessions.md).                                                                                                                                 |
-| `signal`                   | AbortSignal        | —                             | Cancel the run when aborted. Kills the in-flight agent subprocess and cancels lifecycle hooks; the [worktree](./glossary.md#worktree) is preserved on disk. Rejects with `signal.reason`.                                                                                                                       |
-| `timeouts`                 | Timeouts           | —                             | Override default timeouts for built-in lifecycle steps: `copyToWorktreeMs` (60 000), `gitSetupMs` (10 000), `commitCollectionMs` (30 000), `mergeToHostMs` (30 000). See [Branch strategies](./branch-strategies.md).                                                                                           |
-| `output`                   | OutputDefinition   | —                             | [Structured output](./glossary.md#structured-output) definition (`Output.object(…)` or `Output.string(…)`). Requires `maxIterations === 1`. See [Structured output](./structured-output.md).                                                                                                                    |
-
-## All options
-
-```typescript
-import { run, claudeCode } from "@ai-hero/sandcastle";
-import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
-
-const result = await run({
-  // Agent provider — required. Pass a model string to claudeCode().
-  // Optional second arg for provider-specific options like effort level.
-  agent: claudeCode("claude-opus-4-8", { effort: "high" }),
-
-  // Sandbox provider — required. Any SandboxProvider works (docker, podman, vercel, or custom).
-  // Provider-specific config (like imageName, mounts) lives inside the provider factory call.
-  sandbox: docker({
-    imageName: "sandcastle:local",
-    // Optional: override the UID/GID used for --user flag (defaults to host UID/GID).
-    // Must match the UID baked into the image. Pre-flight check catches mismatches.
-    // containerUid: 1000,
-    // containerGid: 1000,
-    // Optional: mount host directories into the sandbox (e.g. package manager caches)
-    // hostPath supports absolute, tilde-expanded (~), and relative paths (resolved from cwd).
-    // sandboxPath supports absolute and relative paths (resolved from the sandbox repo directory).
-    mounts: [
-      { hostPath: "~/.npm", sandboxPath: "/home/agent/.npm", readonly: true },
-      { hostPath: "data", sandboxPath: "data" }, // mounts <cwd>/data → <sandbox-repo>/data
-    ],
-    // Optional: SELinux volume label — "z" (default, shared), "Z" (private), or false (none).
-    // No-op on non-SELinux systems (Docker Desktop on macOS/Windows, Linux without SELinux).
-    selinuxLabel: "z",
-    // Optional: provider-level env vars merged at launch time
-    env: { DOCKER_SPECIFIC: "value" },
-    // Optional: attach container to Docker network(s) — string or string[]
-    network: "my-network",
-    // Optional: add the container user to supplementary groups via --group-add.
-    // Accepts group names or numeric GIDs (e.g. for a bind-mounted Docker socket).
-    groups: ["docker", 999],
-    // Optional: expose host devices via --device. Each entry is a full device
-    // spec in host[:container[:permissions]] form (e.g. "/dev/kvm").
-    devices: ["/dev/kvm"],
-    // Optional: drop Linux capabilities via --cap-drop (podman() takes the same).
-    // Names omit the CAP_ prefix; "ALL" drops every one. Typos are type errors.
-    capDrop: ["NET_RAW"],
-    // Optional: limit CPU resources via --cpus. Fractional values allowed (e.g. 1.5).
-    // cpus: 2,
-    // Optional: cap memory via --memory (--memory-swap is set to the same value,
-    // so there is no swap headroom) and the process count via --pids-limit.
-    // memory: "2g",
-    // pidsLimit: 256,
-  }),
-
-  // Host repo directory — replaces process.cwd() as the anchor for
-  // .sandcastle/ artifacts (worktrees, logs, env, patches) and git operations.
-  // Relative paths resolve against process.cwd(). Defaults to process.cwd().
-  cwd: "../other-repo",
-
-  // Branch strategy — controls how the agent's changes relate to branches.
-  // Defaults to { type: "head" } for bind-mount and { type: "merge-to-head" } for isolated providers.
-  branchStrategy: { type: "branch", branch: "agent/fix-42" },
-
-  // Prompt source — provide one of these, not both.
-  // Note: promptFile resolves against process.cwd(), NOT cwd.
-  promptFile: ".sandcastle/prompt.md", // path to a prompt file
-  // prompt: "Fix issue #42 in this repo", // OR an inline prompt string
-
-  // Values substituted for {{KEY}} placeholders in the prompt.
-  promptArgs: {
-    ISSUE_NUMBER: "42",
-  },
-
-  // Maximum number of agent iterations to run before stopping. Default: 1
-  maxIterations: 5,
-
-  // Display name for this run, shown as a prefix in log output.
-  name: "fix-issue-42",
-
-  // Lifecycle hooks grouped by where they run: host or sandbox.
-  hooks: {
-    host: {
-      onWorktreeReady: [{ command: "cp .env.example .env" }],
-      onSandboxReady: [{ command: "echo setup done" }],
-    },
-    sandbox: {
-      onSandboxReady: [{ command: "npm install" }],
-    },
-  },
-
-  // Host-relative file paths to copy into the sandbox before the container starts.
-  // Not supported with branchStrategy: { type: "head" }.
-  copyToWorktree: [".env"],
-
-  // Override default timeouts for built-in lifecycle steps.
-  // Unset keys keep their defaults.
-  timeouts: {
-    copyToWorktreeMs: 120_000, // default: 60_000
-    gitSetupMs: 30_000, // default: 10_000
-    commitCollectionMs: 60_000, // default: 30_000
-    mergeToHostMs: 60_000, // default: 30_000
-  },
-
-  // How to record progress. Default: write to a file under .sandcastle/logs/
-  logging: {
-    type: "file",
-    path: ".sandcastle/logs/my-run.log",
-    // Optional: forward the agent's output stream to your own observability system.
-    // Fires for each text chunk, tool call, and raw stdout line the agent
-    // produces. Errors thrown by the callback are swallowed so a broken
-    // forwarder cannot kill the run.
-    onAgentStreamEvent: (event) => {
-      // event is { type: "text" | "toolCall" | "raw", iteration, timestamp, ... }
-      myLogger.info(event);
-    },
-    // Optional: append every raw stdout line the agent emits to the same
-    // log file, interleaved with the human-readable output. Includes lines
-    // the provider's stream parser would otherwise drop. Intended for
-    // debugging stuck or unexpected agent behaviour.
-    verbose: true,
-  },
-  // logging: { type: "stdout", verbose: true }, // OR terminal mode (verbose: raw lines to stdout)
-
-  // String (or array of strings) the agent emits to end the iteration loop early.
-  // Default: "<promise>COMPLETE</promise>"
-  completionSignal: "<promise>COMPLETE</promise>",
-
-  // Idle timeout in seconds — resets whenever the agent produces output. Default: 600 (10 minutes)
-  idleTimeoutSeconds: 600,
-
-  // Grace window in seconds after the agent emits a completion signal but
-  // before its process has exited (a "hanging process" — typically a spawned
-  // `gh`/git child or MCP server keeping stdout open). Resets on every
-  // subsequent output line so trailing data is still captured. Default: 60
-  completionTimeoutSeconds: 60,
-
-  // Structured output — extract a typed payload from the agent's stdout.
-  // Requires maxIterations === 1 and the tag must appear in the prompt.
-  // output: Output.object({ tag: "result", schema: z.object({ answer: z.number() }) }),
-  // output: Output.string({ tag: "summary" }),
-});
-
-console.log(result.iterations.length); // number of iterations executed
-console.log(result.completionSignal); // matched signal string, or undefined if none fired
-console.log(result.commits); // array of { sha } for commits created
-console.log(result.branch); // target branch name
+```ts
+// #region check
+import type * as sandcastle from "@ai-hero/sandcastle";
+import type {
+  AgentProvider,
+  BranchStrategy,
+  LoggingOption,
+  OutputDefinition,
+  PromptArgs,
+  SandboxHooks,
+  SandboxProvider,
+  Timeouts,
+} from "@ai-hero/sandcastle";
+// #endregion
+interface RunOptions<A extends AgentProvider = AgentProvider> {
+  readonly agent: A;
+  readonly sandbox: SandboxProvider;
+  readonly cwd?: string;
+  readonly prompt?: string;
+  readonly promptFile?: string;
+  readonly promptArgs?: PromptArgs;
+  readonly maxIterations?: number;
+  readonly completionSignal?: string | string[];
+  readonly idleTimeoutSeconds?: number;
+  readonly completionTimeoutSeconds?: number;
+  readonly branchStrategy?: BranchStrategy;
+  readonly copyToWorktree?: string[];
+  readonly hooks?: SandboxHooks;
+  readonly name?: string;
+  readonly logging?: LoggingOption;
+  readonly resumeSession?: string;
+  readonly output?: OutputDefinition;
+  readonly signal?: AbortSignal;
+  readonly timeouts?: Timeouts;
+}
+// #region check
+type Equal<X, Y> =
+  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2
+    ? true
+    : false;
+true satisfies Equal<RunOptions, Omit<sandcastle.RunOptions, "forkSession">>;
+// #endregion
 ```
+
+The options of [`run()`](#run).
+
+| Option                     | Default                                           | What it does                                                                                                                                                                                                                                                                  |
+| -------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent`                    | required                                          | The [agent provider](./pieces-of-a-run.md#agent-provider).                                                                                                                                                                                                                    |
+| `sandbox`                  | required                                          | The [sandbox provider](./pieces-of-a-run.md#sandbox-provider).                                                                                                                                                                                                                |
+| `cwd`                      | `process.cwd()`                                   | The host repo directory. Sandcastle finds the [config directory](./pieces-of-a-run.md#config-directory) here and runs git here. A relative path resolves against `process.cwd()`.                                                                                             |
+| `prompt`                   | none                                              | An [inline prompt](./prompts.md#prompt-template). Set this or `promptFile`.                                                                                                                                                                                                   |
+| `promptFile`               | none                                              | The path of a [prompt template](./prompts.md#prompt-template). It resolves against `process.cwd()`, not `cwd`. Set this or `prompt`.                                                                                                                                          |
+| `promptArgs`               | none                                              | The [prompt arguments](./prompts.md#prompt-arguments) for the prompt template.                                                                                                                                                                                                |
+| `maxIterations`            | `1`                                               | The most [iterations](./pieces-of-a-run.md#iteration) the run takes.                                                                                                                                                                                                          |
+| `completionSignal`         | `"<promise>COMPLETE</promise>"`                   | The [completion signal](./loops-tasks-and-timeouts.md#completion-signal): one string, or an array of them. The loop stops after any iteration whose output holds one. `completionSignal` in [`RunResult`](#runresult) holds the first, in array order, that the output holds. |
+| `idleTimeoutSeconds`       | `600`                                             | The [idle timeout](./loops-tasks-and-timeouts.md#idle-timeout): how long the agent may produce no output before the run fails. Each output event restarts it.                                                                                                                 |
+| `completionTimeoutSeconds` | `60`                                              | The [completion timeout](./loops-tasks-and-timeouts.md#idle-timeout): how long the agent may produce no output after the completion signal before the iteration ends successfully.                                                                                            |
+| `branchStrategy`           | `{ type: "head" }` or `{ type: "merge-to-head" }` | The [branch strategy](./where-commits-land.md#branch-strategy). The default depends on the sandbox provider's kind.                                                                                                                                                           |
+| `copyToWorktree`           | none                                              | Host paths, relative to the repo, to copy into the [worktree](./where-commits-land.md#worktree) before the sandbox starts. Not allowed with the head branch strategy.                                                                                                         |
+| `hooks`                    | none                                              | The [host hooks](./hooks.md#host-hooks) and [sandbox hooks](./hooks.md#sandbox-hooks).                                                                                                                                                                                        |
+| `name`                     | none                                              | A display name, shown as a prefix in the [run log](./run-logs.md#run-log).                                                                                                                                                                                                    |
+| `logging`                  | [log-to-file mode](./run-logs.md#run-log)         | Where progress goes: a [`LoggingOption`](#loggingoption).                                                                                                                                                                                                                     |
+| `resumeSession`            | none                                              | The id of an [agent session](./sessions-and-structured-output.md#session-resume) to resume in the first iteration.                                                                                                                                                            |
+| `output`                   | none                                              | The [structured output](./sessions-and-structured-output.md#structured-output) to read from the agent's output: `Output.object()` or `Output.string()`.                                                                                                                       |
+| `signal`                   | none                                              | An `AbortSignal` that [cancels the run](./loops-tasks-and-timeouts.md#idle-timeout). Aborting it kills the agent process and stops the hooks. A worktree stays on disk.                                                                                                       |
+| `timeouts`                 | see [`Timeouts`](#timeouts)                       | Timeouts for the built-in steps of the run.                                                                                                                                                                                                                                   |
 
 ## `RunResult`
 
-| Field                   | Type                                        | Description                                                                                                                                                |
-| ----------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `iterations`            | `IterationResult[]`                         | Per-iteration results (use `.length` for the count). See [Iterations](./iterations.md).                                                                    |
-| `completionSignal`      | string?                                     | The matched completion signal string, or `undefined` if none fired. See [Iterations](./iterations.md).                                                     |
-| `stdout`                | string                                      | Agent output                                                                                                                                               |
-| `commits`               | `{ sha }[]`                                 | Commits created during the run. See [Branch strategies](./branch-strategies.md).                                                                           |
-| `branch`                | string                                      | [Target branch](./glossary.md#target-branch) name. See [Branch strategies](./branch-strategies.md).                                                        |
-| `logFilePath`           | string?                                     | Path to the log file (only when logging to a file). See [Run logs](./run-logs.md).                                                                         |
-| `output`                | T?                                          | Typed structured output (only present when `output` option is set). See [Structured output](./structured-output.md).                                       |
-| `preservedWorktreePath` | string?                                     | Host path to the preserved worktree, set when the run succeeded but the worktree had uncommitted changes. See [Branch strategies](./branch-strategies.md). |
-| `resume`                | `(prompt, options?) => Promise<RunResult>`? | Continue the last captured [agent session](./glossary.md#agent-session) for one iteration. See [Session resume](./agent-sessions.md#session-resume).       |
-| `fork`                  | `(prompt, options?) => Promise<RunResult>`? | Fork the last captured agent session for one iteration. See [Session fork](./agent-sessions.md#session-fork).                                              |
+```ts
+// #region check
+import type * as sandcastle from "@ai-hero/sandcastle";
+import type { IterationResult } from "@ai-hero/sandcastle";
+type ResumeRunResultOptions = NonNullable<
+  Parameters<NonNullable<sandcastle.RunResult["resume"]>>[1]
+>;
+// #endregion
+interface RunResult {
+  readonly iterations: IterationResult[];
+  readonly completionSignal?: string;
+  readonly stdout: string;
+  readonly commits: { sha: string }[];
+  readonly branch: string;
+  readonly logFilePath?: string;
+  readonly preservedWorktreePath?: string;
+  readonly resume?: (
+    prompt: string,
+    options?: ResumeRunResultOptions,
+  ) => Promise<RunResult>;
+  readonly fork?: (
+    prompt: string,
+    options?: ResumeRunResultOptions,
+  ) => Promise<RunResult>;
+}
+// #region check
+type Equal<X, Y> =
+  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2
+    ? true
+    : false;
+true satisfies Equal<RunResult, sandcastle.RunResult>;
+// #endregion
+```
+
+What [`run()`](#run) resolves with.
+
+| Field                   | What it holds                                                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `iterations`            | One [`IterationResult`](#iterationresult) per [iteration](./pieces-of-a-run.md#iteration) the run took.                                                             |
+| `completionSignal`      | The [completion signal](./loops-tasks-and-timeouts.md#completion-signal) that stopped the loop, or `undefined` if none did.                                         |
+| `stdout`                | The agent's output from every iteration.                                                                                                                            |
+| `commits`               | The SHA of each commit the agent made.                                                                                                                              |
+| `branch`                | The branch the commits are on: the named branch under `{ type: "branch" }`, otherwise the [target branch](./where-commits-land.md#source-branch-and-target-branch). |
+| `logFilePath`           | The path of the [run log](./run-logs.md#run-log), in log-to-file mode only.                                                                                         |
+| `preservedWorktreePath` | The host path of the worktree, when the run succeeded but left uncommitted changes in it.                                                                           |
+| `resume`                | Runs one more iteration that [resumes](./sessions-and-structured-output.md#session-resume) the last captured agent session.                                         |
+| `fork`                  | Runs one more iteration on a [session fork](./sessions-and-structured-output.md#session-resume) of the last captured agent session.                                 |
+
+`resume` and `fork` take a new inline prompt and, optionally, these options of `run()`: `cwd`, `promptArgs`, `completionSignal`, `idleTimeoutSeconds`, `completionTimeoutSeconds`, `branchStrategy`, `copyToWorktree`, `hooks`, `name`, `logging`, `output`, `signal` and `timeouts`. Any option you don't pass carries over from the first run, except `promptArgs` and `output`, which reset. To read structured output from the follow-up, pass `output` again, and ask for its tag in the new prompt.
+
+Both reject when the last iteration captured no session id, or when the agent provider can't resume. `fork` also rejects with [`ForkNotSupportedError`](./errors.md#forknotsupportederror) when the agent provider can't fork.
 
 ## `IterationResult`
 
-| Field             | Type              | Description                                                                                                                                                                        |
-| ----------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sessionId`       | string?           | Agent session ID from the provider stream, or `undefined` if the provider does not emit one                                                                                        |
-| `sessionFilePath` | string?           | Absolute host path to the captured session JSONL, or `undefined` when capture is off                                                                                               |
-| `usage`           | `IterationUsage`? | Token usage snapshot from the last assistant message, or `undefined` when capture is off or provider does not support usage parsing                                                |
-| `contextWindow`   | `ContextWindow`?  | Input tokens of the iteration's last model call, cache included (shown as `Context window: NNNk` after the run), or `undefined` when the agent reports no per-call figure (cursor) |
+```ts
+// #region check
+import type * as sandcastle from "@ai-hero/sandcastle";
+import type { ContextWindow, IterationUsage } from "@ai-hero/sandcastle";
+// #endregion
+interface IterationResult {
+  readonly sessionId?: string;
+  readonly sessionFilePath?: string;
+  readonly usage?: IterationUsage;
+  readonly contextWindow?: ContextWindow;
+}
+// #region check
+type Equal<X, Y> =
+  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2
+    ? true
+    : false;
+true satisfies Equal<IterationResult, sandcastle.IterationResult>;
+// #endregion
+```
 
-## `ContextWindow`
+One [iteration](./pieces-of-a-run.md#iteration) of a run.
 
-| Field    | Type    | Description                                                                           |
-| -------- | ------- | ------------------------------------------------------------------------------------- |
-| `tokens` | number  | Input tokens of the last model call, cached and uncached together. Never a turn total |
-| `limit`  | number? | The model's context window size, only when the agent reports it (codex)               |
-
-Sources: claudeCode, pi, opencode and copilot read it from the agent's stream, so it works on every sandbox. codex reads it from its captured session, so it needs a bind-mount sandbox (docker, podman) with `captureSessions` on. cursor reports only a whole-turn total, so it has none.
+| Field             | What it holds                                                                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sessionId`       | The id of the iteration's [agent session](./sessions-and-structured-output.md#agent-session), or `undefined` when the agent provider reports none.                             |
+| `sessionFilePath` | The host path of the [captured](./sessions-and-structured-output.md#agent-session) session file, or `undefined` when capture is off.                                           |
+| `usage`           | The token counts of the session's last assistant message, an [`IterationUsage`](#iterationusage). `undefined` when capture is off, or when the agent provider can't read them. |
+| `contextWindow`   | How full the context window got, a [`ContextWindow`](#contextwindow). `undefined` when the agent reports no per-call figure.                                                   |
 
 ## `IterationUsage`
 
-| Field                      | Type   | Description                                |
-| -------------------------- | ------ | ------------------------------------------ |
-| `inputTokens`              | number | Input tokens consumed                      |
-| `cacheCreationInputTokens` | number | Tokens used to create prompt cache entries |
-| `cacheReadInputTokens`     | number | Tokens read from prompt cache              |
-| `outputTokens`             | number | Output tokens generated                    |
-
-## `createSandbox()` — reusable sandbox
-
-Use `createSandbox()` when you need to run multiple agents (or multiple rounds of the same agent) inside a single sandbox. It creates the sandbox once, and you call `sandbox.run()` as many times as you need. This avoids repeated container startup costs and keeps all runs on the same branch.
-
-Use `run()` instead when you only need a single one-shot invocation — it handles sandbox lifecycle automatically.
-
-### Basic single-run usage
-
-```typescript
-import { createSandbox, claudeCode } from "@ai-hero/sandcastle";
-import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
-
-await using sandbox = await createSandbox({
-  branch: "agent/fix-42",
-  sandbox: docker(),
-});
-
-const result = await sandbox.run({
-  agent: claudeCode("claude-opus-4-8"),
-  prompt: "Fix issue #42 in this repo.",
-});
-
-console.log(result.commits); // [{ sha: "abc123" }]
-```
-
-### Multi-run implement-then-review
-
-```typescript
-import { createSandbox, claudeCode } from "@ai-hero/sandcastle";
-import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
-
-await using sandbox = await createSandbox({
-  branch: "agent/fix-42",
-  sandbox: docker(),
-  hooks: { sandbox: { onSandboxReady: [{ command: "npm install" }] } },
-});
-
-// Step 1: implement
-const implResult = await sandbox.run({
-  agent: claudeCode("claude-opus-4-8"),
-  promptFile: ".sandcastle/implement.md",
-  maxIterations: 5,
-});
-
-// Step 2: review on the same branch, same container
-const reviewResult = await sandbox.run({
-  agent: claudeCode("claude-sonnet-4-6"),
-  prompt: "Review the changes and fix any issues.",
-});
-```
-
-Commits from all `run()` calls accumulate on the same branch. The sandbox container stays alive between runs, so installed dependencies and build artifacts persist.
-
-`sandbox.exec()` lets the harness run shell commands directly in the same warm sandbox — handy for gating an implement step on a quick verification before kicking off the review:
-
-```typescript
-await using sandbox = await createSandbox({
-  branch: "agent/fix-42",
-  sandbox: docker(),
-  hooks: { sandbox: { onSandboxReady: [{ command: "npm install" }] } },
-});
-
-await sandbox.run({
-  agent: claudeCode("claude-opus-4-8"),
-  promptFile: ".sandcastle/implement.md",
-  maxIterations: 5,
-});
-
-// Verify before review — non-zero exitCode is returned, not thrown.
-const tests = await sandbox.exec("npm test");
-if (tests.exitCode !== 0) {
-  throw new Error(`Tests failed:\n${tests.stdout}\n${tests.stderr}`);
+```ts
+// #region check
+import type * as sandcastle from "@ai-hero/sandcastle";
+// #endregion
+interface IterationUsage {
+  readonly inputTokens: number;
+  readonly cacheCreationInputTokens: number;
+  readonly cacheReadInputTokens: number;
+  readonly outputTokens: number;
 }
-
-await sandbox.run({
-  agent: claudeCode("claude-sonnet-4-6"),
-  prompt: "Review the changes and fix any issues.",
-});
+// #region check
+type Equal<X, Y> =
+  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2
+    ? true
+    : false;
+true satisfies Equal<IterationUsage, sandcastle.IterationUsage>;
+// #endregion
 ```
 
-`cwd` defaults to the sandbox repo path. Pass `cwd` to override.
+The token counts of an [iteration](./pieces-of-a-run.md#iteration)'s last assistant message, read from its [captured agent session](./sessions-and-structured-output.md#agent-session).
 
-### Automatic cleanup with `await using`
+| Field                      | What it holds                           |
+| -------------------------- | --------------------------------------- |
+| `inputTokens`              | The input tokens the message used.      |
+| `cacheCreationInputTokens` | The tokens written to the prompt cache. |
+| `cacheReadInputTokens`     | The tokens read from the prompt cache.  |
+| `outputTokens`             | The output tokens the message produced. |
 
-`await using` calls `sandbox.close()` automatically when the block exits. If the sandbox has uncommitted changes, the worktree is preserved on disk; if clean, both container and worktree are removed.
+## `ContextWindow`
 
-### Manual `close()` with `CloseResult`
-
-```typescript
-const sandbox = await createSandbox({
-  branch: "agent/fix-42",
-  sandbox: docker(),
-});
-// ... run agents ...
-const closeResult = await sandbox.close();
-if (closeResult.preservedWorktreePath) {
-  console.log(`Worktree preserved at ${closeResult.preservedWorktreePath}`);
+```ts
+// #region check
+import type * as sandcastle from "@ai-hero/sandcastle";
+// #endregion
+interface ContextWindow {
+  readonly tokens: number;
+  readonly limit?: number;
 }
+// #region check
+type Equal<X, Y> =
+  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2
+    ? true
+    : false;
+true satisfies Equal<ContextWindow, sandcastle.ContextWindow>;
+// #endregion
 ```
 
-### `CreateSandboxOptions`
+The input tokens of an [iteration](./pieces-of-a-run.md#iteration)'s last model call. After a run, Sandcastle prints it for each iteration as `Context window: NNNk`.
 
-| Option           | Type            | Default         | Description                                                                                                         |
-| ---------------- | --------------- | --------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `branch`         | string          | —               | **Required.** Explicit branch for the sandbox                                                                       |
-| `sandbox`        | SandboxProvider | —               | **Required.** Sandbox provider (e.g. `docker()`, `podman()`)                                                        |
-| `cwd`            | string          | `process.cwd()` | Host repo directory — relative paths resolve against `process.cwd()`                                                |
-| `hooks`          | SandboxHooks    | —               | Lifecycle hooks (`host.*`, `sandbox.*`) — run once at creation time                                                 |
-| `copyToWorktree` | string[]        | —               | Host-relative file paths to copy into the sandbox at creation time                                                  |
-| `timeouts`       | Timeouts        | —               | Override built-in lifecycle step timeouts (`copyToWorktreeMs`, `gitSetupMs`, `commitCollectionMs`, `mergeToHostMs`) |
+| Field    | What it holds                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| `tokens` | The input tokens of the last model call, cached and uncached together. It is never a total for a turn. |
+| `limit`  | The size of the model's context window, only when the agent reports it. Only `codex()` does.           |
 
-### `Sandbox`
+Where the figure comes from depends on the [agent provider](./pieces-of-a-run.md#agent-provider):
 
-| Property / Method       | Type                                                                     | Description                                                                                                                                                                                                                                                                                                            |
-| ----------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `branch`                | string                                                                   | The branch the sandbox is on                                                                                                                                                                                                                                                                                           |
-| `worktreePath`          | string                                                                   | Host path to the worktree                                                                                                                                                                                                                                                                                              |
-| `sandboxId`             | string \| undefined                                                      | The provider's id for the sandbox, so a supervisor outside the process can address it: the container name for `docker()`/`podman()` (`docker rm -f <sandboxId>`), the sandbox id for `vercel()`, `daytona()` and `modal()`, the Sprite name for `sprites()`. `undefined` for `noSandbox()`, `bwrap()` and `seatbelt()` |
-| `run(options)`          | `(SandboxRunOptions) => Promise<SandboxRunResult>`                       | Invoke an agent inside the existing sandbox                                                                                                                                                                                                                                                                            |
-| `exec(cmd, options?)`   | `(command: string, options?: SandboxExecOptions) => Promise<ExecResult>` | Run a shell command in the sandbox. `cwd` defaults to the sandbox repo path. Non-zero `exitCode` is returned, not thrown.                                                                                                                                                                                              |
-| `close()`               | `() => Promise<CloseResult>`                                             | Tear down the container and sandbox                                                                                                                                                                                                                                                                                    |
-| `[Symbol.asyncDispose]` | `() => Promise<void>`                                                    | Auto teardown via `await using`                                                                                                                                                                                                                                                                                        |
+- `claudeCode()`, `pi()`, `opencode()` and `copilot()` read it from the agent's output, on any sandbox.
+- `codex()` reads it from its captured session, so it needs a bind-mount sandbox provider and `captureSessions` on.
+- `cursor()` reports only a total for a turn, so its `contextWindow` is `undefined`.
 
-### `SandboxRunOptions`
+## `Timeouts`
 
-| Option                     | Type               | Default                       | Description                                                                                                                          |
-| -------------------------- | ------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `agent`                    | AgentProvider      | —                             | **Required.** Agent provider (e.g. `claudeCode("claude-opus-4-8")`)                                                                  |
-| `prompt`                   | string             | —                             | Inline prompt (mutually exclusive with `promptFile`)                                                                                 |
-| `promptFile`               | string             | —                             | Path to prompt file (mutually exclusive with `prompt`)                                                                               |
-| `promptArgs`               | PromptArgs         | —                             | Key-value map for `{{KEY}}` placeholder substitution                                                                                 |
-| `maxIterations`            | number             | `1`                           | Maximum iterations to run                                                                                                            |
-| `completionSignal`         | string \| string[] | `<promise>COMPLETE</promise>` | String(s) the agent emits to stop the iteration loop early                                                                           |
-| `idleTimeoutSeconds`       | number             | `600`                         | Idle timeout in seconds — resets on each agent output event                                                                          |
-| `completionTimeoutSeconds` | number             | `60`                          | Grace window after the completion signal is seen but the agent process hasn't exited                                                 |
-| `name`                     | string             | —                             | Display name for the run                                                                                                             |
-| `logging`                  | object             | file (auto-generated)         | `{ type: 'file', path }` or `{ type: 'stdout' }`                                                                                     |
-| `resumeSession`            | string             | —                             | Resume a prior session by ID for agents that support resume. Incompatible with `maxIterations > 1`. Session file must exist on host. |
-| `signal`                   | AbortSignal        | —                             | Cancels the run when aborted; handle stays usable afterward                                                                          |
+```ts
+// #region check
+import type * as sandcastle from "@ai-hero/sandcastle";
+// #endregion
+interface Timeouts {
+  readonly copyToWorktreeMs?: number;
+  readonly gitSetupMs?: number;
+  readonly commitCollectionMs?: number;
+  readonly mergeToHostMs?: number;
+}
+// #region check
+type Equal<X, Y> =
+  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2
+    ? true
+    : false;
+true satisfies Equal<Timeouts, sandcastle.Timeouts>;
+// #endregion
+```
 
-### `SandboxRunResult`
+Timeouts in milliseconds for the built-in steps of [`run()`](#run), [`createSandbox()`](./create-sandbox.md#createsandbox) and [`createWorktree()`](./create-worktree.md#createworktree), which set up the [worktree](./where-commits-land.md#worktree). A key left out keeps its default. Each value must be a positive number, or the call rejects before it starts.
 
-| Field                      | Type                                                                                     | Description                                                                                                                         |
-| -------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `iterations`               | `IterationResult[]`                                                                      | Per-iteration results (use `.length` for the count)                                                                                 |
-| `completionSignal`         | string?                                                                                  | The matched completion signal string, or `undefined` if none fired                                                                  |
-| `stdout`                   | string                                                                                   | Combined agent output from all iterations                                                                                           |
-| `commits`                  | `{ sha }[]`                                                                              | Commits created during the run                                                                                                      |
-| `logFilePath`              | string?                                                                                  | Path to the log file (only when logging to a file)                                                                                  |
-| `resume(prompt, options?)` | `(prompt: string, options?: ResumeSandboxRunResultOptions) => Promise<SandboxRunResult>` | Continue the captured session for one iteration inside the same warm sandbox. Present only when the provider captured a session id. |
-| `fork(prompt, options?)`   | `(prompt: string, options?: ResumeSandboxRunResultOptions) => Promise<SandboxRunResult>` | Fork the captured session for one iteration inside the same warm sandbox. The parent session is left intact.                        |
+| Key                  | Default  | The step it limits                                                                         |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------ |
+| `copyToWorktreeMs`   | `60_000` | Copying the `copyToWorktree` paths into the worktree.                                      |
+| `gitSetupMs`         | `10_000` | Each git setup command in the sandbox.                                                     |
+| `commitCollectionMs` | `30_000` | Collecting the commits the agent made.                                                     |
+| `mergeToHostMs`      | `30_000` | Merging the source branch into the target branch, under the merge-to-head branch strategy. |
 
-### `CloseResult`
+## `LoggingOption`
 
-| Field                   | Type    | Description                                                              |
-| ----------------------- | ------- | ------------------------------------------------------------------------ |
-| `preservedWorktreePath` | string? | Host path to the preserved worktree, set when it had uncommitted changes |
+```ts
+// #region check
+import type * as sandcastle from "@ai-hero/sandcastle";
+import type { AgentStreamEvent } from "@ai-hero/sandcastle";
+// #endregion
+type LoggingOption =
+  | {
+      readonly type: "file";
+      readonly path: string;
+      readonly onAgentStreamEvent?: (event: AgentStreamEvent) => void;
+      readonly verbose?: boolean;
+    }
+  | {
+      readonly type: "stdout";
+      readonly verbose?: boolean;
+    };
+// #region check
+type Equal<X, Y> =
+  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2
+    ? true
+    : false;
+true satisfies Equal<LoggingOption, sandcastle.LoggingOption>;
+// #endregion
+```
+
+Where a run's progress and the agent's output go. Learn: [Run log](./run-logs.md#run-log).
+
+- `{ type: "file", path }` selects [log-to-file mode](./run-logs.md#run-log), with the run log at `path`.
+- `{ type: "stdout" }` selects [terminal mode](./run-logs.md#run-log).
+- `onAgentStreamEvent`, in log-to-file mode only, receives each agent stream event: a text chunk, a tool call or a raw output line. Sandcastle swallows any error it throws.
+- `verbose: true` also writes every raw output line of the agent: to the run log in log-to-file mode, and to stdout in terminal mode. It defaults to `false`.
