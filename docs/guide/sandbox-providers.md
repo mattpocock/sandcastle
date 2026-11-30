@@ -1,6 +1,6 @@
 # Sandbox providers
 
-The `sandbox` option on `run()` and `createSandbox()` accepts any sandbox provider, including `noSandbox()`: opt in to running the agent directly on the host when isolation is undesired. Built-in providers:
+The `sandbox` option on `run()` and `createSandbox()` accepts any sandbox provider, including [`noSandbox()`](./sandboxes-no-sandbox.md#nosandbox): opt in to running the agent directly on the host when isolation is undesired. Built-in providers:
 
 | Provider   | Import path                                | Type                | Accepted by                |
 | ---------- | ------------------------------------------ | ------------------- | -------------------------- |
@@ -49,34 +49,17 @@ You can also [create your own provider](#custom-sandbox-providers) using `create
 
 A native sandbox contains the agent with your OS's own process sandbox instead of a container: Bubblewrap on Linux and WSL2, Seatbelt on macOS. There's no image to build and no daemon to run. Each `exec` is a fresh sandboxed process that runs your host's own tools, read-only.
 
-- **Files.** The agent can write only the repo (or its worktree), the git dirs Sandcastle mounts, a private temp dir and a private home. Your home directory, SSH keys, agent logins and other repos are hidden. The repo appears at its real host path, as it does under `noSandbox()`.
-- **Toolchain.** Every directory on your host `PATH` is readable, plus the install root of each executable symlinked from one, so a `claude` in `~/.local/bin` or an nvm-installed `codex` just works. The install root is the executable's package when it's installed under a `node_modules` dir, and otherwise only the executable's own directory, so an `npm link`ed checkout isn't exposed. A `PATH` entry equal to your home directory or an ancestor of it, and an install root holding a `.git`, are never mounted. Add other paths with `mounts`. On macOS, `seatbelt()` also makes the active developer dir readable, so `/usr/bin/git` and the other Xcode shims work: `DEVELOPER_DIR` from the sandbox's env, else the one `xcode-select` points at, else what `xcode-select -p` prints. When that's inside an Xcode.app, the app's whole `Contents` dir is readable, since Xcode's shims run its `xcodebuild`.
-- **Logins.** Each sandbox gets a fresh private home, removed on close, so the agent can't use the logins stored in your home directory: `~/.claude`, `~/.codex`, `~/.config/gh`. `seatbelt()` doesn't promise to keep the agent away from your macOS Keychain, so don't rely on it for that. Put the agent's login in `.sandcastle/.env` (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY` and so on), and a `GH_TOKEN` there for `gh`. Your git identity is still copied in, so commits carry your name.
-- **Env.** The agent sees only the env vars Sandcastle passes in, plus `PATH`, `HOME` and `TMPDIR`. `seatbelt()` also sets `CLAUDE_CODE_TMPDIR` to the private temp dir, since Claude Code ignores `TMPDIR` and `/tmp` isn't writable, and `xcrun_db` to a file there, since the Xcode shims cache their lookups in your user temp dir instead; set either in the env to override.
-- **Processes.** The agent can't signal your processes, and every process it started is killed when the sandbox closes. Under `seatbelt()`, a process that leaves its process group (by calling `setsid` or `setpgid`) is the exception: see [Containment](#containment).
+- **Files.** The agent can write only the repo (or its worktree), the git dirs Sandcastle mounts, a private temp dir and a private home. Your home directory, SSH keys, agent logins and other repos are hidden. The repo appears at its real host path, as it does under [`noSandbox()`](./sandboxes-no-sandbox.md#nosandbox).
+- **Toolchain.** Every directory on your host `PATH` is readable, plus the install root of each executable symlinked from one, so a `claude` in `~/.local/bin` or an nvm-installed `codex` just works. The install root is the executable's package when it's installed under a `node_modules` dir, and otherwise only the executable's own directory, so an `npm link`ed checkout isn't exposed. A `PATH` entry equal to your home directory or an ancestor of it, and an install root holding a `.git`, are never mounted. Add other paths with `mounts`. On macOS, [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) also makes the active developer dir readable, so `/usr/bin/git` and the other Xcode shims work: `DEVELOPER_DIR` from the sandbox's env, else the one `xcode-select` points at, else what `xcode-select -p` prints. When that's inside an Xcode.app, the app's whole `Contents` dir is readable, since Xcode's shims run its `xcodebuild`.
+- **Logins.** Each sandbox gets a fresh private home, removed on close, so the agent can't use the logins stored in your home directory: `~/.claude`, `~/.codex`, `~/.config/gh`. [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) doesn't promise to keep the agent away from your macOS Keychain, so don't rely on it for that. Put the agent's login in `.sandcastle/.env` (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY` and so on), and a `GH_TOKEN` there for `gh`. Your git identity is still copied in, so commits carry your name.
+- **Env.** The agent sees only the env vars Sandcastle passes in, plus `PATH`, `HOME` and `TMPDIR`. [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) also sets `CLAUDE_CODE_TMPDIR` to the private temp dir, since Claude Code ignores `TMPDIR` and `/tmp` isn't writable, and `xcrun_db` to a file there, since the Xcode shims cache their lookups in your user temp dir instead.
+- **Processes.** The agent can't signal your processes, and every process it started is killed when the sandbox closes. Under [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt), a process that leaves its process group (by calling `setsid` or `setpgid`) is the exception: see [Containment](#containment).
 - **Network.** Open, including your host's localhost.
-- **No root.** `exec` and hooks with `sudo: true` reject, pointing to `docker()`. There's no image to install system packages into, so install them on your host.
+- **No root.** `exec` and hooks with `sudo: true` reject, pointing to [`docker()`](./sandboxes-docker.md#docker). There's no image to install system packages into, so install them on your host.
 
-Both take the same small set of options:
+Both take the same small set of options, such as `mounts` for extra host paths: see [`BwrapOptions`](./sandboxes-bwrap.md#bwrapoptions) and [`SeatbeltOptions`](./sandboxes-seatbelt.md#seatbeltoptions).
 
-```typescript
-bwrap({
-  env: { MY_VAR: "value" }, // merged at launch, like docker()'s env
-  mounts: [
-    // Each path appears at its own host path inside the sandbox, so
-    // sandboxPath must equal hostPath. readonly defaults to false.
-    { hostPath: "/opt/my-tool-cache", sandboxPath: "/opt/my-tool-cache" },
-    {
-      hostPath: "/home/me/shared-config",
-      sandboxPath: "/home/me/shared-config",
-      readonly: true,
-    },
-  ],
-  maxOutputTailChars: 65_536, // same as docker()'s
-});
-```
-
-Constructing a native provider checks, once per process, that your machine can run it. If it can't, it throws `NativeSandboxUnavailableError`, with a `fixCommand` when there's one to run. It throws before any worktree exists, and it never falls back to running the agent unsandboxed.
+A native provider never falls back to running the agent unsandboxed. When your machine can't run it, [`bwrap()`](./sandboxes-bwrap.md#bwrap) and [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) throw `NativeSandboxUnavailableError` instead, with a `fixCommand` when there's one to run.
 
 ```typescript
 import { NativeSandboxUnavailableError } from "@ai-hero/sandcastle";
@@ -91,7 +74,7 @@ try {
 }
 ```
 
-**`bwrap()` on Linux.** It needs `bwrap` on `PATH`; the error gives your distro's install command if it's missing. Ubuntu 24.04 and later block the unprivileged user namespaces Bubblewrap needs with AppArmor. The error says so, and its `fixCommand` gives `bwrap` an AppArmor profile that allows them:
+**[`bwrap()`](./sandboxes-bwrap.md#bwrap) on Linux.** It needs `bwrap` on `PATH`; the error gives your distro's install command if it's missing. Ubuntu 24.04 and later block the unprivileged user namespaces Bubblewrap needs with AppArmor. The error says so, and its `fixCommand` gives `bwrap` an AppArmor profile that allows them:
 
 ```bash
 printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap %s flags=(unconfined) {\n  userns,\n}\n' "$(command -v bwrap)" \
@@ -100,15 +83,15 @@ printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap %s flags=(uncon
 
 Or, more bluntly, allow user namespaces for every program: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 
-**`bwrap()` on Windows.** Run Sandcastle inside [WSL2](https://learn.microsoft.com/windows/wsl/install) and use `bwrap()`, with your repo on the Linux filesystem (ext4, for example `~/code/my-repo`), not under `/mnt/c`. Inside the sandbox, `/mnt`, `/run/WSL` and `WSL_INTEROP` are hidden, so the agent can't run a Windows `.exe`.
+**[`bwrap()`](./sandboxes-bwrap.md#bwrap) on Windows.** Run Sandcastle inside [WSL2](https://learn.microsoft.com/windows/wsl/install) and use [`bwrap()`](./sandboxes-bwrap.md#bwrap), with your repo on the Linux filesystem (ext4, for example `~/code/my-repo`), not under `/mnt/c`. Inside the sandbox, `/mnt`, `/run/WSL` and `WSL_INTEROP` are hidden, so the agent can't run a Windows `.exe`.
 
-**`seatbelt()` on macOS.** It needs macOS 14 or later and runs the system `/usr/bin/sandbox-exec`, so there's nothing to install. macOS refuses to nest Seatbelt sandboxes, so `seatbelt()` can't start inside another one; the error says so.
+**[`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) on macOS.** It needs macOS 14 or later and runs the system `/usr/bin/sandbox-exec`, so there's nothing to install. macOS refuses to nest Seatbelt sandboxes, so [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) can't start inside another one; the error says so.
 
-**Agents' own sandboxes.** The native sandbox is the containment layer, and Sandcastle already runs agents with their permission checks skipped, so turn off the agent's own sandboxing. An agent can't apply its own Seatbelt sandbox inside `seatbelt()`, because macOS refuses to nest them. Inside `bwrap()`, whether an agent's own Bubblewrap sandbox can start depends on your kernel.
+**Agents' own sandboxes.** The native sandbox is the containment layer, and Sandcastle already runs agents with their permission checks skipped, so turn off the agent's own sandboxing. An agent can't apply its own Seatbelt sandbox inside [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt), because macOS refuses to nest them. Inside [`bwrap()`](./sandboxes-bwrap.md#bwrap), whether an agent's own Bubblewrap sandbox can start depends on your kernel.
 
 ## E2B: `e2b()`
 
-`e2b()` runs the agent in an [E2B](https://e2b.dev) sandbox, a Firecracker microVM. Install the SDK (`npm install e2b`; it needs Node 22.19 or later) and set `E2B_API_KEY` in your shell, or pass the `apiKey` option. Don't put the key in `.sandcastle/.env`: the keys declared there are forwarded into the sandbox.
+[`e2b()`](./sandboxes-e2b.md#e2b) runs the agent in an [E2B](https://e2b.dev) sandbox, a Firecracker microVM. Install the SDK (`npm install e2b`; it needs Node 22.19 or later) and set `E2B_API_KEY` in your shell, or pass the `apiKey` option. Don't put the key in `.sandcastle/.env`: the keys declared there are forwarded into the sandbox.
 
 E2B's default template has no agent CLI. Its prebuilt `claude` and `codex` templates ship one:
 
@@ -123,22 +106,21 @@ await run({
 });
 ```
 
-`e2b()` accepts the SDK's `Sandbox.create()` options (`template`, `timeoutMs`, `apiKey`, `metadata`, `network`, ...) except `envs` and `lifecycle`, which the provider sets. The repo lands in `$HOME/workspace`. Each sandbox is killed on `close()`, or when `timeoutMs` (default 30 minutes) runs out, so the timeout must cover setup, the agent run and syncing the commits back. E2B's free Hobby plan caps a sandbox at 1 hour. The handle's `sandboxId` is the E2B sandbox id.
+[`E2BOptions`](./sandboxes-e2b.md#e2boptions) lists the SDK options it takes, and the sandbox's timeout. The handle's `sandboxId` is the E2B sandbox id.
 
 ## Fly.io Sprites: `sprites()`
 
-`sprites()` runs each sandbox in a new [Fly.io Sprite](https://fly.io/sprites), a Linux microVM. It's an isolated provider: Sandcastle copies the repo in at `/home/sprite/workspace` and brings the agent's commits back out. Install the SDK alongside Sandcastle:
+[`sprites()`](./sandboxes-sprites.md#sprites) runs each sandbox in a new [Fly.io Sprite](https://fly.io/sprites), a Linux microVM. It's an isolated sandbox provider: Sandcastle copies the repo in and brings the agent's commits back out. Install the SDK alongside Sandcastle:
 
 ```bash
 npm install @fly/sprites
 ```
 
-- **Auth.** Put a Sprites token in `SPRITES_TOKEN` (in `.sandcastle/.env` or your shell). `SPRITE_TOKEN`, the name the Sprites CLI uses, works too. The `token` option wins over both.
+- **Auth.** Set a Sprites token in `SPRITES_TOKEN` in your shell. [`SpritesOptions`](./sandboxes-sprites.md#spritesoptions) lists the other ways to pass it.
 - **Node 24.** `@fly/sprites` asks for Node 24 or later on the host.
 - **Image.** Sprites have one base image, with `git`, Node and the `claude` CLI already installed. Install any other agent's CLI in an `onSandboxReady` hook.
-- **Teardown.** A Sprite keeps running until it's deleted. `close()` deletes it, and so does a failed setup. If the process is interrupted (`SIGINT`/`SIGTERM`) or exits without closing the sandbox, Sandcastle deletes the Sprite from a background process.
+- **Teardown.** A Sprite keeps running until it's deleted. [`sprites()`](./sandboxes-sprites.md#sprites) lists when Sandcastle deletes it.
 - **`sandboxId`** is the Sprite's name, which the Sprites CLI and API take.
-- **`sudo: true`** uses the Sprite's own passwordless `sudo`.
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";
@@ -155,7 +137,7 @@ await run({
 
 ## Modal: `modal()`
 
-`modal()` runs the agent in a [Modal](https://modal.com) sandbox. Install the SDK, an optional peer dependency, and give it a Modal token: `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` (from `modal token new` or the dashboard), or the `tokenId` and `tokenSecret` options, which win. With neither, the SDK reads `~/.modal.toml`.
+[`modal()`](./sandboxes-modal.md#modal) runs the agent in a [Modal](https://modal.com) sandbox. Install the SDK, an optional peer dependency, and give it a Modal token: `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`, from `modal token new` or the dashboard. [`ModalOptions`](./sandboxes-modal.md#modaloptions) lists the other ways to pass it.
 
 ```bash
 npm install modal
@@ -172,10 +154,9 @@ await run({
 });
 ```
 
-- **Image.** Modal has no default image, so `modal()` builds one: `node:24-bookworm` (Node LTS, `git`, `tar`) with Claude Code installed. Modal builds it once and caches it. Pass `image` to use your own: a registry tag such as `"node:24-bookworm"`, or a Modal `Image`. It needs `sh` and `git`; install other agents' CLIs in it, or in an `onSandboxReady` hook.
-- **Root.** Modal runs every command as root, whatever the image's `USER`, so `sudo: true` changes nothing. `modal()` sets `IS_SANDBOX=1`, which Claude Code needs before it skips its permission checks as root.
-- **Lifetime.** A sandbox lives for at most `timeoutMs`, an hour by default (Modal's own default is 5 minutes, and its limit is 24 hours). Modal can't extend it after create, so set it above your longest run. `close()` terminates the sandbox.
-- **Other options.** Sandboxes go in the Modal App named by `appName` (default `"sandcastle"`), created if missing. `create` passes other `sandboxes.create()` options through, such as `cpu`, `memoryMiB` and `regions`.
+- **Image.** Modal has no default image, so [`modal()`](./sandboxes-modal.md#modal) builds one with Claude Code installed. Pass `image` to use your own.
+- **Root.** Modal runs every command as root, so [`modal()`](./sandboxes-modal.md#modal) sets `IS_SANDBOX=1`: Claude Code needs it before it skips its permission checks as root.
+- **Lifetime.** Modal can't extend a sandbox's lifetime, so set `timeoutMs` above your longest run: see [`ModalOptions`](./sandboxes-modal.md#modaloptions).
 - **`sandboxId`** is the Modal sandbox id (`sb-…`). Reattach with `modal.sandboxes.fromId(<sandboxId>)` from the `modal` SDK, then `terminate()`. Some accounts' sandboxes don't appear in `sandboxes.list()`, so keep the id.
 - **Host.** The `modal` SDK needs Node 22 or later.
 
@@ -185,16 +166,16 @@ What a sandbox protects you from depends on the provider. Native sandboxes are b
 
 They don't protect against:
 
-- **Kernel escapes.** A native sandbox is a shared-kernel process sandbox. On Linux, `bwrap()` is about as strong as a runc container (Docker on Linux). On macOS, `seatbelt()` is weaker than Docker Desktop, which runs containers in a VM.
+- **Kernel escapes.** A native sandbox is a shared-kernel process sandbox. On Linux, [`bwrap()`](./sandboxes-bwrap.md#bwrap) is about as strong as a runc container (Docker on Linux). On macOS, [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) is weaker than Docker Desktop, which runs containers in a VM.
 - **Services on your host's localhost.** The network is open, and the sandbox can reach anything listening on `127.0.0.1`, such as a dev server or a local database.
-- **Process listing on macOS.** Seatbelt has no PID namespace. The agent can't signal your processes, and `ps`, `pgrep` and the process-list sysctl are blocked, but your processes aren't hidden the way they are in `bwrap()`'s own PID namespace. Paths outside the sandbox are visible as metadata: the agent can check that a path exists and read its size and timestamps, but not its contents.
-- **Detached processes on macOS.** `seatbelt()` kills each `exec`'s process group. A process that leaves that group, by calling `setsid` or `setpgid`, survives `close()` and your Node process being killed. It is still under the Seatbelt profile, so it can still write the worktree and reach the network, until it exits or you kill it.
+- **Process listing on macOS.** Seatbelt has no PID namespace. The agent can't signal your processes, and `ps`, `pgrep` and the process-list sysctl are blocked, but your processes aren't hidden the way they are in [`bwrap()`](./sandboxes-bwrap.md#bwrap)'s own PID namespace. Paths outside the sandbox are visible as metadata: the agent can check that a path exists and read its size and timestamps, but not its contents.
+- **Detached processes on macOS.** [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) kills each `exec`'s process group. A process that leaves that group, by calling `setsid` or `setpgid`, survives `close()` and your Node process being killed. It is still under the Seatbelt profile, so it can still write the worktree and reach the network, until it exits or you kill it.
 
-For an image-based sandbox, or a VM boundary on macOS and Windows, use `docker()` or `podman()`. For stronger isolation than a shared kernel, use a remote provider such as `vercel()`, which runs the agent in its own Firecracker microVM.
+For an image-based sandbox, or a VM boundary on macOS and Windows, use [`docker()`](./sandboxes-docker.md#docker) or [`podman()`](./sandboxes-podman.md#podman). For stronger isolation than a shared kernel, use an isolated sandbox provider such as [`vercel()`](./sandboxes-vercel.md#vercel), which runs the agent in its own Firecracker microVM.
 
 ## Build-image and remove-image
 
-An image-based provider (`docker()`, `podman()`) runs the agent in an image built from the config directory, the `.sandcastle/` folder that `sandcastle init` creates in your repo. After you change the `Dockerfile` or `Containerfile`, rebuild the image with build-image, the CLI command that builds it, and when you no longer need it, delete it with remove-image: see [`sandcastle docker build-image`](./cli.md#sandcastle-docker-build-image) and the commands after it. Native providers have no image.
+An image-based provider ([`docker()`](./sandboxes-docker.md#docker), [`podman()`](./sandboxes-podman.md#podman)) runs the agent in an image built from the config directory, the `.sandcastle/` folder that `sandcastle init` creates in your repo. After you change the `Dockerfile` or `Containerfile`, rebuild the image with build-image, the CLI command that builds it, and when you no longer need it, delete it with remove-image: see [`sandcastle docker build-image`](./cli.md#sandcastle-docker-build-image) and the commands after it. Native providers have no image.
 
 ## Custom sandbox providers
 
@@ -453,7 +434,7 @@ const tempDir = () =>
 
 ### Passing to `run()`
 
-Pass your custom provider via the `sandbox` option — it works the same as the built-in `docker()` provider:
+Pass your custom provider via the `sandbox` option — it works the same as the built-in [`docker()`](./sandboxes-docker.md#docker) provider:
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";

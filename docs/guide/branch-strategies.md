@@ -20,7 +20,7 @@ console.log(result.commits); // array of { sha } for commits created
 
 Sandcastle uses a **branch strategy**, chosen when you call `run()`, to control how the agent's changes relate to branches. There are three strategies:
 
-- **Head** (`{ type: "head" }`) — The agent writes directly to the host working directory. No worktree, no branch indirection. This is the default for bind-mount providers like `docker()`.
+- **Head** (`{ type: "head" }`) — The agent writes directly to the host working directory. No worktree, no branch indirection. This is the default for bind-mount sandbox providers like [`docker()`](./sandboxes-docker.md#docker).
 - **Merge-to-head** (`{ type: "merge-to-head" }`) — Sandcastle creates a temporary branch in a git worktree. The agent works on the temp branch, and changes are merged back to HEAD when done. The temp branch is cleaned up after merge. If the run fails, the temp branch is deleted too, unless the agent left commits on it: then it is kept, and Sandcastle prints how to merge or discard it. If the merge itself fails (for example on a conflict), Sandcastle aborts it so HEAD is unchanged and keeps the temp branch.
 - **Branch** (`{ type: "branch", branch: "foo" }`) — Commits land on an explicitly named branch in a git worktree. Re-running with the same branch reuses the existing worktree and fast-forwards it from `origin` when safe. The worktree folder is the branch name with `/` replaced by `-`, so two branches that differ only there (`feature/x` and `feature-x`) would share a folder: while one has it, a run on the other is refused.
 

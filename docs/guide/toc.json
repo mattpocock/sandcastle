@@ -33,7 +33,17 @@
         "create-sandbox",
         "create-worktree",
         "cli",
-        "agent-provider-api"
+        "agent-provider-api",
+        "sandboxes-bwrap",
+        "sandboxes-seatbelt",
+        "sandboxes-docker",
+        "sandboxes-podman",
+        "sandboxes-e2b",
+        "sandboxes-modal",
+        "sandboxes-sprites",
+        "sandboxes-vercel",
+        "sandboxes-daytona",
+        "sandboxes-no-sandbox"
       ]
     }
   ]
