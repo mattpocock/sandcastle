@@ -65,7 +65,35 @@ Run the browser with `--no-sandbox`, because macOS refuses to nest Seatbelt sand
 
 [`SeatbeltOptions`](./sandboxes-seatbelt.md#seatbeltoptions) lists every option.
 
-## 4. Run the agent
+## 4. Watch a folder
+
+On macOS, `fs.watch` on a directory uses FSEvents. So does the recursive watch mode of test runners, bundlers and dev servers. The sandbox refuses FSEvents by default, so these watchers fail at once. The error is often this one:
+
+```text
+EMFILE: too many open files, watch
+```
+
+Watching a single file still works.
+
+Switch the watcher to polling. A polling watcher reads only the files it watches. Each tool has its own switch:
+
+- `CHOKIDAR_USEPOLLING=1` for tools built on chokidar;
+- `server.watch.usePolling` in Vite and Vitest;
+- `watchOptions.poll` in webpack.
+
+If polling won't do, pass [`fsevents`](./sandboxes-seatbelt.md#seatbeltoptions) as `true`:
+
+```typescript
+// #region imports
+import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
+// #endregion
+
+const sandbox = seatbelt({ fsevents: true });
+```
+
+FSEvents then shows the agent the names of files outside its readable paths, and when they change. Turn it on only if that is acceptable.
+
+## 5. Run the agent
 
 Put the agent's login in [`.sandcastle/.env`](./pieces-of-a-run.md#agent-logins-and-env), then pass [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) as the `sandbox` option of [`run()`](./run.md#run):
 
