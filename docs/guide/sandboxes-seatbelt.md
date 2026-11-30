@@ -29,6 +29,8 @@ Each `exec` sees the host's toolchain read-only, and can write only the repo or 
 `seatbelt()` throws:
 
 - when a `mounts` entry's `hostPath` doesn't exist, or its `sandboxPath` differs from its `hostPath`;
+- when a `machServices` name isn't valid: see [`SeatbeltOptions`](#seatbeltoptions);
+- when `network` is neither `"host"` nor `"none"`;
 - [`NativeSandboxUnavailableError`](./errors.md#nativesandboxunavailableerror) when Seatbelt can't run here: on an OS other than macOS, on macOS before 14, or when `sandbox-exec` is missing or fails, as it does inside another Seatbelt sandbox.
 
 It checks Seatbelt once per process, before any worktree exists. It never falls back to running the agent unsandboxed.
@@ -41,8 +43,13 @@ import type { MountConfig } from "@ai-hero/sandcastle";
 // #endregion
 interface SeatbeltOptions {
   readonly env?: Record<string, string>;
+  readonly machServices?: {
+    readonly register?: readonly string[];
+    readonly lookup?: readonly string[];
+  };
   readonly maxOutputTailChars?: number;
   readonly mounts?: readonly MountConfig[];
+  readonly network?: "host" | "none";
 }
 // #region checked against the source
 import type { SeatbeltOptions as Source } from "@ai-hero/sandcastle/sandboxes/seatbelt";
@@ -56,10 +63,12 @@ true satisfies Same<SeatbeltOptions, Source>;
 
 The options of [`seatbelt()`](#seatbelt). Every field is optional.
 
-| Option               | Default | What it does                                                                                                                                                                                                                                                                          |
-| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `env`                | none    | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). Setting `CLAUDE_CODE_TMPDIR` or `xcrun_db` here overrides the value `seatbelt()` sets. |
-| `maxOutputTailChars` | `65536` | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.                                                                                                     |
-| `mounts`             | none    | Extra host paths to make visible, such as a cache or a sibling checkout, each a [`MountConfig`](./option-types.md#mountconfig). Each appears at its own host path, so `sandboxPath` must equal `hostPath` once both resolve. `readonly` defaults to `false`.                          |
+| Option               | Default  | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env`                | none     | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). Setting `CLAUDE_CODE_TMPDIR` or `xcrun_db` here overrides the value `seatbelt()` sets.                                                                                                                                                                                                                                                                                                                   |
+| `machServices`       | none     | Extra Mach services the sandbox may use. `register` lists the services it may register itself, and `lookup` the services it may connect to. A name ending in `*` is a prefix. `seatbelt()` throws on a bare `"*"`, or on a name with quotes, backslashes, parens, semicolons or whitespace. It widens Mach access only, never file or network access, and the profile's container-engine, XPC and git-file denies still win. By default the sandbox may register none, and look up a few system services. [Seatbelt](./sandbox-providers.md#seatbelt-seatbelt) shows the setup headless Chromium needs. |
+| `maxOutputTailChars` | `65536`  | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `mounts`             | none     | Extra host paths to make visible, such as a cache or a sibling checkout, each a [`MountConfig`](./option-types.md#mountconfig). Each appears at its own host path, so `sandboxPath` must equal `hostPath` once both resolve. `readonly` defaults to `false`.                                                                                                                                                                                                                                                                                                                                            |
+| `network`            | `"host"` | `"host"` shares your host's network, its localhost included. `"none"` allows no IP traffic at all: no outbound connection, no inbound one and no bound port, not even on localhost. Unix sockets still work. [Containment](./kinds-of-sandbox.md#containment) explains why localhost matters.                                                                                                                                                                                                                                                                                                           |
 
 [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider) lists the paths the sandbox makes visible without `mounts`.

@@ -24,14 +24,14 @@ import {
   collectOutput,
   copyCreatingParents,
   makePrivateDirs,
+  providerConfig,
   removePrivateDirs,
   sandboxExecArgs,
   sandboxSetup,
-  seatbeltMounts,
   toHostPath,
 } from "../seatbeltSandbox.js";
 import type {
-  IdentityMount,
+  ProviderConfig,
   MountConfig,
   PrivateDirs,
   SandboxSetup,
@@ -67,6 +67,22 @@ export interface SeatbeltOptions {
    * otherwise. `readonly` defaults to `false`.
    */
   readonly mounts?: readonly MountConfig[];
+  /**
+   * `"host"` (default) shares the host's network, `localhost` included.
+   * `"none"` allows no IP traffic, not even to `localhost`. Unix sockets stay.
+   */
+  readonly network?: "host" | "none";
+  /**
+   * Extra Mach services the sandbox may register or look up (by default:
+   * none, and a few system services). A trailing `*` makes a prefix; a bare
+   * `"*"`, quotes, parens and whitespace throw. Mach IPC only, never files or
+   * network. Headless Chromium needs `register: ["org.chromium.*"]`, `lookup:
+   * ["org.chromium.Chromium.MachPortRendezvousServer.*"]`.
+   */
+  readonly machServices?: {
+    readonly register?: readonly string[];
+    readonly lookup?: readonly string[];
+  };
 }
 
 type ExecOptions = Parameters<BindMountSandboxHandle["exec"]>[1];
@@ -152,6 +168,11 @@ const runInSeatbelt = async (
   }
 };
 
+/** What every sandbox of one `seatbelt()` provider shares. */
+interface HandleConfig extends ProviderConfig {
+  readonly maxTailChars: number;
+}
+
 /** Runs a file-system Effect on the host's file system. */
 const runOnHost = async <A, E>(
   effect: Effect.Effect<A, E, FileSystem.FileSystem>,
@@ -161,11 +182,11 @@ const runOnHost = async <A, E>(
 /** Creates the sandbox's private dirs and the policy and env every exec shares. */
 const prepare = async (
   options: BindMountCreateOptions,
-  userMounts: readonly IdentityMount[],
+  config: HandleConfig,
 ): Promise<{ dirs: PrivateDirs; setup: SandboxSetup }> =>
   Effect.gen(function* () {
     const dirs = yield* makePrivateDirs;
-    const setup = yield* sandboxSetup(options, dirs, userMounts);
+    const setup = yield* sandboxSetup(options, dirs, config);
     return { dirs, setup };
   }).pipe(runOnHost);
 
@@ -182,10 +203,10 @@ const reportedDirs = (
 
 const createHandle = async (
   options: BindMountCreateOptions,
-  config: { maxTailChars: number; userMounts: readonly IdentityMount[] },
+  config: HandleConfig,
 ): Promise<BindMountSandboxHandle> => {
-  const { maxTailChars, userMounts } = config;
-  const { dirs, setup } = await prepare(options, userMounts);
+  const { maxTailChars } = config;
+  const { dirs, setup } = await prepare(options, config);
   const live = new Set<ChildProcess>();
   const killAll = (): void => {
     for (const proc of live) {
@@ -248,8 +269,8 @@ const createHandle = async (
  * host watchdog per `exec` does that). The toolchain comes from the host
  * `PATH`: each `PATH` dir (never the home dir or an ancestor of it) and the
  * install root of each executable symlinked from one. Add other paths with `mounts`. The network is
- * open, including the host's localhost. It has no root: `exec` with
- * `sudo: true` rejects.
+ * open, including the host's localhost, unless `network` is `"none"`. It has no root: `exec` with
+ * `sudo: true` rejects. Allow more Mach services with `machServices`.
  *
  * Checks once per process that Seatbelt is usable, and throws
  * `NativeSandboxUnavailableError` if it isn't: on a non-macOS OS, on macOS
@@ -260,9 +281,7 @@ const createHandle = async (
 export const seatbelt = (
   options?: SeatbeltOptions,
 ): BindMountSandboxProvider => {
-  // Reject a sandboxPath/hostPath mismatch before the preflight, so the
-  // config error surfaces on every OS.
-  const userMounts = seatbeltMounts(options?.mounts ?? []);
+  const config = providerConfig(options ?? {});
   assertSeatbeltUsable();
   const maxTailChars = options?.maxOutputTailChars ?? MAX_TAIL_CHARS;
   return markNativeSandboxProvider(
@@ -271,7 +290,7 @@ export const seatbelt = (
       env: options?.env ?? {},
       sandboxHomedir: SANDBOX_HOME,
       create: async (createOptions) =>
-        createHandle(createOptions, { maxTailChars, userMounts }),
+        createHandle(createOptions, { ...config, maxTailChars }),
     }),
   );
 };

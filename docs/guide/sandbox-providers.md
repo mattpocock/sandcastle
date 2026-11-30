@@ -38,6 +38,29 @@ Or, more bluntly, allow user namespaces for every program: `sudo sysctl -w kerne
 - **Keychain.** Don't rely on [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) to keep the agent away from your macOS Keychain.
 - **Env.** [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) sets `CLAUDE_CODE_TMPDIR` to the private temp dir, since Claude Code ignores `TMPDIR` and `/tmp` isn't writable. It sets `xcrun_db` to a file there, since the Xcode shims cache their lookups in your user temp dir instead.
 - **Processes.** A process that leaves its process group (by calling `setsid` or `setpgid`) outlives the sandbox: see [Containment](./kinds-of-sandbox.md#containment).
+- **Network.** [`seatbelt({ network: "none" })`](./sandboxes-seatbelt.md#seatbeltoptions) cuts off every IP connection, localhost included. Nothing can be cloned or installed, and the agent can't reach its own API, so use it only for an agent that needs neither.
+
+**Mach services.** Some programs register a Mach service of their own when they start, and the sandbox refuses that by default. Headless Chromium (Playwright, Puppeteer, `chrome-headless-shell`) is one: it fails with `bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)`. Allow its services with [`machServices`](./sandboxes-seatbelt.md#seatbeltoptions):
+
+```typescript
+import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
+
+// Where your browsers are installed, such as Playwright's cache.
+const browsers = "/Users/me/Library/Caches/ms-playwright";
+
+const sandbox = seatbelt({
+  machServices: {
+    // Chromium registers its own services…
+    register: ["org.chromium.*"],
+    // …and its child processes look up the rendezvous one.
+    lookup: ["org.chromium.Chromium.MachPortRendezvousServer.*"],
+  },
+  // The browser must be readable: in the repo, or mounted read-only.
+  mounts: [{ hostPath: browsers, sandboxPath: browsers, readonly: true }],
+});
+```
+
+Run the browser with `--no-sandbox`, because macOS refuses to nest Seatbelt sandboxes. This setup is tested with headless Chromium only, not with headed Chrome or other browsers.
 
 ## E2B: `e2b()`
 

@@ -95,7 +95,7 @@ Inside a native sandbox, the agent reaches this much of your machine:
 - **Logins.** The private home is new for each sandbox, and is removed when the sandbox closes. The agent can't use the logins stored in your home directory, such as `~/.claude`, `~/.codex` or `~/.config/gh`. Put the agent's login in [`.sandcastle/.env`](./pieces-of-a-run.md#agent-logins-and-env) instead. Your git identity is still copied in, so commits carry your name.
 - **Env.** The agent sees only the environment variables Sandcastle passes in, plus `PATH`, `HOME` and `TMPDIR`.
 - **Processes.** The agent can't signal your processes. Closing the sandbox kills the processes the agent started, with one exception under Seatbelt: see [Containment](#containment).
-- **Network.** The network is open, including your host's localhost.
+- **Network.** The network is open, including your host's localhost. Under Seatbelt, the [`network`](./sandboxes-seatbelt.md#seatbeltoptions) option can close it.
 - **Root.** Nothing in the sandbox runs as root, so a [hook](./hooks.md) with `sudo: true` rejects.
 
 Each native sandbox provider takes `mounts`, for host paths beyond these. [`BwrapOptions`](./sandboxes-bwrap.md#bwrapoptions) and [`SeatbeltOptions`](./sandboxes-seatbelt.md#seatbeltoptions) list the options. [Sandbox providers](./sandbox-providers.md#bubblewrap-bwrap) covers what each one needs on its OS.
@@ -202,7 +202,7 @@ A native sandbox guards against accidents and prompt-injection attacks. An agent
 <summary>What doesn't a native sandbox protect against?</summary>
 
 - **Kernel escapes.** A native sandbox shares your kernel. On Linux, [`bwrap()`](./sandboxes-bwrap.md#bwrap) is as strong as a runc container. Docker on Linux runs runc containers. On macOS, [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) is weaker than Docker Desktop, which runs containers in a VM.
-- **Services on your host's localhost.** The network is open. The agent can reach anything listening on `127.0.0.1`, such as a dev server or a local database.
+- **Services on your host's localhost.** The network is open. The agent can reach anything listening on `127.0.0.1`, such as a dev server or a local database. [`seatbelt({ network: "none" })`](./sandboxes-seatbelt.md#seatbeltoptions) closes it, along with every other IP connection.
 - **Process listing on macOS.** Seatbelt has no PID namespace. Your processes aren't hidden the way they are in [`bwrap()`](./sandboxes-bwrap.md#bwrap)'s own PID namespace. Seatbelt blocks `ps`, `pgrep` and the process-list sysctl instead.
 - **File metadata on macOS.** Under [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt), the agent can check that a path outside the sandbox exists, and read its size and timestamps. It can't read the file's contents.
 - **Detached processes on macOS.** [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt) kills each command's process group. A process that leaves that group, by calling `setsid` or `setpgid`, survives the sandbox closing and your Node process being killed. It is still under the Seatbelt profile. Until it exits, it can still write the repo and reach the network.
