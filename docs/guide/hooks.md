@@ -76,4 +76,4 @@ No. An isolated sandbox provider copies in your commits, and the `copyToWorktree
 
 </details>
 
-[Shell expressions](./prompts.md#shell-expressions) in a prompt run after the sandbox hooks, so they see what the hooks installed. A [reusable sandbox](./branch-strategies.md) runs its hooks once for several runs.
+[Shell expressions](./prompts.md#shell-expressions) in a prompt run after the sandbox hooks, so they see what the hooks installed. A [reusable sandbox](./beyond-run.md#reusable-sandbox) runs its hooks once for several runs.

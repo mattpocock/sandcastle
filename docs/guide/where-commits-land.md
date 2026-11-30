@@ -157,4 +157,4 @@ console.log(`${result.commits.length} commits on ${result.branch}`);
 
 [`RunResult`](./run.md#runresult) lists every field of the result. In a prompt, the [built-in prompt arguments](./prompts.md#built-in-prompt-arguments) name both branches.
 
-[Hooks](./hooks.md) and [Reusable sandboxes and worktrees](./branch-strategies.md) build on this page.
+[Hooks](./hooks.md) and the [reusable sandbox](./beyond-run.md#reusable-sandbox) build on this page.

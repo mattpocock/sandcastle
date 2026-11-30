@@ -10,7 +10,7 @@ Sandcastle is a TypeScript library that makes a coding agent safe to leave alone
 
 That changes what you can hand off. Leave one agent working while you do something else. Run several agents in parallel, each on its own piece of work. Chain agents into a pipeline, where one writes the code and the next reviews it.
 
-Sandcastle works with the coding agent you already use. It walls that agent off on your own machine or in the cloud, through [many sandbox providers](./sandbox-providers.md), or one you write yourself.
+Sandcastle works with the coding agent you already use. It walls that agent off on your own machine or in the cloud, through [many sandbox providers](./kinds-of-sandbox.md), or one you write yourself.
 
 The rest of this page names the three things in every run, and the one function that brings them together.
 

@@ -95,4 +95,4 @@ Where a run writes its [run log](./run-logs.md#run-log) when you don't pass [`lo
 
 ## `.sandcastle/worktrees/`
 
-Where Sandcastle creates the [worktrees](./where-commits-land.md#worktree) of the `merge-to-head` and `branch` [branch strategies](./where-commits-land.md#branch-strategy), and of [`createWorktree()`](./branch-strategies.md#createworktree-independent-worktree-lifecycle). When a sandbox starts, Sandcastle removes each folder here that git no longer lists as a worktree. It is git-ignored.
+Where Sandcastle creates the [worktrees](./where-commits-land.md#worktree) of the `merge-to-head` and `branch` [branch strategies](./where-commits-land.md#branch-strategy), and of [`createWorktree()`](./create-worktree.md#createworktree). When a sandbox starts, Sandcastle removes each folder here that git no longer lists as a worktree. It is git-ignored.

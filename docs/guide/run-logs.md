@@ -78,4 +78,4 @@ await run({
 
 </details>
 
-Next, [Reusable sandboxes and worktrees](./branch-strategies.md) keep one sandbox across several runs.
+Next, a [reusable sandbox](./beyond-run.md#reusable-sandbox) keeps one sandbox across several runs.

@@ -59,7 +59,7 @@ await run({
 });
 ```
 
-Each sandbox provider has its own import path, under `@ai-hero/sandcastle/sandboxes/`. Any agent provider works with any sandbox provider. [Sandbox providers](./sandbox-providers.md) lists them.
+Each sandbox provider has its own import path, under `@ai-hero/sandcastle/sandboxes/`. Any agent provider works with any sandbox provider. [Kinds of sandbox](./kinds-of-sandbox.md) sorts them by kind.
 
 ## Prompt
 

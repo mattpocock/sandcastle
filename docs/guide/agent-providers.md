@@ -21,4 +21,4 @@ await run({
 - [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider): the native sandbox's logins
 - [Quick start](./quick-start.md#2-run-init): choosing an agent during init
 - [Agent provider API](./agent-provider-api.md): each factory and its options
-- [`run()` reference](./run.md#runoptions): the `agent` option
+- [`RunOptions`](./run.md#runoptions): the `agent` option
