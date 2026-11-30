@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { assertInteractiveSupported } from "./nativeSandboxProvider.js";
 import * as clack from "@clack/prompts";
 import { Effect, Layer } from "effect";
+import { unwrapping } from "./unwrapped.js";
 import type { AgentProvider } from "./AgentProvider.js";
 import { ClackDisplay, Display } from "./Display.js";
 import { preprocessPrompt } from "./PromptPreprocessor.js";
@@ -43,6 +44,9 @@ import { raceAbortSignal } from "./raceAbortSignal.js";
 import { resolveCwd } from "./resolveCwd.js";
 import type { Timeouts } from "./run.js";
 import { validateTimeoutOptions } from "./validateTimeouts.js";
+
+/** Runs an Effect, rejecting with its own error (not a `FiberFailure`). */
+const runPromise = unwrapping(Effect.runPromise);
 
 /**
  * Options for {@link interactive}.
@@ -506,7 +510,7 @@ export const interactive = async (
 
   let result: InteractiveResult;
   try {
-    result = await Effect.runPromise(
+    result = await runPromise(
       inner.pipe(
         Effect.provide(
           Layer.mergeAll(

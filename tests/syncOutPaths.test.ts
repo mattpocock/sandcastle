@@ -20,6 +20,7 @@ import {
   claudeCode,
   createIsolatedSandboxProvider,
   run,
+  SyncOutPathError,
 } from "@ai-hero/sandcastle";
 
 // Sync-out writes host files at paths an isolated sandbox reports. These
@@ -151,11 +152,20 @@ const absent = async (p: string): Promise<void> => {
   await expect(access(p)).rejects.toThrow(/ENOENT/u);
 };
 
-/** What `promise` rejected with, as "<name>: <message>"; "resolved" if it didn't. */
-const rejection = async (promise: Promise<unknown>): Promise<string> =>
-  promise.then(() => "resolved", String);
+/**
+ * Checks `promise` rejected with the public `SyncOutPathError` itself, and
+ * returns it as "<name>: <message>".
+ */
+const refusal = async (promise: Promise<unknown>): Promise<string> => {
+  const error: unknown = await promise.then(
+    () => "resolved",
+    (error_: unknown) => error_,
+  );
+  expect(error).toBeInstanceOf(SyncOutPathError);
+  return String(error);
+};
 
-/** run() rejected with a SyncOutPathError (wrapped in Effect's FiberFailure). */
+/** run() rejected with a SyncOutPathError. */
 const REFUSAL = /SyncOutPathError: Refusing to sync /u;
 
 // The sandbox side is POSIX shell (symlinks, `sh -c`).
@@ -203,7 +213,7 @@ describe.skipIf(process.platform === "win32")(
       ["a nested '..' path", "sub/../../outside/escaped.txt"],
       ["a '..' path with backslashes", String.raw`..\outside\escaped.txt`],
     ])("refuses an untracked file at %s", async (_, refused) => {
-      const error = await rejection(runWith({ untracked: [refused] }));
+      const error = await refusal(runWith({ untracked: [refused] }));
       expect(error).toMatch(REFUSAL);
       expect(error).toContain(JSON.stringify(refused));
       await expect(findNamed(root, "escaped")).resolves.toStrictEqual([]);
@@ -211,7 +221,7 @@ describe.skipIf(process.platform === "win32")(
 
     it("refuses an untracked file at an absolute path", async () => {
       const refused = path.join(outside, "escaped.txt");
-      const error = await rejection(runWith({ untracked: [refused] }));
+      const error = await refusal(runWith({ untracked: [refused] }));
       expect(error).toMatch(REFUSAL);
       expect(error).toContain(JSON.stringify(refused));
       await expect(findNamed(root, "escaped")).resolves.toStrictEqual([]);
@@ -219,7 +229,7 @@ describe.skipIf(process.platform === "win32")(
 
     it("refuses an untracked file inside .git", async () => {
       const refused = ".git/hooks/post-checkout";
-      const error = await rejection(runWith({ untracked: [refused] }));
+      const error = await refusal(runWith({ untracked: [refused] }));
       expect(error).toMatch(REFUSAL);
       expect(error).toContain(JSON.stringify(refused));
       await absent(path.join(host, refused));
@@ -228,14 +238,14 @@ describe.skipIf(process.platform === "win32")(
 
     it("refuses to write through a host symlink that leads outside", async () => {
       const refused = "link/escaped.txt";
-      const error = await rejection(runWith({ untracked: [refused] }));
+      const error = await refusal(runWith({ untracked: [refused] }));
       expect(error).toMatch(REFUSAL);
       expect(error).toContain(JSON.stringify(refused));
       await expect(readdir(outside)).resolves.toStrictEqual([]);
     });
 
     it("refuses a patch name that climbs out of the patch directory", async () => {
-      const error = await rejection(
+      const error = await refusal(
         runWith({
           agent: "echo b > b.txt && git add b.txt && git commit -qm b",
           patchNames: ["../../../../escaped.patch"],
@@ -247,7 +257,7 @@ describe.skipIf(process.platform === "win32")(
 
     it("refuses a commit that makes a symlink leading outside, before applying it", async () => {
       const before = git("rev-parse", "HEAD");
-      const error = await rejection(
+      const error = await refusal(
         runWith({
           agent:
             "ln -s ../../outside evil && git add evil && git commit -qm evil",
@@ -260,7 +270,7 @@ describe.skipIf(process.platform === "win32")(
     });
 
     it("refuses an uncommitted symlink to an absolute path", async () => {
-      const error = await rejection(
+      const error = await refusal(
         runWith({ agent: `ln -s '${outside}' evil && git add evil` }),
       );
       expect(error).toMatch(REFUSAL);
