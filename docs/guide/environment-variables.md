@@ -87,7 +87,7 @@ The token `gh` uses for a GitHub Enterprise Server, in place of [`GH_TOKEN`](#gh
 export E2B_API_KEY=<key>
 ```
 
-The E2B API key `e2b()` creates sandboxes with, read on the host ([E2B](./sandbox-providers.md#e2b-e2b)). The `apiKey` option wins over it.
+The E2B API key `e2b()` creates sandboxes with, [read on the host](./kinds-of-sandbox.md#isolated-sandbox-provider) ([Run Sandcastle on E2B](./guide-e2b.md#2-set-your-api-key)). The `apiKey` option wins over it.
 
 ## `DAYTONA_API_KEY`
 
@@ -119,7 +119,7 @@ The Daytona target that `daytona()` creates sandboxes in, read on the host ([San
 export MODAL_TOKEN_ID=<id>
 ```
 
-The id of the Modal token `modal()` logs in with, read on the host by the Modal SDK. Get it from `modal token new` or the dashboard ([Modal](./sandbox-providers.md#modal-modal)). The `tokenId` option wins over it. Without either, the SDK reads `~/.modal.toml`.
+The id of the Modal token `modal()` logs in with, [read on the host](./kinds-of-sandbox.md#isolated-sandbox-provider) by the Modal SDK. Get it from `modal token new` or the dashboard ([Run Sandcastle on Modal](./guide-modal.md#2-log-in-to-modal)). The `tokenId` option wins over it. Without either, the SDK reads `~/.modal.toml`.
 
 ## `MODAL_TOKEN_SECRET`
 
@@ -127,7 +127,7 @@ The id of the Modal token `modal()` logs in with, read on the host by the Modal 
 export MODAL_TOKEN_SECRET=<secret>
 ```
 
-The secret of the Modal token `modal()` logs in with, read on the host ([Modal](./sandbox-providers.md#modal-modal)). The `tokenSecret` option wins over it. Without either, the SDK reads `~/.modal.toml`.
+The secret of the Modal token `modal()` logs in with, [read on the host](./kinds-of-sandbox.md#isolated-sandbox-provider) ([Run Sandcastle on Modal](./guide-modal.md#2-log-in-to-modal)). The `tokenSecret` option wins over it. Without either, the SDK reads `~/.modal.toml`.
 
 ## `MODAL_ENVIRONMENT`
 
@@ -135,7 +135,7 @@ The secret of the Modal token `modal()` logs in with, read on the host ([Modal](
 export MODAL_ENVIRONMENT=<environment>
 ```
 
-The Modal environment that `modal()` creates sandboxes in, read on the host ([Modal](./sandbox-providers.md#modal-modal)). The `environment` option wins over it. Without either, sandboxes go in your profile's default environment.
+The Modal environment that `modal()` creates sandboxes in, [read on the host](./kinds-of-sandbox.md#isolated-sandbox-provider). The `environment` option wins over it. Without either, sandboxes go in your profile's default environment.
 
 ## `SPRITES_TOKEN`
 

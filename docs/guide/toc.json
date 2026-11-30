@@ -26,6 +26,10 @@
       ]
     },
     {
+      "title": "Guides",
+      "pages": ["guide-e2b", "guide-modal"]
+    },
+    {
       "title": "Reference",
       "pages": [
         "run",
