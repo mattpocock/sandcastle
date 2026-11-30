@@ -17,7 +17,7 @@ Each choice comes from its flag, or init asks for it. Without a TTY, init asks n
 
 Errors:
 
-- `.sandcastle/` already exists, so init never overwrites your changes. It checks after you answer its questions. Remove the directory to run init again.
+- `.sandcastle/` already exists, so init never overwrites your changes. It checks before it asks anything. Remove the directory to run init again.
 - A flag names an agent, sandbox provider, issue tracker or template that doesn't exist. The error lists the ones that do.
 - A flag is missing and there is no TTY.
 
@@ -75,7 +75,7 @@ The name of the image init builds. Init also writes it into the main file, as th
 --create-label true|false
 ```
 
-Whether to create a `Sandcastle` label in the GitHub repo, with `gh`. The init templates' prompts list only the issues that carry it ([Issue tracker](./loops-tasks-and-timeouts.md#issue-tracker)). With `false`, init removes that filter from the prompts. Init asks only with `--issue-tracker github-issues`.
+Whether to create a `Sandcastle` label in the GitHub repo, with `gh`. Init creates it only after it writes the config directory, so a failed init leaves the repo on GitHub as it was. The init templates' prompts list only the issues that carry it ([Issue tracker](./loops-tasks-and-timeouts.md#issue-tracker)). With `false`, init removes that filter from the prompts. Init asks only with `--issue-tracker github-issues`.
 
 ### `--build-image`
 

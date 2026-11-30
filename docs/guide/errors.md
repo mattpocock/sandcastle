@@ -2,8 +2,6 @@
 
 The error types Sandcastle exports, so your code can tell one failure from another. [`StructuredOutputError`](./structured-output-api.md#structuredoutputerror) sits with the structured output API.
 
-`run()`, `createSandbox()` and `createWorktree()` reject with a wrapper around a [`CwdError`](#cwderror), not with the error itself. `run()`, `sandbox.run()` and `wt.run()` do the same with a [`SyncOutPathError`](#syncoutpatherror). The wrapper is an `Error` whose `name` is the error's own with `(FiberFailure) ` in front, such as `(FiberFailure) CwdError`, and whose `message` is the error's own. Match these two on `name` or `message`, not with `instanceof`.
-
 ## `CwdError`
 
 ```ts
@@ -23,7 +21,7 @@ const matches: Equal<CwdError, Source> = true;
 // #endregion
 ```
 
-The `cwd` option names a path that doesn't exist, or isn't a directory. `run()`, `createSandbox()` and `createWorktree()` raise it, wrapped as above, before they create a worktree. `cwd` is the path as given, and `message` says which of the two it is.
+The `cwd` option names a path that doesn't exist, or isn't a directory. `run()`, `createSandbox()` and `createWorktree()` reject with it before they create a worktree. `cwd` is the path as given, and `message` says which of the two it is. It is a class, so `error instanceof CwdError` matches it.
 
 Learn: [The host](./why-sandcastle.md#the-host).
 
@@ -92,6 +90,6 @@ const matches: Equal<SyncOutPathError, Source> = true;
 // #endregion
 ```
 
-Sandcastle refused to bring a file back from an isolated sandbox, because its path would land outside the host worktree or inside its `.git`. The path was absolute, held a `..` segment, or led out through a symlink. The run fails, wrapped as above. `path` is the path as the sandbox reported it, and `message` says why it was refused.
+Sandcastle refused to bring a file back from an isolated sandbox, because its path would land outside the host worktree or inside its `.git`. The path was absolute, held a `..` segment, or led out through a symlink. `run()`, `sandbox.run()` and `wt.run()` reject with it. `path` is the path as the sandbox reported it, and `message` says why it was refused. It is a class, so `error instanceof SyncOutPathError` matches it.
 
 Learn: [Custom sandbox providers](./kinds-of-sandbox.md#custom-sandbox-providers), on how an isolated sandbox syncs code in and out.
