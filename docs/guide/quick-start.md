@@ -79,7 +79,7 @@ Add a CONTRIBUTING.md that explains how to run this project's tests. Commit it.
 npx tsx .sandcastle/main.mts
 ```
 
-Sandcastle starts the sandbox, runs Claude Code inside it, and streams what the agent does.
+Sandcastle starts the sandbox and runs Claude Code inside it. Your terminal shows a `tail -f` command. Run it in a second terminal to follow the [run log](./run-logs.md#run-log), the agent's replies and tool calls as they happen.
 
 ## 6. See the agent's commits
 
