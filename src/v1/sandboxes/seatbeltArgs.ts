@@ -21,6 +21,11 @@ import { SYSTEM_READ_ROOTS, sandboxPolicy } from "./seatbeltPolicy.js";
 export type SeatbeltSettings = LocalSettings & {
   /** `create.unixSockets`: Unix sockets it may connect to beyond its own. */
   readonly unixSockets: readonly string[];
+  /** `create.machServices`: the extra Mach services it may register or look up. */
+  readonly machServices: {
+    readonly register: readonly string[];
+    readonly lookup: readonly string[];
+  };
 };
 
 const FALLBACK_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
@@ -99,6 +104,7 @@ const policyFor = async ({
     unixSockets: await Promise.all(
       settings.unixSockets.map(async (path) => realSocketPath(path)),
     ),
+    machServices: settings.machServices,
   });
 };
 

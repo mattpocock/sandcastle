@@ -23,6 +23,10 @@
  */
 
 import { posix } from "node:path";
+import { machServiceRules } from "./seatbeltMachServices.js";
+import type { SeatbeltMachServices } from "./seatbeltMachServices.js";
+
+export { checkMachServices } from "./seatbeltMachServices.js";
 
 /** What a `seatbelt()` sandbox may read and write. Every path is a real host path. */
 export interface SeatbeltPolicyInput {
@@ -38,6 +42,8 @@ export interface SeatbeltPolicyInput {
   readonly protectedPaths: readonly string[];
   /** The host home dir, for the container-engine socket denies. */
   readonly hostHome: string;
+  /** Extra Mach services to allow (`seatbelt({ machServices })`), already checked. */
+  readonly machServices?: SeatbeltMachServices;
 }
 
 /** A Seatbelt profile and the `-D` parameters its `(param …)`s name. */
@@ -75,9 +81,8 @@ const CONTAINER_ENGINE_SOCKETS = [
 ];
 
 /**
- * The container-engine paths the profile denies: sockets, matched
- * literally, and state dirs under `hostHome`, matched as subpaths. For a
- * profile that appends allows and must deny these again after them.
+ * The container-engine sockets (literal) and state dirs under `hostHome`
+ * (subpaths) the profile denies, for a profile that re-denies them later.
  */
 export const containerEnginePaths = (
   hostHome: string,
@@ -256,12 +261,9 @@ export const buildSeatbeltPolicy = (
   const writable = [...new Set(input.writableRoots)].map((p) =>
     params.ref("WRITE", p),
   );
-  const engineSockets = CONTAINER_ENGINE_SOCKETS.map((socket) =>
-    params.ref("ENGINE", socket),
-  );
-  const engineDirs = CONTAINER_ENGINE_HOME_DIRS.map((name) =>
-    params.ref("ENGINE", posix.join(input.hostHome, name)),
-  );
+  const engine = containerEnginePaths(input.hostHome);
+  const engineSockets = engine.sockets.map((s) => params.ref("ENGINE", s));
+  const engineDirs = engine.dirs.map((d) => params.ref("ENGINE", d));
   const protectedRefs = [...new Set(input.protectedPaths)].map((p) =>
     params.ref("PROTECTED", p),
   );
@@ -278,6 +280,7 @@ export const buildSeatbeltPolicy = (
     ...allowSubpaths("file-read* file-map-executable", readable),
     "; Read/write: the worktree, the writable git dirs, the private home and temp dir.",
     ...allowSubpaths("file-read* file-write* file-map-executable", writable),
+    ...machServiceRules(input.machServices),
     "; No way into a container engine, which would be a way out.",
     `(deny file-read* file-write* network-outbound process-exec\n${engineFilters})`,
     '(deny mach-lookup (xpc-service-name-prefix ""))',

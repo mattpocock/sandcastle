@@ -28,6 +28,13 @@ const Settings = Schema.Struct({
   unixSockets: Schema.optionalWith(Schema.Array(Schema.String), {
     default: () => [],
   }),
+  machServices: Schema.optionalWith(
+    Schema.Struct({
+      register: Schema.Array(Schema.String),
+      lookup: Schema.Array(Schema.String),
+    }),
+    { default: () => ({ register: [], lookup: [] }) },
+  ),
 });
 const decodeSettings = Schema.decodeUnknownEither(Settings);
 

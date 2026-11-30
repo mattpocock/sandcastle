@@ -104,6 +104,25 @@ Or, more bluntly, allow user namespaces for every program: `sudo sysctl -w kerne
 
 **`seatbelt()` on macOS.** It needs macOS 14 or later and runs the system `/usr/bin/sandbox-exec`, so there's nothing to install. macOS refuses to nest Seatbelt sandboxes, so `seatbelt()` can't start inside another one; the error says so.
 
+**Mach services under `seatbelt()`.** By default a sandbox may register no Mach services and may look up only a short list of system ones. `machServices` allows more: `register` for services the sandbox registers itself, and `lookup` for services it connects to. A name ending in `*` is a prefix. A bare `"*"` isn't allowed, and neither is a name with quotes, parens or whitespace. This option widens Mach access only, not file or network access, and the profile's container-engine and git-file denies still win.
+
+Headless Chromium (Playwright, Puppeteer, `chrome-headless-shell`) registers its own Mach service at startup, so by default it fails with `bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)`. This setup lets it run:
+
+```typescript
+seatbelt({
+  machServices: {
+    // Chromium registers its own services…
+    register: ["org.chromium.*"],
+    // …and its child processes look up the rendezvous one.
+    lookup: ["org.chromium.Chromium.MachPortRendezvousServer.*"],
+  },
+  // The browser must be readable: in the worktree, or mounted read-only.
+  mounts: [{ hostPath: browsers, sandboxPath: browsers, readonly: true }],
+});
+```
+
+Run the browser with `--no-sandbox`, because macOS refuses to nest Seatbelt sandboxes. This setup has been tested with headless Chromium only, not with headed Chrome or other browsers.
+
 **Agents' own sandboxes.** The native sandbox is the containment layer, and Sandcastle already runs agents with their permission checks skipped, so turn off the agent's own sandboxing. An agent can't apply its own Seatbelt sandbox inside `seatbelt()`, because macOS refuses to nest them. Inside `bwrap()`, whether an agent's own Bubblewrap sandbox can start depends on your kernel.
 
 ## E2B: `e2b()`

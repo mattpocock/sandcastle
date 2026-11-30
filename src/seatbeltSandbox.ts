@@ -15,9 +15,11 @@ import { resolveIdentityMounts } from "./identityMounts.js";
 import type { IdentityMount, MountConfig } from "./identityMounts.js";
 import { developerDirReadRoot } from "./seatbeltDeveloperDir.js";
 import { SYSTEM_READ_ROOTS, buildSeatbeltPolicy } from "./seatbeltProfile.js";
-import type { SeatbeltPolicy } from "./seatbeltProfile.js";
+import type { SeatbeltPolicy, SeatbeltPolicyInput } from "./seatbeltProfile.js";
 import { SeatbeltError } from "./errors.js";
 
+/** Checks `seatbelt()`'s `machServices` names, at construction. */
+export { checkMachServices } from "./seatbeltProfile.js";
 /** The construction check, from its own module (it runs a process, synchronously). */
 export { SANDBOX_EXEC, assertSeatbeltUsable } from "./seatbeltPreflight.js";
 export type { IdentityMount, MountConfig } from "./identityMounts.js";
@@ -129,7 +131,10 @@ const sandboxEnv = (
 export const sandboxSetup = (
   options: BindMountCreateOptions,
   dirs: PrivateDirs,
-  userMounts: readonly IdentityMount[],
+  provider: {
+    readonly userMounts: readonly IdentityMount[];
+    readonly machServices: SeatbeltPolicyInput["machServices"];
+  },
 ): Effect.Effect<SandboxSetup, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -142,7 +147,7 @@ export const sandboxSetup = (
       options.env["DEVELOPER_DIR"],
     );
     const mounts = (yield* Effect.all(
-      [...options.mounts, ...userMounts].map((m) => realMount(fs, m)),
+      [...options.mounts, ...provider.userMounts].map((m) => realMount(fs, m)),
     )).flatMap((m) => (Option.isSome(m) ? [m.value] : []));
     const policy = buildSeatbeltPolicy({
       readableRoots: [
@@ -158,6 +163,7 @@ export const sandboxSetup = (
       ],
       protectedPaths: mounts.filter((m) => m.readonly).map((m) => m.hostPath),
       hostHome: homedir(),
+      machServices: provider.machServices,
     });
     return {
       policy,
