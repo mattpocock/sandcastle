@@ -16,7 +16,17 @@ import { readUrlList } from "./docs-urls.ts";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const ALLOWLIST = path.join(import.meta.dirname, "docs-links-allowlist.json");
 
-/** The README and every guide page, by repo-relative path; the URL list. */
+/** Every `.ts` file under src/, by repo-relative `/`-separated path. */
+const sourceFiles = (): string[] =>
+  readdirSync(path.join(ROOT, "src"), { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".ts"))
+    .map((file) => `src/${file.split(path.sep).join("/")}`)
+    .toSorted((a, b) => a.localeCompare(b, "en"));
+
+/**
+ * The README and every guide page, and every source file (for the docs URLs
+ * in its TSDoc), by repo-relative path; the URL list.
+ */
 export const readDocsLinksInput = (): Parameters<typeof findBrokenLinks>[0] => {
   const files = [
     "README.md",
@@ -27,6 +37,12 @@ export const readDocsLinksInput = (): Parameters<typeof findBrokenLinks>[0] => {
   return {
     markdown: Object.fromEntries(
       files.map((file) => [file, readFileSync(path.join(ROOT, file), "utf8")]),
+    ),
+    sources: Object.fromEntries(
+      sourceFiles().map((file) => [
+        file,
+        readFileSync(path.join(ROOT, file), "utf8"),
+      ]),
     ),
     exists: (file) => existsSync(path.join(ROOT, file)),
     urlList: readUrlList(),

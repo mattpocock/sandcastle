@@ -5,7 +5,7 @@ import { readDocsLinksInput, readLinkAllowlist } from "./docs-links.ts";
 // Every link in docs/guide/ and the README against the allowlist of today's
 // broken ones: a new broken link fails, and so does a listed one that now
 // resolves. See scripts/docs-links-core.ts.
-describe("links in docs/guide and the README", () => {
+describe("links in docs/guide, the README and the source's comments", () => {
   it("resolve, apart from the allowlisted ones", () => {
     expect(
       compareWithAllowlist(
@@ -19,5 +19,11 @@ describe("links in docs/guide and the README", () => {
     const pages = Object.keys(readDocsLinksInput().markdown);
     expect(pages).toContain("README.md");
     expect(pages).toContain("docs/guide/quick-start.md");
+  });
+
+  it("are read from every source file's comments", () => {
+    const sources = Object.keys(readDocsLinksInput().sources ?? {});
+    expect(sources).toContain("src/run.ts");
+    expect(sources).toContain("src/sandboxes/docker.ts");
   });
 });
