@@ -169,7 +169,7 @@ await run({
 });
 ```
 
-Each service also needs its own login, read on the host. Each provider's Reference entry lists what it reads. Each service brings its own image or template, too. [Sandbox providers](./sandbox-providers.md) covers E2B, Sprites and Modal.
+Each service also needs its own login, read on the host. Each provider's Reference entry lists what it reads. Each service brings its own image or template, too. [Sandbox providers](./sandbox-providers.md) covers the setup of E2B and Modal. Each of [Sprites](./guide-sprites.md), [Vercel](./guide-vercel.md) and [Daytona](./guide-daytona.md) has its own Guide.
 
 ## No-sandbox provider
 

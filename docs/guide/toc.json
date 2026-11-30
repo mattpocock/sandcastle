@@ -26,6 +26,10 @@
       ]
     },
     {
+      "title": "Guides",
+      "pages": ["guide-sprites", "guide-vercel", "guide-daytona"]
+    },
+    {
       "title": "Reference",
       "pages": [
         "run",

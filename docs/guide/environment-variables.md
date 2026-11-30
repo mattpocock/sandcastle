@@ -95,7 +95,7 @@ The E2B API key `e2b()` creates sandboxes with, read on the host ([E2B](./sandbo
 export DAYTONA_API_KEY=<key>
 ```
 
-The API key `daytona()` creates sandboxes with, read on the host by the Daytona SDK ([Sandbox providers](./sandbox-providers.md)). The `apiKey` option wins over it.
+The API key `daytona()` creates sandboxes with, read on the host by the Daytona SDK ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Daytona](./guide-daytona.md)). The `apiKey` option wins over it.
 
 ## `DAYTONA_API_URL`
 
@@ -103,7 +103,7 @@ The API key `daytona()` creates sandboxes with, read on the host by the Daytona 
 export DAYTONA_API_URL=<url>
 ```
 
-The URL of the Daytona API that `daytona()` calls, read on the host ([Sandbox providers](./sandbox-providers.md)). The `apiUrl` option wins over it.
+The URL of the Daytona API that `daytona()` calls, read on the host ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Daytona](./guide-daytona.md)). The `apiUrl` option wins over it.
 
 ## `DAYTONA_TARGET`
 
@@ -111,7 +111,7 @@ The URL of the Daytona API that `daytona()` calls, read on the host ([Sandbox pr
 export DAYTONA_TARGET=<target>
 ```
 
-The Daytona target that `daytona()` creates sandboxes in, read on the host ([Sandbox providers](./sandbox-providers.md)). The `target` option wins over it.
+The Daytona target that `daytona()` creates sandboxes in, read on the host ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Daytona](./guide-daytona.md)). The `target` option wins over it.
 
 ## `MODAL_TOKEN_ID`
 
@@ -143,7 +143,7 @@ The Modal environment that `modal()` creates sandboxes in, read on the host ([Mo
 export SPRITES_TOKEN=<token>
 ```
 
-The Sprites token `sprites()` creates Sprites with, read on the host ([Fly.io Sprites](./sandbox-providers.md#flyio-sprites-sprites)). The `token` option wins over it. With neither, `sprites()` falls back to [`SPRITE_TOKEN`](#sprite-token), and throws if that is empty too.
+The Sprites token `sprites()` creates Sprites with, read on the host ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Fly.io Sprites](./guide-sprites.md)). The `token` option wins over it. With neither, `sprites()` falls back to [`SPRITE_TOKEN`](#sprite-token), and throws if that is empty too.
 
 ## `SPRITE_TOKEN`
 
@@ -151,7 +151,7 @@ The Sprites token `sprites()` creates Sprites with, read on the host ([Fly.io Sp
 export SPRITE_TOKEN=<token>
 ```
 
-The name the Sprites CLI gives the same token, read on the host ([Fly.io Sprites](./sandbox-providers.md#flyio-sprites-sprites)). `sprites()` reads it only when the `token` option and [`SPRITES_TOKEN`](#sprites-token) are both empty.
+The name the Sprites CLI gives the same token, read on the host ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Fly.io Sprites](./guide-sprites.md)). `sprites()` reads it only when the `token` option and [`SPRITES_TOKEN`](#sprites-token) are both empty.
 
 ## `VERCEL_TOKEN`
 
@@ -159,7 +159,7 @@ The name the Sprites CLI gives the same token, read on the host ([Fly.io Sprites
 export VERCEL_TOKEN=<token>
 ```
 
-The Vercel access token `vercel()` creates sandboxes with, read on the host ([Sandbox providers](./sandbox-providers.md)). The `token` option wins over it. A token also needs a team id and a project id. When either is missing, `vercel()` throws, naming it.
+The Vercel access token `vercel()` creates sandboxes with, read on the host ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Vercel Sandbox](./guide-vercel.md)). The `token` option wins over it. A token also needs a team id and a project id. When either is missing, `vercel()` throws, naming it.
 
 ## `VERCEL_TEAM_ID`
 
@@ -167,7 +167,7 @@ The Vercel access token `vercel()` creates sandboxes with, read on the host ([Sa
 export VERCEL_TEAM_ID=<team id>
 ```
 
-The team that `vercel()` creates sandboxes in, read on the host with [`VERCEL_TOKEN`](#vercel-token) ([Sandbox providers](./sandbox-providers.md)). The `teamId` option wins over it.
+The team that `vercel()` creates sandboxes in, read on the host with [`VERCEL_TOKEN`](#vercel-token) ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Vercel Sandbox](./guide-vercel.md)). The `teamId` option wins over it.
 
 ## `VERCEL_PROJECT_ID`
 
@@ -175,7 +175,7 @@ The team that `vercel()` creates sandboxes in, read on the host with [`VERCEL_TO
 export VERCEL_PROJECT_ID=<project id>
 ```
 
-The project that `vercel()` creates sandboxes in, read on the host with [`VERCEL_TOKEN`](#vercel-token) ([Sandbox providers](./sandbox-providers.md)). The `projectId` option wins over it.
+The project that `vercel()` creates sandboxes in, read on the host with [`VERCEL_TOKEN`](#vercel-token) ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Vercel Sandbox](./guide-vercel.md)). The `projectId` option wins over it.
 
 ## `VERCEL_OIDC_TOKEN`
 
@@ -183,4 +183,4 @@ The project that `vercel()` creates sandboxes in, read on the host with [`VERCEL
 export VERCEL_OIDC_TOKEN=<token>
 ```
 
-The OIDC token `vercel()` logs in with when there is no access token, read on the host by the Vercel SDK ([Sandbox providers](./sandbox-providers.md)).
+The OIDC token `vercel()` logs in with when there is no access token, read on the host by the Vercel SDK ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Vercel Sandbox](./guide-vercel.md)).
