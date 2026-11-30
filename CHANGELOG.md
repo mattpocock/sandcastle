@@ -1,5 +1,18 @@
 # @ai-hero/sandcastle
 
+## 0.15.0
+
+### Minor Changes
+
+- 3085db6: `seatbelt()` takes a new `machServices` option: `{ register?: string[]; lookup?: string[] }`, the extra Mach services a sandbox may register or look up. A name ending in `*` is a prefix. A bare `"*"`, or a name with quotes, parens or whitespace, throws at construction. It is off by default, so the default profile is unchanged. It widens Mach IPC only, and the container-engine, XPC and git-control-file denies still come after it. Headless Chromium (Playwright, Puppeteer, `chrome-headless-shell`) used to fail with `bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)`. It now starts with `machServices: { register: ["org.chromium.*"], lookup: ["org.chromium.Chromium.MachPortRendezvousServer.*"] }`, a readable browser and `--no-sandbox`. Thanks to @adamburmister for the report and the minimal rules.
+- c360b74: `seatbelt()` takes a new `network` option: `"host"` (the default, the same as before) or `"none"`. With `"none"`, a sandbox gets no IP traffic at all: it can't open outbound connections, accept inbound ones or bind a port, not even on the host's `localhost`, which a Seatbelt sandbox shares. Unix sockets are unchanged. Any other value throws at construction.
+
+### Patch Changes
+
+- 454cabd: `wt.interactive()` and `sandbox.interactive()` are deprecated, with their option and result types: they are unsupported and will be removed in a future minor release.
+- 56ee782: `interactive()` is deprecated: it is unsupported and will be removed in a future minor release.
+- f232f98: Security: `seatbelt()` now denies the Podman machine API socket, like Docker's.
+
 ## 0.14.2
 
 ### Patch Changes
