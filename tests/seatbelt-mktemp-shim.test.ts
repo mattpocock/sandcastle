@@ -19,7 +19,7 @@ const shimScript = (): string => {
   const source = readFileSync(SOURCE, "utf8");
   const start = source.indexOf("MKTEMP_SHIM = `");
   const end = source.indexOf("`;", start);
-  if (start < 0 || end < 0) {
+  if (start === -1 || end === -1) {
     throw new Error("no MKTEMP_SHIM template literal in src/seatbeltMktemp.ts");
   }
   return source
