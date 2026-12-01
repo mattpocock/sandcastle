@@ -20,12 +20,14 @@ import {
   checkMachServices,
 } from "./seatbeltProfile.js";
 import type { SeatbeltPolicy, SeatbeltPolicyInput } from "./seatbeltProfile.js";
-import { SeatbeltError } from "./errors.js";
-import MKTEMP_SHIM from "./seatbeltMktemp.sh";
+import type { PrivateDirs } from "./seatbeltPrivateDirs.js";
 
 /** The construction check, from its own module (it runs a process, synchronously). */
 export { SANDBOX_EXEC, assertSeatbeltUsable } from "./seatbeltPreflight.js";
 export type { IdentityMount, MountConfig } from "./identityMounts.js";
+/** A sandbox's private dirs, from their own module. */
+export { makePrivateDirs, removePrivateDirs } from "./seatbeltPrivateDirs.js";
+export type { PrivateDirs } from "./seatbeltPrivateDirs.js";
 /** Output collection and file copies, shared by the native sandbox providers. */
 export { collectOutput, copyCreatingParents } from "./nativeSandboxIo.js";
 
@@ -93,62 +95,6 @@ export const seatbeltNetwork = (network: unknown): "host" | "none" => {
 export const seatbeltMounts = (
   mounts: readonly MountConfig[],
 ): IdentityMount[] => resolveIdentityMounts("seatbelt", mounts, SANDBOX_HOME);
-
-/**
- * The real host dirs behind a sandbox's private home and temp dir, and its
- * private bin dir: read-only to the sandbox, and first on its `PATH`.
- */
-export interface PrivateDirs {
-  readonly root: string;
-  readonly home: string;
-  readonly tmp: string;
-  readonly bin: string;
-}
-
-/** Creates a sandbox's private dirs under the host temp dir, at their real paths. */
-export const makePrivateDirs: Effect.Effect<
-  PrivateDirs,
-  SeatbeltError,
-  FileSystem.FileSystem
-> = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  // Seatbelt matches real paths (/private/var/…, not /var/…).
-  const root = yield* fs.realPath(
-    yield* fs.makeTempDirectory({ prefix: "sandcastle-seatbelt-" }),
-  );
-  const dirs = {
-    root,
-    home: join(root, "home"),
-    tmp: join(root, "tmp"),
-    bin: join(root, "bin"),
-  };
-  yield* fs.makeDirectory(dirs.home);
-  yield* fs.makeDirectory(dirs.tmp);
-  yield* fs.makeDirectory(dirs.bin);
-  // Apple's mktemp ignores TMPDIR (#1784): the shim points it there.
-  const mktemp = join(dirs.bin, "mktemp");
-  yield* fs.writeFileString(mktemp, MKTEMP_SHIM);
-  yield* fs.chmod(mktemp, 0o755);
-  return dirs;
-}).pipe(
-  Effect.mapError(
-    (e) =>
-      new SeatbeltError({
-        message: `Couldn't create the seatbelt() sandbox's private dirs: ${e.message}`,
-      }),
-  ),
-);
-
-/** Removes a sandbox's private dirs. */
-export const removePrivateDirs = (
-  dirs: PrivateDirs,
-): Effect.Effect<void, never, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    yield* fs
-      .remove(dirs.root, { recursive: true })
-      .pipe(Effect.orElse(() => Effect.void));
-  });
 
 /** What every exec of one sandbox shares: its policy and its env. */
 export interface SandboxSetup {

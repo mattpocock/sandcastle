@@ -84,7 +84,7 @@ const FORMS: readonly (readonly [string, Lands])[] = [
 const failures: string[] = [];
 try {
   const env = await sandbox.exec(
-    'printf "%s\\n%s" "$TMPDIR" "$(command -v mktemp)"',
+    String.raw`printf "%s\n%s" "$TMPDIR" "$(command -v mktemp)"`,
   );
   const [sandboxTmp = "", mktemp = ""] = env.stdout.split("\n");
   console.log(`sandbox TMPDIR: ${sandboxTmp}`);
@@ -95,8 +95,15 @@ try {
     );
   }
 
-  for (const [form, lands] of FORMS) {
-    const r = await sandbox.exec(form);
+  // Each form in its own exec, all at once; reported in order.
+  const results = await Promise.all(
+    FORMS.map(async ([form]) => sandbox.exec(form)),
+  );
+  for (const [i, [form, lands]] of FORMS.entries()) {
+    const r = results[i];
+    if (r === undefined) {
+      continue;
+    }
     const made = r.stdout.trim();
     console.log(`--- ${form}`);
     console.log(`  exit:   ${String(r.exitCode)}`);
