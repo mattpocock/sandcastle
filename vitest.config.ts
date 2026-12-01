@@ -56,6 +56,13 @@ export const coverage = {
   ],
 };
 
+/** Imports a shell script as its text, as tsup's `.sh` loader does. */
+const shellScriptsAsText = {
+  name: "shell-scripts-as-text",
+  transform: (code: string, id: string): string | undefined =>
+    id.endsWith(".sh") ? `export default ${JSON.stringify(code)};` : undefined,
+};
+
 // Each project's workers get their own git config.
 export const setupFiles = ["src/testSetup.ts"];
 
@@ -69,6 +76,7 @@ export default defineConfig({
     projects: [
       {
         resolve: { alias: entryAliases },
+        plugins: [shellScriptsAsText],
         test: {
           name: "e2e",
           include: [...E2E_TESTS],

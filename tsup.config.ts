@@ -43,6 +43,8 @@ export default defineConfig({
   clean: true,
   dts: true,
   treeshake: true,
+  // Shell scripts Sandcastle writes into a sandbox (src/seatbeltMktemp.sh).
+  loader: { ".sh": "text" },
   external: ["@vercel/sandbox", "@daytona/sdk", "e2b", "modal", "@fly/sprites"],
   define: {
     __SANDCASTLE_VERSION__: JSON.stringify(pkg.version),

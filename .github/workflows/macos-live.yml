@@ -27,6 +27,7 @@ on:
         options:
           - seatbelt-claude
           - seatbelt-claude-v1
+          - seatbelt-mktemp
 
 permissions:
   contents: read
@@ -57,6 +58,7 @@ jobs:
           case "$CHECK" in
             seatbelt-claude) script=tests/live-macos/seatbelt-claude.mts ;;
             seatbelt-claude-v1) script=tests/live-macos/seatbelt-claude-v1.mts ;;
+            seatbelt-mktemp) script=tests/live-macos/seatbelt-mktemp.mts ;;
             *) echo "Unknown check: $CHECK" >&2; exit 1 ;;
           esac
           if [ ! -f "$script" ]; then

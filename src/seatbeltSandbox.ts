@@ -17,6 +17,7 @@ import { developerDirReadRoot } from "./seatbeltDeveloperDir.js";
 import { SYSTEM_READ_ROOTS, buildSeatbeltPolicy } from "./seatbeltProfile.js";
 import type { SeatbeltPolicy, SeatbeltPolicyInput } from "./seatbeltProfile.js";
 import { SeatbeltError } from "./errors.js";
+import MKTEMP_SHIM from "./seatbeltMktemp.sh";
 
 /** Checks `seatbelt()`'s `machServices` names, at construction. */
 export { checkMachServices } from "./seatbeltProfile.js";
@@ -46,11 +47,15 @@ export const seatbeltMounts = (
   mounts: readonly MountConfig[],
 ): IdentityMount[] => resolveIdentityMounts("seatbelt", mounts, SANDBOX_HOME);
 
-/** The real host dirs behind a sandbox's private home and temp dir. */
+/**
+ * The real host dirs behind a sandbox's private home and temp dir, and its
+ * private bin dir: read-only to the sandbox, and first on its `PATH`.
+ */
 export interface PrivateDirs {
   readonly root: string;
   readonly home: string;
   readonly tmp: string;
+  readonly bin: string;
 }
 
 /** Creates a sandbox's private dirs under the host temp dir, at their real paths. */
@@ -64,9 +69,19 @@ export const makePrivateDirs: Effect.Effect<
   const root = yield* fs.realPath(
     yield* fs.makeTempDirectory({ prefix: "sandcastle-seatbelt-" }),
   );
-  const dirs = { root, home: join(root, "home"), tmp: join(root, "tmp") };
+  const dirs = {
+    root,
+    home: join(root, "home"),
+    tmp: join(root, "tmp"),
+    bin: join(root, "bin"),
+  };
   yield* fs.makeDirectory(dirs.home);
   yield* fs.makeDirectory(dirs.tmp);
+  yield* fs.makeDirectory(dirs.bin);
+  // Apple's mktemp ignores TMPDIR (#1784): the shim points it there.
+  const mktemp = join(dirs.bin, "mktemp");
+  yield* fs.writeFileString(mktemp, MKTEMP_SHIM);
+  yield* fs.chmod(mktemp, 0o755);
   return dirs;
 }).pipe(
   Effect.mapError(
@@ -122,7 +137,11 @@ const sandboxEnv = (
   // `xcrun_db` moves the cache file into the private temp dir.
   xcrun_db: join(dirs.tmp, "xcrun_db"),
   ...userEnv,
-  PATH: pathEntries.length > 0 ? pathEntries.join(":") : FALLBACK_PATH,
+  // The private bin dir first, for its mktemp shim.
+  PATH: [
+    dirs.bin,
+    ...(pathEntries.length > 0 ? pathEntries : [FALLBACK_PATH]),
+  ].join(":"),
   HOME: dirs.home,
   TMPDIR: dirs.tmp,
 });
@@ -152,6 +171,7 @@ export const sandboxSetup = (
     const policy = buildSeatbeltPolicy({
       readableRoots: [
         ...SYSTEM_READ_ROOTS,
+        dirs.bin,
         ...Option.toArray(developerDir),
         ...toolchain.readableDirs,
         ...mounts.filter((m) => m.readonly).map((m) => m.hostPath),

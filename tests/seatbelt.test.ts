@@ -192,6 +192,47 @@ describe.skipIf(skipsHere(SEATBELT))("seatbelt() with createSandbox()", () => {
     expect(result).toMatchObject({ exitCode: 0, stdout: own });
   });
 
+  // Apple's mktemp ignores TMPDIR and picks the host's per-user temp dir,
+  // which the profile denies (#1784). A shim first on PATH points it at
+  // TMPDIR.
+  it.each(["mktemp", "mktemp -d", "mktemp -t foo", "mktemp -q -t foo"])(
+    "`%s` makes its file in the private temp dir",
+    async (command) => {
+      await using sandbox = await open();
+
+      const result = await sandbox.exec(
+        `made=$(${command}) && case $made in "$TMPDIR"/*) echo "in TMPDIR" ;; *) echo "$made" ;; esac`,
+      );
+
+      expect(result).toMatchObject({ exitCode: 0, stdout: "in TMPDIR\n" });
+    },
+  );
+
+  it("runs mktemp with a template where the template says", async () => {
+    await using sandbox = await open();
+
+    const result = await sandbox.exec(
+      'mktemp rel.XXXXXX && mktemp "$TMPDIR/abs.XXXXXX" >/dev/null && mktemp -p "$TMPDIR" -t foo >/dev/null',
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(
+      existsSync(path.join(sandbox.worktreePath, result.stdout.trim())),
+    ).toBe(true);
+  });
+
+  it("keeps the mktemp shim read-only to the sandbox", async () => {
+    await using sandbox = await open();
+
+    const result = await sandbox.exec(
+      'shim=$(command -v mktemp) && echo "$shim" && echo changed > "$shim"',
+    );
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stdout.trim()).not.toBe("/usr/bin/mktemp");
+    expect(result.stdout.trim()).not.toBe("");
+  });
+
   it("puts a file copied in under /home/agent at $HOME, and copies one written there out", async () => {
     // Core copies files (session files, for one) through the provider
     // handle, which createSandbox()'s Sandbox doesn't expose.
