@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
+  lstatSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -171,7 +173,55 @@ describe("bind-mount sandbox git control files", () => {
           readOnlyTargets(mounts()).has(p),
         ),
         commondir: textOf(path.join(gitDir, "commondir")),
-      }).toStrictEqual({ readOnly: protectedPaths, commondir: ".\n" });
+      }).toStrictEqual({ readOnly: protectedPaths, commondir: "./\n" });
+    },
+  );
+
+  // libgit2 resolves a bare `.` in commondir against the process's cwd, so
+  // a `.` written by Sandcastle 0.14.2 to 0.15.0 is rewritten as `./`.
+  it.skipIf(isWindows).each([
+    [".\n", "./\n"],
+    [".", "./\n"],
+    ["./\n", "./\n"],
+    ["./.\n", "./.\n"],
+  ])(
+    "leaves a repo's commondir holding %j as %j, mounted read-only",
+    async (before, after) => {
+      const commondir = path.join(repo, ".git", "commondir");
+      writeFileSync(commondir, before);
+      const { provider, mounts } = recordingProvider();
+      const sandbox = await createSandbox({
+        branch: "w",
+        cwd: repo,
+        sandbox: provider,
+      });
+      await sandbox.close();
+
+      expect({
+        readOnly: readOnlyTargets(mounts()).has(commondir),
+        commondir: textOf(commondir),
+      }).toStrictEqual({ readOnly: true, commondir: after });
+    },
+  );
+
+  it.skipIf(isWindows)(
+    "leaves a repo's commondir symlink and its target alone",
+    async () => {
+      const target = path.join(repo, "elsewhere");
+      writeFileSync(target, ".\n");
+      const commondir = path.join(repo, ".git", "commondir");
+      symlinkSync(target, commondir);
+      const sandbox = await createSandbox({
+        branch: "w",
+        cwd: repo,
+        sandbox: recordingProvider().provider,
+      });
+      await sandbox.close();
+
+      expect({
+        link: lstatSync(commondir).isSymbolicLink(),
+        target: textOf(target),
+      }).toStrictEqual({ link: true, target: ".\n" });
     },
   );
 
