@@ -2987,9 +2987,9 @@ describe("sessionStorage", () => {
 
   /**
    * A bind-mount handle over local directories that stands in for the
-   * opencode CLI: `opencode export <id>` writes `exported` to the redirect
-   * target, and `opencode import <file>` records the file's content. Every
-   * other command runs for real.
+   * OpenCode v1 CLI: `opencode --version` reports 1.19.6, `opencode export
+   * <id>` writes `exported` to the redirect target, and `opencode import
+   * <file>` records the file's content. Every other command runs for real.
    */
   const opencodeHandle = (
     exported: string,
@@ -3005,6 +3005,9 @@ describe("sessionStorage", () => {
       ...base,
       exec: async (command, options) => {
         commands.push({ command, cwd: options?.cwd });
+        if (command === "opencode --version") {
+          return { stdout: "1.19.6\n", stderr: "", exitCode: 0 };
+        }
         const exportTo = /^opencode export \S+ > '(?<path>[^']+)'$/u.exec(
           command,
         )?.groups?.["path"];
