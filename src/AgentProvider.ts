@@ -1429,9 +1429,9 @@ const OPENCODE_V1_INTERCHANGE: SessionInterchange = {
 
 /**
  * OpenCode v2 (`@opencode/cli`) moved them under `opencode session` and
- * rejects the v1 forms. `--standalone` runs them on a private server over the
- * sandbox's own database rather than the background service, which under a
- * native sandbox can be the host's.
+ * rejects the v1 forms. `--standalone` runs them on a private server rather
+ * than the background service, whose port a native sandbox shares with the
+ * host's OpenCode.
  */
 const OPENCODE_V2_INTERCHANGE: SessionInterchange = {
   export: (id, path) =>

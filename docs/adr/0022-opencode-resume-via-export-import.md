@@ -28,7 +28,7 @@ opencode session export <id> --standalone > <file>
 opencode session import <file> --standalone
 ```
 
-A sandbox can hold either CLI (the image installs whichever its Dockerfile names; a native sandbox runs the host's), so before each transfer Sandcastle runs `opencode --version` in the sandbox. v1 prints `1.19.6`, v2 prints `opencode v2.4.3`; a major version of 2 or more gets the v2 commands, and anything else, a failed probe included, keeps the v1 commands. v2 always gets `--standalone`: it reads the sandbox's own database, where a background service under a native sandbox, which shares the host's network, can be the host's.
+A sandbox can hold either CLI (the image installs whichever its Dockerfile names; a native sandbox runs the host's), so before each transfer Sandcastle runs `opencode --version` in the sandbox. v1 prints `1.19.6`, v2 prints `opencode v2.4.3`; a major version of 2 or more gets the v2 commands, and anything else, a failed probe included, keeps the v1 commands. v2 always gets `--standalone`, so the commands never depend on a background service. A native sandbox shares the host's network, so the service's port can already belong to the host's OpenCode (reported in #1694); in Docker, where it can't, `--standalone` gives the same result.
 
 Rejected alternatives:
 
