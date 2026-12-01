@@ -1,5 +1,19 @@
 # @ai-hero/sandcastle
 
+## 0.16.0
+
+### Minor Changes
+
+- 4e4f50a: `seatbelt()` takes a new `fsevents` option. With `fsevents: true`, a sandbox may use FSEvents, so watching a folder (`fs.watch` on a directory, recursive watch mode in test runners and dev servers) works in it. It's off by default, because it also lets the sandbox see the names of files outside its readable paths, and when they change. Without it, those watchers fail at once; use a polling watcher instead. Any value other than a boolean throws at construction.
+
+### Patch Changes
+
+- acd33a2: The `.git/commondir` that Sandcastle creates in the main repo, so it can mount it read-only in bind-mount worktree mode, now holds `./` instead of `.`. libgit2 resolves a bare `.` against the process's working directory, so tools built on it (pygit2, git2-rs and others) failed to open the main checkout with "Repository not found at .". A `commondir` holding just `.`, written by Sandcastle 0.14.2 to 0.15.0, is rewritten as `./` the next time a sandbox starts; any other contents are left alone. Thanks to @CallumKerson for the report.
+- 936babb: `sandcastle init` now checks for an existing `.sandcastle/` before it asks anything or changes anything. Before, it created the "Sandcastle" GitHub label first, so a failed init still changed the repo on GitHub. The label is now created only after the scaffold is written.
+- fd3f6f7: Session capture and resume now work with OpenCode v2 (`@opencode/cli`). v2 moved `opencode export` and `opencode import` under `opencode session`, so capture failed after a successful run. Sandcastle now checks `opencode --version` in the sandbox and runs `opencode session export` / `opencode session import` with `--standalone` on v2, and the old commands on v1.
+- fcd7d6d: Preserve the worktree when the status check fails. Cleanup after `run()`, `interactive()`, `Sandbox.close()` and `Worktree.close()` used to treat a worktree as clean when `git status` failed, and removed it. Now it keeps the worktree, its uncommitted changes and (for merge-to-head) its temp branch, warns with git's error and the path, and returns the path as `preservedWorktreePath`.
+- adbad77: `run()`, `interactive()`, `createSandbox()` and `createWorktree()` (and the methods on the handles they return) now reject with Sandcastle's own error, not one wrapped in Effect's `FiberFailure`. So `err instanceof CwdError` and `err instanceof SyncOutPathError` now work. Before, they were always false.
+
 ## 0.15.0
 
 ### Minor Changes
