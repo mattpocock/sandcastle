@@ -8,6 +8,8 @@
     "outDir": "./dist",
     "rootDir": "./src",
     "strict": true,
+    // seatbeltMktemp.sh is imported as text, typed by seatbeltMktemp.d.sh.ts.
+    "allowArbitraryExtensions": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,

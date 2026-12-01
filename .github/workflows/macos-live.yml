@@ -32,6 +32,7 @@ on:
           - seatbelt-chromium
           - seatbelt-fsevents
           - seatbelt-podman-socket
+          - seatbelt-mktemp
       node-version:
         description: Node version to run the check on
         required: true
@@ -73,6 +74,7 @@ jobs:
             seatbelt-chromium) script=tests/live-macos/seatbelt-chromium.mts ;;
             seatbelt-fsevents) script=tests/live-macos/seatbelt-fsevents.mts ;;
             seatbelt-podman-socket) script=tests/live-macos/seatbelt-podman-socket.mts ;;
+            seatbelt-mktemp) script=tests/live-macos/seatbelt-mktemp.mts ;;
             *) echo "Unknown check: $CHECK" >&2; exit 1 ;;
           esac
           if [ ! -f "$script" ]; then
