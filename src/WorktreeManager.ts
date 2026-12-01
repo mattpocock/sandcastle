@@ -503,6 +503,30 @@ export const hasUncommittedChanges = (
   );
 
 /**
+ * What cleanup knows about a worktree's uncommitted changes. `"unknown"`
+ * means git could not tell, so the worktree must be treated as dirty.
+ */
+export type WorktreeChanges = "clean" | "dirty" | "unknown";
+
+/**
+ * The check cleanup runs before it removes a worktree. Only `"clean"` allows
+ * removal: on `"dirty"` or `"unknown"` the caller keeps the worktree and
+ * returns its path as `preservedWorktreePath`. When git can't check, this
+ * warns with git's error and the path, so the kept worktree is explained.
+ */
+export const checkWorktreeChanges = (
+  worktreePath: string,
+): Effect.Effect<WorktreeChanges> =>
+  hasUncommittedChanges(worktreePath).pipe(
+    Effect.map((dirty): WorktreeChanges => (dirty ? "dirty" : "clean")),
+    Effect.catchAll((error) =>
+      Console.warn(
+        `Could not check worktree for uncommitted changes (${error.message}); preserved at ${worktreePath}`,
+      ).pipe(Effect.as<WorktreeChanges>("unknown")),
+    ),
+  );
+
+/**
  * Removes a worktree and its git metadata.
  *
  * The `worktreePath` must be a path inside `.sandcastle/worktrees/` so that
