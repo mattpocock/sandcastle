@@ -189,10 +189,13 @@ const cleanupWorktree = (
     );
     return Effect.succeed(worktreePath);
   }
-  return WorktreeManager.hasUncommittedChanges(worktreePath).pipe(
-    Effect.catchAll(() => Effect.succeed(false)),
-    Effect.flatMap((isDirty) => {
-      if (isDirty) {
+  return WorktreeManager.checkWorktreeChanges(worktreePath).pipe(
+    Effect.flatMap((changes) => {
+      // checkWorktreeChanges has already warned that it kept this worktree.
+      if (changes === "unknown") {
+        return Effect.succeed(worktreePath);
+      }
+      if (changes === "dirty") {
         printWorktreePreservedMessage(
           worktreePath,
           Exit.isSuccess(exit)
