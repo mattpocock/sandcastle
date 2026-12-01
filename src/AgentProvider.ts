@@ -28,7 +28,7 @@ import {
   transferCopilotSession,
   transferPiSession,
 } from "./SessionStore.js";
-import type { HostSessionLookup } from "./SessionStore.js";
+import type { HostSessionLookup, SessionInterchange } from "./SessionStore.js";
 import type { BindMountSandboxHandle } from "./SandboxProvider.js";
 import type { ContextWindow } from "./ContextWindow.js";
 import { ForkNotSupportedError } from "./errors.js";
@@ -1420,10 +1420,58 @@ export interface OpenCodeOptions {
   };
 }
 
+/** OpenCode v1 (`opencode-ai`) moves a session with top-level commands. */
+const OPENCODE_V1_INTERCHANGE: SessionInterchange = {
+  export: (id, path) =>
+    `opencode export ${shellEscape(id)} > ${shellEscape(path)}`,
+  import: (_id, path) => `opencode import ${shellEscape(path)}`,
+};
+
+/**
+ * OpenCode v2 (`@opencode/cli`) moved them under `opencode session` and
+ * rejects the v1 forms. `--standalone` runs them on a private server over the
+ * sandbox's own database rather than the background service, which under a
+ * native sandbox can be the host's.
+ */
+const OPENCODE_V2_INTERCHANGE: SessionInterchange = {
+  export: (id, path) =>
+    `opencode session export ${shellEscape(id)} --standalone > ${shellEscape(path)}`,
+  import: (_id, path) =>
+    `opencode session import ${shellEscape(path)} --standalone`,
+};
+
+/**
+ * The major version in `opencode --version` output: `1` from v1's `1.19.6`,
+ * `2` from v2's `opencode v2.4.3`. Undefined when there's no version in it.
+ */
+const openCodeMajorVersion = (output: string): number | undefined => {
+  const major = /(?:^|[\sv])(?<major>\d+)\.\d+\.\d+/u.exec(output)?.groups?.[
+    "major"
+  ];
+  return major === undefined ? undefined : Number(major);
+};
+
+/**
+ * The interchange commands for the OpenCode CLI installed in the sandbox,
+ * which may be either major version: a Docker image installs whichever the
+ * Dockerfile names, and a native sandbox runs the host's. Anything not
+ * reporting 2 or later gets the v1 commands, as before v2 existed.
+ */
+const openCodeInterchange = (
+  handle: BindMountSandboxHandle,
+): Promise<SessionInterchange> =>
+  handle
+    .exec("opencode --version")
+    .then((result) =>
+      result.exitCode === 0 && (openCodeMajorVersion(result.stdout) ?? 1) >= 2
+        ? OPENCODE_V2_INTERCHANGE
+        : OPENCODE_V1_INTERCHANGE,
+    );
+
 /**
  * OpenCode's sessions live in its SQLite database, so a session moves as the
- * JSON of `opencode export <id>`, its documented interchange format: exported
- * in the sandbox after a run, and `opencode import`ed from the sandbox repo
+ * JSON of OpenCode's export command, its documented interchange format:
+ * exported in the sandbox after a run, and imported from the sandbox repo
  * before a resume (ADR 0022). The import keeps the session id and re-homes the
  * session to the importing project, so no rewrite is needed.
  */
@@ -1442,9 +1490,7 @@ const makeOpenCodeSessionStorage = (
     hostPathsById: (id) => [hostPath(id), opencodeHostDatabase()],
     sandboxPath: (_cwd, id, dirs) =>
       posix.join(exportDirOverride ?? dirs.tmp, `${id}.json`),
-    sandboxExport: (id, path) =>
-      `opencode export ${shellEscape(id)} > ${shellEscape(path)}`,
-    sandboxImport: (_id, path) => `opencode import ${shellEscape(path)}`,
+    sandboxInterchange: openCodeInterchange,
   });
 };
 
