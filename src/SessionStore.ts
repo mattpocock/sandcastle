@@ -546,8 +546,8 @@ export const cursorHostChatsDir = (): string =>
 /**
  * OpenCode keeps sessions in its SQLite database (`opencode.db`), so there is
  * no per-session file to copy. Sandcastle moves the session as the JSON of
- * `opencode export <id>` instead, and keeps it on the host here, where
- * `opencode import <file>` also reads it.
+ * `opencode export <id>` (`opencode session export` on v2) instead, and keeps
+ * it on the host here, where `opencode import <file>` also reads it.
  */
 export const opencodeHostSessionsDir = (): string =>
   join(homeDir(), ".local", "share", "opencode", "sandcastle-sessions");
@@ -559,6 +559,17 @@ export const opencodeHostDatabase = (): string =>
 // ---------------------------------------------------------------------------
 // Session storage for agents that keep each session in one file
 // ---------------------------------------------------------------------------
+
+/**
+ * The sandbox commands that move a session between an agent's own database
+ * and a file, both run in the sandbox repo.
+ */
+export interface SessionInterchange {
+  /** Writes session `id` to `sandboxPath`, before capture copies it out. */
+  readonly export: (id: string, sandboxPath: string) => string;
+  /** Loads `sandboxPath` into the database, after resume copies it in. */
+  readonly import: (id: string, sandboxPath: string) => string;
+}
 
 /**
  * Where an agent keeps a session that lives in one file whose path follows
@@ -584,13 +595,13 @@ export interface SessionFileLayout {
    */
   readonly sandboxPath: (cwd: string, id: string, dirs: SandboxDirs) => string;
   /**
-   * For an agent whose sessions live in its own database: the sandbox command
-   * that writes session `id` to `sandboxPath` before capture, run in the
-   * sandbox repo.
+   * For an agent whose sessions live in its own database: the commands that
+   * move a session in and out of it, chosen for the agent CLI installed in
+   * this sandbox.
    */
-  readonly sandboxExport?: (id: string, sandboxPath: string) => string;
-  /** The sandbox command that loads `sandboxPath` back after resume, run in the sandbox repo. */
-  readonly sandboxImport?: (id: string, sandboxPath: string) => string;
+  readonly sandboxInterchange?: (
+    handle: BindMountSandboxHandle,
+  ) => Promise<SessionInterchange>;
   /** Rewrite the session's own record of its cwd when it moves. Omit to copy verbatim. */
   readonly rewrite?: (
     content: string,
@@ -622,8 +633,9 @@ const captureSessionFile =
       sessionId,
       sandboxDirsOf(handle),
     );
-    if (layout.sandboxExport !== undefined) {
-      const command = layout.sandboxExport(sessionId, source);
+    if (layout.sandboxInterchange !== undefined) {
+      const interchange = await layout.sandboxInterchange(handle);
+      const command = interchange.export(sessionId, source);
       const result = await handle.exec(command, { cwd: sandboxCwd });
       if (result.exitCode !== 0) {
         throw sandboxCommandError(command, result);
@@ -653,8 +665,9 @@ const resumeSessionFile =
     if (layout.rewrite === undefined) {
       await handle.exec(`mkdir -p ${dir}`);
       await handle.copyFileIn(source, target);
-      if (layout.sandboxImport !== undefined) {
-        const command = layout.sandboxImport(sessionId, target);
+      if (layout.sandboxInterchange !== undefined) {
+        const interchange = await layout.sandboxInterchange(handle);
+        const command = interchange.import(sessionId, target);
         const result = await handle.exec(command, { cwd: sandboxCwd });
         if (result.exitCode !== 0) {
           throw sandboxCommandError(command, result);
