@@ -30,7 +30,7 @@ The repo's `.git` is mounted too, so the agent can commit. The files that decide
 
 These protections cover the git commands Sandcastle runs. Git commands you run later in your own repo are outside Sandcastle's control: review the agent's changes before you run git commands that read repo config (`git status`, `git pull`, and so on) in a repo a sandbox has written to.
 
-The `commondir` and `gitdir` of every other worktree under `.git/worktrees` are mounted read-only too, and so is `.git/commondir`. Git doesn't create that last one in the main repo, so Sandcastle creates it holding `.`, which git reads as the `.git` dir itself.
+The `commondir` and `gitdir` of every other worktree under `.git/worktrees` are mounted read-only too, and so is `.git/commondir`. Git doesn't create that last one in the main repo, so Sandcastle creates it holding `./`, which git reads as the `.git` dir itself. One that holds just `.`, as Sandcastle 0.14.2 to 0.15.0 wrote it, is rewritten as `./`, since libgit2 resolves `.` against its working directory instead.
 
 From your point of view, you just configure `branchStrategy: { type: 'branch', branch: 'foo' }` on `run()`, and get a commit on branch `foo` once it's complete. All 100% local.
 
@@ -120,7 +120,7 @@ await sandbox.close();
 // wt.close() cleans up the worktree
 ```
 
-`wt.close()` checks for uncommitted changes: if the worktree is dirty, it's preserved on disk; if clean, it's removed. `await using` calls `close()` automatically. The worktree persists after `wt.run()` and `wt.createSandbox()` complete, so you can hand it to another agent or inspect it.
+`wt.close()` checks for uncommitted changes: if the worktree is clean, it's removed; if it's dirty, or git can't check it, it's preserved on disk. `await using` calls `close()` automatically. The worktree persists after `wt.run()` and `wt.createSandbox()` complete, so you can hand it to another agent or inspect it.
 
 With `branchStrategy: { type: "merge-to-head" }`, each `wt.run()` merges the agent's commits back to the host's current branch before returning, and the worktree's branch is preserved across calls so subsequent ones can reuse the same handle. (This differs from top-level `run()`, where the temp branch is deleted after the merge.) `wt.close()` deletes it, unless it holds commits that are on no other branch (for example after a failed merge), in which case it is kept.
 

@@ -1284,11 +1284,9 @@ const closeSandboxAndWorktree = (target: {
     }
     yield* removeMountTempDirs(mountsToClean);
 
-    // Preserve the worktree when it has uncommitted changes; otherwise remove it.
-    const isDirty = yield* WorktreeManager.hasUncommittedChanges(
-      worktreePath,
-    ).pipe(Effect.catchAll(() => Effect.succeed(false)));
-    if (isDirty) {
+    // Remove the worktree only when it is known to be clean; otherwise keep it.
+    const changes = yield* WorktreeManager.checkWorktreeChanges(worktreePath);
+    if (changes !== "clean") {
       return { preservedWorktreePath: worktreePath };
     }
 
