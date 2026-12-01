@@ -456,13 +456,13 @@ export const interactive = async (
 
       const exitCode = lifecycleResult.result;
 
-      // Check for uncommitted changes (worktree mode only)
+      // Keep the worktree unless it is known to be clean (worktree mode only)
       let preservedWorktreePath: string | undefined;
       if (worktreeInfo) {
-        const hasUncommitted = yield* WorktreeManager.hasUncommittedChanges(
+        const changes = yield* WorktreeManager.checkWorktreeChanges(
           worktreeInfo.path,
-        ).pipe(Effect.catchAll(() => Effect.succeed(false)));
-        if (hasUncommitted) {
+        );
+        if (changes !== "clean") {
           preservedWorktreePath = worktreeInfo.path;
         }
       }

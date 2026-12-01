@@ -503,11 +503,11 @@ export const createWorktree = async (
     closed = true;
 
     return Effect.gen(function* () {
-      const isDirty = yield* WorktreeManager.hasUncommittedChanges(
+      const changes = yield* WorktreeManager.checkWorktreeChanges(
         worktreeInfo.path,
-      ).pipe(Effect.catchAll(() => Effect.succeed(false)));
+      );
 
-      if (isDirty) {
+      if (changes !== "clean") {
         return { preservedWorktreePath: worktreeInfo.path };
       }
 
