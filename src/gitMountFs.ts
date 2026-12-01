@@ -4,7 +4,17 @@
  */
 
 import type { Stats } from "node:fs";
-import { lstat, mkdir, readdir, readFile, realpath, writeFile } from "node:fs";
+import { randomUUID } from "node:crypto";
+import {
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  unlink,
+  writeFile,
+} from "node:fs";
 import { Effect, Option } from "effect";
 
 /** A node fs call as an Effect; any error becomes `None`. */
@@ -58,5 +68,30 @@ export const ensureFile = (p: string, contents = "") =>
   attempt<undefined>((done) => {
     writeFile(p, contents, { flag: "wx" }, (error) => {
       done(error, undefined);
+    });
+  });
+
+/**
+ * Replaces `p` with a new file holding `contents`, by writing a fresh file
+ * beside it and renaming it over `p`, so a symlink at `p` is replaced, not
+ * followed.
+ */
+export const replaceFile = (p: string, contents: string) =>
+  attempt<undefined>((done) => {
+    const temp = `${p}.${randomUUID()}.tmp`;
+    writeFile(temp, contents, { flag: "wx" }, (writeError) => {
+      if (writeError !== null) {
+        done(writeError, undefined);
+        return;
+      }
+      rename(temp, p, (renameError) => {
+        if (renameError === null) {
+          done(null, undefined);
+          return;
+        }
+        unlink(temp, () => {
+          done(renameError, undefined);
+        });
+      });
     });
   });
