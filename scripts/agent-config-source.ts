@@ -2,7 +2,8 @@
 // agent is its own source: it owns its manifest entry, where its artifact
 // comes from and how a type is extracted from it. scripts/agent-config.ts
 // downloads and verifies the artifact, adds the header, formats the result
-// and writes it (or checks it); a source never touches the disk or network.
+// and writes it (or checks it); a source never touches the disk, and reaches
+// the network only through the `Net` that `latest` is handed.
 //
 // To add an agent, write a source next to scripts/agent-config-codex.ts, give
 // it an entry in scripts/agent-config-manifest.json and list it in SOURCES in
@@ -28,6 +29,14 @@ export interface Extracted {
   readonly cliVersion: string;
 }
 
+/** The network, as `latest` may use it. */
+export interface Net {
+  /** GET a URL and parse its JSON. Sends `GITHUB_TOKEN` to api.github.com. */
+  readonly json: (url: string) => Promise<unknown>;
+  /** GET a URL's bytes, e.g. to hash an artifact. */
+  readonly bytes: (url: string) => Promise<Uint8Array>;
+}
+
 export interface AgentConfigSource {
   /** Its key in scripts/agent-config-manifest.json. */
   readonly id: string;
@@ -48,4 +57,10 @@ export interface AgentConfigSource {
     artifact: Uint8Array,
     pin: ResolvedPin,
   ) => Promise<Extracted>;
+  /**
+   * Find this agent's newest release and return the manifest entry that pins
+   * it, with a fresh integrity hash (`resolve` must accept it). Used by
+   * `npm run agent-config -- --latest`, which the scheduled refresh runs.
+   */
+  readonly latest: (net: Net) => Promise<unknown>;
 }
