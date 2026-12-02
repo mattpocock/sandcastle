@@ -15,6 +15,7 @@
     "coverage-e2e.ts",
     "coverage-floor*.ts",
     "api-report.ts",
+    "agent-config*.ts",
     "ensure-build.ts",
     "entry-points.ts",
     "check-skills-mirror*.ts"

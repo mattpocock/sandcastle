@@ -132,7 +132,8 @@
     "coverage:floor": "tsx scripts/coverage-floor.ts",
     "preapi:report": "tsx scripts/ensure-build.ts",
     "api:report": "tsx scripts/api-report.ts",
-    "skills:check-mirror": "tsx scripts/check-skills-mirror.ts"
+    "skills:check-mirror": "tsx scripts/check-skills-mirror.ts",
+    "agent-config": "tsx scripts/agent-config.ts"
   },
   "keywords": [
     "cli",
@@ -167,10 +168,12 @@
     "e2b": "^2.62.0",
     "effect": "^3.20.0",
     "husky": "^9.1.7",
+    "json-schema-to-typescript": "16.0.0",
     "lint-staged": "^15.5.1",
     "modal": "^0.11.1",
     "oxlint": "1.90.0",
     "oxlint-tsgolint": "7.0.2005",
+    "smol-toml": "^1.9.1",
     "tsup": "^8.5.1",
     "tsx": "^4.21.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",

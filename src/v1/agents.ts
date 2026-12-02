@@ -6,6 +6,9 @@ import type {
   OpenCodeOptions,
   PiOptions,
 } from "../AgentProvider.js";
+import type { ClaudeCodeConfig } from "../claudeCodeConfig.js";
+import type { CodexConfig } from "../codexConfig.js";
+import type { OpenCodeConfig } from "../openCodeConfig.js";
 import { agentFromDescriptor } from "./agentFromDescriptor.js";
 import { acceptsInput } from "./agentInput.js";
 import type { AgentDescriptor } from "./supervisorProtocol.js";
@@ -74,6 +77,15 @@ export interface ClaudeCodeAgentOptions {
    */
   readonly maxTurns?: number;
   /**
+   * Claude Code configuration: any key of Claude Code's `settings.json`, such
+   * as `permissions` or `hooks`. Passed as Claude Code's `--settings
+   * '<json>'`, which is merged over the user's and the project's settings. A
+   * `--settings` in `extraArgs` replaces this one wholesale. Rejects the keys
+   * set with this function's own arguments (`model`, `effortLevel`, `env`,
+   * `permissions.defaultMode`), and throws if one is set anyway.
+   */
+  readonly config?: ClaudeCodeConfig;
+  /**
    * Extra arguments for the `claude --print` command, for flags Sandcastle has
    * no option for (e.g. `["--mcp-config", "mcp.json"]`). Each is shell-quoted
    * and added after Sandcastle's own flags. Don't repeat a flag Sandcastle
@@ -95,6 +107,14 @@ export interface CodexAgentOptions {
    * `-c sandbox_mode="danger-full-access"`.
    */
   readonly approvalsReviewer?: "user" | "auto_review";
+  /**
+   * Codex configuration: any key of Codex's `config.toml`, as a nested object.
+   * Each value is passed as a `-c key=<TOML>` override, before `extraArgs`, so
+   * a `-c` there wins. Omits the keys set with this function's own arguments
+   * (`model`, `model_reasoning_effort`, `approval_policy`, `sandbox_mode`,
+   * `approvals_reviewer`), and throws if one is set anyway.
+   */
+  readonly config?: CodexConfig;
   /**
    * Extra arguments for the `codex exec` command, for flags Sandcastle has no
    * option for (e.g. `["-c", 'developer_instructions="..."']`). Each is
@@ -127,6 +147,15 @@ export interface OpenCodeAgentOptions {
   readonly variant?: string;
   /** Named OpenCode agent/mode to run, OpenCode's own `--agent` flag (e.g. "build", "plan"). */
   readonly agent?: string;
+  /**
+   * OpenCode configuration: any key of `opencode.json`, as an object. Passed
+   * as JSON in the `OPENCODE_CONFIG_CONTENT` environment variable, over any
+   * the session's or the sandbox's env sets, and OpenCode deep-merges it over
+   * the repo's own `opencode.json`. Throws if this function's `env` sets that
+   * variable too. Omits the keys set with its own arguments (`model` and
+   * `default_agent`), and throws if one is set anyway.
+   */
+  readonly config?: OpenCodeConfig;
   /**
    * Extra arguments for the `opencode run` command, for flags Sandcastle has
    * no option for (e.g. `["--file", "notes.md"]`). Each is shell-quoted and

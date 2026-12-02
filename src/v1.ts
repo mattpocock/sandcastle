@@ -56,6 +56,9 @@ export type {
   OpenCodeAgentOptions,
   PiAgentOptions,
 } from "./v1/agents.js";
+export type { ClaudeCodeConfig } from "./claudeCodeConfig.js";
+export type { CodexConfig } from "./codexConfig.js";
+export type { OpenCodeConfig } from "./openCodeConfig.js";
 export { Output } from "./v1/Output.js";
 export type {
   OutputDefinition,

@@ -63,6 +63,11 @@ jobs:
           bwrap --ro-bind / / true
       - run: npm run typecheck
         if: matrix.node == 22
+      # src/generated/ must be exactly what the pinned upstream schemas in
+      # scripts/agent-config-manifest.json generate: a hand edit or a stale
+      # file fails here. Fix locally with `npm run agent-config`.
+      - run: npm run agent-config -- --check
+        if: matrix.node == 22
       # Tests run the CLI from dist, so build before test. Lint too: the scripts
       # in .sandcastle/ and .factory/ import @ai-hero/sandcastle, whose types
       # come from dist, so without it type-aware rules see them as any.
