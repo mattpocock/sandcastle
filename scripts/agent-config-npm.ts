@@ -2,6 +2,8 @@
 // npm packs every file under `package/`. Pure: bytes in, bytes out.
 
 import { gunzipSync } from "node:zlib";
+import { z } from "zod";
+import type { Net } from "./agent-config-source.ts";
 
 const BLOCK = 512;
 
@@ -19,6 +21,26 @@ const paxPath = (data: Uint8Array): string | undefined =>
 /** The registry tarball URL of an npm package at an exact version. */
 export const npmTarballUrl = (name: string, version: string): string =>
   `https://registry.npmjs.org/${name}/-/${name.split("/").at(-1) ?? name}-${version}.tgz`;
+
+const Latest = z.object({
+  version: z.string().regex(/^\d+\.\d+\.\d+$/u),
+  dist: z.object({ integrity: z.string().regex(/^sha(?:256|384|512)-/u) }),
+});
+
+/**
+ * The manifest entry (`{ version, integrity }`) that pins the version an npm
+ * package's `latest` dist-tag points at, with the registry's integrity hash.
+ * Throws when `latest` isn't a plain X.Y.Z release.
+ */
+export const npmLatest = async (
+  net: Net,
+  name: string,
+): Promise<{ version: string; integrity: string }> => {
+  const { version, dist } = Latest.parse(
+    await net.json(`https://registry.npmjs.org/${name}/latest`),
+  );
+  return { version, integrity: dist.integrity };
+};
 
 /** The bytes of `path` (e.g. `package/dist/index.d.ts`) in a `.tgz`. */
 export const readTarballFile = (tgz: Uint8Array, path: string): Uint8Array => {

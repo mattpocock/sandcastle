@@ -10,6 +10,7 @@
 import { gunzipSync } from "node:zlib";
 import ts from "typescript";
 import { z } from "zod";
+import { npmLatest } from "./agent-config-npm.ts";
 import type { AgentConfigSource, ResolvedPin } from "./agent-config-source.ts";
 
 const PACKAGE = "@anthropic-ai/claude-agent-sdk";
@@ -171,4 +172,6 @@ export const claudeCodeSource: AgentConfigSource = {
     const code = closure(readFrom(files, "package/sdk.d.ts", pin));
     return { code: `${code}\n`, cliVersion: claudeCodeVersion };
   },
+
+  latest: async (net) => npmLatest(net, PACKAGE),
 };

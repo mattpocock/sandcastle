@@ -11,7 +11,11 @@
 
 import ts from "typescript";
 import { z } from "zod";
-import { npmTarballUrl, readTarballFile } from "./agent-config-npm.ts";
+import {
+  npmLatest,
+  npmTarballUrl,
+  readTarballFile,
+} from "./agent-config-npm.ts";
 import type { AgentConfigSource, ResolvedPin } from "./agent-config-source.ts";
 
 const PACKAGE = "@opencode-ai/sdk";
@@ -131,4 +135,6 @@ export const opencodeSource: AgentConfigSource = {
       cliVersion: pin.version,
     };
   },
+
+  latest: async (net) => npmLatest(net, PACKAGE),
 };
