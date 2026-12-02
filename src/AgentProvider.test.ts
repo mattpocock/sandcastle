@@ -1833,7 +1833,7 @@ describe("resumeSession on non-Claude providers", () => {
       dangerouslySkipPermissions: true,
       resumeSession: "abc-123",
     });
-    expect(command).toContain("--resume='abc-123' 'test'");
+    expect(command).toContain("--resume='abc-123' -- 'test'");
   });
 
   it("cursor omits --resume on a fresh run", () => {
