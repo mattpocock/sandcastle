@@ -125,7 +125,7 @@ export interface ClaudeCodeOptions {
     readonly extraArgs?: readonly string[] | (() => readonly string[]);
     readonly maxBudgetUsd?: number;
     readonly maxTurns?: number;
-    readonly permissionMode?: "default" | "acceptEdits" | "plan" | "auto" | "dontAsk" | "bypassPermissions";
+    readonly permissionMode?: "default" | "acceptEdits" | "plan" | "auto" | "dontAsk" | "bypassPermissions" | "manual";
     readonly sessionStorage?: {
         readonly hostProjectsDir?: string;
         readonly sandboxProjectsDir?: string;
@@ -176,7 +176,7 @@ export const copilot: (model: string, options?: CopilotOptions) => AgentProvider
 // @public
 export interface CopilotOptions {
     readonly captureSessions?: boolean;
-    readonly effort?: "low" | "medium" | "high";
+    readonly effort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
     readonly env?: Record<string, string>;
     readonly extraArgs?: readonly string[] | (() => readonly string[]);
     readonly sessionStorage?: {
@@ -546,7 +546,7 @@ export interface PiOptions {
         readonly hostSessionsDir?: string;
         readonly sandboxSessionsDir?: string;
     };
-    readonly thinking?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+    readonly thinking?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 }
 
 // @public
