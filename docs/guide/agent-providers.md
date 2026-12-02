@@ -147,7 +147,7 @@ Each type was generated from one pinned version of the agent, shown below. Sandc
 
 <!-- agent-config:end -->
 
-Like `extraArgs`, configuration applies to `run()` (every iteration, `resume()` and `fork()`), not to `interactive()`. It goes after Sandcastle's own flags and before `extraArgs`. The types are exported by name (`CodexConfig`, `ClaudeCodeSettings`, `OpenCodeConfig`), so you can build configuration in a module of its own.
+Configuration reaches the agent's print command only: every iteration of `run()`, `resume()` and `fork()`, never `interactive()`. Codex gets it as `-c` flags and Claude Code as one `--settings` flag, both after Sandcastle's own flags and before `extraArgs`. OpenCode has no flag for it, so it gets an `OPENCODE_CONFIG_CONTENT` environment variable, set on that command alone. The types are exported by name (`CodexConfig`, `ClaudeCodeSettings`, `OpenCodeConfig`), so you can build configuration in a module of its own.
 
 ### Codex `config`
 
@@ -187,7 +187,7 @@ agent: opencode("opencode/big-pickle", {
 });
 ```
 
-Sandcastle sends it as JSON in the `OPENCODE_CONFIG_CONTENT` environment variable, the way OpenCode's own SDK passes configuration to its server. OpenCode 1.19.6 deep-merges it over the repo's own `opencode.json`:
+Sandcastle sends it as JSON in the `OPENCODE_CONFIG_CONTENT` environment variable of the print command, the way OpenCode's own SDK passes configuration to its server. OpenCode 1.19.6 deep-merges it over the repo's own `opencode.json`:
 
 - A key set in `config` wins over the same key in `opencode.json`, at any depth.
 - Keys `config` doesn't set are kept, including siblings in the same object (`agent.build.temperature` survives a `config` that only sets `agent.build.steps`).
@@ -196,7 +196,7 @@ Sandcastle sends it as JSON in the `OPENCODE_CONFIG_CONTENT` environment variabl
 
 Permission rules in `config` still apply under `--dangerously-skip-permissions`, which Sandcastle passes in a sandbox: a `deny` pattern blocks the matching tool call.
 
-Because it's an environment variable of the agent provider, `config` reaches every OpenCode command Sandcastle starts, `interactive()` included, unlike Codex's `config`. Setting both `config` and `env.OPENCODE_CONFIG_CONTENT` throws, since one would overwrite the other. For a key newer than the generated type, set `OPENCODE_CONFIG_CONTENT` in `env` yourself (without `config`), or put it in the repo's `opencode.json`.
+Sandcastle sets that variable on the print command alone, not as provider `env`, so `config` doesn't reach `interactive()`; `env` reaches every command. Setting both `config` and `env.OPENCODE_CONFIG_CONTENT` throws, since one would overwrite the other. For a key newer than the generated type, set `OPENCODE_CONFIG_CONTENT` in `env` yourself (without `config`), or put it in the repo's `opencode.json`.
 
 ## Provider `env`
 

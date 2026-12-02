@@ -37,7 +37,10 @@ import { codexConfigOverrides } from "./codexConfig.js";
 import type { ClaudeCodeSettings } from "./claudeCodeSettings.js";
 import { claudeCodeSettingsArgs } from "./claudeCodeSettings.js";
 import type { OpenCodeConfig } from "./openCodeConfig.js";
-import { openCodeEnv } from "./openCodeConfig.js";
+import {
+  assertOneOpenCodeConfig,
+  openCodeConfigEnv,
+} from "./openCodeConfig.js";
 
 export type ParsedStreamEvent =
   | { type: "text"; text: string }
@@ -1500,11 +1503,11 @@ export interface OpenCodeOptions {
    * OpenCode configuration: any key of `opencode.json`, as an object
    * (`OpenCodeConfig`, generated from `@opencode-ai/sdk` 1.19.6, which matches
    * `opencode-ai` 1.19.6). Sent as JSON in the `OPENCODE_CONFIG_CONTENT`
-   * environment variable, which OpenCode deep-merges over the repo's own
+   * environment variable of every print command (every iteration, `resume()`
+   * and `fork()`), which OpenCode deep-merges over the repo's own
    * `opencode.json`: a key set here wins, keys it doesn't set are kept, and
-   * arrays such as `instructions` are appended. Being provider env, it applies
-   * to every invocation, `interactive()` included. Throws if `env` also sets
-   * `OPENCODE_CONFIG_CONTENT`.
+   * arrays such as `instructions` are appended. Not applied to
+   * `interactive()`. Throws if `env` also sets `OPENCODE_CONFIG_CONTENT`.
    */
   readonly config?: OpenCodeConfig;
   /** Environment variables injected by this agent provider. */
@@ -1592,55 +1595,70 @@ const makeOpenCodeSessionStorage = (
   });
 };
 
+/**
+ * `export NAME=value; ` statements for env that only the print command gets.
+ * Agent env set this way doesn't reach `interactive()`, and noSandbox on
+ * Windows parses this form back into the spawned process's env (see
+ * `sandboxes/posixSimpleCommand.ts`).
+ */
+const renderPrintEnv = (env: Readonly<Record<string, string>>): string =>
+  Object.entries(env)
+    .map(([key, value]) => `export ${key}=${shellEscape(value)}; `)
+    .join("");
+
 export const opencode = (
   model: string,
   options?: OpenCodeOptions,
-): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => ({
-  name: "opencode",
-  env: openCodeEnv(options?.config, options?.env),
-  captureSessions: options?.captureSessions ?? true,
-  sessionStorage: makeOpenCodeSessionStorage(options),
+): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => {
+  assertOneOpenCodeConfig(options?.config, options?.env);
+  const printEnv = renderPrintEnv(openCodeConfigEnv(options?.config));
+  return {
+    name: "opencode",
+    env: options?.env ?? {},
+    captureSessions: options?.captureSessions ?? true,
+    sessionStorage: makeOpenCodeSessionStorage(options),
 
-  buildPrintCommand({
-    prompt,
-    dangerouslySkipPermissions,
-    resumeSession,
-    forkSession,
-  }: AgentCommandOptions): PrintCommand {
-    const variantFlag = options?.variant
-      ? ` --variant ${shellEscape(options.variant)}`
-      : "";
-    const agentFlag = options?.agent
-      ? ` --agent ${shellEscape(options.agent)}`
-      : "";
-    const permissionsFlag = dangerouslySkipPermissions
-      ? " --dangerously-skip-permissions"
-      : "";
-    // `--fork` copies the session to a new id before continuing, leaving the
-    // parent untouched; it needs `--session`.
-    const sessionFlags =
-      resumeSession === undefined
-        ? ""
-        : ` --session ${shellEscape(resumeSession)}${forkSession === true ? " --fork" : ""}`;
-    return {
-      command: `opencode run --format json --model ${shellEscape(model)}${variantFlag}${agentFlag}${permissionsFlag}${sessionFlags}${renderExtraArgs(options?.extraArgs)} -- ${shellEscape(prompt)}`,
-    };
-  },
+    buildPrintCommand({
+      prompt,
+      dangerouslySkipPermissions,
+      resumeSession,
+      forkSession,
+    }: AgentCommandOptions): PrintCommand {
+      const variantFlag = options?.variant
+        ? ` --variant ${shellEscape(options.variant)}`
+        : "";
+      const agentFlag = options?.agent
+        ? ` --agent ${shellEscape(options.agent)}`
+        : "";
+      const permissionsFlag = dangerouslySkipPermissions
+        ? " --dangerously-skip-permissions"
+        : "";
+      // `--fork` copies the session to a new id before continuing, leaving the
+      // parent untouched; it needs `--session`.
+      const sessionFlags =
+        resumeSession === undefined
+          ? ""
+          : ` --session ${shellEscape(resumeSession)}${forkSession === true ? " --fork" : ""}`;
+      return {
+        command: `${printEnv}opencode run --format json --model ${shellEscape(model)}${variantFlag}${agentFlag}${permissionsFlag}${sessionFlags}${renderExtraArgs(options?.extraArgs)} -- ${shellEscape(prompt)}`,
+      };
+    },
 
-  buildInteractiveArgs({ prompt }: AgentCommandOptions): string[] {
-    const args = ["opencode", "--model", model];
-    if (options?.agent) args.push("--agent", options.agent);
-    // The TUI's seed-prompt flag is `--prompt` (long form only); `-p` is the
-    // `opencode run`/`attach` basic-auth password flag, not a prompt seed.
-    // Pre-fills the textbox but does not auto-submit (sst/opencode#3937).
-    if (prompt) args.push("--prompt", prompt);
-    return args;
-  },
+    buildInteractiveArgs({ prompt }: AgentCommandOptions): string[] {
+      const args = ["opencode", "--model", model];
+      if (options?.agent) args.push("--agent", options.agent);
+      // The TUI's seed-prompt flag is `--prompt` (long form only); `-p` is the
+      // `opencode run`/`attach` basic-auth password flag, not a prompt seed.
+      // Pre-fills the textbox but does not auto-submit (sst/opencode#3937).
+      if (prompt) args.push("--prompt", prompt);
+      return args;
+    },
 
-  parseStreamLine(line: string): ParsedStreamEvent[] {
-    return parseOpenCodeStreamLine(line);
-  },
-});
+    parseStreamLine(line: string): ParsedStreamEvent[] {
+      return parseOpenCodeStreamLine(line);
+    },
+  };
+};
 
 // ---------------------------------------------------------------------------
 // GitHub Copilot CLI agent provider

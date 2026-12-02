@@ -13,18 +13,31 @@ export type OpenCodeConfig = OpenCodeSdkConfig;
 const OPENCODE_CONFIG_CONTENT = "OPENCODE_CONFIG_CONTENT";
 
 /**
- * The opencode provider's env: `env`, plus `config` as JSON in
- * `OPENCODE_CONFIG_CONTENT`. Throws when both set that variable.
+ * Throws when `config` and `env.OPENCODE_CONFIG_CONTENT` are both set: one
+ * would silently overwrite the other.
  */
-export const openCodeEnv = (
+export const assertOneOpenCodeConfig = (
   config: OpenCodeConfig | undefined,
   env: Readonly<Record<string, string>> | undefined,
-): Record<string, string> => {
-  if (config === undefined) return { ...env };
-  if (env !== undefined && OPENCODE_CONFIG_CONTENT in env) {
+): void => {
+  if (
+    config !== undefined &&
+    env !== undefined &&
+    OPENCODE_CONFIG_CONTENT in env
+  ) {
     throw new Error(
       `opencode(): pass OpenCode configuration through either \`config\` or \`env.${OPENCODE_CONFIG_CONTENT}\`, not both. \`config\` is sent as ${OPENCODE_CONFIG_CONTENT}, so one would overwrite the other.`,
     );
   }
-  return { ...env, [OPENCODE_CONFIG_CONTENT]: JSON.stringify(config) };
 };
+
+/**
+ * The print command's env for `config`: OPENCODE_CONFIG_CONTENT and the
+ * config as JSON, or nothing without config.
+ */
+export const openCodeConfigEnv = (
+  config: OpenCodeConfig | undefined,
+): Readonly<Record<string, string>> =>
+  config === undefined
+    ? {}
+    : { [OPENCODE_CONFIG_CONTENT]: JSON.stringify(config) };

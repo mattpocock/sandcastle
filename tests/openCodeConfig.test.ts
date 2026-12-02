@@ -1,13 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { OpenCodeConfig } from "@ai-hero/sandcastle";
 import { opencode } from "@ai-hero/sandcastle";
 
 // `config` on opencode(): the object reaches OpenCode as JSON in the
-// OPENCODE_CONFIG_CONTENT environment variable, which OpenCode merges over the
-// repo's own opencode.json. It is provider env, so it applies to every
-// invocation (each iteration, resume() and fork()).
+// OPENCODE_CONFIG_CONTENT environment variable, set on the print command
+// only (each iteration, resume() and fork()), not on interactive(). OpenCode
+// merges it over the repo's own opencode.json. The print command runs in a
+// real POSIX shell against a fake `opencode` that prints what it received,
+// so these don't run on Windows.
 
 const MODEL = "opencode/big-pickle";
+const SESSION = "ses_0b6c1f0e1d2a4c3b9e8f";
 
 const config: OpenCodeConfig = {
   default_agent: "build",
@@ -18,41 +25,114 @@ const config: OpenCodeConfig = {
   mcp: {
     docs: { type: "local", command: ["npx", "-y", "docs-mcp"], enabled: true },
   },
-  instructions: ['Say "hi"; then $(nothing)\nnewline'],
+  instructions: ['Say "hi"; it\'s $(nothing) `here`\nnewline'],
 };
 
-/** The provider's OPENCODE_CONFIG_CONTENT, parsed as JSON. */
-const configContent = (agent: ReturnType<typeof opencode>): unknown => {
-  const content = agent.env["OPENCODE_CONFIG_CONTENT"];
-  if (content === undefined) throw new Error("no OPENCODE_CONFIG_CONTENT");
-  return JSON.parse(content);
+const ENV_PRINTER = `#!/usr/bin/env node
+process.stdout.write(JSON.stringify({
+  content: process.env.OPENCODE_CONFIG_CONTENT ?? null,
+  foo: process.env.FOO ?? null,
+  argv: process.argv.slice(2),
+}));
+`;
+
+interface Received {
+  readonly content: string | null;
+  readonly foo: string | null;
+  readonly argv: readonly string[];
+}
+
+const isReceived = (value: unknown): value is Received =>
+  typeof value === "object" &&
+  value !== null &&
+  "content" in value &&
+  "argv" in value;
+
+let binDir = "";
+
+beforeAll(() => {
+  binDir = mkdtempSync(path.join(tmpdir(), "opencode-config-"));
+  const file = path.join(binDir, "opencode");
+  writeFileSync(file, ENV_PRINTER);
+  chmodSync(file, 0o755);
+});
+
+afterAll(() => {
+  rmSync(binDir, { recursive: true, force: true });
+});
+
+/**
+ * Run the agent's print command in `sh`, under the provider's env as a
+ * sandbox would, and return what the fake opencode received.
+ */
+const received = (
+  agent: ReturnType<typeof opencode>,
+  resume?: { readonly session: string; readonly fork: boolean },
+): Received => {
+  const { command } = agent.buildPrintCommand({
+    prompt: "Fix the bug.",
+    dangerouslySkipPermissions: true,
+    resumeSession: resume?.session,
+    forkSession: resume?.fork,
+  });
+  const { OPENCODE_CONFIG_CONTENT: _ignored, ...hostEnv } = process.env;
+  const result = spawnSync("sh", ["-c", command], {
+    encoding: "utf8",
+    env: {
+      ...hostEnv,
+      ...agent.env,
+      PATH: `${binDir}${path.delimiter}${process.env.PATH ?? ""}`,
+    },
+  });
+  const parsed: unknown = JSON.parse(result.stdout);
+  if (!isReceived(parsed)) {
+    throw new Error(`unexpected printer output: ${result.stdout}`);
+  }
+  return parsed;
 };
 
-describe("opencode({ config })", () => {
-  it("passes the config as JSON in OPENCODE_CONFIG_CONTENT", () => {
-    expect(configContent(opencode(MODEL, { config }))).toStrictEqual(config);
+const parsedContent = (r: Received): unknown =>
+  r.content === null ? null : JSON.parse(r.content);
+
+describe.skipIf(process.platform === "win32")("opencode({ config })", () => {
+  it("passes the config as JSON in OPENCODE_CONFIG_CONTENT to the print command", () => {
+    expect(parsedContent(received(opencode(MODEL, { config })))).toStrictEqual(
+      config,
+    );
+  });
+
+  it("passes it on resume() and fork() too", () => {
+    const agent = opencode(MODEL, { config });
+    for (const fork of [false, true]) {
+      const r = received(agent, { session: SESSION, fork });
+      expect(parsedContent(r)).toStrictEqual(config);
+      expect(r.argv).toContain(SESSION);
+    }
+  });
+
+  it("leaves the agent's argv unchanged", () => {
+    expect(received(opencode(MODEL, { config })).argv).toStrictEqual(
+      received(opencode(MODEL)).argv,
+    );
   });
 
   it("keeps the provider's other env alongside it", () => {
-    const agent = opencode(MODEL, { config, env: { FOO: "bar" } });
-    expect(agent.env["FOO"]).toBe("bar");
-    expect(configContent(agent)).toStrictEqual(config);
+    const r = received(opencode(MODEL, { config, env: { FOO: "bar" } }));
+    expect(r.foo).toBe("bar");
+    expect(parsedContent(r)).toStrictEqual(config);
   });
 
   it("sets no OPENCODE_CONFIG_CONTENT without config", () => {
-    expect(opencode(MODEL).env).toStrictEqual({});
-    expect(opencode(MODEL, { env: { FOO: "bar" } }).env).toStrictEqual({
-      FOO: "bar",
-    });
+    expect(received(opencode(MODEL)).content).toBeNull();
   });
 
-  it("leaves the print command unchanged", () => {
-    const build = (agent: ReturnType<typeof opencode>): string =>
-      agent.buildPrintCommand({
-        prompt: "Fix the bug.",
-        dangerouslySkipPermissions: true,
-      }).command;
-    expect(build(opencode(MODEL, { config }))).toBe(build(opencode(MODEL)));
+  it("doesn't reach interactive(): neither the provider env nor its args", () => {
+    const withConfig = opencode(MODEL, { config, env: { FOO: "bar" } });
+    expect(withConfig.env).toStrictEqual({ FOO: "bar" });
+    const args = { prompt: "Fix the bug.", dangerouslySkipPermissions: true };
+    expect(withConfig.buildInteractiveArgs?.(args)).toStrictEqual(
+      opencode(MODEL).buildInteractiveArgs?.(args),
+    );
   });
 
   it("throws at construction when env also sets OPENCODE_CONFIG_CONTENT", () => {
@@ -67,8 +147,10 @@ describe("opencode({ config })", () => {
   });
 
   it("accepts OPENCODE_CONFIG_CONTENT in env without config", () => {
-    const agent = opencode(MODEL, { env: { OPENCODE_CONFIG_CONTENT: "{}" } });
-    expect(agent.env["OPENCODE_CONFIG_CONTENT"]).toBe("{}");
+    expect(
+      received(opencode(MODEL, { env: { OPENCODE_CONFIG_CONTENT: "{}" } }))
+        .content,
+    ).toBe("{}");
   });
 
   it("types every key of OpenCode's config, strictly at the top level", () => {
