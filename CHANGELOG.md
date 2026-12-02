@@ -1,5 +1,13 @@
 # @ai-hero/sandcastle
 
+## 0.18.0
+
+### Minor Changes
+
+- 941b1f9: `claudeCode()` takes `config`: any key of Claude Code's `settings.json` as a typed object, such as `permissions` or `hooks`. Its type, `ClaudeCodeConfig` (exported), is generated from `interface Settings` in `@anthropic-ai/claude-agent-sdk` 0.3.334 (Claude Code 2.1.334), and keeps upstream's index signature so newer keys still type-check. It rejects the keys Sandcastle sets from its own options (`model`, `effortLevel`, `env`, `permissions.defaultMode`: use the model argument, `effort`, `env` and `permissionMode`), and throws if one is set anyway. It reaches every print command (each iteration, `resume()` and `fork()`) as Claude Code's `--settings '<json>'`, after Sandcastle's own flags and before `extraArgs`; Claude Code merges it over the user's and the project's settings. A `--settings` in `extraArgs` replaces it wholesale.
+- 941b1f9: `codex()` takes `config`: any key of Codex's `config.toml` as a typed, nested object, such as `developer_instructions` or `mcp_servers`. Its type, `CodexConfig` (exported), is generated from the `config-schema.json` of Codex 0.173.0, so your editor completes and checks every key; it leaves out the keys Sandcastle sets itself (`model`, `model_reasoning_effort`, `approval_policy`, `sandbox_mode`, `approvals_reviewer`), and throws if one is set anyway. Each value reaches `codex exec`, `codex exec resume` and `codex exec fork` as a `-c key=<TOML>` override, after Sandcastle's own flags and before `extraArgs`.
+- 941b1f9: `opencode()` takes `config`: any key of OpenCode's `opencode.json` as a typed object, such as `permission`, `agent` (with each agent's `steps` cap) or `mcp`. Its type, `OpenCodeConfig` (exported), is generated from `@opencode-ai/sdk` 1.19.6 (OpenCode 1.19.6), so your editor completes and checks every key; it leaves out the keys Sandcastle sets itself (`model` and `default_agent`: use the model argument and `agent`), and throws if one is set anyway. Sandcastle sends it as JSON in `OPENCODE_CONFIG_CONTENT` on every print command (each iteration, `resume()` and `fork()`, not `interactive()`), and OpenCode deep-merges it over the repo's own `opencode.json`. Passing both `config` and `env.OPENCODE_CONFIG_CONTENT` throws.
+
 ## 0.17.0
 
 ### Minor Changes
