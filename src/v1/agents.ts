@@ -58,7 +58,8 @@ export interface ClaudeCodeAgentOptions {
     | "plan"
     | "auto"
     | "dontAsk"
-    | "bypassPermissions";
+    | "bypassPermissions"
+    | "manual";
 }
 
 /** Options for `codex()`. */
@@ -96,8 +97,18 @@ export interface OpenCodeAgentOptions {
 export interface CopilotAgentOptions {
   /** Environment variables the agent's process gets, on top of the sandbox's. */
   readonly env?: Readonly<Record<string, string>>;
-  /** Reasoning effort level, the CLI's `--effort` flag. */
-  readonly effort?: "low" | "medium" | "high";
+  /**
+   * Reasoning effort level, the CLI's `--reasoning-effort` flag. Which levels
+   * work depends on the model and the Copilot version.
+   */
+  readonly effort?:
+    | "none"
+    | "minimal"
+    | "low"
+    | "medium"
+    | "high"
+    | "xhigh"
+    | "max";
 }
 
 /** Options for `pi()`. */
@@ -109,7 +120,14 @@ export interface PiAgentOptions {
    * its own default (`medium`), which some models reject: pass `"off"` for
    * those.
    */
-  readonly thinking?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+  readonly thinking?:
+    | "off"
+    | "minimal"
+    | "low"
+    | "medium"
+    | "high"
+    | "xhigh"
+    | "max";
 }
 
 const descriptors = new WeakMap<AgentProvider, AgentDescriptor>();

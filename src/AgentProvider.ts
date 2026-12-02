@@ -962,9 +962,17 @@ export interface PiOptions {
    * Reasoning effort level. Maps to the CLI's --thinking flag. When omitted,
    * no flag is passed and pi uses its own default (`medium`), which some
    * models reject: with pi 0.73.1, `anthropic/claude-haiku-5-5` returns a 400.
-   * Pass `"off"` for those.
+   * Pass `"off"` for those. `"max"` needs pi 1.x: pi 0.73.1 warns that it is
+   * invalid and falls back to its default.
    */
-  readonly thinking?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+  readonly thinking?:
+    | "off"
+    | "minimal"
+    | "low"
+    | "medium"
+    | "high"
+    | "xhigh"
+    | "max";
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
   /** When false, session capture is disabled. Default: true. */
@@ -1634,8 +1642,20 @@ const parseCopilotStreamLine = (line: string): ParsedStreamEvent[] => {
 
 /** Options for the GitHub Copilot CLI agent provider. */
 export interface CopilotOptions {
-  /** Reasoning effort level. Maps to the CLI's --effort flag. */
-  readonly effort?: "low" | "medium" | "high";
+  /**
+   * Reasoning effort level. Maps to the CLI's `--reasoning-effort` flag.
+   * Which levels a model supports is up to the model. Copilot 1.0.10 to
+   * 1.0.40 accept `low` to `xhigh`; `none` and `max` need 1.0.60, `minimal`
+   * 1.0.80.
+   */
+  readonly effort?:
+    | "none"
+    | "minimal"
+    | "low"
+    | "medium"
+    | "high"
+    | "xhigh"
+    | "max";
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
   /** When false, session capture is disabled. Default: true. */
@@ -1676,6 +1696,13 @@ const makeCopilotSessionStorage = (
   };
 };
 
+/**
+ * `--effort` is now only a hidden alias of `--reasoning-effort`; both
+ * spellings parse on every Copilot that has the flag (1.0.10 onwards).
+ */
+const copilotEffortFlag = (effort: CopilotOptions["effort"]): string =>
+  effort ? ` --reasoning-effort ${effort}` : "";
+
 export const copilot = (
   model: string,
   options?: CopilotOptions,
@@ -1700,7 +1727,7 @@ export const copilot = (
     }
     assertCopilotPrintPromptFitsArgv(prompt);
     const allowAll = dangerouslySkipPermissions ? " --allow-all-tools" : "";
-    const effortFlag = options?.effort ? ` --effort ${options.effort}` : "";
+    const effortFlag = copilotEffortFlag(options?.effort);
     // `--resume` takes an optional value, so the id is bound with `=`.
     const resumeFlag =
       resumeSession === undefined
@@ -1735,7 +1762,10 @@ export interface ClaudeCodeOptions {
    * Maps directly to Claude's `--permission-mode` flag. When set, replaces the
    * default `--dangerously-skip-permissions` Sandcastle passes on AFK runs —
    * the two flags are mutually exclusive on Claude's CLI. Use `"auto"` for
-   * AI-mediated per-tool approve/deny on unsandboxed host runs.
+   * AI-mediated per-tool approve/deny on unsandboxed host runs. `"manual"`
+   * needs a recent Claude Code (2.1.250 has it; 2.1.100 rejects it), and
+   * `"default"` still parses on current Claude Code though it's no longer
+   * listed.
    */
   readonly permissionMode?:
     | "default"
@@ -1743,7 +1773,8 @@ export interface ClaudeCodeOptions {
     | "plan"
     | "auto"
     | "dontAsk"
-    | "bypassPermissions";
+    | "bypassPermissions"
+    | "manual";
 }
 
 /** The `claude --print` command for a print-mode run. */

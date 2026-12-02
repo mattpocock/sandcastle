@@ -1843,16 +1843,16 @@ describe("copilot factory", () => {
     );
   });
 
-  it("buildPrintCommand includes --effort when specified", () => {
+  it("buildPrintCommand includes --reasoning-effort when specified", () => {
     const provider = copilot("claude-sonnet-4.5", { effort: "high" });
     const { command } = provider.buildPrintCommand(opts("test"));
-    expect(command).toContain("--effort high");
+    expect(command).toContain("--reasoning-effort high");
   });
 
-  it("buildPrintCommand omits --effort when not specified", () => {
+  it("buildPrintCommand omits --reasoning-effort when not specified", () => {
     const provider = copilot("claude-sonnet-4.5");
     const { command } = provider.buildPrintCommand(opts("test"));
-    expect(command).not.toContain("--effort");
+    expect(command).not.toContain("effort");
   });
 
   it("parseStreamLine returns empty array for non-JSON and unrecognised input", () => {

@@ -21,12 +21,12 @@ The `claudeCode()` factory accepts an optional second argument for provider-spec
 agent: claudeCode("claude-opus-4-8", { effort: "high" });
 ```
 
-| Option            | Type                                                                                           | Default | Description                                                                                                                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `effort`          | `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"`                                      | —       | Claude Code reasoning effort level (`max` is Opus only)                                                                                                                                             |
-| `env`             | `Record<string, string>`                                                                       | `{}`    | Environment variables injected by this agent provider                                                                                                                                               |
-| `captureSessions` | `boolean`                                                                                      | `true`  | Capture the [agent](./glossary.md#agent)'s session JSONL to [host](./glossary.md#host) for `claude --resume`                                                                                        |
-| `permissionMode`  | `"default"` \| `"acceptEdits"` \| `"plan"` \| `"auto"` \| `"dontAsk"` \| `"bypassPermissions"` | —       | Maps to Claude's `--permission-mode` flag. When set, replaces Sandcastle's default `--dangerously-skip-permissions` on AFK runs. Use `"auto"` for AI-mediated per-tool approve/deny without bypass. |
+| Option            | Type                                                                                                         | Default | Description                                                                                                                                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `effort`          | `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"`                                                    | —       | Claude Code reasoning effort level (`max` is Opus only)                                                                                                                                                                                                         |
+| `env`             | `Record<string, string>`                                                                                     | `{}`    | Environment variables injected by this agent provider                                                                                                                                                                                                           |
+| `captureSessions` | `boolean`                                                                                                    | `true`  | Capture the [agent](./glossary.md#agent)'s session JSONL to [host](./glossary.md#host) for `claude --resume`                                                                                                                                                    |
+| `permissionMode`  | `"default"` \| `"acceptEdits"` \| `"plan"` \| `"auto"` \| `"dontAsk"` \| `"bypassPermissions"` \| `"manual"` | —       | Maps to Claude's `--permission-mode` flag. When set, replaces Sandcastle's default `--dangerously-skip-permissions` on AFK runs. Use `"auto"` for AI-mediated per-tool approve/deny without bypass. `"manual"` needs a recent Claude Code (2.1.100 rejects it). |
 
 ## `CodexOptions`
 
@@ -51,13 +51,27 @@ The `pi()` factory accepts an optional second argument for provider-specific opt
 agent: pi("claude-sonnet-4-6", { thinking: "high" });
 ```
 
-| Option            | Type                                                                     | Default | Description                                              |
-| ----------------- | ------------------------------------------------------------------------ | ------- | -------------------------------------------------------- |
-| `thinking`        | `"off"` \| `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` | —       | Pi reasoning effort level via the `--thinking` flag      |
-| `env`             | `Record<string, string>`                                                 | `{}`    | Environment variables injected by this agent provider    |
-| `captureSessions` | `boolean`                                                                | `true`  | Capture pi session JSONL to host for `pi --session <id>` |
+| Option            | Type                                                                                | Default | Description                                                                                                     |
+| ----------------- | ----------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------- |
+| `thinking`        | `"off"` \| `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"` | —       | Pi reasoning effort level via the `--thinking` flag. `"max"` needs pi 1.x; pi 0.73.1 ignores it with a warning. |
+| `env`             | `Record<string, string>`                                                            | `{}`    | Environment variables injected by this agent provider                                                           |
+| `captureSessions` | `boolean`                                                                           | `true`  | Capture pi session JSONL to host for `pi --session <id>`                                                        |
 
 Without `thinking`, Sandcastle passes no `--thinking` flag, and pi uses its own default (`medium`). Some models reject that default. With pi 0.73.1, `anthropic/claude-haiku-5-5` fails with a 400 (`"thinking.type.enabled" is not supported for this model`). For a model like that, pass `{ thinking: "off" }`.
+
+## `CopilotOptions`
+
+The `copilot()` factory accepts an optional second argument for provider-specific options:
+
+```typescript
+agent: copilot("claude-sonnet-4.6", { effort: "high" });
+```
+
+| Option            | Type                                                                                 | Default | Description                                                                                                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `effort`          | `"none"` \| `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"` | —       | Copilot reasoning effort level via the `--reasoning-effort` flag. Which levels work depends on the model. Copilot 1.0.10 to 1.0.40 accept `"low"` to `"xhigh"`; `"none"` and `"max"` need 1.0.60, `"minimal"` 1.0.80. |
+| `env`             | `Record<string, string>`                                                             | `{}`    | Environment variables injected by this agent provider                                                                                                                                                                 |
+| `captureSessions` | `boolean`                                                                            | `true`  | Capture Copilot's session events to host for `copilot --resume`                                                                                                                                                       |
 
 ## Provider `env`
 
