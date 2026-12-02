@@ -18,6 +18,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { text } from "node:stream/consumers";
 import manifest from "./agent-config-manifest.json" with { type: "json" };
+import { claudeCodeSource } from "./agent-config-claude-code.ts";
 import { codexSource } from "./agent-config-codex.ts";
 import { opencodeSource } from "./agent-config-opencode.ts";
 import type { VersionRow } from "./agent-config-core.ts";
@@ -35,7 +36,11 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const DOCS_PAGE = "docs/guide/agent-providers.md";
 
 /** Every source, in the order the docs table lists them. */
-const SOURCES: readonly AgentConfigSource[] = [codexSource, opencodeSource];
+const SOURCES: readonly AgentConfigSource[] = [
+  codexSource,
+  claudeCodeSource,
+  opencodeSource,
+];
 
 const download = async (url: string): Promise<Uint8Array> => {
   const response = await fetch(url);
