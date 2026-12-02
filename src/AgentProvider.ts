@@ -34,6 +34,8 @@ import type { ContextWindow } from "./ContextWindow.js";
 import { ForkNotSupportedError } from "./errors.js";
 import type { CodexConfig } from "./codexConfig.js";
 import { codexConfigOverrides } from "./codexConfig.js";
+import type { OpenCodeConfig } from "./openCodeConfig.js";
+import { openCodeEnv } from "./openCodeConfig.js";
 
 export type ParsedStreamEvent =
   | { type: "text"; text: string }
@@ -1492,6 +1494,17 @@ export interface OpenCodeOptions {
    * provider selector — it chooses an agent *inside* OpenCode.
    */
   readonly agent?: string;
+  /**
+   * OpenCode configuration: any key of `opencode.json`, as an object
+   * (`OpenCodeConfig`, generated from `@opencode-ai/sdk` 1.19.6, which matches
+   * `opencode-ai` 1.19.6). Sent as JSON in the `OPENCODE_CONFIG_CONTENT`
+   * environment variable, which OpenCode deep-merges over the repo's own
+   * `opencode.json`: a key set here wins, keys it doesn't set are kept, and
+   * arrays such as `instructions` are appended. Being provider env, it applies
+   * to every invocation, `interactive()` included. Throws if `env` also sets
+   * `OPENCODE_CONFIG_CONTENT`.
+   */
+  readonly config?: OpenCodeConfig;
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
   /** When false, session capture is disabled. Default: true. */
@@ -1582,7 +1595,7 @@ export const opencode = (
   options?: OpenCodeOptions,
 ): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => ({
   name: "opencode",
-  env: options?.env ?? {},
+  env: openCodeEnv(options?.config, options?.env),
   captureSessions: options?.captureSessions ?? true,
   sessionStorage: makeOpenCodeSessionStorage(options),
 
