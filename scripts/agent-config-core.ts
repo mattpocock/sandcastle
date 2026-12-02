@@ -31,7 +31,7 @@ export const verifyIntegrity = (
 
 /** The generated file: a header naming its source, then the extracted code. */
 export const generatedFile = (
-  source: AgentConfigSource,
+  source: Pick<AgentConfigSource, "agent">,
   pin: ResolvedPin,
   extracted: Extracted,
 ): string =>
@@ -43,6 +43,19 @@ export const generatedFile = (
     "",
     extracted.code,
   ].join("\n");
+
+/** A generated file's code, without the header `generatedFile` puts on it. */
+const codeOf = (file: string): string => file.slice(file.indexOf("\n\n") + 2);
+
+/**
+ * Whether two generated files hold the same type, whatever pins their
+ * headers name: a pin bump that leaves the type alone is no change. A missing
+ * old file is a change.
+ */
+export const sameGeneratedCode = (
+  old: string | undefined,
+  next: string,
+): boolean => old !== undefined && codeOf(old) === codeOf(next);
 
 export interface VersionRow {
   readonly source: AgentConfigSource;

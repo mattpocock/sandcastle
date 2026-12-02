@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   driftedPaths,
+  generatedFile,
+  sameGeneratedCode,
   verifyIntegrity,
   withVersionsTable,
 } from "./agent-config-core.ts";
@@ -51,5 +53,43 @@ describe("driftedPaths", () => {
       ["c.ts", undefined],
     ]);
     expect(driftedPaths(generated, checkedIn)).toStrictEqual(["b.ts", "c.ts"]);
+  });
+});
+
+describe("sameGeneratedCode", () => {
+  const file = (version: string, cli: string, code: string): string =>
+    generatedFile(
+      { agent: "Codex" },
+      {
+        version,
+        artifactUrl: `https://example.com/${version}.tgz`,
+        integrity: `sha512-${version}`,
+        releaseUrl: `https://example.com/${version}`,
+      },
+      { code, cliVersion: cli },
+    );
+
+  it("ignores the header: a pin bump with the same type is no change", () => {
+    expect(
+      sameGeneratedCode(
+        file("1.0.0", "1.0.0", "export type A = { a?: string };\n"),
+        file("1.1.0", "1.1.0", "export type A = { a?: string };\n"),
+      ),
+    ).toBe(true);
+  });
+
+  it("sees a change to the type itself", () => {
+    expect(
+      sameGeneratedCode(
+        file("1.0.0", "1.0.0", "export type A = { a?: string };\n"),
+        file("1.1.0", "1.1.0", "export type A = { a?: string; b?: 1 };\n"),
+      ),
+    ).toBe(false);
+  });
+
+  it("treats a missing old file as a change", () => {
+    expect(
+      sameGeneratedCode(undefined, file("1.1.0", "1.1.0", "type A = 1;\n")),
+    ).toBe(false);
   });
 });

@@ -11,10 +11,12 @@
 //   npm run agent-config -- --latest --pr-body <file>
 //                                      first move each pin to its agent's
 //                                      newest release (the agent-config-refresh
-//                                      workflow). When a pin moved, it also
-//                                      writes a changeset and, to <file>, a PR
-//                                      body: each version change and the
-//                                      top-level keys added and removed.
+//                                      workflow). A pin moves only when its
+//                                      generated type changes; when one does,
+//                                      it also writes a changeset and, to
+//                                      <file>, a PR body: each version change
+//                                      and the top-level keys added and
+//                                      removed. Otherwise it writes nothing.
 //
 // The agent SDKs are never dependencies: each artifact is downloaded into
 // memory and checked against the manifest's integrity hash before use.
@@ -29,6 +31,7 @@ import {
   REGENERATE_COMMAND,
   driftedPaths,
   generatedFile,
+  sameGeneratedCode,
   verifyIntegrity,
   versionsTable,
   withVersionsTable,
@@ -211,38 +214,68 @@ const latestManifest = async (manifest: Manifest): Promise<Manifest> => {
   return { ...manifest, ...Object.fromEntries(moved) };
 };
 
-/** Move every pin to latest, regenerate, and describe what moved. */
+/**
+ * Move every pin to latest, regenerate, and describe what changed. A pin
+ * counts as moved only when its generated type changed: one whose new release
+ * generates the same type stays where it is, so a release that doesn't touch
+ * the config schema writes nothing, and opens no PR.
+ */
 const refresh = async (manifest: Manifest, prBody: string): Promise<void> => {
-  const next = await latestManifest(manifest);
-  const moved = SOURCES.filter(
+  const latest = await latestManifest(manifest);
+  const bumped = SOURCES.filter(
     (s) =>
-      s.resolve(entryOf(next, s)).version !==
+      s.resolve(entryOf(latest, s)).version !==
       s.resolve(entryOf(manifest, s)).version,
   );
-  if (moved.length === 0) {
+  if (bumped.length === 0) {
     process.stdout.write("Every pin is already at its latest release.\n");
     return;
   }
-  const oldKeys = new Map(
+  const old = new Map(
     await Promise.all(
-      moved.map(async (s): Promise<[string, readonly string[] | undefined]> => {
-        const old = await readIfPresent(s.outFile);
-        return [s.id, old === undefined ? undefined : topLevelKeys(old)];
-      }),
+      bumped.map(
+        async (s): Promise<[string, string | undefined]> => [
+          s.id,
+          await readIfPresent(s.outFile),
+        ],
+      ),
     ),
   );
-  const { results, generated } = await generateAll(next);
+  const atLatest = await generateAll(latest);
+  const moved = bumped.filter((source) => {
+    const result = atLatest.results.find((r) => r.row.source === source);
+    return (
+      result === undefined ||
+      !sameGeneratedCode(old.get(source.id), result.content)
+    );
+  });
+  if (moved.length === 0) {
+    process.stdout.write(
+      `New releases (${bumped.map((s) => s.agent).join(", ")}) generate the same types. Nothing to do.\n`,
+    );
+    return;
+  }
+  const next: Manifest = {
+    ...manifest,
+    ...Object.fromEntries(moved.map((s) => [s.id, entryOf(latest, s)])),
+  };
+  const { results, generated } =
+    moved.length === bumped.length ? atLatest : await generateAll(next);
   const changes = moved.map((source): PinChange => {
     const result = results.find((r) => r.row.source === source);
     if (result === undefined) {
       throw new Error(`no generated file for "${source.id}"`);
     }
+    const oldFile = old.get(source.id);
     return {
       source,
       from: source.resolve(entryOf(manifest, source)),
       to: result.row.pin,
       cliVersion: result.row.cliVersion,
-      keys: keyDiff(oldKeys.get(source.id), topLevelKeys(result.content)),
+      keys: keyDiff(
+        oldFile === undefined ? undefined : topLevelKeys(oldFile),
+        topLevelKeys(result.content),
+      ),
     };
   });
   const versions = results.map(({ row }) => ({
