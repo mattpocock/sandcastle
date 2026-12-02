@@ -56,6 +56,19 @@ export const shellEscape = (s: string): string =>
   `'${s.replaceAll("'", String.raw`'\''`)}'`;
 
 /**
+ * Render a provider's `extraArgs` option as a shell fragment: each argument
+ * single-quoted and preceded by a space, ready to append to a print command.
+ * A function is called here, once per command built. `""` when there is
+ * nothing to add.
+ */
+const renderExtraArgs = (
+  extraArgs: readonly string[] | (() => readonly string[]) | undefined,
+): string => {
+  const args = typeof extraArgs === "function" ? extraArgs() : extraArgs;
+  return (args ?? []).map((arg) => ` ${shellEscape(arg)}`).join("");
+};
+
+/**
  * Build a `context_window` event from ONE model call's input-side buckets
  * (uncached input plus each cache bucket the agent reports separately).
  * Returns nothing when the input is missing or the call reports zero tokens,
@@ -966,6 +979,15 @@ export interface PiOptions {
    * Pass `"off"` for those.
    */
   readonly thinking?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+  /**
+   * Extra arguments for the `pi -p` command, for flags Sandcastle has no option
+   * for (e.g. `["--approve"]`). Appended after Sandcastle's own flags, each
+   * shell-quoted. Pass a function to compute them per invocation: Sandcastle
+   * calls it each time it builds the command (every iteration, `resume()` and
+   * `fork()`). Not applied to `interactive()`. Don't repeat a flag Sandcastle
+   * already passes.
+   */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
   /** When false, session capture is disabled. Default: true. */
@@ -1004,7 +1026,7 @@ export const pi = (
       ? ` --${forkSession ? "fork" : "session"} ${shellEscape(resumeSession)}`
       : "";
     return {
-      command: `pi -p --mode json --model ${shellEscape(model)}${thinkingFlag}${sessionFlag}`,
+      command: `pi -p --mode json --model ${shellEscape(model)}${thinkingFlag}${sessionFlag}${renderExtraArgs(options?.extraArgs)}`,
       stdin: prompt,
     };
   },
@@ -1163,6 +1185,17 @@ export interface CodexOptions {
    * rather than the filesystem sandbox.
    */
   readonly approvalsReviewer?: "user" | "auto_review";
+  /**
+   * Extra arguments for the `codex exec` command, for flags Sandcastle has no
+   * option for (e.g. `["-c", 'developer_instructions="..."']`). Appended after
+   * Sandcastle's own flags and before the prompt, each shell-quoted. `codex
+   * exec resume` and `codex exec fork` reject some flags `codex exec` takes
+   * (such as `-s` and `--add-dir`); `-c` works on all three. Pass a function to
+   * compute them per invocation: Sandcastle calls it each time it builds the
+   * command (every iteration, `resume()` and `fork()`). Not applied to
+   * `interactive()`. Don't repeat a flag Sandcastle already passes.
+   */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
 }
 
 /** The `codex exec` command for a print-mode run. */
@@ -1195,7 +1228,7 @@ const buildCodexPrintCommand = (
   }
   const stdinArg = resumeSession ? " -" : "";
   return {
-    command: `${base} --json${approvalsFlags} -m ${shellEscape(model)}${effortFlag}${stdinArg}`,
+    command: `${base} --json${approvalsFlags} -m ${shellEscape(model)}${effortFlag}${renderExtraArgs(options?.extraArgs)}${stdinArg}`,
     stdin: prompt,
   };
 };
@@ -1234,6 +1267,15 @@ export const codex = (
 
 /** Options for the cursor agent provider. */
 export interface CursorOptions {
+  /**
+   * Extra arguments for the `agent --print` command, for flags Sandcastle has
+   * no option for (e.g. `["--approve-mcps"]`). Appended after Sandcastle's own
+   * flags and before the prompt (which follows a `--`), each shell-quoted. Pass
+   * a function to compute them per invocation: Sandcastle calls it each time it
+   * builds the command (every iteration, `resume()` and `fork()`). Not applied
+   * to `interactive()`. Don't repeat a flag Sandcastle already passes.
+   */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
   /** When false, session capture is disabled. Default: true. */
@@ -1305,7 +1347,7 @@ export const cursor = (
         ? ""
         : ` --resume=${shellEscape(resumeSession)}`;
     return {
-      command: `agent --print --output-format stream-json --model ${shellEscape(model)} ${forceFlag}${resumeFlag} ${shellEscape(prompt)}`,
+      command: `agent --print --output-format stream-json --model ${shellEscape(model)}${forceFlag}${resumeFlag}${renderExtraArgs(options?.extraArgs)} -- ${shellEscape(prompt)}`,
     };
   },
 
@@ -1401,6 +1443,15 @@ const parseOpenCodeStreamLine = (line: string): ParsedStreamEvent[] => {
 
 /** Options for the opencode agent provider. */
 export interface OpenCodeOptions {
+  /**
+   * Extra arguments for the `opencode run` command, for flags Sandcastle has no
+   * option for (e.g. `["--file", "notes.md"]`). Appended after Sandcastle's own
+   * flags and before the prompt (which follows a `--`), each shell-quoted. Pass
+   * a function to compute them per invocation: Sandcastle calls it each time it
+   * builds the command (every iteration, `resume()` and `fork()`). Not applied
+   * to `interactive()`. Don't repeat a flag Sandcastle already passes.
+   */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
   /** Provider-specific reasoning effort variant (e.g. "high", "max", "low", "minimal"). */
   readonly variant?: string;
   /**
@@ -1525,7 +1576,7 @@ export const opencode = (
         ? ""
         : ` --session ${shellEscape(resumeSession)}${forkSession === true ? " --fork" : ""}`;
     return {
-      command: `opencode run --format json --model ${shellEscape(model)}${variantFlag}${agentFlag}${permissionsFlag}${sessionFlags} ${shellEscape(prompt)}`,
+      command: `opencode run --format json --model ${shellEscape(model)}${variantFlag}${agentFlag}${permissionsFlag}${sessionFlags}${renderExtraArgs(options?.extraArgs)} -- ${shellEscape(prompt)}`,
     };
   },
 
@@ -1658,6 +1709,15 @@ const parseCopilotStreamLine = (line: string): ParsedStreamEvent[] => {
 
 /** Options for the GitHub Copilot CLI agent provider. */
 export interface CopilotOptions {
+  /**
+   * Extra arguments for the `copilot -p` command, for flags Sandcastle has no
+   * option for (e.g. `["--max-ai-credits", "30"]`). Appended after Sandcastle's
+   * own flags, each shell-quoted. Pass a function to compute them per
+   * invocation: Sandcastle calls it each time it builds the command (every
+   * iteration, `resume()` and `fork()`). Not applied to `interactive()`. Don't
+   * repeat a flag Sandcastle already passes.
+   */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
   /** Reasoning effort level. Maps to the CLI's --effort flag. */
   readonly effort?: "low" | "medium" | "high";
   /** Environment variables injected by this agent provider. */
@@ -1731,7 +1791,7 @@ export const copilot = (
         ? ""
         : ` --resume=${shellEscape(resumeSession)}`;
     return {
-      command: `copilot -p ${shellEscape(prompt)} --output-format json --model ${shellEscape(model)}${allowAll}${effortFlag}${resumeFlag}`,
+      command: `copilot -p ${shellEscape(prompt)} --output-format json --model ${shellEscape(model)}${allowAll}${effortFlag}${resumeFlag}${renderExtraArgs(options?.extraArgs)}`,
     };
   },
 
@@ -1779,6 +1839,29 @@ export interface ClaudeCodeOptions {
     | "auto"
     | "dontAsk"
     | "bypassPermissions";
+  /**
+   * Stop each `claude --print` invocation once its estimated spend reaches
+   * this many US dollars. Maps to Claude Code's `--max-budget-usd`. The cap
+   * applies per invocation (each iteration, `resume()` and `fork()`), not
+   * across a whole run, and spend can pass it slightly. Not applied to
+   * `interactive()`.
+   */
+  readonly maxBudgetUsd?: number;
+  /**
+   * Stop each `claude --print` invocation after this many agentic turns.
+   * Maps to Claude Code's `--max-turns`. Applies per invocation, like
+   * `maxBudgetUsd`. Not applied to `interactive()`.
+   */
+  readonly maxTurns?: number;
+  /**
+   * Extra arguments for the `claude --print` command, for Claude Code flags
+   * Sandcastle has no option for (e.g. `["--mcp-config", "mcp.json"]`).
+   * Appended after Sandcastle's own flags, each shell-quoted. Pass a function
+   * to compute them per invocation: Sandcastle calls it each time it builds the
+   * command (every iteration, `resume()` and `fork()`). Not applied to
+   * `interactive()`. Don't repeat a flag Sandcastle already passes.
+   */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
 }
 
 /** The `claude --print` command for a print-mode run. */
@@ -1802,6 +1885,12 @@ const buildClaudePrintCommand = (
     ? ` --permission-mode ${options.permissionMode}`
     : skipPermissionsFlag;
   const effortFlag = options?.effort ? ` --effort ${options.effort}` : "";
+  const maxTurnsFlag =
+    options?.maxTurns === undefined ? "" : ` --max-turns ${options.maxTurns}`;
+  const maxBudgetFlag =
+    options?.maxBudgetUsd === undefined
+      ? ""
+      : ` --max-budget-usd ${options.maxBudgetUsd}`;
   const resumeFlag = resumeSession
     ? ` --resume ${shellEscape(resumeSession)}`
     : "";
@@ -1810,7 +1899,7 @@ const buildClaudePrintCommand = (
   // resumed one. See ADR 0018.
   const forkFlag = resumeSession && forkSession ? " --fork-session" : "";
   return {
-    command: `claude --print --verbose${permissionFlag} --output-format stream-json --model ${shellEscape(model)}${effortFlag}${resumeFlag}${forkFlag}`,
+    command: `claude --print --verbose${permissionFlag} --output-format stream-json --model ${shellEscape(model)}${effortFlag}${maxTurnsFlag}${maxBudgetFlag}${resumeFlag}${forkFlag}${renderExtraArgs(options?.extraArgs)}`,
     stdin: prompt,
   };
 };
@@ -1848,9 +1937,25 @@ const parseClaudeSessionUsage = (
   return undefined;
 };
 
-export const claudeCode = (
+/** Throw when `maxBudgetUsd` or `maxTurns` could only fail the agent's first call. */
+const validateClaudeLimits = (options: ClaudeCodeOptions | undefined): void => {
+  const budget = options?.maxBudgetUsd;
+  if (budget !== undefined && !(Number.isFinite(budget) && budget > 0)) {
+    throw new Error(
+      `claudeCode(): maxBudgetUsd must be a positive, finite number of US dollars. Received: ${budget}`,
+    );
+  }
+  const turns = options?.maxTurns;
+  if (turns !== undefined && !(Number.isInteger(turns) && turns > 0)) {
+    throw new Error(
+      `claudeCode(): maxTurns must be a positive integer. Received: ${turns}`,
+    );
+  }
+};
+
+const makeClaudeCodeProvider = (
   model: string,
-  options?: ClaudeCodeOptions,
+  options: ClaudeCodeOptions | undefined,
 ): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => ({
   name: "claude-code",
   env: options?.env ?? {},
@@ -1885,3 +1990,11 @@ export const claudeCode = (
     return parseClaudeSessionUsage(content);
   },
 });
+
+export const claudeCode = (
+  model: string,
+  options?: ClaudeCodeOptions,
+): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => {
+  validateClaudeLimits(options);
+  return makeClaudeCodeProvider(model, options);
+};
