@@ -76,6 +76,9 @@ export type {
   OpenCodeOptions,
   PiOptions,
 } from "./AgentProvider.js";
+export type { CodexConfig } from "./codexConfig.js";
+export type { ClaudeCodeConfig } from "./claudeCodeConfig.js";
+export type { OpenCodeConfig } from "./openCodeConfig.js";
 export {
   createBindMountSandboxProvider,
   createIsolatedSandboxProvider,

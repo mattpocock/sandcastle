@@ -29,6 +29,7 @@ agent: claudeCode("claude-opus-4-8", { effort: "high" });
 | `permissionMode`  | `"default"` \| `"acceptEdits"` \| `"plan"` \| `"auto"` \| `"dontAsk"` \| `"bypassPermissions"` \| `"manual"` | —       | Maps to Claude's `--permission-mode` flag. When set, replaces Sandcastle's default `--dangerously-skip-permissions` on AFK runs. Use `"auto"` for AI-mediated per-tool approve/deny without bypass. `"manual"` needs a recent Claude Code (2.1.100 rejects it). |
 | `maxBudgetUsd`    | `number`                                                                                                     | —       | Maps to Claude's `--max-budget-usd`: stops each `claude --print` invocation once its estimated spend reaches this many US dollars. Per invocation, not per run.                                                                                                 |
 | `maxTurns`        | `number`                                                                                                     | —       | Maps to Claude's `--max-turns`: stops each `claude --print` invocation after this many agentic turns. Per invocation, not per run.                                                                                                                              |
+| `config`          | `ClaudeCodeConfig`                                                                                           | —       | Claude Code configuration, as one `--settings` flag. See [Claude Code `config`](#claude-code-config).                                                                                                                                                           |
 | `extraArgs`       | `string[]` \| `() => string[]`                                                                               | —       | More arguments for the print command. See [Extra CLI arguments](#extra-cli-arguments).                                                                                                                                                                          |
 
 `maxBudgetUsd` and `maxTurns` apply to each invocation of Claude Code: every [iteration](./glossary.md#iteration), `resume()` and `fork()` starts a fresh count. Claude Code checks the budget against its own cost estimate, and one call can pass it, so leave headroom. Neither applies to `interactive()`. To change the cap from one invocation to the next, use the function form of `extraArgs` below.
@@ -47,6 +48,7 @@ agent: codex("gpt-5.4", { effort: "high" });
 | `env`               | `Record<string, string>`                                  | `{}`    | Environment variables injected by this agent provider                                                                                                                                                                                                                                                                                                     |
 | `captureSessions`   | `boolean`                                                 | `true`  | Capture Codex rollout JSONL to host for resume                                                                                                                                                                                                                                                                                                            |
 | `approvalsReviewer` | `"user"` \| `"auto_review"`                               | —       | Maps to Codex's `approvals_reviewer` config. When `"auto_review"`, swaps `--dangerously-bypass-approvals-and-sandbox` for `-c approval_policy="on-request" -c sandbox_mode="danger-full-access"` so the reviewer agent evaluates each approval request. Set with `-c` because `codex exec` rejects `-a`, and `codex exec resume`/`fork` also reject `-s`. |
+| `config`            | `CodexConfig`                                             | —       | Codex configuration, as `-c` overrides. See [Codex `config`](#codex-config).                                                                                                                                                                                                                                                                              |
 | `extraArgs`         | `string[]` \| `() => string[]`                            | —       | More arguments for `codex exec`. See [Extra CLI arguments](#extra-cli-arguments).                                                                                                                                                                                                                                                                         |
 
 ## `PiOptions`
@@ -118,6 +120,87 @@ Some rules:
 - `extraArgs` applies to `run()` and the [sandbox](./glossary.md#sandbox) and [worktree](./glossary.md#worktree) `run()` methods, not to `interactive()`. Many of these flags only work in the agent's non-interactive mode.
 - Don't repeat a flag Sandcastle already passes, such as `--model` or the output format. Agent CLIs handle a repeated flag differently: some keep the last value, some fail.
 - Codex's `codex exec resume` and `codex exec fork` reject some flags `codex exec` takes, such as `-s` and `--add-dir`. Its `-c key=value` config overrides work on all three.
+
+## Typed configuration
+
+Much of what you'd change about an agent isn't a flag: it's the agent's own configuration, such as Codex's developer instructions and MCP servers. Some agent providers take that configuration as a typed option, named the way the agent names it. Its type is generated from the agent's own published schema, so your editor completes every key, shows upstream's description of it, and rejects a misspelled one:
+
+```typescript
+agent: codex("gpt-5.4", {
+  config: {
+    developer_instructions: "Run `npm test` before you finish.",
+    mcp_servers: { docs: { command: "npx", args: ["-y", "docs-mcp"] } },
+  },
+});
+```
+
+Each type was generated from one pinned version of the agent, shown below. Sandcastle doesn't check which version you have installed: it passes your configuration through, and the agent decides what to do with a key it doesn't know. `sandcastle init` installs the latest agent, which may know keys newer than these types. Reach those through `extraArgs` (Codex: `["-c", "key=value"]`; Claude Code: see [Claude Code `config`](#claude-code-config)). OpenCode has no flag for its configuration, so reach those through `env.OPENCODE_CONFIG_CONTENT` or the repo's `opencode.json` instead (see [OpenCode `config`](#opencode-config)). A weekly job moves these pins to each agent's latest release and opens a pull request, so new keys reach the types with the next Sandcastle release.
+
+<!-- agent-config:start -->
+<!-- Generated by `npm run agent-config` from scripts/agent-config-manifest.json. Do not edit. -->
+
+| Agent       | Option                   | Type               | Generated from                                                                                                      | CLI version |
+| ----------- | ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------- | ----------- |
+| Codex       | `codex({ config })`      | `CodexConfig`      | [`config-schema.json`, rust-v0.173.0](https://github.com/openai/codex/releases/tag/rust-v0.173.0)                   | 0.173.0     |
+| Claude Code | `claudeCode({ config })` | `ClaudeCodeConfig` | [`@anthropic-ai/claude-agent-sdk`, 0.3.334](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk/v/0.3.334) | 2.1.334     |
+| OpenCode    | `opencode({ config })`   | `OpenCodeConfig`   | [`@opencode-ai/sdk`, 1.19.6](https://www.npmjs.com/package/@opencode-ai/sdk/v/1.19.6)                               | 1.19.6      |
+
+<!-- agent-config:end -->
+
+Every setting has one home. A key that duplicates one of the provider's own options, such as the model, is left out of the type, and setting it anyway (from untyped code, say) throws when the provider is created, naming the option to use instead. Each section below lists those keys.
+
+Configuration reaches the agent's print command only: every iteration of `run()`, `resume()` and `fork()`, never `interactive()`. Codex gets it as `-c` flags and Claude Code as one `--settings` flag, both after Sandcastle's own flags and before `extraArgs`. OpenCode has no flag for it, so it gets an `OPENCODE_CONFIG_CONTENT` environment variable, set on that command alone. The types are exported by name (`CodexConfig`, `ClaudeCodeConfig`, `OpenCodeConfig`), so you can build configuration in a module of its own.
+
+### Codex `config`
+
+`codex()`'s `config` is a `CodexConfig`: any key of Codex's `config.toml`, written as a nested object. It omits the keys Sandcastle sets itself: `model` (the model argument), `model_reasoning_effort` (`effort`), `approval_policy`, `sandbox_mode` and `approvals_reviewer` (`approvalsReviewer`).
+
+Sandcastle turns each value into one `-c key=value` override, its key dotted and its value TOML. Codex applies overrides in order and the last one for a key wins, so a `-c` in `extraArgs` overrides the same key in `config`. Codex splits a key on `.` and doesn't read quotes in it, so a key that isn't a bare TOML key (`"my.server"`) can't be written dotted. Sandcastle puts those keys, and only those, in one inline table at their parent's path (`-c 'mcp_servers={ "my.server" = { ... } }'`), ahead of their siblings' overrides. Checked on Codex 0.173.0, nothing is lost by this: an inline table is merged into the same table in your `config.toml`, not swapped in for it, so your other MCP servers, and the keys of the same server that `config` doesn't set, are kept. The one thing an inline table replaces is an earlier `-c` for the same table, so put a `-c` for it in `extraArgs` (which come after) rather than relying on order the other way round.
+
+### Claude Code `config`
+
+`claudeCode()`'s `config` is a `ClaudeCodeConfig`: any key of Claude Code's `settings.json`, such as `permissions` or `hooks`. Its type is `interface Settings` from the Agent SDK, which upstream generates from Claude Code's settings JSON schema. It keeps upstream's `[k: string]: unknown` index signature, so a key newer than the type still type-checks, though nothing checks its value.
+
+It rejects the keys Sandcastle sets itself: `model` (the model argument), `effortLevel` (`effort`), `env` (`env`) and `permissions.defaultMode` (`permissionMode`). They're typed `never` rather than left out, so the index signature can't let them back in.
+
+```typescript
+agent: claudeCode("claude-opus-4-8", {
+  config: {
+    permissions: { deny: ["WebFetch", "Bash(curl:*)"] },
+    includeCoAuthoredBy: false,
+  },
+});
+```
+
+Sandcastle passes the whole object as Claude Code's `--settings '<json>'`. Claude Code loads it into its "flag settings" layer, which is merged over the user's and the project's settings (`.claude/settings.json`), not swapped in for them: a `permissions.deny` here adds to the project's. A `deny` applies even with Sandcastle's default `--dangerously-skip-permissions`. An empty object passes nothing.
+
+Claude Code keeps only the last `--settings` it's given. A `--settings` in `extraArgs` doesn't merge with `config`: it replaces it wholesale, even when the two set different keys. To reach a key newer than the type, put it in `config` (the index signature allows it) rather than in a second `--settings`.
+
+Claude Code is unforgiving about a wrong value type. Checked on Claude Code 2.1.334: a single malformed value, such as `permissions.deny` given a string rather than an array, makes it drop the whole flag settings layer without a warning, so none of your settings apply.
+
+### OpenCode `config`
+
+`opencode()`'s `config` is an `OpenCodeConfig`: any key of OpenCode's `opencode.json`, such as `permission`, `agent` (with each agent's `steps` cap) and `mcp`. It's strict at the top level, so a misspelled top-level key is a type error. It omits the keys Sandcastle sets itself: `model` (the model argument) and `default_agent` (`agent`).
+
+```typescript
+agent: opencode("opencode/big-pickle", {
+  config: {
+    agent: { build: { steps: 40 } },
+    permission: { bash: { "*": "allow", "git push *": "deny" } },
+  },
+});
+```
+
+Sandcastle sends it as JSON in the `OPENCODE_CONFIG_CONTENT` environment variable of the print command, the way OpenCode's own SDK passes configuration to its server. OpenCode 1.19.6 deep-merges it over the repo's own `opencode.json`:
+
+- A key set in `config` wins over the same key in `opencode.json`, at any depth.
+- Keys `config` doesn't set are kept, including siblings in the same object (`agent.build.temperature` survives a `config` that only sets `agent.build.steps`).
+- Arrays such as `instructions` and `plugin` are appended to the file's, not replaced.
+- OpenCode drops a top-level key it doesn't know, and fails the run on a value of the wrong type.
+
+Permission rules in `config` still apply under `--dangerously-skip-permissions`, which Sandcastle passes in a sandbox: a `deny` pattern blocks the matching tool call.
+
+Sandcastle sets that variable on the print command alone, not as provider `env`, so `config` doesn't reach `interactive()`; `env` reaches every command. Setting both `config` and `env.OPENCODE_CONFIG_CONTENT` throws, since one would overwrite the other. For a key newer than the generated type, set `OPENCODE_CONFIG_CONTENT` in `env` yourself (without `config`), or put it in the repo's `opencode.json`.
 
 ## Provider `env`
 
