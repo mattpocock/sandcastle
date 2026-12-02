@@ -69,8 +69,9 @@ export interface CodexAgentOptions {
   readonly effort?: "low" | "medium" | "high" | "xhigh" | "max";
   /**
    * Codex's `approvals_reviewer` config key. `"auto_review"` swaps the
-   * default `--dangerously-bypass-approvals-and-sandbox` for `-a on-request`
-   * and `-s danger-full-access`.
+   * default `--dangerously-bypass-approvals-and-sandbox` for
+   * `-c approval_policy="on-request"` and
+   * `-c sandbox_mode="danger-full-access"`.
    */
   readonly approvalsReviewer?: "user" | "auto_review";
 }
