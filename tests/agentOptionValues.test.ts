@@ -5,6 +5,11 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AgentProvider, CopilotOptions } from "@ai-hero/sandcastle";
 import { claudeCode, copilot, pi } from "@ai-hero/sandcastle";
+import {
+  claudeCode as claudeCodeV1,
+  copilot as copilotV1,
+  pi as piV1,
+} from "@ai-hero/sandcastle/v1";
 
 // The value lists on agent options track what each CLI accepts: Claude Code
 // 2.1.334's `--permission-mode`, pi 1.7.0's `--thinking` and Copilot 1.0.118's
@@ -89,4 +94,23 @@ describe.skipIf(process.platform === "win32")("agent option values", () => {
       expect(argv).not.toContain("--effort");
     },
   );
+});
+
+// v1's factories carry their own option types, which must take the same
+// values: these calls only compile when they do.
+describe("v1 agent option values", () => {
+  it("v1 factories accept the new values", () => {
+    const agents = [
+      claudeCodeV1("claude-haiku-5-5", { permissionMode: "manual" }),
+      piV1("anthropic/claude-haiku-5-5", { thinking: "max" }),
+      ...COPILOT_EFFORTS.map((effort) =>
+        copilotV1("claude-haiku-4.5", { effort }),
+      ),
+    ];
+    expect(agents.map((agent) => agent.name)).toStrictEqual([
+      "claude-code",
+      "pi",
+      ...COPILOT_EFFORTS.map(() => "copilot"),
+    ]);
+  });
 });
