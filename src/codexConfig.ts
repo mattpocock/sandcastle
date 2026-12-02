@@ -1,17 +1,26 @@
+import type { OwnedConfigKey } from "./agentConfigOwnedKeys.js";
+import { assertNoOwnedConfigKeys } from "./agentConfigOwnedKeys.js";
 import type { CodexConfigToml } from "./generated/codexConfig.js";
 
 /**
- * The top-level Codex config keys Sandcastle sets itself: the model, through
- * `codex(model)`; `model_reasoning_effort`, through `effort`;
- * `approvals_reviewer`, through `approvalsReviewer`; and the approval and
- * sandbox policy, which follow from it.
+ * The top-level Codex config keys Sandcastle sets itself, and the option that
+ * sets each: the model, through `codex(model)`; `model_reasoning_effort`,
+ * through `effort`; `approvals_reviewer`, through `approvalsReviewer`; and the
+ * approval and sandbox policy, which follow from it.
  */
-type CodexOwnedConfigKey =
-  | "model"
-  | "model_reasoning_effort"
-  | "approval_policy"
-  | "sandbox_mode"
-  | "approvals_reviewer";
+const CODEX_OWNED_KEYS = {
+  model: "`codex(model)`",
+  model_reasoning_effort: "the `effort` option",
+  approval_policy: "the `approvalsReviewer` option",
+  sandbox_mode: "the `approvalsReviewer` option",
+  approvals_reviewer: "the `approvalsReviewer` option",
+} as const satisfies Partial<Record<keyof CodexConfigToml, string>>;
+
+type CodexOwnedConfigKey = keyof typeof CODEX_OWNED_KEYS;
+
+const CODEX_OWNED: readonly OwnedConfigKey[] = Object.entries(
+  CODEX_OWNED_KEYS,
+).map(([key, use]) => ({ path: [key], use }));
 
 /**
  * Codex configuration: any key of Codex's `config.toml`, as a nested object.
@@ -23,6 +32,13 @@ type CodexOwnedConfigKey =
  * `approvals_reviewer`.
  */
 export type CodexConfig = Omit<CodexConfigToml, CodexOwnedConfigKey>;
+
+/** Throws when `config` sets a key Sandcastle sets itself. */
+export const assertNoOwnedCodexKeys = (
+  config: CodexConfig | undefined,
+): void => {
+  assertNoOwnedConfigKeys("codex", config, CODEX_OWNED);
+};
 
 type Table = Readonly<Record<string, unknown>>;
 

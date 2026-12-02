@@ -249,3 +249,34 @@ describe.skipIf(process.platform === "win32")("codex config", () => {
     expect(accepted).toStrictEqual({ developer_instructions: "x" });
   });
 });
+
+describe("codex config: the keys Sandcastle sets", () => {
+  it.each<[string, Record<string, unknown>, RegExp]>([
+    ["model", { model: "gpt-5.5" }, /`config\.model`.*`codex\(model\)`/u],
+    [
+      "model_reasoning_effort",
+      { model_reasoning_effort: "high" },
+      /`config\.model_reasoning_effort`.*`effort`/u,
+    ],
+    [
+      "approval_policy",
+      { approval_policy: "never" },
+      /`config\.approval_policy`.*`approvalsReviewer`/u,
+    ],
+    [
+      "sandbox_mode",
+      { sandbox_mode: "read-only" },
+      /`config\.sandbox_mode`.*`approvalsReviewer`/u,
+    ],
+    [
+      "approvals_reviewer",
+      { approvals_reviewer: "user" },
+      /`config\.approvals_reviewer`.*`approvalsReviewer`/u,
+    ],
+  ])(
+    "throws at construction when config sets %s, naming the option to use",
+    (_key, config, message) => {
+      expect(() => codex("gpt-5.4", { config })).toThrow(message);
+    },
+  );
+});

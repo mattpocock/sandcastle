@@ -33,11 +33,15 @@ import type { BindMountSandboxHandle } from "./SandboxProvider.js";
 import type { ContextWindow } from "./ContextWindow.js";
 import { ForkNotSupportedError } from "./errors.js";
 import type { CodexConfig } from "./codexConfig.js";
-import { codexConfigOverrides } from "./codexConfig.js";
-import type { ClaudeCodeSettings } from "./claudeCodeSettings.js";
-import { claudeCodeSettingsArgs } from "./claudeCodeSettings.js";
+import { assertNoOwnedCodexKeys, codexConfigOverrides } from "./codexConfig.js";
+import type { ClaudeCodeConfig } from "./claudeCodeConfig.js";
+import {
+  assertNoOwnedClaudeCodeKeys,
+  claudeCodeConfigArgs,
+} from "./claudeCodeConfig.js";
 import type { OpenCodeConfig } from "./openCodeConfig.js";
 import {
+  assertNoOwnedOpenCodeKeys,
   assertOneOpenCodeConfig,
   openCodeConfigEnv,
 } from "./openCodeConfig.js";
@@ -1212,7 +1216,10 @@ export interface CodexOptions {
    * TOML keys (`"my.server"`) can't be dotted, so they go in one inline table
    * at their parent's path, ahead of their siblings; Codex 0.173.0 merges that
    * table into the same table of the user's `config.toml` rather than
-   * replacing it. Not applied to `interactive()`.
+   * replacing it. Not applied to `interactive()`. Omits the keys Sandcastle
+   * sets from its own options (`model`, `model_reasoning_effort`,
+   * `approval_policy`, `sandbox_mode`, `approvals_reviewer`), and throws if
+   * one is set anyway.
    */
   readonly config?: CodexConfig;
   /**
@@ -1275,9 +1282,9 @@ const buildCodexPrintCommand = (
   };
 };
 
-export const codex = (
+const makeCodexProvider = (
   model: string,
-  options?: CodexOptions,
+  options: CodexOptions | undefined,
 ): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => ({
   name: "codex",
   env: options?.env ?? {},
@@ -1302,6 +1309,14 @@ export const codex = (
     return parseCodexSessionContextWindow(content);
   },
 });
+
+export const codex = (
+  model: string,
+  options?: CodexOptions,
+): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => {
+  assertNoOwnedCodexKeys(options?.config);
+  return makeCodexProvider(model, options);
+};
 
 // ---------------------------------------------------------------------------
 // Cursor agent provider
@@ -1511,6 +1526,9 @@ export interface OpenCodeOptions {
    * `opencode.json`: a key set here wins, keys it doesn't set are kept, and
    * arrays such as `instructions` are appended. Not applied to
    * `interactive()`. Throws if `env` also sets `OPENCODE_CONFIG_CONTENT`.
+   * Omits the keys Sandcastle sets from its own options (`model`, set with
+   * `opencode(model)`, and `default_agent`, set with `agent`), and throws if
+   * one is set anyway.
    */
   readonly config?: OpenCodeConfig;
   /** Environment variables injected by this agent provider. */
@@ -1645,6 +1663,7 @@ export const opencode = (
   options?: OpenCodeOptions,
 ): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => {
   assertOneOpenCodeConfig(options?.config, options?.env);
+  assertNoOwnedOpenCodeKeys(options?.config);
   return {
     name: "opencode",
     env: options?.env ?? {},
@@ -1953,16 +1972,19 @@ export interface ClaudeCodeOptions {
    */
   readonly maxTurns?: number;
   /**
-   * Claude Code settings: any key of Claude Code's `settings.json`, such as
-   * `permissions`, `hooks` or `env` (`ClaudeCodeSettings`, generated from
-   * the Agent SDK for Claude Code 2.1.334). Passed as one
+   * Claude Code configuration: any key of Claude Code's `settings.json`, such
+   * as `permissions` or `hooks` (`ClaudeCodeConfig`, generated from the Agent
+   * SDK for Claude Code 2.1.334). Passed as Claude Code's
    * `--settings '<json>'` on every print command (every iteration, `resume()`
    * and `fork()`), after Sandcastle's own flags and before `extraArgs`. Claude
    * Code loads it into its "flag settings" layer, merged over the user's and
    * the project's settings. A `--settings` in `extraArgs` replaces this one
    * wholesale: Claude Code keeps only the last. Not applied to `interactive()`.
+   * Rejects the keys Sandcastle sets from its own options (`model`,
+   * `effortLevel`, `env`, `permissions.defaultMode`), and throws if one is set
+   * anyway.
    */
-  readonly settings?: ClaudeCodeSettings;
+  readonly config?: ClaudeCodeConfig;
   /**
    * Extra arguments for the `claude --print` command, for Claude Code flags
    * Sandcastle has no option for (e.g. `["--mcp-config", "mcp.json"]`).
@@ -2008,11 +2030,9 @@ const buildClaudePrintCommand = (
   // to write the continuation as a new session rather than mutating the
   // resumed one. See ADR 0018.
   const forkFlag = resumeSession && forkSession ? " --fork-session" : "";
-  const settingsFlag = renderExtraArgs(
-    claudeCodeSettingsArgs(options?.settings),
-  );
+  const configFlag = renderExtraArgs(claudeCodeConfigArgs(options?.config));
   return {
-    command: `claude --print --verbose${permissionFlag} --output-format stream-json --model ${shellEscape(model)}${effortFlag}${maxTurnsFlag}${maxBudgetFlag}${resumeFlag}${forkFlag}${settingsFlag}${renderExtraArgs(options?.extraArgs)}`,
+    command: `claude --print --verbose${permissionFlag} --output-format stream-json --model ${shellEscape(model)}${effortFlag}${maxTurnsFlag}${maxBudgetFlag}${resumeFlag}${forkFlag}${configFlag}${renderExtraArgs(options?.extraArgs)}`,
     stdin: prompt,
   };
 };
@@ -2109,5 +2129,6 @@ export const claudeCode = (
   options?: ClaudeCodeOptions,
 ): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => {
   validateClaudeLimits(options);
+  assertNoOwnedClaudeCodeKeys(options?.config);
   return makeClaudeCodeProvider(model, options);
 };

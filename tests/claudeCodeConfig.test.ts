@@ -3,10 +3,10 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ClaudeCodeSettings } from "@ai-hero/sandcastle";
+import type { ClaudeCodeConfig } from "@ai-hero/sandcastle";
 import { claudeCode } from "@ai-hero/sandcastle";
 
-// `settings` on claudeCode(): the object reaches `claude --print` as one
+// `config` on claudeCode(): the object reaches `claude --print` as one
 // `--settings <JSON>`, Claude Code's "flag settings" layer. The print command
 // runs through a real POSIX shell against a fake `claude` that prints its
 // argv. The fake is a shebang script, so these don't run on Windows.
@@ -18,7 +18,7 @@ process.stdout.write(JSON.stringify(process.argv.slice(2)));
 let binDir = "";
 
 beforeAll(() => {
-  binDir = mkdtempSync(path.join(tmpdir(), "claude-settings-"));
+  binDir = mkdtempSync(path.join(tmpdir(), "claude-config-"));
   const file = path.join(binDir, "claude");
   writeFileSync(file, ARGV_PRINTER);
   chmodSync(file, 0o755);
@@ -77,12 +77,12 @@ const TRICKY = [
   "unicode: héllo ✓",
 ].join(" | ");
 
-const SETTINGS: ClaudeCodeSettings = {
+const CONFIG: ClaudeCodeConfig = {
   permissions: {
     allow: ["Bash(npm test:*)", "Read(./src/**)"],
     deny: ["Bash(curl:*)", "WebFetch"],
   },
-  env: { GREETING: TRICKY, API_URL: "https://example.com/?a=1&b=2" },
+  companyAnnouncements: [TRICKY, "https://example.com/?a=1&b=2"],
   hooks: {
     PostToolUse: [
       {
@@ -95,18 +95,18 @@ const SETTINGS: ClaudeCodeSettings = {
   cleanupPeriodDays: 7,
 };
 
-describe.skipIf(process.platform === "win32")("claudeCode settings", () => {
+describe.skipIf(process.platform === "win32")("claudeCode config", () => {
   it.each<Invocation>(["fresh", "resume", "fork"])(
-    "the token after --settings parses as JSON equal to the settings (%s)",
+    "the token after --settings parses as JSON equal to the config (%s)",
     (invocation) => {
       const argv = argvOf(
         commandFor(
-          claudeCode("claude-opus-4-8", { settings: SETTINGS }),
+          claudeCode("claude-opus-4-8", { config: CONFIG }),
           invocation,
         ),
       );
       const parsed = settingsIn(argv).map((json): unknown => JSON.parse(json));
-      expect(parsed).toStrictEqual([SETTINGS]);
+      expect(parsed).toStrictEqual([CONFIG]);
     },
   );
 
@@ -117,13 +117,13 @@ describe.skipIf(process.platform === "win32")("claudeCode settings", () => {
     ["resume", ["--resume", SESSION]],
     ["fork", ["--resume", SESSION, "--fork-session"]],
   ])(
-    "settings come after Sandcastle's flags and before extraArgs (%s)",
+    "config comes after Sandcastle's flags and before extraArgs (%s)",
     (invocation, sessionFlags) => {
       const argv = argvOf(
         commandFor(
           claudeCode("claude-opus-4-8", {
             maxTurns: 5,
-            settings: { env: { A: "1" } },
+            config: { includeCoAuthoredBy: false },
             extraArgs: FROM_EXTRA_ARGS,
           }),
           invocation,
@@ -134,7 +134,7 @@ describe.skipIf(process.platform === "win32")("claudeCode settings", () => {
         "5",
         ...sessionFlags,
         "--settings",
-        '{"env":{"A":"1"}}',
+        '{"includeCoAuthoredBy":false}',
         ...FROM_EXTRA_ARGS,
       ]);
       expect(argv.indexOf("--model")).toBeLessThan(argv.indexOf("--settings"));
@@ -142,12 +142,12 @@ describe.skipIf(process.platform === "win32")("claudeCode settings", () => {
   );
 
   it.each<Invocation>(["fresh", "resume", "fork"])(
-    "no settings, or empty ones, leave the command unchanged (%s)",
+    "no config, or an empty one, leaves the command unchanged (%s)",
     (invocation) => {
       const before = commandFor(claudeCode("claude-opus-4-8"), invocation);
       expect(before).not.toContain("--settings");
-      const after = [{}, undefined, { env: undefined }].map((settings) =>
-        commandFor(claudeCode("claude-opus-4-8", { settings }), invocation),
+      const after = [{}, undefined, { hooks: undefined }].map((config) =>
+        commandFor(claudeCode("claude-opus-4-8", { config }), invocation),
       );
       expect(after).toStrictEqual([before, before, before]);
     },
@@ -156,11 +156,71 @@ describe.skipIf(process.platform === "win32")("claudeCode settings", () => {
   it("types known keys, and keeps upstream's index signature", () => {
     const rejected = [
       // @ts-expect-error -- permissions.deny is a list of rules.
-      () => claudeCode("m", { settings: { permissions: { deny: "Bash" } } }),
+      () => claudeCode("m", { config: { permissions: { deny: "Bash" } } }),
+      // @ts-expect-error -- a known top-level key keeps its type.
+      () => claudeCode("m", { config: { cleanupPeriodDays: "7" } }),
     ];
-    expect(rejected).toHaveLength(1);
+    expect(rejected).toHaveLength(2);
     // A key newer than the generated type still type-checks.
-    const newer: ClaudeCodeSettings = { someFutureKey: true };
+    const newer: ClaudeCodeConfig = { someFutureKey: true };
     expect(newer).toStrictEqual({ someFutureKey: true });
+  });
+});
+
+describe("claudeCode config: the keys Sandcastle sets", () => {
+  it("rejects them at compile time, despite the index signature", () => {
+    // npm run typecheck fails if any of these lines stops being a type error.
+    const rejected = [
+      // @ts-expect-error -- set with claudeCode(model).
+      () => claudeCode("m", { config: { model: "claude-haiku-5-5" } }),
+      // @ts-expect-error -- set with the effort option.
+      () => claudeCode("m", { config: { effortLevel: "high" } }),
+      // @ts-expect-error -- set with the env option.
+      () => claudeCode("m", { config: { env: { CI: "1" } } }),
+      () =>
+        claudeCode("m", {
+          // @ts-expect-error -- set with the permissionMode option.
+          config: { permissions: { defaultMode: "plan" } },
+        }),
+    ];
+    expect(rejected).toHaveLength(4);
+    // The rest of `permissions`, and its own index signature, still type-check.
+    const accepted: ClaudeCodeConfig = {
+      permissions: { deny: ["WebFetch"], additionalDirectories: ["/tmp"] },
+      hooks: {},
+    };
+    expect(accepted.permissions?.deny).toStrictEqual(["WebFetch"]);
+  });
+
+  it.each<[string, Record<string, unknown>, RegExp]>([
+    [
+      "model",
+      { model: "claude-haiku-5-5" },
+      /`config\.model`.*`claudeCode\(model\)`/u,
+    ],
+    [
+      "effortLevel",
+      { effortLevel: "high" },
+      /`config\.effortLevel`.*`effort`/u,
+    ],
+    ["env", { env: { CI: "1" } }, /`config\.env`.*`env`/u],
+    [
+      "permissions.defaultMode",
+      { permissions: { deny: ["Bash"], defaultMode: "plan" } },
+      /`config\.permissions\.defaultMode`.*`permissionMode`/u,
+    ],
+  ])(
+    "throws at construction when config sets %s, naming the option to use",
+    (_key, config, message) => {
+      expect(() => claudeCode("m", { config })).toThrow(message);
+    },
+  );
+
+  it("accepts the owned keys set to undefined, and permissions without a mode", () => {
+    expect(() =>
+      claudeCode("m", {
+        config: { model: undefined, permissions: { deny: ["Bash"] } },
+      }),
+    ).not.toThrow();
   });
 });

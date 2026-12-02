@@ -17,7 +17,7 @@ const MODEL = "opencode/big-pickle";
 const SESSION = "ses_0b6c1f0e1d2a4c3b9e8f";
 
 const config: OpenCodeConfig = {
-  default_agent: "build",
+  small_model: "opencode/small",
   agent: {
     build: { steps: 40, permission: { bash: { "git push *": "deny" } } },
   },
@@ -170,4 +170,35 @@ describe.skipIf(process.platform === "win32")("opencode({ config })", () => {
     expect(accepted).toHaveLength(3);
     expect(rejected).toHaveLength(3);
   });
+});
+
+describe("opencode config: the keys Sandcastle sets", () => {
+  it("rejects them at compile time", () => {
+    // npm run typecheck fails if any of these lines stops being a type error.
+    const rejected = [
+      // @ts-expect-error -- set with opencode(model).
+      () => opencode(MODEL, { config: { model: "anthropic/claude-sonnet-5" } }),
+      // @ts-expect-error -- set with the agent option.
+      () => opencode(MODEL, { config: { default_agent: "plan" } }),
+    ];
+    expect(rejected).toHaveLength(2);
+  });
+
+  it.each<[string, Record<string, unknown>, RegExp]>([
+    [
+      "model",
+      { model: "anthropic/claude-sonnet-5" },
+      /`config\.model`.*`opencode\(model\)`/u,
+    ],
+    [
+      "default_agent",
+      { default_agent: "plan" },
+      /`config\.default_agent`.*`agent`/u,
+    ],
+  ])(
+    "throws at construction when config sets %s, naming the option to use",
+    (_key, owned, message) => {
+      expect(() => opencode(MODEL, { config: owned })).toThrow(message);
+    },
+  );
 });
