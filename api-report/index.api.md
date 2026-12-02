@@ -130,7 +130,13 @@ export interface ClaudeCodeOptions {
         readonly hostProjectsDir?: string;
         readonly sandboxProjectsDir?: string;
     };
+    readonly settings?: ClaudeCodeSettings;
 }
+
+// Warning: (ae-forgotten-export) The symbol "ClaudeCodeSettingsJson" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type ClaudeCodeSettings = ClaudeCodeSettingsJson;
 
 // @public
 export const claudeHostSessionPath: (cwd: string, id: string, projectsDir?: string) => string;

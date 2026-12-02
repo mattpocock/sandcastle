@@ -34,6 +34,8 @@ import type { ContextWindow } from "./ContextWindow.js";
 import { ForkNotSupportedError } from "./errors.js";
 import type { CodexConfig } from "./codexConfig.js";
 import { codexConfigOverrides } from "./codexConfig.js";
+import type { ClaudeCodeSettings } from "./claudeCodeSettings.js";
+import { claudeCodeSettingsArgs } from "./claudeCodeSettings.js";
 
 export type ParsedStreamEvent =
   | { type: "text"; text: string }
@@ -1909,6 +1911,17 @@ export interface ClaudeCodeOptions {
    */
   readonly maxTurns?: number;
   /**
+   * Claude Code settings: any key of Claude Code's `settings.json`, such as
+   * `permissions`, `hooks` or `env` (`ClaudeCodeSettings`, generated from
+   * the Agent SDK for Claude Code 2.1.334). Passed as one
+   * `--settings '<json>'` on every print command (every iteration, `resume()`
+   * and `fork()`), after Sandcastle's own flags and before `extraArgs`. Claude
+   * Code loads it into its "flag settings" layer, merged over the user's and
+   * the project's settings. A `--settings` in `extraArgs` replaces this one
+   * wholesale: Claude Code keeps only the last. Not applied to `interactive()`.
+   */
+  readonly settings?: ClaudeCodeSettings;
+  /**
    * Extra arguments for the `claude --print` command, for Claude Code flags
    * Sandcastle has no option for (e.g. `["--mcp-config", "mcp.json"]`).
    * Appended after Sandcastle's own flags, each shell-quoted. Pass a function
@@ -1953,8 +1966,11 @@ const buildClaudePrintCommand = (
   // to write the continuation as a new session rather than mutating the
   // resumed one. See ADR 0018.
   const forkFlag = resumeSession && forkSession ? " --fork-session" : "";
+  const settingsFlag = renderExtraArgs(
+    claudeCodeSettingsArgs(options?.settings),
+  );
   return {
-    command: `claude --print --verbose${permissionFlag} --output-format stream-json --model ${shellEscape(model)}${effortFlag}${maxTurnsFlag}${maxBudgetFlag}${resumeFlag}${forkFlag}${renderExtraArgs(options?.extraArgs)}`,
+    command: `claude --print --verbose${permissionFlag} --output-format stream-json --model ${shellEscape(model)}${effortFlag}${maxTurnsFlag}${maxBudgetFlag}${resumeFlag}${forkFlag}${settingsFlag}${renderExtraArgs(options?.extraArgs)}`,
     stdin: prompt,
   };
 };
