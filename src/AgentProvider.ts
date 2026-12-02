@@ -1158,10 +1158,10 @@ export interface CodexOptions {
    * Maps to Codex's `approvals_reviewer` config key (set via
    * `-c approvals_reviewer="<value>"`). When set to `"auto_review"`, the
    * provider swaps the default `--dangerously-bypass-approvals-and-sandbox`
-   * for an interactive approval policy (`-a on-request`) and Codex's most
-   * permissive sandbox (`-s danger-full-access`) — auto-review needs
-   * something to review, and the safety boundary is the reviewer agent
-   * rather than the filesystem sandbox.
+   * for an interactive approval policy (`approval_policy="on-request"`) and
+   * Codex's most permissive sandbox (`sandbox_mode="danger-full-access"`),
+   * both set with `-c` — auto-review needs something to review, and the
+   * safety boundary is the reviewer agent rather than the filesystem sandbox.
    */
   readonly approvalsReviewer?: "user" | "auto_review";
 }
@@ -1176,12 +1176,21 @@ const buildCodexPrintCommand = (
     ? ` -c ${shellEscape(`model_reasoning_effort="${options.effort}"`)}`
     : "";
   // auto_review only fires on interactive approvals, so the bypass flag is
-  // dropped in favour of `-a on-request`. `-s danger-full-access` disables
-  // Codex's own filesystem sandbox — Sandcastle owns that boundary, and
-  // here the reviewer agent owns the per-action approval boundary.
+  // dropped in favour of the on-request approval policy. The
+  // danger-full-access sandbox disables Codex's own filesystem sandbox —
+  // Sandcastle owns that boundary, and here the reviewer agent owns the
+  // per-action approval boundary. Both go through `-c`, not `-a`/`-s`:
+  // `codex exec` rejects `-a` (a top-level `codex` option), and `exec
+  // resume`/`exec fork` reject `-s` as well (Codex 0.145 to 0.173).
   const approvalsFlags =
     options?.approvalsReviewer === "auto_review"
-      ? ` -a on-request -s danger-full-access -c ${shellEscape(`approvals_reviewer="auto_review"`)}`
+      ? [
+          `approval_policy="on-request"`,
+          `sandbox_mode="danger-full-access"`,
+          `approvals_reviewer="auto_review"`,
+        ]
+          .map((override) => ` -c ${shellEscape(override)}`)
+          .join("")
       : " --dangerously-bypass-approvals-and-sandbox";
   // Codex distinguishes fork from resume at the verb level — `codex exec
   // fork <id>` leaves the parent rollout intact; `codex exec resume <id>`

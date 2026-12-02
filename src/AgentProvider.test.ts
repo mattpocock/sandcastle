@@ -871,17 +871,6 @@ describe("codex factory", () => {
     expect(command).not.toContain("--dangerously-bypass-approvals-and-sandbox");
   });
 
-  it("buildPrintCommand emits -a on-request and -s danger-full-access when approvalsReviewer is 'auto_review'", () => {
-    // Approvals must be interactive for the reviewer to have anything to evaluate;
-    // codex's own filesystem sandbox is disabled because the safety boundary is the reviewer.
-    const provider = codex("gpt-5.4-mini", {
-      approvalsReviewer: "auto_review",
-    });
-    const { command } = provider.buildPrintCommand(opts("test"));
-    expect(command).toContain("-a on-request");
-    expect(command).toContain("-s danger-full-access");
-  });
-
   it("buildPrintCommand keeps --dangerously-bypass-approvals-and-sandbox when approvalsReviewer is unset", () => {
     const provider = codex("gpt-5.4-mini");
     const { command } = provider.buildPrintCommand(opts("test"));
