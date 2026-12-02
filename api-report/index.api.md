@@ -490,10 +490,16 @@ export const opencode: (model: string, options?: OpenCodeOptions) => AgentProvid
     readonly sessionStorage: AgentSessionStorage;
 };
 
+// Warning: (ae-forgotten-export) The symbol "OpenCodeSdkConfig" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type OpenCodeConfig = OpenCodeSdkConfig;
+
 // @public
 export interface OpenCodeOptions {
     readonly agent?: string;
     readonly captureSessions?: boolean;
+    readonly config?: OpenCodeConfig;
     readonly env?: Record<string, string>;
     readonly extraArgs?: readonly string[] | (() => readonly string[]);
     readonly sessionStorage?: {
