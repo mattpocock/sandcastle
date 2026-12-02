@@ -32,6 +32,8 @@ import type { HostSessionLookup, SessionInterchange } from "./SessionStore.js";
 import type { BindMountSandboxHandle } from "./SandboxProvider.js";
 import type { ContextWindow } from "./ContextWindow.js";
 import { ForkNotSupportedError } from "./errors.js";
+import type { CodexConfig } from "./codexConfig.js";
+import { codexConfigOverrides } from "./codexConfig.js";
 
 export type ParsedStreamEvent =
   | { type: "text"; text: string }
@@ -1194,6 +1196,16 @@ export interface CodexOptions {
    */
   readonly approvalsReviewer?: "user" | "auto_review";
   /**
+   * Codex configuration: any key of Codex's `config.toml`, as a nested object
+   * (`CodexConfig`, generated from the `config-schema.json` of Codex 0.173.0).
+   * Each leaf becomes one `-c dotted.key=<TOML literal>` on every print
+   * command (every iteration, `resume()` and `fork()`), after Sandcastle's own
+   * flags and before `extraArgs`. Codex keeps the last `-c` for a key, so a
+   * `-c` in `extraArgs` wins over the same key here. Not applied to
+   * `interactive()`.
+   */
+  readonly config?: CodexConfig;
+  /**
    * Extra arguments for the `codex exec` command, for flags Sandcastle has no
    * option for (e.g. `["-c", 'developer_instructions="..."']`). Appended after
    * Sandcastle's own flags and before the prompt, each shell-quoted. `codex
@@ -1244,8 +1256,11 @@ const buildCodexPrintCommand = (
     base = "codex exec";
   }
   const stdinArg = resumeSession ? " -" : "";
+  const configFlags = codexConfigOverrides(options?.config)
+    .map((override) => ` -c ${shellEscape(override)}`)
+    .join("");
   return {
-    command: `${base} --json${approvalsFlags} -m ${shellEscape(model)}${effortFlag}${renderExtraArgs(options?.extraArgs)}${stdinArg}`,
+    command: `${base} --json${approvalsFlags} -m ${shellEscape(model)}${effortFlag}${configFlags}${renderExtraArgs(options?.extraArgs)}${stdinArg}`,
     stdin: prompt,
   };
 };
