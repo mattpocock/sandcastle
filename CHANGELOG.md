@@ -1,5 +1,20 @@
 # @ai-hero/sandcastle
 
+## 0.17.0
+
+### Minor Changes
+
+- 7c61dad: Every agent provider takes `extraArgs`: more CLI arguments for the agent's non-interactive command, as an array or a function Sandcastle calls each time it starts the agent. Each argument is shell-quoted and added after Sandcastle's own flags (before `--` and the prompt for `cursor()` and `opencode()`). `claudeCode()` also takes `maxBudgetUsd` and `maxTurns`, which map to Claude Code's `--max-budget-usd` and `--max-turns`.
+
+### Patch Changes
+
+- 64fa506: Bring three agent option value lists up to date with their CLIs:
+  - `claudeCode`'s `permissionMode` accepts `"manual"` (Claude Code 2.1.334 lists it; older builds such as 2.1.100 reject it).
+  - `pi`'s `thinking` accepts `"max"` (pi 1.x; pi 0.73.1 warns and falls back to its default).
+  - `copilot`'s `effort` accepts `"none"`, `"minimal"`, `"xhigh"` and `"max"` as well as `"low"`, `"medium"` and `"high"`, and is now passed as `--reasoning-effort`. Current Copilot keeps `--effort` only as a hidden alias; both spellings have parsed since Copilot 1.0.10. The newer levels need a newer Copilot (`none` and `max` from 1.0.60, `minimal` from 1.0.80), and which ones work depends on the model.
+
+- a1c5433: Fix `codex({ approvalsReviewer: "auto_review" })` on current Codex CLIs. The provider passed `-a on-request -s danger-full-access`, but `codex exec` rejects `-a` (a top-level `codex` option since Codex 0.145), and `codex exec resume`/`fork` reject `-s` too, so every auto-review run exited with code 2. It now sets the approval policy and sandbox with `-c approval_policy="on-request" -c sandbox_mode="danger-full-access"`, which fresh runs, resume and fork all accept.
+
 ## 0.16.1
 
 ### Patch Changes
