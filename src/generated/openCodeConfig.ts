@@ -7,6 +7,7 @@
  * Log level
  */
 export type LogLevel = "DEBUG" | "INFO" | "WARN" | "ERROR";
+
 /**
  * Server configuration for opencode serve and web commands
  */
@@ -17,13 +18,17 @@ export type ServerConfig = {
   mdnsDomain?: string;
   cors?: Array<string>;
 };
+
 export type PermissionActionConfig = "ask" | "allow" | "deny";
+
 export type PermissionObjectConfig = {
   [key: string]: PermissionActionConfig;
 };
+
 export type PermissionRuleConfig =
   | PermissionActionConfig
   | PermissionObjectConfig;
+
 export type PermissionConfig =
   | PermissionActionConfig
   | {
@@ -44,6 +49,7 @@ export type PermissionConfig =
       skill?: PermissionRuleConfig;
       [key: string]: PermissionRuleConfig | PermissionActionConfig | undefined;
     };
+
 export type AgentConfig = {
   model?: string;
   variant?: string;
@@ -101,6 +107,7 @@ export type AgentConfig = {
     | PermissionConfig
     | undefined;
 };
+
 export type ProviderConfig = {
   api?: string;
   name?: string;
@@ -223,6 +230,7 @@ export type ProviderConfig = {
     };
   };
 };
+
 export type McpLocalConfig = {
   /**
    * Type of MCP server connection
@@ -239,6 +247,7 @@ export type McpLocalConfig = {
   enabled?: boolean;
   timeout?: number;
 };
+
 export type McpOAuthConfig = {
   clientId?: string;
   clientSecret?: string;
@@ -246,6 +255,7 @@ export type McpOAuthConfig = {
   callbackPort?: number;
   redirectUri?: string;
 };
+
 export type McpRemoteConfig = {
   /**
    * Type of MCP server connection
@@ -265,19 +275,23 @@ export type McpRemoteConfig = {
   oauth?: McpOAuthConfig | false;
   timeout?: number;
 };
+
 /**
  * @deprecated Always uses stretch layout.
  */
 export type LayoutConfig = "auto" | "stretch";
+
 export type ImageAttachmentConfig = {
   auto_resize?: boolean;
   max_width?: number;
   max_height?: number;
   max_base64_bytes?: number;
 };
+
 export type AttachmentConfig = {
   image?: ImageAttachmentConfig;
 };
+
 export type OpenCodeSdkConfig = {
   $schema?: string;
   shell?: string;
@@ -423,18 +437,22 @@ export type OpenCodeSdkConfig = {
     policies?: Array<ConfigV2ExperimentalPolicy>;
   };
 };
+
 export type ConfigV2ReferenceGit = {
   repository: string;
   branch?: string;
   description?: string;
   hidden?: boolean;
 };
+
 export type ConfigV2ReferenceLocal = {
   path: string;
   description?: string;
   hidden?: boolean;
 };
+
 export type PolicyEffect = "allow" | "deny";
+
 export type ConfigV2ExperimentalPolicy = {
   action: "provider.use";
   effect: PolicyEffect;

@@ -37,11 +37,11 @@ import {
   withVersionsTable,
 } from "./agent-config-core.ts";
 import type { PinChange } from "./agent-config-refresh.ts";
+import { topLevelKeys } from "./agent-config-dts.ts";
 import {
   keyDiff,
   refreshChangeset,
   refreshPrBody,
-  topLevelKeys,
 } from "./agent-config-refresh.ts";
 import type { AgentConfigSource, Net } from "./agent-config-source.ts";
 import { SOURCES } from "./agent-config-sources.ts";

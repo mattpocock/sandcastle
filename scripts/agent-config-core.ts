@@ -10,6 +10,9 @@ import type {
 
 export const REGENERATE_COMMAND = "npm run agent-config";
 
+/** A Subresource Integrity string, as the manifest pins one: `sha512-…`. */
+export const SRI_INTEGRITY = /^sha(?:256|384|512)-/u;
+
 /** The Subresource Integrity string of `bytes`, e.g. `sha256-…`. */
 export const integrityOf = (bytes: Uint8Array, algorithm: string): string =>
   `${algorithm}-${createHash(algorithm).update(bytes).digest("base64")}`;

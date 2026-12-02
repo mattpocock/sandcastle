@@ -3,38 +3,8 @@ import {
   keyDiff,
   refreshChangeset,
   refreshPrBody,
-  topLevelKeys,
 } from "./agent-config-refresh.ts";
 import type { PinChange } from "./agent-config-refresh.ts";
-
-describe("topLevelKeys", () => {
-  it("lists the properties of the one declaration nothing else references", () => {
-    const code = `
-      export type Mode = "a" | "b";
-      export interface Root {
-        mode?: Mode;
-        "quoted-key"?: Inner;
-        [k: string]: unknown;
-      }
-      export interface Inner { deep?: string }
-    `;
-    expect(topLevelKeys(code)).toStrictEqual(["mode", "quoted-key"]);
-  });
-
-  it("reads a root written as an object type alias", () => {
-    expect(
-      topLevelKeys(
-        "export type Config = { a?: Sub; b: string };\ntype Sub = {};",
-      ),
-    ).toStrictEqual(["a", "b"]);
-  });
-
-  it("gives up when no single root is found", () => {
-    expect(
-      topLevelKeys("interface A { a: 1 }\ninterface B { b: 1 }"),
-    ).toBeUndefined();
-  });
-});
 
 describe("keyDiff", () => {
   it("names the keys added and removed, sorted", () => {
