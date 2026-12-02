@@ -24,9 +24,6 @@ import { once } from "node:events";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { text } from "node:stream/consumers";
-import { claudeCodeSource } from "./agent-config-claude-code.ts";
-import { codexSource } from "./agent-config-codex.ts";
-import { opencodeSource } from "./agent-config-opencode.ts";
 import type { VersionRow } from "./agent-config-core.ts";
 import {
   REGENERATE_COMMAND,
@@ -44,6 +41,7 @@ import {
   topLevelKeys,
 } from "./agent-config-refresh.ts";
 import type { AgentConfigSource, Net } from "./agent-config-source.ts";
+import { SOURCES } from "./agent-config-sources.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DOCS_PAGE = "docs/guide/agent-providers.md";
@@ -51,13 +49,6 @@ const MANIFEST = "scripts/agent-config-manifest.json";
 const CHANGESET = ".changeset/refresh-agent-config-types.md";
 
 type Manifest = Readonly<Record<string, unknown>>;
-
-/** Every source, in the order the docs table lists them. */
-const SOURCES: readonly AgentConfigSource[] = [
-  codexSource,
-  claudeCodeSource,
-  opencodeSource,
-];
 
 const download = async (url: string): Promise<Uint8Array> => {
   const response = await fetch(url);

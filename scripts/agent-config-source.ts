@@ -7,7 +7,7 @@
 //
 // To add an agent, write a source next to scripts/agent-config-codex.ts, give
 // it an entry in scripts/agent-config-manifest.json and list it in SOURCES in
-// scripts/agent-config.ts. The other sources don't change.
+// scripts/agent-config-sources.ts. The other sources don't change.
 
 /** What a source resolves its manifest entry to. */
 export interface ResolvedPin {
