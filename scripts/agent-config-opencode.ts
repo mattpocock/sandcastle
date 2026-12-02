@@ -126,9 +126,9 @@ export const opencodeSource: AgentConfigSource = {
     const types = new TextDecoder().decode(
       readTarballFile(artifact, TYPES_FILE),
     );
-    return Promise.resolve({
+    return {
       code: extractDeclarations(types, UPSTREAM_ROOT, ROOT_TYPE),
       cliVersion: pin.version,
-    });
+    };
   },
 };

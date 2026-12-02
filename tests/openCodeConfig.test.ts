@@ -21,20 +21,22 @@ const config: OpenCodeConfig = {
   instructions: ['Say "hi"; then $(nothing)\nnewline'],
 };
 
+/** The provider's OPENCODE_CONFIG_CONTENT, parsed as JSON. */
+const configContent = (agent: ReturnType<typeof opencode>): unknown => {
+  const content = agent.env["OPENCODE_CONFIG_CONTENT"];
+  if (content === undefined) throw new Error("no OPENCODE_CONFIG_CONTENT");
+  return JSON.parse(content);
+};
+
 describe("opencode({ config })", () => {
   it("passes the config as JSON in OPENCODE_CONFIG_CONTENT", () => {
-    const agent = opencode(MODEL, { config });
-    const content = agent.env["OPENCODE_CONFIG_CONTENT"];
-    expect(content).toBeDefined();
-    expect(JSON.parse(content ?? "")).toStrictEqual(config);
+    expect(configContent(opencode(MODEL, { config }))).toStrictEqual(config);
   });
 
   it("keeps the provider's other env alongside it", () => {
     const agent = opencode(MODEL, { config, env: { FOO: "bar" } });
     expect(agent.env["FOO"]).toBe("bar");
-    expect(
-      JSON.parse(agent.env["OPENCODE_CONFIG_CONTENT"] ?? ""),
-    ).toStrictEqual(config);
+    expect(configContent(agent)).toStrictEqual(config);
   });
 
   it("sets no OPENCODE_CONFIG_CONTENT without config", () => {
