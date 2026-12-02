@@ -117,6 +117,9 @@ export interface ClaudeCodeOptions {
     // (undocumented)
     readonly effort?: "low" | "medium" | "high" | "xhigh" | "max";
     readonly env?: Record<string, string>;
+    readonly extraArgs?: readonly string[] | (() => readonly string[]);
+    readonly maxBudgetUsd?: number;
+    readonly maxTurns?: number;
     readonly permissionMode?: "default" | "acceptEdits" | "plan" | "auto" | "dontAsk" | "bypassPermissions" | "manual";
     readonly sessionStorage?: {
         readonly hostProjectsDir?: string;
@@ -147,6 +150,7 @@ export interface CodexOptions {
     // (undocumented)
     readonly effort?: "low" | "medium" | "high" | "xhigh" | "max";
     readonly env?: Record<string, string>;
+    readonly extraArgs?: readonly string[] | (() => readonly string[]);
     readonly sessionStorage?: {
         readonly hostSessionsDir?: string;
         readonly sandboxSessionsDir?: string;
@@ -169,6 +173,7 @@ export interface CopilotOptions {
     readonly captureSessions?: boolean;
     readonly effort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
     readonly env?: Record<string, string>;
+    readonly extraArgs?: readonly string[] | (() => readonly string[]);
     readonly sessionStorage?: {
         readonly hostSessionsDir?: string;
         readonly sandboxSessionsDir?: string;
@@ -216,6 +221,7 @@ export const cursor: (model: string, options?: CursorOptions) => AgentProvider &
 export interface CursorOptions {
     readonly captureSessions?: boolean;
     readonly env?: Record<string, string>;
+    readonly extraArgs?: readonly string[] | (() => readonly string[]);
     readonly sessionStorage?: {
         readonly hostChatsDir?: string;
         readonly sandboxChatsDir?: string;
@@ -415,6 +421,7 @@ export interface OpenCodeOptions {
     readonly agent?: string;
     readonly captureSessions?: boolean;
     readonly env?: Record<string, string>;
+    readonly extraArgs?: readonly string[] | (() => readonly string[]);
     readonly sessionStorage?: {
         readonly hostSessionsDir?: string;
         readonly sandboxExportDir?: string;
@@ -467,6 +474,7 @@ export const pi: (model: string, options?: PiOptions) => AgentProvider & {
 export interface PiOptions {
     readonly captureSessions?: boolean;
     readonly env?: Record<string, string>;
+    readonly extraArgs?: readonly string[] | (() => readonly string[]);
     readonly sessionStorage?: {
         readonly hostSessionsDir?: string;
         readonly sandboxSessionsDir?: string;
