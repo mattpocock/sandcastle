@@ -20,8 +20,9 @@ import type { AgentConfigSource } from "./agent-config-source.ts";
 const PACKAGE = "@opencode-ai/sdk";
 const TYPES_FILE = "package/dist/v2/gen/types.gen.d.ts";
 const UPSTREAM_ROOT = "Config";
-/** The root type's name in the generated file. */
-const ROOT_TYPE = "OpenCodeSdkConfig";
+/** The root type's name and doc comment in the generated file. */
+const ROOT_TYPE = "OpenCodeConfig";
+const ROOT_DOC = `OpenCode configuration: any key of OpenCode's \`opencode.json\`, as an object. Generated from the \`v2\` \`${UPSTREAM_ROOT}\` type of a pinned \`${PACKAGE}\`, the same schema \`opencode.ai/config.json\` serves (the CLI version is in the agent providers docs and in \`src/generated/openCodeConfig.ts\`). Strict at the top level, so an unknown key there is a type error.`;
 
 export const opencodeSource: AgentConfigSource = {
   id: "opencode",
@@ -36,7 +37,12 @@ export const opencodeSource: AgentConfigSource = {
   extract: async (artifact, pin) => ({
     code: extractDeclarations(
       new TextDecoder().decode(readTarballFile(artifact, TYPES_FILE)),
-      { fileName: TYPES_FILE, root: UPSTREAM_ROOT, rootName: ROOT_TYPE },
+      {
+        fileName: TYPES_FILE,
+        root: UPSTREAM_ROOT,
+        rootName: ROOT_TYPE,
+        rootDoc: ROOT_DOC,
+      },
     ),
     cliVersion: pin.version,
   }),

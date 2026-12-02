@@ -3,8 +3,8 @@
 // Version: 0.3.334 (sha512-UfSIpsNBCW4f0/Fs4ibHrPGXEtV3IBjBlovWixYglr2I6l6VT3dl/5Dhz4Kb2xcslLTuSfgmoZf8tkV3UzC34Q==)
 // CLI: Claude Code 2.1.334
 
-/** Claude Code's settings: `interface Settings` from @anthropic-ai/claude-agent-sdk's sdk.d.ts, which upstream generates from Claude Code's settings JSON schema. */
-export interface ClaudeCodeSettingsJson {
+/** Claude Code settings: any key of Claude Code's `settings.json`, as an object. Generated from `interface Settings` in a pinned `@anthropic-ai/claude-agent-sdk`, which upstream generates from Claude Code's settings JSON schema (the matching CLI version is in the agent providers docs and in `src/generated/claudeCodeSettings.ts`). Keeps upstream's `[k: string]: unknown` index signature, so a key newer than the generated type still type-checks. */
+export interface ClaudeCodeSettings {
   /**
    * JSON Schema reference for Claude Code settings
    */

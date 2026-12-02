@@ -1,13 +1,6 @@
-import type { OpenCodeSdkConfig } from "./generated/openCodeConfig.js";
+import type { OpenCodeConfig } from "./generated/openCodeConfig.js";
 
-/**
- * OpenCode configuration: any key of OpenCode's `opencode.json`, as an object.
- * Generated from the `v2` `Config` type of a pinned `@opencode-ai/sdk`, the
- * same schema `opencode.ai/config.json` serves (the CLI version is in the
- * agent providers docs and in `src/generated/openCodeConfig.ts`). Strict at
- * the top level, so an unknown key there is a type error.
- */
-export type OpenCodeConfig = OpenCodeSdkConfig;
+export type { OpenCodeConfig } from "./generated/openCodeConfig.js";
 
 /** The environment variable OpenCode reads inline configuration from. */
 const OPENCODE_CONFIG_CONTENT = "OPENCODE_CONFIG_CONTENT";

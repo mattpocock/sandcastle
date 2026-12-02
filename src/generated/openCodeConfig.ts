@@ -292,7 +292,8 @@ export type AttachmentConfig = {
   image?: ImageAttachmentConfig;
 };
 
-export type OpenCodeSdkConfig = {
+/** OpenCode configuration: any key of OpenCode's `opencode.json`, as an object. Generated from the `v2` `Config` type of a pinned `@opencode-ai/sdk`, the same schema `opencode.ai/config.json` serves (the CLI version is in the agent providers docs and in `src/generated/openCodeConfig.ts`). Strict at the top level, so an unknown key there is a type error. */
+export type OpenCodeConfig = {
   $schema?: string;
   shell?: string;
   logLevel?: LogLevel;

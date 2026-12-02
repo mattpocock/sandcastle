@@ -23,8 +23,8 @@ const PackageJson = z.object({ claudeCodeVersion: z.string().min(1) });
 
 /** The upstream interface, and its name in the generated file. */
 const UPSTREAM_TYPE = "Settings";
-const ROOT_TYPE = "ClaudeCodeSettingsJson";
-const ROOT_DOC = `Claude Code's settings: \`interface ${UPSTREAM_TYPE}\` from ${PACKAGE}'s sdk.d.ts, which upstream generates from Claude Code's settings JSON schema.`;
+const ROOT_TYPE = "ClaudeCodeSettings";
+const ROOT_DOC = `Claude Code settings: any key of Claude Code's \`settings.json\`, as an object. Generated from \`interface ${UPSTREAM_TYPE}\` in a pinned \`${PACKAGE}\`, which upstream generates from Claude Code's settings JSON schema (the matching CLI version is in the agent providers docs and in \`src/generated/claudeCodeSettings.ts\`). Keeps upstream's \`[k: string]: unknown\` index signature, so a key newer than the generated type still type-checks.`;
 
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
