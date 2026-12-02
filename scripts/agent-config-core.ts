@@ -10,6 +10,10 @@ import type {
 
 export const REGENERATE_COMMAND = "npm run agent-config";
 
+/** The Subresource Integrity string of `bytes`, e.g. `sha256-…`. */
+export const integrityOf = (bytes: Uint8Array, algorithm: string): string =>
+  `${algorithm}-${createHash(algorithm).update(bytes).digest("base64")}`;
+
 /** Throws unless `bytes` match the Subresource Integrity string. */
 export const verifyIntegrity = (
   bytes: Uint8Array,
@@ -17,8 +21,7 @@ export const verifyIntegrity = (
   what: string,
 ): void => {
   const dash = integrity.indexOf("-");
-  const algorithm = integrity.slice(0, dash);
-  const actual = `${algorithm}-${createHash(algorithm).update(bytes).digest("base64")}`;
+  const actual = integrityOf(bytes, integrity.slice(0, dash));
   if (actual !== integrity) {
     throw new Error(
       `${what} failed its integrity check: the manifest pins ${integrity}, the download is ${actual}.`,

@@ -7,14 +7,28 @@
 import { compile } from "json-schema-to-typescript";
 import type { JSONSchema } from "json-schema-to-typescript";
 import { z } from "zod";
+import { integrityOf } from "./agent-config-core.ts";
 import type { AgentConfigSource, ResolvedPin } from "./agent-config-source.ts";
 
 const TAG_PREFIX = "rust-v";
 
+const Tag = z.string().regex(/^rust-v\d+\.\d+\.\d+$/u);
+
 const Entry = z.object({
-  tag: z.string().regex(/^rust-v\d+\.\d+\.\d+$/u),
+  tag: Tag,
   integrity: z.string().regex(/^sha(?:256|384|512)-/u),
 });
+
+/** What `--latest` reads of GitHub's latest-release response. */
+const LatestRelease = z.object({
+  tag_name: Tag,
+  assets: z.array(
+    z.object({ name: z.string(), digest: z.string().nullable().optional() }),
+  ),
+});
+
+const schemaUrl = (tag: string): string =>
+  `https://github.com/openai/codex/releases/download/${tag}/config-schema.json`;
 
 /** The root type's name in the generated file. */
 const ROOT_TYPE = "CodexConfigToml";
@@ -35,9 +49,33 @@ export const codexSource: AgentConfigSource = {
     return {
       version: tag,
       integrity,
-      artifactUrl: `https://github.com/openai/codex/releases/download/${tag}/config-schema.json`,
+      artifactUrl: schemaUrl(tag),
       releaseUrl: `https://github.com/openai/codex/releases/tag/${tag}`,
     };
+  },
+
+  // GitHub's latest release is the newest that is neither a draft nor a
+  // prerelease; openai/codex marks its alphas as prereleases.
+  latest: async (net) => {
+    const { tag_name: tag, assets } = LatestRelease.parse(
+      await net.json(
+        "https://api.github.com/repos/openai/codex/releases/latest",
+      ),
+    );
+    const bytes = await net.bytes(schemaUrl(tag));
+    const integrity = integrityOf(bytes, "sha256");
+    // GitHub's own `sha256:<hex>` digest of the asset, where it has one.
+    const digest = assets.find((a) => a.name === "config-schema.json")?.digest;
+    const hex = Buffer.from(integrity.slice("sha256-".length), "base64");
+    if (
+      typeof digest === "string" &&
+      digest !== `sha256:${hex.toString("hex")}`
+    ) {
+      throw new Error(
+        `${schemaUrl(tag)} doesn't match GitHub's digest of it (${digest}).`,
+      );
+    }
+    return { tag, integrity };
   },
 
   extract: async (artifact, pin) => {
