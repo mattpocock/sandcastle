@@ -21,12 +21,9 @@
 // The agent SDKs are never dependencies: each artifact is downloaded into
 // memory and checked against the manifest's integrity hash before use.
 
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { text } from "node:stream/consumers";
-import type { VersionRow } from "./agent-config-core.ts";
+import type { Generated } from "./agent-config-core.ts";
 import {
   REGENERATE_COMMAND,
   driftedPaths,
@@ -36,95 +33,27 @@ import {
   versionsTable,
   withVersionsTable,
 } from "./agent-config-core.ts";
-import type { PinChange } from "./agent-config-refresh.ts";
-import { topLevelKeys } from "./agent-config-dts.ts";
 import {
-  keyDiff,
+  pinChange,
   refreshChangeset,
   refreshPrBody,
 } from "./agent-config-refresh.ts";
-import type { AgentConfigSource, Net } from "./agent-config-source.ts";
+import type { Manifest } from "./agent-config-io.ts";
+import {
+  MANIFEST,
+  ROOT,
+  download,
+  entryOf,
+  format,
+  net,
+  readIfPresent,
+  readManifest,
+} from "./agent-config-io.ts";
+import type { AgentConfigSource } from "./agent-config-source.ts";
 import { SOURCES } from "./agent-config-sources.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
 const DOCS_PAGE = "docs/guide/agent-providers.md";
-const MANIFEST = "scripts/agent-config-manifest.json";
 const CHANGESET = ".changeset/refresh-agent-config-types.md";
-
-type Manifest = Readonly<Record<string, unknown>>;
-
-const download = async (url: string): Promise<Uint8Array> => {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`GET ${url}: ${response.status} ${response.statusText}`);
-  }
-  return new Uint8Array(await response.arrayBuffer());
-};
-
-const githubToken = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
-
-const net: Net = {
-  json: async (url) => {
-    const headers: Record<string, string> = {};
-    if (githubToken !== undefined && new URL(url).host === "api.github.com") {
-      headers.authorization = `Bearer ${githubToken}`;
-    }
-    const response = await fetch(url, { headers });
-    if (!response.ok) {
-      throw new Error(`GET ${url}: ${response.status} ${response.statusText}`);
-    }
-    const body: unknown = await response.json();
-    return body;
-  },
-  bytes: download,
-};
-
-/** Format `content` as Biome would format it at `file`. */
-const format = async (file: string, content: string): Promise<string> => {
-  const biome = spawn(
-    path.join(ROOT, "node_modules", ".bin", "biome"),
-    ["format", `--stdin-file-path=${file}`],
-    { cwd: ROOT, stdio: ["pipe", "pipe", "inherit"] },
-  );
-  biome.stdin.end(content);
-  const [formatted] = await Promise.all([
-    text(biome.stdout),
-    once(biome, "close"),
-  ]);
-  if (biome.exitCode !== 0) {
-    throw new Error(
-      `biome could not format ${file} (exit ${String(biome.exitCode)})`,
-    );
-  }
-  return formatted;
-};
-
-const readIfPresent = async (file: string): Promise<string | undefined> =>
-  readFile(path.join(ROOT, file), "utf8").catch(() => undefined);
-
-const readManifest = async (): Promise<Manifest> => {
-  const parsed: unknown = JSON.parse(
-    await readFile(path.join(ROOT, MANIFEST), "utf8"),
-  );
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`${MANIFEST} is not a JSON object`);
-  }
-  return Object.fromEntries(Object.entries(parsed));
-};
-
-const entryOf = (manifest: Manifest, source: AgentConfigSource): unknown => {
-  const entry = manifest[source.id];
-  if (entry === undefined) {
-    throw new Error(`${MANIFEST} has no "${source.id}"`);
-  }
-  return entry;
-};
-
-interface Generated {
-  readonly file: string;
-  readonly content: string;
-  readonly row: VersionRow;
-}
 
 /** Generate one source's file. */
 const generate = async (
@@ -214,6 +143,58 @@ const latestManifest = async (manifest: Manifest): Promise<Manifest> => {
   return { ...manifest, ...Object.fromEntries(moved) };
 };
 
+/** Each source's checked-in generated file, by source id. */
+const checkedInFiles = async (
+  sources: readonly AgentConfigSource[],
+): Promise<Map<string, string | undefined>> =>
+  new Map(
+    await Promise.all(
+      sources.map(
+        async (s): Promise<[string, string | undefined]> => [
+          s.id,
+          await readIfPresent(s.outFile),
+        ],
+      ),
+    ),
+  );
+
+interface Refreshed {
+  readonly from: Manifest;
+  readonly next: Manifest;
+  readonly moved: readonly AgentConfigSource[];
+  readonly old: ReadonlyMap<string, string | undefined>;
+  readonly generatedAtNext: Awaited<ReturnType<typeof generateAll>>;
+}
+
+/** Write the moved pins' files, changeset and PR body. */
+const writeRefresh = async (
+  { from, next, moved, old, generatedAtNext }: Refreshed,
+  prBody: string,
+): Promise<void> => {
+  const { results, generated } = generatedAtNext;
+  const changes = moved.map((source) =>
+    pinChange({
+      source,
+      from: source.resolve(entryOf(from, source)),
+      results,
+      oldFile: old.get(source.id),
+    }),
+  );
+  const versions = results.map(({ row }) => ({
+    agent: row.source.agent,
+    cliVersion: row.cliVersion,
+  }));
+  await writeAll(
+    new Map([
+      ...generated,
+      [MANIFEST, await format(MANIFEST, JSON.stringify(next))],
+      [CHANGESET, refreshChangeset(changes, versions)],
+    ]),
+  );
+  await writeFile(path.resolve(prBody), refreshPrBody(changes));
+  process.stdout.write(`Wrote the PR body to ${prBody}\n`);
+};
+
 /**
  * Move every pin to latest, regenerate, and describe what changed. A pin
  * counts as moved only when its generated type changed: one whose new release
@@ -231,24 +212,15 @@ const refresh = async (manifest: Manifest, prBody: string): Promise<void> => {
     process.stdout.write("Every pin is already at its latest release.\n");
     return;
   }
-  const old = new Map(
-    await Promise.all(
-      bumped.map(
-        async (s): Promise<[string, string | undefined]> => [
-          s.id,
-          await readIfPresent(s.outFile),
-        ],
-      ),
-    ),
-  );
+  const old = await checkedInFiles(bumped);
   const atLatest = await generateAll(latest);
-  const moved = bumped.filter((source) => {
-    const result = atLatest.results.find((r) => r.row.source === source);
-    return (
-      result === undefined ||
-      !sameGeneratedCode(old.get(source.id), result.content)
-    );
-  });
+  const moved = bumped.filter(
+    (s) =>
+      !sameGeneratedCode(
+        old.get(s.id),
+        atLatest.generated.get(s.outFile) ?? "",
+      ),
+  );
   if (moved.length === 0) {
     process.stdout.write(
       `New releases (${bumped.map((s) => s.agent).join(", ")}) generate the same types. Nothing to do.\n`,
@@ -259,38 +231,12 @@ const refresh = async (manifest: Manifest, prBody: string): Promise<void> => {
     ...manifest,
     ...Object.fromEntries(moved.map((s) => [s.id, entryOf(latest, s)])),
   };
-  const { results, generated } =
+  const generatedAtNext =
     moved.length === bumped.length ? atLatest : await generateAll(next);
-  const changes = moved.map((source): PinChange => {
-    const result = results.find((r) => r.row.source === source);
-    if (result === undefined) {
-      throw new Error(`no generated file for "${source.id}"`);
-    }
-    const oldFile = old.get(source.id);
-    return {
-      source,
-      from: source.resolve(entryOf(manifest, source)),
-      to: result.row.pin,
-      cliVersion: result.row.cliVersion,
-      keys: keyDiff(
-        oldFile === undefined ? undefined : topLevelKeys(oldFile),
-        topLevelKeys(result.content),
-      ),
-    };
-  });
-  const versions = results.map(({ row }) => ({
-    agent: row.source.agent,
-    cliVersion: row.cliVersion,
-  }));
-  await writeAll(
-    new Map([
-      ...generated,
-      [MANIFEST, await format(MANIFEST, JSON.stringify(next))],
-      [CHANGESET, refreshChangeset(changes, versions)],
-    ]),
+  await writeRefresh(
+    { from: manifest, next, moved, old, generatedAtNext },
+    prBody,
   );
-  await writeFile(path.resolve(prBody), refreshPrBody(changes));
-  process.stdout.write(`Wrote the PR body to ${prBody}\n`);
 };
 
 const main = async (): Promise<void> => {

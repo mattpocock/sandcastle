@@ -54,20 +54,17 @@ export interface ExtractOptions {
   readonly rootDoc?: string;
 }
 
-/**
- * The root type and every declaration it reaches, in source order, as
- * exported source text (no `declare`) with upstream's doc comments. The root
- * is renamed, and gets `rootDoc` when given. Throws when the root, or
- * anything it references, isn't declared in the file.
- */
-export const extractDeclarations = (
-  source: string,
-  { fileName, root, rootName, rootDoc }: ExtractOptions,
-): string => {
-  const file = parse(fileName, source);
+/** `root` and every declaration it reaches, by reference. */
+const reachable = (
+  file: ts.SourceFile,
+  { fileName, root }: Pick<ExtractOptions, "fileName" | "root">,
+): Set<Declaration> => {
   const declared = new Map<string, Declaration>();
   for (const statement of file.statements) {
     if (isDeclaration(statement)) declared.set(statement.name.text, statement);
+  }
+  if (!declared.has(root)) {
+    throw new Error(`${fileName} declares no type named ${root}`);
   }
   const reached = new Set<Declaration>();
   const reach = (name: string): void => {
@@ -87,30 +84,46 @@ export const extractDeclarations = (
       if (!own.has(ref)) reach(ref);
     }
   };
-  if (!declared.has(root)) {
-    throw new Error(`${fileName} declares no type named ${root}`);
-  }
   reach(root);
-  const rendered = [...reached]
+  return reached;
+};
+
+/** One declaration as exported source text, under its doc comments. */
+const render = (
+  file: ts.SourceFile,
+  declaration: Declaration,
+  { root, rootName, rootDoc }: ExtractOptions,
+): string => {
+  const source = file.text;
+  const isRoot = declaration.name.text === root;
+  const docs =
+    isRoot && rootDoc !== undefined
+      ? [`/** ${rootDoc} */`]
+      : ts
+          .getJSDocCommentsAndTags(declaration)
+          .filter((doc) => ts.isJSDoc(doc))
+          .map((doc) => doc.getText(file));
+  const text = isRoot
+    ? `${source.slice(declaration.getStart(file), declaration.name.getStart(file))}${rootName}${source.slice(declaration.name.end, declaration.end)}`
+    : declaration.getText(file);
+  const exported = text.replace(/^(?:export\s+)?(?:declare\s+)?/u, "export ");
+  return [...docs, exported].join("\n");
+};
+
+/**
+ * The root type and every declaration it reaches, in source order, as
+ * exported source text (no `declare`) with upstream's doc comments. The root
+ * is renamed, and gets `rootDoc` when given. Throws when the root, or
+ * anything it references, isn't declared in the file.
+ */
+export const extractDeclarations = (
+  source: string,
+  options: ExtractOptions,
+): string => {
+  const file = parse(options.fileName, source);
+  const rendered = [...reachable(file, options)]
     .toSorted((a, b) => a.pos - b.pos)
-    .map((declaration) => {
-      const isRoot = declaration.name.text === root;
-      const docs =
-        isRoot && rootDoc !== undefined
-          ? [`/** ${rootDoc} */`]
-          : ts
-              .getJSDocCommentsAndTags(declaration)
-              .filter((doc) => ts.isJSDoc(doc))
-              .map((doc) => doc.getText(file));
-      const text = isRoot
-        ? `${source.slice(declaration.getStart(file), declaration.name.getStart(file))}${rootName}${source.slice(declaration.name.end, declaration.end)}`
-        : declaration.getText(file);
-      const exported = text.replace(
-        /^(?:export\s+)?(?:declare\s+)?/u,
-        "export ",
-      );
-      return [...docs, exported].join("\n");
-    });
+    .map((declaration) => render(file, declaration, options));
   return `${rendered.join("\n\n")}\n`;
 };
 

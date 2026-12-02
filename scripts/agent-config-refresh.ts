@@ -2,6 +2,8 @@
 // agent-config-refresh workflow runs: what changed between two pins, and the
 // changeset and PR body that say so.
 
+import type { Generated } from "./agent-config-core.ts";
+import { topLevelKeys } from "./agent-config-dts.ts";
 import type { AgentConfigSource, ResolvedPin } from "./agent-config-source.ts";
 
 /** The top-level keys a pin change added to and removed from its type. */
@@ -43,6 +45,37 @@ export const keyDiff = (
   return {
     added: sorted(after.filter((k) => !old.has(k))),
     removed: sorted(before.filter((k) => !fresh.has(k))),
+  };
+};
+
+/**
+ * How `source`'s pin moved from `from` to what `results` generated, with the
+ * top-level keys added and removed since `oldFile`.
+ */
+export const pinChange = ({
+  source,
+  from,
+  results,
+  oldFile,
+}: {
+  readonly source: AgentConfigSource;
+  readonly from: ResolvedPin;
+  readonly results: readonly Generated[];
+  readonly oldFile: string | undefined;
+}): PinChange => {
+  const result = results.find((r) => r.row.source === source);
+  if (result === undefined) {
+    throw new Error(`no generated file for "${source.id}"`);
+  }
+  return {
+    source,
+    from,
+    to: result.row.pin,
+    cliVersion: result.row.cliVersion,
+    keys: keyDiff(
+      oldFile === undefined ? undefined : topLevelKeys(oldFile),
+      topLevelKeys(result.content),
+    ),
   };
 };
 

@@ -1609,42 +1609,50 @@ const renderPrintEnv = (env: Readonly<Record<string, string>>): string =>
     .map(([key, value]) => `export ${key}=${shellEscape(value)}; `)
     .join("");
 
+const buildOpenCodePrintCommand = (
+  model: string,
+  options: OpenCodeOptions | undefined,
+  {
+    prompt,
+    dangerouslySkipPermissions,
+    resumeSession,
+    forkSession,
+  }: AgentCommandOptions,
+): PrintCommand => {
+  const printEnv = renderPrintEnv(openCodeConfigEnv(options?.config));
+  const variantFlag = options?.variant
+    ? ` --variant ${shellEscape(options.variant)}`
+    : "";
+  const agentFlag = options?.agent
+    ? ` --agent ${shellEscape(options.agent)}`
+    : "";
+  const permissionsFlag = dangerouslySkipPermissions
+    ? " --dangerously-skip-permissions"
+    : "";
+  // `--fork` copies the session to a new id before continuing, leaving the
+  // parent untouched; it needs `--session`.
+  const sessionFlags =
+    resumeSession === undefined
+      ? ""
+      : ` --session ${shellEscape(resumeSession)}${forkSession === true ? " --fork" : ""}`;
+  return {
+    command: `${printEnv}opencode run --format json --model ${shellEscape(model)}${variantFlag}${agentFlag}${permissionsFlag}${sessionFlags}${renderExtraArgs(options?.extraArgs)} -- ${shellEscape(prompt)}`,
+  };
+};
+
 export const opencode = (
   model: string,
   options?: OpenCodeOptions,
 ): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => {
   assertOneOpenCodeConfig(options?.config, options?.env);
-  const printEnv = renderPrintEnv(openCodeConfigEnv(options?.config));
   return {
     name: "opencode",
     env: options?.env ?? {},
     captureSessions: options?.captureSessions ?? true,
     sessionStorage: makeOpenCodeSessionStorage(options),
 
-    buildPrintCommand({
-      prompt,
-      dangerouslySkipPermissions,
-      resumeSession,
-      forkSession,
-    }: AgentCommandOptions): PrintCommand {
-      const variantFlag = options?.variant
-        ? ` --variant ${shellEscape(options.variant)}`
-        : "";
-      const agentFlag = options?.agent
-        ? ` --agent ${shellEscape(options.agent)}`
-        : "";
-      const permissionsFlag = dangerouslySkipPermissions
-        ? " --dangerously-skip-permissions"
-        : "";
-      // `--fork` copies the session to a new id before continuing, leaving the
-      // parent untouched; it needs `--session`.
-      const sessionFlags =
-        resumeSession === undefined
-          ? ""
-          : ` --session ${shellEscape(resumeSession)}${forkSession === true ? " --fork" : ""}`;
-      return {
-        command: `${printEnv}opencode run --format json --model ${shellEscape(model)}${variantFlag}${agentFlag}${permissionsFlag}${sessionFlags}${renderExtraArgs(options?.extraArgs)} -- ${shellEscape(prompt)}`,
-      };
+    buildPrintCommand(commandOptions: AgentCommandOptions): PrintCommand {
+      return buildOpenCodePrintCommand(model, options, commandOptions);
     },
 
     buildInteractiveArgs({ prompt }: AgentCommandOptions): string[] {
