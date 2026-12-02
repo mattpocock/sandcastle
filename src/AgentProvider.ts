@@ -1208,8 +1208,11 @@ export interface CodexOptions {
    * Each leaf becomes one `-c dotted.key=<TOML literal>` on every print
    * command (every iteration, `resume()` and `fork()`), after Sandcastle's own
    * flags and before `extraArgs`. Codex keeps the last `-c` for a key, so a
-   * `-c` in `extraArgs` wins over the same key here. Not applied to
-   * `interactive()`.
+   * `-c` in `extraArgs` wins over the same key here. Keys that aren't bare
+   * TOML keys (`"my.server"`) can't be dotted, so they go in one inline table
+   * at their parent's path, ahead of their siblings; Codex 0.173.0 merges that
+   * table into the same table of the user's `config.toml` rather than
+   * replacing it. Not applied to `interactive()`.
    */
   readonly config?: CodexConfig;
   /**

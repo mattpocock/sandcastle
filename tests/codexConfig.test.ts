@@ -159,6 +159,33 @@ describe.skipIf(process.platform === "win32")("codex config", () => {
     ]);
   });
 
+  it("puts only non-bare keys in an inline table, before their bare siblings", () => {
+    // Codex reads no quotes in a -c key, so `mcp_servers."my.srv"` can't be
+    // written dotted. A later `-c mcp_servers={...}` would replace what an
+    // earlier `-c mcp_servers.docs...` set, so the inline table goes first;
+    // the dotted overrides after it merge in (checked on Codex 0.173.0).
+    const argv = argvOf(
+      commandFor(
+        codex("gpt-5.4", {
+          config: {
+            mcp_servers: {
+              docs: { command: "npx", env: { "A.B": "1", PLAIN: "2" } },
+              "my.srv": { command: "node", args: ["s.js"] },
+              other: { command: "y" },
+            },
+          },
+        }),
+      ),
+    );
+    expect(overridesIn(argv)).toStrictEqual([
+      'mcp_servers={ "my.srv" = { command = "node", args = ["s.js"] } }',
+      'mcp_servers.docs.command="npx"',
+      'mcp_servers.docs.env={ "A.B" = "1" }',
+      'mcp_servers.docs.env.PLAIN="2"',
+      'mcp_servers.other.command="y"',
+    ]);
+  });
+
   const FROM_EXTRA_ARGS = ["-c", 'developer_instructions="from extraArgs"'];
 
   it.each<[Invocation, readonly string[]]>([

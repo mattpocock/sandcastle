@@ -153,7 +153,7 @@ Configuration reaches the agent's print command only: every iteration of `run()`
 
 `codex()`'s `config` is a `CodexConfig`: any key of Codex's `config.toml`, written as a nested object. It omits the keys Sandcastle sets itself: `model` (the model argument), `model_reasoning_effort` (`effort`), `approval_policy`, `sandbox_mode` and `approvals_reviewer` (`approvalsReviewer`).
 
-Sandcastle turns each value into one `-c key=value` override, its key dotted and its value TOML. Codex applies overrides in order and the last one for a key wins, so a `-c` in `extraArgs` overrides the same key in `config`. Codex splits a key on `.` and doesn't read quotes in it, so a table with a key that isn't a bare TOML key (`"my.server"`) is passed whole, as one inline table.
+Sandcastle turns each value into one `-c key=value` override, its key dotted and its value TOML. Codex applies overrides in order and the last one for a key wins, so a `-c` in `extraArgs` overrides the same key in `config`. Codex splits a key on `.` and doesn't read quotes in it, so a key that isn't a bare TOML key (`"my.server"`) can't be written dotted. Sandcastle puts those keys, and only those, in one inline table at their parent's path (`-c 'mcp_servers={ "my.server" = { ... } }'`), ahead of their siblings' overrides. Checked on Codex 0.173.0, nothing is lost by this: an inline table is merged into the same table in your `config.toml`, not swapped in for it, so your other MCP servers, and the keys of the same server that `config` doesn't set, are kept. The one thing an inline table replaces is an earlier `-c` for the same table, so put a `-c` for it in `extraArgs` (which come after) rather than relying on order the other way round.
 
 ### Claude Code `settings`
 
