@@ -148,10 +148,17 @@ export const codex: (model: string, options?: CodexOptions) => AgentProvider & {
     readonly sessionStorage: AgentSessionStorage;
 };
 
+// Warning: (ae-forgotten-export) The symbol "CodexConfigToml" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "CodexOwnedConfigKey" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type CodexConfig = Omit<CodexConfigToml, CodexOwnedConfigKey>;
+
 // @public
 export interface CodexOptions {
     readonly approvalsReviewer?: "user" | "auto_review";
     readonly captureSessions?: boolean;
+    readonly config?: CodexConfig;
     // (undocumented)
     readonly effort?: "low" | "medium" | "high" | "xhigh" | "max";
     readonly env?: Record<string, string>;

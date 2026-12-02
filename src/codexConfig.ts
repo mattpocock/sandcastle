@@ -1,0 +1,98 @@
+import type { CodexConfigToml } from "./generated/codexConfig.js";
+
+/**
+ * The top-level Codex config keys Sandcastle sets itself: the model, through
+ * `codex(model)`; `model_reasoning_effort`, through `effort`;
+ * `approvals_reviewer`, through `approvalsReviewer`; and the approval and
+ * sandbox policy, which follow from it.
+ */
+type CodexOwnedConfigKey =
+  | "model"
+  | "model_reasoning_effort"
+  | "approval_policy"
+  | "sandbox_mode"
+  | "approvals_reviewer";
+
+/**
+ * Codex configuration: any key of Codex's `config.toml`, as a nested object.
+ * Generated from the `config-schema.json` of a pinned `openai/codex` release
+ * (the CLI version is in the agent providers docs and in
+ * `src/generated/codexConfig.ts`). Strict like its schema, so an unknown key
+ * is a type error. Omits the keys Sandcastle sets itself: `model`,
+ * `model_reasoning_effort`, `approval_policy`, `sandbox_mode` and
+ * `approvals_reviewer`.
+ */
+export type CodexConfig = Omit<CodexConfigToml, CodexOwnedConfigKey>;
+
+type Table = Readonly<Record<string, unknown>>;
+
+const BARE_KEY = /^[A-Za-z0-9_-]+$/u;
+
+const isTable = (value: unknown): value is Table =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** A table's entries, minus those set to `undefined`. */
+const entriesOf = (table: Table): [string, unknown][] =>
+  Object.entries(table).filter(([, value]) => value !== undefined);
+
+/** A TOML basic string. JSON escapes everything TOML needs but DEL. */
+const tomlString = (s: string): string =>
+  JSON.stringify(s).replaceAll("\u007F", String.raw`\u007f`);
+
+const tomlKey = (key: string): string =>
+  BARE_KEY.test(key) ? key : tomlString(key);
+
+const tomlNumber = (n: number): string => {
+  if (Number.isNaN(n)) return "nan";
+  if (n === Infinity) return "inf";
+  if (n === -Infinity) return "-inf";
+  return String(n);
+};
+
+/** One value as a TOML literal: tables inline, arrays inline. */
+const tomlValue = (value: unknown): string => {
+  if (typeof value === "string") return tomlString(value);
+  if (typeof value === "number") return tomlNumber(value);
+  if (typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => tomlValue(item)).join(", ")}]`;
+  }
+  if (isTable(value)) {
+    const pairs = entriesOf(value).map(
+      ([key, item]) => `${tomlKey(key)} = ${tomlValue(item)}`,
+    );
+    return pairs.length === 0 ? "{}" : `{ ${pairs.join(", ")} }`;
+  }
+  throw new TypeError(
+    `Codex config can't hold a value of type ${typeof value}`,
+  );
+};
+
+/**
+ * One override per leaf (a scalar, an array or an empty table). Codex splits
+ * an override's key on `.` and reads no quotes in it, so a table holding a key
+ * that isn't a bare TOML key is passed whole, as one inline table.
+ */
+const flatten = (table: Table, path: readonly string[]): string[] => {
+  const entries = entriesOf(table);
+  const hasOddKey = entries.some(([key]) => !BARE_KEY.test(key));
+  if (path.length > 0 && (entries.length === 0 || hasOddKey)) {
+    return [`${path.join(".")}=${tomlValue(table)}`];
+  }
+  if (hasOddKey) {
+    throw new TypeError("Codex config's top-level keys are bare TOML keys");
+  }
+  return entries.flatMap(([key, value]) =>
+    isTable(value)
+      ? flatten(value, [...path, key])
+      : [`${[...path, key].join(".")}=${tomlValue(value)}`],
+  );
+};
+
+/**
+ * The `-c` overrides for a Codex config, unquoted: `dotted.key=<TOML literal>`.
+ * Every string is TOML-quoted, so no value reaches Codex's raw-string fallback.
+ */
+export const codexConfigOverrides = (
+  config: CodexConfig | undefined,
+): string[] => (config === undefined ? [] : flatten(config, []));
