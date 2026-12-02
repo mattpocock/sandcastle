@@ -11,117 +11,49 @@
 //   npm run agent-config -- --latest --pr-body <file>
 //                                      first move each pin to its agent's
 //                                      newest release (the agent-config-refresh
-//                                      workflow). When a pin moved, it also
-//                                      writes a changeset and, to <file>, a PR
-//                                      body: each version change and the
-//                                      top-level keys added and removed.
+//                                      workflow). A pin moves only when its
+//                                      generated type changes; when one does,
+//                                      it also writes a changeset and, to
+//                                      <file>, a PR body: each version change
+//                                      and the top-level keys added and
+//                                      removed. Otherwise it writes nothing.
 //
 // The agent SDKs are never dependencies: each artifact is downloaded into
 // memory and checked against the manifest's integrity hash before use.
 
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { text } from "node:stream/consumers";
-import type { VersionRow } from "./agent-config-core.ts";
+import type { Generated } from "./agent-config-core.ts";
 import {
   REGENERATE_COMMAND,
   driftedPaths,
   generatedFile,
+  sameGeneratedCode,
   verifyIntegrity,
   versionsTable,
   withVersionsTable,
 } from "./agent-config-core.ts";
-import type { PinChange } from "./agent-config-refresh.ts";
 import {
-  keyDiff,
+  pinChange,
   refreshChangeset,
   refreshPrBody,
-  topLevelKeys,
 } from "./agent-config-refresh.ts";
-import type { AgentConfigSource, Net } from "./agent-config-source.ts";
+import type { Manifest } from "./agent-config-io.ts";
+import {
+  MANIFEST,
+  ROOT,
+  download,
+  entryOf,
+  format,
+  net,
+  readIfPresent,
+  readManifest,
+} from "./agent-config-io.ts";
+import type { AgentConfigSource } from "./agent-config-source.ts";
 import { SOURCES } from "./agent-config-sources.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
 const DOCS_PAGE = "docs/guide/agent-providers.md";
-const MANIFEST = "scripts/agent-config-manifest.json";
 const CHANGESET = ".changeset/refresh-agent-config-types.md";
-
-type Manifest = Readonly<Record<string, unknown>>;
-
-const download = async (url: string): Promise<Uint8Array> => {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`GET ${url}: ${response.status} ${response.statusText}`);
-  }
-  return new Uint8Array(await response.arrayBuffer());
-};
-
-const githubToken = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
-
-const net: Net = {
-  json: async (url) => {
-    const headers: Record<string, string> = {};
-    if (githubToken !== undefined && new URL(url).host === "api.github.com") {
-      headers.authorization = `Bearer ${githubToken}`;
-    }
-    const response = await fetch(url, { headers });
-    if (!response.ok) {
-      throw new Error(`GET ${url}: ${response.status} ${response.statusText}`);
-    }
-    const body: unknown = await response.json();
-    return body;
-  },
-  bytes: download,
-};
-
-/** Format `content` as Biome would format it at `file`. */
-const format = async (file: string, content: string): Promise<string> => {
-  const biome = spawn(
-    path.join(ROOT, "node_modules", ".bin", "biome"),
-    ["format", `--stdin-file-path=${file}`],
-    { cwd: ROOT, stdio: ["pipe", "pipe", "inherit"] },
-  );
-  biome.stdin.end(content);
-  const [formatted] = await Promise.all([
-    text(biome.stdout),
-    once(biome, "close"),
-  ]);
-  if (biome.exitCode !== 0) {
-    throw new Error(
-      `biome could not format ${file} (exit ${String(biome.exitCode)})`,
-    );
-  }
-  return formatted;
-};
-
-const readIfPresent = async (file: string): Promise<string | undefined> =>
-  readFile(path.join(ROOT, file), "utf8").catch(() => undefined);
-
-const readManifest = async (): Promise<Manifest> => {
-  const parsed: unknown = JSON.parse(
-    await readFile(path.join(ROOT, MANIFEST), "utf8"),
-  );
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`${MANIFEST} is not a JSON object`);
-  }
-  return Object.fromEntries(Object.entries(parsed));
-};
-
-const entryOf = (manifest: Manifest, source: AgentConfigSource): unknown => {
-  const entry = manifest[source.id];
-  if (entry === undefined) {
-    throw new Error(`${MANIFEST} has no "${source.id}"`);
-  }
-  return entry;
-};
-
-interface Generated {
-  readonly file: string;
-  readonly content: string;
-  readonly row: VersionRow;
-}
 
 /** Generate one source's file. */
 const generate = async (
@@ -211,40 +143,43 @@ const latestManifest = async (manifest: Manifest): Promise<Manifest> => {
   return { ...manifest, ...Object.fromEntries(moved) };
 };
 
-/** Move every pin to latest, regenerate, and describe what moved. */
-const refresh = async (manifest: Manifest, prBody: string): Promise<void> => {
-  const next = await latestManifest(manifest);
-  const moved = SOURCES.filter(
-    (s) =>
-      s.resolve(entryOf(next, s)).version !==
-      s.resolve(entryOf(manifest, s)).version,
-  );
-  if (moved.length === 0) {
-    process.stdout.write("Every pin is already at its latest release.\n");
-    return;
-  }
-  const oldKeys = new Map(
+/** Each source's checked-in generated file, by source id. */
+const checkedInFiles = async (
+  sources: readonly AgentConfigSource[],
+): Promise<Map<string, string | undefined>> =>
+  new Map(
     await Promise.all(
-      moved.map(async (s): Promise<[string, readonly string[] | undefined]> => {
-        const old = await readIfPresent(s.outFile);
-        return [s.id, old === undefined ? undefined : topLevelKeys(old)];
-      }),
+      sources.map(
+        async (s): Promise<[string, string | undefined]> => [
+          s.id,
+          await readIfPresent(s.outFile),
+        ],
+      ),
     ),
   );
-  const { results, generated } = await generateAll(next);
-  const changes = moved.map((source): PinChange => {
-    const result = results.find((r) => r.row.source === source);
-    if (result === undefined) {
-      throw new Error(`no generated file for "${source.id}"`);
-    }
-    return {
+
+interface Refreshed {
+  readonly from: Manifest;
+  readonly next: Manifest;
+  readonly moved: readonly AgentConfigSource[];
+  readonly old: ReadonlyMap<string, string | undefined>;
+  readonly generatedAtNext: Awaited<ReturnType<typeof generateAll>>;
+}
+
+/** Write the moved pins' files, changeset and PR body. */
+const writeRefresh = async (
+  { from, next, moved, old, generatedAtNext }: Refreshed,
+  prBody: string,
+): Promise<void> => {
+  const { results, generated } = generatedAtNext;
+  const changes = moved.map((source) =>
+    pinChange({
       source,
-      from: source.resolve(entryOf(manifest, source)),
-      to: result.row.pin,
-      cliVersion: result.row.cliVersion,
-      keys: keyDiff(oldKeys.get(source.id), topLevelKeys(result.content)),
-    };
-  });
+      from: source.resolve(entryOf(from, source)),
+      results,
+      oldFile: old.get(source.id),
+    }),
+  );
   const versions = results.map(({ row }) => ({
     agent: row.source.agent,
     cliVersion: row.cliVersion,
@@ -258,6 +193,50 @@ const refresh = async (manifest: Manifest, prBody: string): Promise<void> => {
   );
   await writeFile(path.resolve(prBody), refreshPrBody(changes));
   process.stdout.write(`Wrote the PR body to ${prBody}\n`);
+};
+
+/**
+ * Move every pin to latest, regenerate, and describe what changed. A pin
+ * counts as moved only when its generated type changed: one whose new release
+ * generates the same type stays where it is, so a release that doesn't touch
+ * the config schema writes nothing, and opens no PR.
+ */
+const refresh = async (manifest: Manifest, prBody: string): Promise<void> => {
+  const latest = await latestManifest(manifest);
+  const bumped = SOURCES.filter(
+    (s) =>
+      s.resolve(entryOf(latest, s)).version !==
+      s.resolve(entryOf(manifest, s)).version,
+  );
+  if (bumped.length === 0) {
+    process.stdout.write("Every pin is already at its latest release.\n");
+    return;
+  }
+  const old = await checkedInFiles(bumped);
+  const atLatest = await generateAll(latest);
+  const moved = bumped.filter(
+    (s) =>
+      !sameGeneratedCode(
+        old.get(s.id),
+        atLatest.generated.get(s.outFile) ?? "",
+      ),
+  );
+  if (moved.length === 0) {
+    process.stdout.write(
+      `New releases (${bumped.map((s) => s.agent).join(", ")}) generate the same types. Nothing to do.\n`,
+    );
+    return;
+  }
+  const next: Manifest = {
+    ...manifest,
+    ...Object.fromEntries(moved.map((s) => [s.id, entryOf(latest, s)])),
+  };
+  const generatedAtNext =
+    moved.length === bumped.length ? atLatest : await generateAll(next);
+  await writeRefresh(
+    { from: manifest, next, moved, old, generatedAtNext },
+    prBody,
+  );
 };
 
 const main = async (): Promise<void> => {

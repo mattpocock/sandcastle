@@ -1,8 +1,9 @@
 // The pure parts of `npm run agent-config -- --latest`, which the scheduled
-// agent-config-refresh workflow runs: the top-level keys of a generated type,
-// what changed between two pins, and the changeset and PR body that say so.
+// agent-config-refresh workflow runs: what changed between two pins, and the
+// changeset and PR body that say so.
 
-import ts from "typescript";
+import type { Generated } from "./agent-config-core.ts";
+import { topLevelKeys } from "./agent-config-dts.ts";
 import type { AgentConfigSource, ResolvedPin } from "./agent-config-source.ts";
 
 /** The top-level keys a pin change added to and removed from its type. */
@@ -28,73 +29,6 @@ export interface AgentVersion {
   readonly cliVersion: string;
 }
 
-type Declaration = ts.InterfaceDeclaration | ts.TypeAliasDeclaration;
-
-const isDeclaration = (node: ts.Node): node is Declaration =>
-  ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node);
-
-/** Every type name `node` refers to. */
-const referencedNames = (node: ts.Node): Set<string> => {
-  const names = new Set<string>();
-  const visit = (child: ts.Node): void => {
-    if (ts.isTypeReferenceNode(child) && ts.isIdentifier(child.typeName)) {
-      names.add(child.typeName.text);
-    }
-    ts.forEachChild(child, visit);
-  };
-  ts.forEachChild(node, visit);
-  return names;
-};
-
-const memberNames = (
-  members: ts.NodeArray<ts.TypeElement>,
-  file: ts.SourceFile,
-): string[] =>
-  members.flatMap((member) => {
-    if (!ts.isPropertySignature(member)) {
-      return [];
-    }
-    const { name } = member;
-    return [
-      ts.isIdentifier(name) || ts.isStringLiteral(name)
-        ? name.text
-        : name.getText(file),
-    ];
-  });
-
-/**
- * The property names of a generated file's root type: the one interface or
- * object type alias no other declaration in the file refers to. Index
- * signatures are not keys. Undefined when there isn't exactly one such root,
- * or it isn't an object type, so a source needs no code of its own for this.
- */
-export const topLevelKeys = (code: string): readonly string[] | undefined => {
-  const file = ts.createSourceFile(
-    "generated.ts",
-    code,
-    ts.ScriptTarget.Latest,
-  );
-  const declarations = file.statements.filter(isDeclaration);
-  const roots = declarations.filter(
-    (candidate) =>
-      !declarations.some(
-        (other) =>
-          other !== candidate &&
-          referencedNames(other).has(candidate.name.text),
-      ),
-  );
-  const [root] = roots;
-  if (roots.length !== 1 || root === undefined) {
-    return undefined;
-  }
-  if (ts.isInterfaceDeclaration(root)) {
-    return memberNames(root.members, file);
-  }
-  return ts.isTypeLiteralNode(root.type)
-    ? memberNames(root.type.members, file)
-    : undefined;
-};
-
 const sorted = (keys: Iterable<string>): string[] =>
   [...keys].toSorted((a, b) => a.localeCompare(b));
 
@@ -111,6 +45,37 @@ export const keyDiff = (
   return {
     added: sorted(after.filter((k) => !old.has(k))),
     removed: sorted(before.filter((k) => !fresh.has(k))),
+  };
+};
+
+/**
+ * How `source`'s pin moved from `from` to what `results` generated, with the
+ * top-level keys added and removed since `oldFile`.
+ */
+export const pinChange = ({
+  source,
+  from,
+  results,
+  oldFile,
+}: {
+  readonly source: AgentConfigSource;
+  readonly from: ResolvedPin;
+  readonly results: readonly Generated[];
+  readonly oldFile: string | undefined;
+}): PinChange => {
+  const result = results.find((r) => r.row.source === source);
+  if (result === undefined) {
+    throw new Error(`no generated file for "${source.id}"`);
+  }
+  return {
+    source,
+    from,
+    to: result.row.pin,
+    cliVersion: result.row.cliVersion,
+    keys: keyDiff(
+      oldFile === undefined ? undefined : topLevelKeys(oldFile),
+      topLevelKeys(result.content),
+    ),
   };
 };
 

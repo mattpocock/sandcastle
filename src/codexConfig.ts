@@ -68,25 +68,38 @@ const tomlValue = (value: unknown): string => {
   );
 };
 
+/** Whether `key` can't be written bare in a TOML key (`"my.server"`). */
+const isNonBareKey = (key: string): boolean => !BARE_KEY.test(key);
+
 /**
  * One override per leaf (a scalar, an array or an empty table). Codex splits
- * an override's key on `.` and reads no quotes in it, so a table holding a key
- * that isn't a bare TOML key is passed whole, as one inline table.
+ * an override's key on `.` and reads no quotes in it, so a child whose key
+ * isn't a bare TOML key can't be addressed dotted: those children go into one
+ * inline table at their parent's path. It comes before the bare siblings'
+ * overrides, because a later `-c parent={...}` replaces what earlier
+ * overrides set under `parent`, while later dotted overrides merge into it.
  */
 const flatten = (table: Table, path: readonly string[]): string[] => {
   const entries = entriesOf(table);
-  const hasOddKey = entries.some(([key]) => !BARE_KEY.test(key));
-  if (path.length > 0 && (entries.length === 0 || hasOddKey)) {
+  if (path.length > 0 && entries.length === 0) {
     return [`${path.join(".")}=${tomlValue(table)}`];
   }
-  if (hasOddKey) {
+  const nonBare = entries.filter(([key]) => isNonBareKey(key));
+  if (path.length === 0 && nonBare.length > 0) {
     throw new TypeError("Codex config's top-level keys are bare TOML keys");
   }
-  return entries.flatMap(([key, value]) =>
-    isTable(value)
-      ? flatten(value, [...path, key])
-      : [`${[...path, key].join(".")}=${tomlValue(value)}`],
-  );
+  const inline =
+    nonBare.length === 0
+      ? []
+      : [`${path.join(".")}=${tomlValue(Object.fromEntries(nonBare))}`];
+  const bare = entries
+    .filter(([key]) => !isNonBareKey(key))
+    .flatMap(([key, value]) =>
+      isTable(value)
+        ? flatten(value, [...path, key])
+        : [`${[...path, key].join(".")}=${tomlValue(value)}`],
+    );
+  return [...inline, ...bare];
 };
 
 /**

@@ -7,7 +7,7 @@
 import { compile } from "json-schema-to-typescript";
 import type { JSONSchema } from "json-schema-to-typescript";
 import { z } from "zod";
-import { integrityOf } from "./agent-config-core.ts";
+import { SRI_INTEGRITY, integrityOf } from "./agent-config-core.ts";
 import type { AgentConfigSource, ResolvedPin } from "./agent-config-source.ts";
 
 const TAG_PREFIX = "rust-v";
@@ -16,7 +16,7 @@ const Tag = z.string().regex(/^rust-v\d+\.\d+\.\d+$/u);
 
 const Entry = z.object({
   tag: Tag,
-  integrity: z.string().regex(/^sha(?:256|384|512)-/u),
+  integrity: z.string().regex(SRI_INTEGRITY),
 });
 
 /** What `--latest` reads of GitHub's latest-release response. */
