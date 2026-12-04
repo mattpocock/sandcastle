@@ -32,6 +32,19 @@ import type { HostSessionLookup, SessionInterchange } from "./SessionStore.js";
 import type { BindMountSandboxHandle } from "./SandboxProvider.js";
 import type { ContextWindow } from "./ContextWindow.js";
 import { ForkNotSupportedError } from "./errors.js";
+import type { CodexConfig } from "./codexConfig.js";
+import { assertNoOwnedCodexKeys, codexConfigOverrides } from "./codexConfig.js";
+import type { ClaudeCodeConfig } from "./claudeCodeConfig.js";
+import {
+  assertNoOwnedClaudeCodeKeys,
+  claudeCodeConfigArgs,
+} from "./claudeCodeConfig.js";
+import type { OpenCodeConfig } from "./openCodeConfig.js";
+import {
+  assertNoOwnedOpenCodeKeys,
+  assertOneOpenCodeConfig,
+  openCodeConfigEnv,
+} from "./openCodeConfig.js";
 
 export type ParsedStreamEvent =
   | { type: "text"; text: string }
@@ -1186,6 +1199,21 @@ export interface CodexOptions {
    */
   readonly approvalsReviewer?: "user" | "auto_review";
   /**
+   * Codex configuration: any key of Codex's `config.toml`, as a nested object
+   * (`CodexConfig`, generated from the `config-schema.json` of Codex 0.173.0).
+   * Each leaf becomes one `-c dotted.key=<TOML literal>` on every print command
+   * (every iteration, `resume()` and `fork()`), after Sandcastle's own flags and
+   * before `extraArgs`. Codex keeps the last `-c` for a key, so a `-c` in
+   * `extraArgs` wins over the same key here. Keys that aren't bare TOML keys
+   * (`"my.server"`) can't be dotted, so they go in one inline table at their
+   * parent's path, ahead of their siblings; Codex 0.173.0 merges that table into
+   * the same table of the user's `config.toml` rather than replacing it. Omits
+   * the keys Sandcastle sets from its own options (`model`,
+   * `model_reasoning_effort`, `approval_policy`, `sandbox_mode`,
+   * `approvals_reviewer`), and throws if one is set anyway.
+   */
+  readonly config?: CodexConfig;
+  /**
    * Extra arguments for the `codex exec` command, for flags Sandcastle has no
    * option for (e.g. `["-c", 'developer_instructions="..."']`). Appended after
    * Sandcastle's own flags and before the prompt, each shell-quoted. `codex exec
@@ -1236,15 +1264,18 @@ const buildCodexPrintCommand = (
     base = "codex exec";
   }
   const stdinArg = resumeSession ? " -" : "";
+  const configFlags = codexConfigOverrides(options?.config)
+    .map((override) => ` -c ${shellEscape(override)}`)
+    .join("");
   return {
-    command: `${base} --json${approvalsFlags} -m ${shellEscape(model)}${effortFlag}${renderExtraArgs(options?.extraArgs)}${stdinArg}`,
+    command: `${base} --json${approvalsFlags} -m ${shellEscape(model)}${effortFlag}${configFlags}${renderExtraArgs(options?.extraArgs)}${stdinArg}`,
     stdin: prompt,
   };
 };
 
-export const codex = (
+const makeCodexProvider = (
   model: string,
-  options?: CodexOptions,
+  options: CodexOptions | undefined,
 ): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => ({
   name: "codex",
   env: options?.env ?? {},
@@ -1263,6 +1294,14 @@ export const codex = (
     return parseCodexSessionContextWindow(content);
   },
 });
+
+export const codex = (
+  model: string,
+  options?: CodexOptions,
+): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => {
+  assertNoOwnedCodexKeys(options?.config);
+  return makeCodexProvider(model, options);
+};
 
 // ---------------------------------------------------------------------------
 // Cursor agent provider
@@ -1453,6 +1492,19 @@ export interface OpenCodeOptions {
    * provider selector — it chooses an agent *inside* OpenCode.
    */
   readonly agent?: string;
+  /**
+   * OpenCode configuration: any key of `opencode.json`, as an object
+   * (`OpenCodeConfig`, generated from `@opencode-ai/sdk` 1.19.6, which matches
+   * `opencode-ai` 1.19.6). Sent as JSON in the `OPENCODE_CONFIG_CONTENT`
+   * environment variable of every print command (every iteration, `resume()` and
+   * `fork()`), which OpenCode deep-merges over the repo's own `opencode.json`: a
+   * key set here wins, keys it doesn't set are kept, and arrays such as
+   * `instructions` are appended. Throws if `env` also sets
+   * `OPENCODE_CONFIG_CONTENT`. Omits the keys Sandcastle sets from its own
+   * options (`model`, set with `opencode(model)`, and `default_agent`, set with
+   * `agent`), and throws if one is set anyway.
+   */
+  readonly config?: OpenCodeConfig;
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
   /** When false, session capture is disabled. Default: true. */
@@ -1538,45 +1590,68 @@ const makeOpenCodeSessionStorage = (
   });
 };
 
-export const opencode = (
-  model: string,
-  options?: OpenCodeOptions,
-): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => ({
-  name: "opencode",
-  env: options?.env ?? {},
-  captureSessions: options?.captureSessions ?? true,
-  sessionStorage: makeOpenCodeSessionStorage(options),
+/**
+ * `export NAME=value; ` statements for env that only the print command gets.
+ * On Windows, noSandbox and the v1 session supervisor parse this form back
+ * into the spawned process's env (see `v1/posixSimpleCommand.ts`).
+ */
+const renderPrintEnv = (env: Readonly<Record<string, string>>): string =>
+  Object.entries(env)
+    .map(([key, value]) => `export ${key}=${shellEscape(value)}; `)
+    .join("");
 
-  buildPrintCommand({
+const buildOpenCodePrintCommand = (
+  model: string,
+  options: OpenCodeOptions | undefined,
+  {
     prompt,
     dangerouslySkipPermissions,
     resumeSession,
     forkSession,
-  }: AgentCommandOptions): PrintCommand {
-    const variantFlag = options?.variant
-      ? ` --variant ${shellEscape(options.variant)}`
-      : "";
-    const agentFlag = options?.agent
-      ? ` --agent ${shellEscape(options.agent)}`
-      : "";
-    const permissionsFlag = dangerouslySkipPermissions
-      ? " --dangerously-skip-permissions"
-      : "";
-    // `--fork` copies the session to a new id before continuing, leaving the
-    // parent untouched; it needs `--session`.
-    const sessionFlags =
-      resumeSession === undefined
-        ? ""
-        : ` --session ${shellEscape(resumeSession)}${forkSession === true ? " --fork" : ""}`;
-    return {
-      command: `opencode run --format json --model ${shellEscape(model)}${variantFlag}${agentFlag}${permissionsFlag}${sessionFlags}${renderExtraArgs(options?.extraArgs)} -- ${shellEscape(prompt)}`,
-    };
-  },
+  }: AgentCommandOptions,
+): PrintCommand => {
+  const printEnv = renderPrintEnv(openCodeConfigEnv(options?.config));
+  const variantFlag = options?.variant
+    ? ` --variant ${shellEscape(options.variant)}`
+    : "";
+  const agentFlag = options?.agent
+    ? ` --agent ${shellEscape(options.agent)}`
+    : "";
+  const permissionsFlag = dangerouslySkipPermissions
+    ? " --dangerously-skip-permissions"
+    : "";
+  // `--fork` copies the session to a new id before continuing, leaving the
+  // parent untouched; it needs `--session`.
+  const sessionFlags =
+    resumeSession === undefined
+      ? ""
+      : ` --session ${shellEscape(resumeSession)}${forkSession === true ? " --fork" : ""}`;
+  return {
+    command: `${printEnv}opencode run --format json --model ${shellEscape(model)}${variantFlag}${agentFlag}${permissionsFlag}${sessionFlags}${renderExtraArgs(options?.extraArgs)} -- ${shellEscape(prompt)}`,
+  };
+};
 
-  parseStreamLine(line: string): ParsedStreamEvent[] {
-    return parseOpenCodeStreamLine(line);
-  },
-});
+export const opencode = (
+  model: string,
+  options?: OpenCodeOptions,
+): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => {
+  assertOneOpenCodeConfig(options?.config, options?.env);
+  assertNoOwnedOpenCodeKeys(options?.config);
+  return {
+    name: "opencode",
+    env: options?.env ?? {},
+    captureSessions: options?.captureSessions ?? true,
+    sessionStorage: makeOpenCodeSessionStorage(options),
+
+    buildPrintCommand(commandOptions: AgentCommandOptions): PrintCommand {
+      return buildOpenCodePrintCommand(model, options, commandOptions);
+    },
+
+    parseStreamLine(line: string): ParsedStreamEvent[] {
+      return parseOpenCodeStreamLine(line);
+    },
+  };
+};
 
 // ---------------------------------------------------------------------------
 // GitHub Copilot CLI agent provider
@@ -1847,6 +1922,19 @@ export interface ClaudeCodeOptions {
    */
   readonly maxTurns?: number;
   /**
+   * Claude Code configuration: any key of Claude Code's `settings.json`, such as
+   * `permissions` or `hooks` (`ClaudeCodeConfig`, generated from the Agent SDK
+   * for Claude Code 2.1.334). Passed as Claude Code's `--settings '<json>'` on
+   * every print command (every iteration, `resume()` and `fork()`), after
+   * Sandcastle's own flags and before `extraArgs`. Claude Code loads it into its
+   * "flag settings" layer, merged over the user's and the project's settings. A
+   * `--settings` in `extraArgs` replaces this one wholesale: Claude Code keeps
+   * only the last. Rejects the keys Sandcastle sets from its own options
+   * (`model`, `effortLevel`, `env`, `permissions.defaultMode`), and throws if
+   * one is set anyway.
+   */
+  readonly config?: ClaudeCodeConfig;
+  /**
    * Extra arguments for the `claude --print` command, for Claude Code flags
    * Sandcastle has no option for (e.g. `["--mcp-config", "mcp.json"]`). Appended
    * after Sandcastle's own flags, each shell-quoted. Pass a function to compute
@@ -1891,8 +1979,9 @@ const buildClaudePrintCommand = (
   // to write the continuation as a new session rather than mutating the
   // resumed one. See ADR 0018.
   const forkFlag = resumeSession && forkSession ? " --fork-session" : "";
+  const configFlag = renderExtraArgs(claudeCodeConfigArgs(options?.config));
   return {
-    command: `claude --print --verbose${permissionFlag} --output-format stream-json --model ${shellEscape(model)}${effortFlag}${maxTurnsFlag}${maxBudgetFlag}${resumeFlag}${forkFlag}${renderExtraArgs(options?.extraArgs)}`,
+    command: `claude --print --verbose${permissionFlag} --output-format stream-json --model ${shellEscape(model)}${effortFlag}${maxTurnsFlag}${maxBudgetFlag}${resumeFlag}${forkFlag}${configFlag}${renderExtraArgs(options?.extraArgs)}`,
     stdin: prompt,
   };
 };
@@ -1973,5 +2062,6 @@ export const claudeCode = (
   options?: ClaudeCodeOptions,
 ): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => {
   validateClaudeLimits(options);
+  assertNoOwnedClaudeCodeKeys(options?.config);
   return makeClaudeCodeProvider(model, options);
 };

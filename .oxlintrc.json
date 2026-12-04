@@ -32,7 +32,10 @@
     "typeAware": true,
     "reportUnusedDisableDirectives": "error"
   },
-  "ignorePatterns": ["dist/**", "node_modules/**"],
+  // src/generated/ holds the agent config types scripts/agent-config.ts
+  // generates from upstream schemas. Not debt: CI's `npm run agent-config --
+  // --check` holds them to their source. Biome and typecheck still cover them.
+  "ignorePatterns": ["dist/**", "node_modules/**", "src/generated/**"],
 
   "rules": {
     // --- Cherry-picked from `restriction` ---------------------------------
