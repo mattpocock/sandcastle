@@ -27,6 +27,11 @@ agent: claudeCode("claude-opus-4-8", { effort: "high" });
 | `env`             | `Record<string, string>`                                                                                     | `{}`    | Environment variables injected by this agent provider                                                                                                                                                                                                           |
 | `captureSessions` | `boolean`                                                                                                    | `true`  | Capture the [agent](./glossary.md#agent)'s session JSONL to [host](./glossary.md#host) for `claude --resume`                                                                                                                                                    |
 | `permissionMode`  | `"default"` \| `"acceptEdits"` \| `"plan"` \| `"auto"` \| `"dontAsk"` \| `"bypassPermissions"` \| `"manual"` | —       | Maps to Claude's `--permission-mode` flag. When set, replaces Sandcastle's default `--dangerously-skip-permissions` on AFK runs. Use `"auto"` for AI-mediated per-tool approve/deny without bypass. `"manual"` needs a recent Claude Code (2.1.100 rejects it). |
+| `maxBudgetUsd`    | `number`                                                                                                     | —       | Maps to Claude's `--max-budget-usd`: stops each `claude --print` invocation once its estimated spend reaches this many US dollars. Per invocation, not per run.                                                                                                 |
+| `maxTurns`        | `number`                                                                                                     | —       | Maps to Claude's `--max-turns`: stops each `claude --print` invocation after this many agentic turns. Per invocation, not per run.                                                                                                                              |
+| `extraArgs`       | `string[]` \| `() => string[]`                                                                               | —       | More arguments for the print command. See [Extra CLI arguments](#extra-cli-arguments).                                                                                                                                                                          |
+
+`maxBudgetUsd` and `maxTurns` apply to each invocation of Claude Code: every [iteration](./glossary.md#iteration), `resume()` and `fork()` starts a fresh count. Claude Code checks the budget against its own cost estimate, and one call can pass it, so leave headroom. To change the cap from one invocation to the next, use the function form of `extraArgs` below.
 
 ## `CodexOptions`
 
@@ -42,6 +47,7 @@ agent: codex("gpt-5.4", { effort: "high" });
 | `env`               | `Record<string, string>`                                  | `{}`    | Environment variables injected by this agent provider                                                                                                                                                                                                                                                                                                     |
 | `captureSessions`   | `boolean`                                                 | `true`  | Capture Codex rollout JSONL to host for resume                                                                                                                                                                                                                                                                                                            |
 | `approvalsReviewer` | `"user"` \| `"auto_review"`                               | —       | Maps to Codex's `approvals_reviewer` config. When `"auto_review"`, swaps `--dangerously-bypass-approvals-and-sandbox` for `-c approval_policy="on-request" -c sandbox_mode="danger-full-access"` so the reviewer agent evaluates each approval request. Set with `-c` because `codex exec` rejects `-a`, and `codex exec resume`/`fork` also reject `-s`. |
+| `extraArgs`         | `string[]` \| `() => string[]`                            | —       | More arguments for `codex exec`. See [Extra CLI arguments](#extra-cli-arguments).                                                                                                                                                                                                                                                                         |
 
 ## `PiOptions`
 
@@ -56,6 +62,7 @@ agent: pi("claude-sonnet-4-6", { thinking: "high" });
 | `thinking`        | `"off"` \| `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"` | —       | Pi reasoning effort level via the `--thinking` flag. `"max"` needs pi 1.x; pi 0.73.1 ignores it with a warning. |
 | `env`             | `Record<string, string>`                                                            | `{}`    | Environment variables injected by this agent provider                                                           |
 | `captureSessions` | `boolean`                                                                           | `true`  | Capture pi session JSONL to host for `pi --session <id>`                                                        |
+| `extraArgs`       | `string[]` \| `() => string[]`                                                      | —       | More arguments for `pi -p`. See [Extra CLI arguments](#extra-cli-arguments).                                    |
 
 Without `thinking`, Sandcastle passes no `--thinking` flag, and pi uses its own default (`medium`). Some models reject that default. With pi 0.73.1, `anthropic/claude-haiku-5-5` fails with a 400 (`"thinking.type.enabled" is not supported for this model`). For a model like that, pass `{ thinking: "off" }`.
 
@@ -72,6 +79,45 @@ agent: copilot("claude-sonnet-4.6", { effort: "high" });
 | `effort`          | `"none"` \| `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"` | —       | Copilot reasoning effort level via the `--reasoning-effort` flag. Which levels work depends on the model. Copilot 1.0.10 to 1.0.40 accept `"low"` to `"xhigh"`; `"none"` and `"max"` need 1.0.60, `"minimal"` 1.0.80. |
 | `env`             | `Record<string, string>`                                                             | `{}`    | Environment variables injected by this agent provider                                                                                                                                                                 |
 | `captureSessions` | `boolean`                                                                            | `true`  | Capture Copilot's session events to host for `copilot --resume`                                                                                                                                                       |
+| `extraArgs`       | `string[]` \| `() => string[]`                                                       | —       | More arguments for `copilot -p`. See [Extra CLI arguments](#extra-cli-arguments).                                                                                                                                     |
+
+## Extra CLI arguments
+
+Every agent provider accepts `extraArgs`: arguments for a flag of the agent's CLI that Sandcastle has no option for. Each one is shell-quoted and added to the command Sandcastle runs for `run()`, after Sandcastle's own flags:
+
+```typescript
+agent: claudeCode("claude-opus-4-8", {
+  extraArgs: ["--mcp-config", ".sandcastle/mcp.json"],
+});
+```
+
+| Provider       | Command         | Where the arguments go                                     |
+| -------------- | --------------- | ---------------------------------------------------------- |
+| `claudeCode()` | `claude -p`     | Last (the [prompt](./glossary.md#prompt) arrives on stdin) |
+| `codex()`      | `codex exec`    | Last, before the `-` that reads the prompt from stdin      |
+| `pi()`         | `pi -p`         | Last (the prompt arrives on stdin)                         |
+| `copilot()`    | `copilot -p`    | Last                                                       |
+| `cursor()`     | `agent --print` | Before `--` and the prompt                                 |
+| `opencode()`   | `opencode run`  | Before `--` and the prompt                                 |
+
+Pass a function instead of an array to work the arguments out each time. Sandcastle calls it every time it starts the agent: once per iteration, and again for `resume()` and `fork()`. For example, a budget your own code keeps up to date between iterations:
+
+```typescript
+import { readFileSync } from "node:fs";
+
+const agent = claudeCode("claude-opus-4-8", {
+  extraArgs: () => [
+    "--max-budget-usd",
+    readFileSync("budget-left.txt", "utf8").trim(),
+  ],
+});
+```
+
+Some rules:
+
+- `extraArgs` applies to `run()` and the [sandbox](./glossary.md#sandbox) and [worktree](./glossary.md#worktree) `run()` methods.
+- Don't repeat a flag Sandcastle already passes, such as `--model` or the output format. Agent CLIs handle a repeated flag differently: some keep the last value, some fail.
+- Codex's `codex exec resume` and `codex exec fork` reject some flags `codex exec` takes, such as `-s` and `--add-dir`. Its `-c key=value` config overrides work on all three.
 
 ## Provider `env`
 

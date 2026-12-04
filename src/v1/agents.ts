@@ -6,6 +6,7 @@ import type {
   OpenCodeOptions,
   PiOptions,
 } from "../AgentProvider.js";
+import { agentFromDescriptor } from "./agentFromDescriptor.js";
 import { acceptsInput } from "./agentInput.js";
 import type { AgentDescriptor } from "./supervisorProtocol.js";
 
@@ -39,8 +40,9 @@ export interface AgentProvider {
 
 // v1's own agent options: 0.x's minus `captureSessions` and `sessionStorage`,
 // which only applied to 0.x's host-side session capture. v1 writes nothing
-// to the host. Each factory below checks its options still fit the 0.x
-// provider the supervisor rebuilds the agent with.
+// to the host. `extraArgs` is a list only, not 0.x's list or function: a
+// function can't cross into the sandbox. Each factory below checks its options
+// still fit the 0.x provider the supervisor rebuilds the agent with.
 
 /** Options for `claudeCode()`. */
 export interface ClaudeCodeAgentOptions {
@@ -60,6 +62,24 @@ export interface ClaudeCodeAgentOptions {
     | "dontAsk"
     | "bypassPermissions"
     | "manual";
+  /**
+   * Stop a session's agent once its estimated spend reaches this many US
+   * dollars: Claude's `--max-budget-usd` flag. Each session has its own cap, a
+   * continued one too, and spend can pass it slightly.
+   */
+  readonly maxBudgetUsd?: number;
+  /**
+   * Stop a session's agent after this many agentic turns: Claude's
+   * `--max-turns` flag. Each session has its own count, a continued one too.
+   */
+  readonly maxTurns?: number;
+  /**
+   * Extra arguments for the `claude --print` command, for flags Sandcastle has
+   * no option for (e.g. `["--mcp-config", "mcp.json"]`). Each is shell-quoted
+   * and added after Sandcastle's own flags. Don't repeat a flag Sandcastle
+   * already passes.
+   */
+  readonly extraArgs?: readonly string[];
 }
 
 /** Options for `codex()`. */
@@ -75,12 +95,28 @@ export interface CodexAgentOptions {
    * `-c sandbox_mode="danger-full-access"`.
    */
   readonly approvalsReviewer?: "user" | "auto_review";
+  /**
+   * Extra arguments for the `codex exec` command, for flags Sandcastle has no
+   * option for (e.g. `["-c", 'developer_instructions="..."']`). Each is
+   * shell-quoted and added after Sandcastle's own flags. A continued session
+   * runs `codex exec resume`, which rejects some flags `codex exec` takes
+   * (such as `-s` and `--add-dir`); `-c` works on both. Don't repeat a flag
+   * Sandcastle already passes.
+   */
+  readonly extraArgs?: readonly string[];
 }
 
 /** Options for `cursor()`. */
 export interface CursorAgentOptions {
   /** Environment variables the agent's process gets, on top of the sandbox's. */
   readonly env?: Readonly<Record<string, string>>;
+  /**
+   * Extra arguments for the `agent --print` command, for flags Sandcastle has
+   * no option for (e.g. `["--approve-mcps"]`). Each is shell-quoted and added
+   * after Sandcastle's own flags. Don't repeat a flag Sandcastle already
+   * passes.
+   */
+  readonly extraArgs?: readonly string[];
 }
 
 /** Options for `opencode()`. */
@@ -91,6 +127,13 @@ export interface OpenCodeAgentOptions {
   readonly variant?: string;
   /** Named OpenCode agent/mode to run, OpenCode's own `--agent` flag (e.g. "build", "plan"). */
   readonly agent?: string;
+  /**
+   * Extra arguments for the `opencode run` command, for flags Sandcastle has
+   * no option for (e.g. `["--file", "notes.md"]`). Each is shell-quoted and
+   * added after Sandcastle's own flags. Don't repeat a flag Sandcastle already
+   * passes.
+   */
+  readonly extraArgs?: readonly string[];
 }
 
 /** Options for `copilot()`. */
@@ -109,6 +152,13 @@ export interface CopilotAgentOptions {
     | "high"
     | "xhigh"
     | "max";
+  /**
+   * Extra arguments for the `copilot -p` command, for flags Sandcastle has no
+   * option for (e.g. `["--max-ai-credits", "30"]`). Each is shell-quoted and
+   * added after Sandcastle's own flags. Don't repeat a flag Sandcastle already
+   * passes.
+   */
+  readonly extraArgs?: readonly string[];
 }
 
 /** Options for `pi()`. */
@@ -128,6 +178,12 @@ export interface PiAgentOptions {
     | "high"
     | "xhigh"
     | "max";
+  /**
+   * Extra arguments for the `pi -p` command, for flags Sandcastle has no
+   * option for (e.g. `["--approve"]`). Each is shell-quoted and added after
+   * Sandcastle's own flags. Don't repeat a flag Sandcastle already passes.
+   */
+  readonly extraArgs?: readonly string[];
 }
 
 const descriptors = new WeakMap<AgentProvider, AgentDescriptor>();
@@ -157,8 +213,21 @@ export const agentDescriptor = (agent: AgentProvider): AgentDescriptor => {
 const make = (
   id: AgentName,
   model: string,
-  options: object | undefined,
-): AgentProvider => registerAgent({ id, model, options: { ...options } });
+  options: { readonly extraArgs?: unknown } | undefined,
+): AgentProvider => {
+  // The type has no function form, but 0.x does, and the JSON the sandbox is
+  // sent would drop one silently: a spending cap in it would never apply.
+  if (typeof options?.extraArgs === "function") {
+    throw new TypeError(
+      `${id}: \`extraArgs\` must be a list. A function can't run inside the sandbox.`,
+    );
+  }
+  const descriptor = { id, model, options: { ...options } };
+  // Built here too, only so that options it rejects throw in the caller's
+  // code rather than in the sandbox once a session starts.
+  agentFromDescriptor(descriptor);
+  return registerAgent(descriptor);
+};
 
 /** Claude Code (`claude`). */
 export const claudeCode = (
