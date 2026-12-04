@@ -80,6 +80,10 @@ _Avoid_: "base branch", "destination branch", "merge target"
 A pluggable implementation that builds commands and parses output for a specific **agent**, injected into `run()` via the `agent` option.
 _Avoid_: "agent adapter", "agent driver"
 
+**Agent config**:
+The **agent**'s own configuration -- Codex's `config.toml`, Claude Code's `settings.json`, OpenCode's `opencode.json` -- passed as a typed object via the **agent provider**'s `config` option. Distinct from the **config directory**, which configures Sandcastle.
+_Avoid_: "agent settings", "provider config"
+
 ### Execution
 
 **Agent invoker**:
