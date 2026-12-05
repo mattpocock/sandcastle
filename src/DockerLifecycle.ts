@@ -6,16 +6,20 @@ import { checkedRunArgs, DOCKER_OWNED_RUN_FLAGS } from "./engineRunArgs.js";
 import { formatVolumeMount } from "./mountUtils.js";
 import type { SelinuxLabel } from "./mountUtils.js";
 import type { LinuxCapability } from "./LinuxCapability.js";
+import { engineEnv } from "./engineEnv.js";
 
 // Re-exported so docker.ts gets it with the lifecycle it already imports.
 export type { LinuxCapability } from "./LinuxCapability.js";
 
-const dockerExec = (args: string[]): Effect.Effect<string, DockerError> =>
+const dockerExec = (
+  args: string[],
+  env?: NodeJS.ProcessEnv,
+): Effect.Effect<string, DockerError> =>
   Effect.async((resume) => {
     execFile(
       "docker",
       args,
-      { maxBuffer: 10 * 1024 * 1024 },
+      { maxBuffer: 10 * 1024 * 1024, ...(env === undefined ? {} : { env }) },
       (error, stdout, stderr) => {
         if (error) {
           resume(
@@ -124,20 +128,13 @@ const repeatFlag = (
 const optionalFlag = (flag: string, value: string | undefined): string[] =>
   value !== undefined && value !== "" ? [flag, value] : [];
 
-/** The `docker run` flags for `env` and `options`, in the order docker gets them. */
-const runFlags = (
-  env: Record<string, string>,
-  options: StartContainerOptions | undefined,
-): string[] => {
+/** The `docker run` flags after the env's `-e` flags, in the order docker gets them. */
+const runFlags = (options: StartContainerOptions | undefined): string[] => {
   const selinuxLabel = options?.selinuxLabel ?? "z";
   const network = options?.network;
   const networks =
     network === undefined || network === "" ? [] : [network].flat();
   return [
-    ...repeatFlag(
-      "-e",
-      Object.entries(env).map(([k, v]) => `${k}=${v}`),
-    ),
     ...repeatFlag(
       "-v",
       (options?.volumeMounts ?? []).map((mount) =>
@@ -162,7 +159,8 @@ const runFlags = (
 };
 
 /**
- * Start a new container with environment variables injected.
+ * Start a new container with environment variables injected. Their values
+ * reach `docker run` through its own env, not its command line.
  */
 export const startContainer = (
   containerName: string,
@@ -187,14 +185,19 @@ export const startContainer = (
       });
     }
 
-    return yield* dockerExec([
-      "run",
-      "-d",
-      "--name",
-      containerName,
-      ...runFlags(env, options),
-      imageName,
-    ]).pipe(Effect.asVoid);
+    const { flags: envFlags, childEnv } = engineEnv(env);
+    return yield* dockerExec(
+      [
+        "run",
+        "-d",
+        "--name",
+        containerName,
+        ...envFlags,
+        ...runFlags(options),
+        imageName,
+      ],
+      childEnv,
+    ).pipe(Effect.asVoid);
   });
 
 /**
