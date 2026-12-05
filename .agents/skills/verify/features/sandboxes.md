@@ -64,11 +64,12 @@ Ledger section (e) checks the result against the world's canary and every undecl
 
 ## vercel (`…/sandboxes/vercel`, isolated)
 
-- **Entry:** `vercel({ token?, projectId?, teamId?, env?, … })` (`src/sandboxes/vercel.ts:134`).
-- **Peer dependency:** `@vercel/sandbox`, which a world lacks. Add it as a user would: `npm run -s verify -- sh <run> npm install @vercel/sandbox`, then commit.
+- **Entry:** `vercel({ token?, projectId?, teamId?, env?, … })` (`src/sandboxes/vercel.ts`). Every `Sandbox.create()` param of the installed `@vercel/sandbox` passes through (`src/sandboxes/vercelOptions.ts`), except `env` and the auth params, which `vercel()` sets.
+- **Peer dependency:** `@vercel/sandbox` (3.8 to 4.x), which a world lacks. Add it as a user would: `npm run -s verify -- sh <run> npm install @vercel/sandbox`, then commit.
 - **Auth:** `VERCEL_TOKEN` with `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID` (all three, read by Sandcastle; a token without the ids fails naming the missing one). With no token, the SDK reads `VERCEL_OIDC_TOKEN`. An OIDC token expires (about 12 hours), so a `doctor` "ready" can still fail at create; that failure is UNVERIFIABLE, naming the token.
 - **Behaviour:**
-  - With no `runtime`, the sandbox starts from Vercel's default image (`vercel/sandbox/universal` in `@vercel/sandbox` 3.x): user `ubuntu`, `HOME=/vercel`, and the `claude` CLI on the PATH. The named runtimes (`node24`, `node22`) ship no agent CLI, so install it in an `onSandboxReady` hook.
+  - With no `image` or `runtime`, the sandbox starts from Vercel's default image (`vercel/sandbox/universal`): user `ubuntu`, `HOME=/vercel`, and the `claude` CLI on the PATH. The named runtimes (`node24`, `node22`) ship no agent CLI, so install it in an `onSandboxReady` hook.
+  - A stopped sandbox stays listed. To remove one you made, tag it (`tags: { purpose: "…" }`) and call the SDK's `sandbox.delete()`.
   - The repo lands at `/vercel/sandbox/workspace`, synced in and out as in [branch-strategies.md](branch-strategies.md).
   - The default strategy is merge-to-head.
   - `close()` calls `sandbox.stop()`. Nothing stops it on SIGINT.
@@ -117,7 +118,7 @@ Ledger section (e) checks the result against the world's canary and every undecl
 
 ## sprites (`…/sandboxes/sprites`, isolated)
 
-- **Entry:** `sprites({ token?, env?, maxOutputTailChars? })` (`src/sandboxes/sprites.ts`).
+- **Entry:** `sprites({ token?, create?, env?, maxOutputTailChars? })` (`src/sandboxes/sprites.ts`). `create` passes the SDK's `createSprite()` options through (`config`, `labels`, `urlSettings`, `waitForCapacity`, `runtime`), except `environment`. `client.getSprite(sandboxId)` reads back the labels; the API doesn't echo `config`.
 - **Peer dependency:** `@fly/sprites`, which a world lacks: `npm run -s verify -- sh <run> npm install @fly/sprites`, then commit. It asks for Node 24 or later; on Node 22 npm prints an `EBADENGINE` warning and it still works.
 - **Auth:** `SPRITES_TOKEN`, then `SPRITE_TOKEN`; the `token` option wins. No token fails before anything is created, naming `SPRITES_TOKEN`.
 - **Behaviour:**

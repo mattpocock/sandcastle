@@ -12,7 +12,7 @@ import type { AliveSandbox, RemoteAccount, RemoteProvider } from "./reap.ts";
 
 const env = (name: string): string => process.env[name] ?? "";
 
-// --- Vercel: REST, since @vercel/sandbox isn't a dev dependency ------------
+// --- Vercel: REST ---------------------------------------------------------
 
 const VERCEL_API = "https://api.vercel.com/v1/sandboxes";
 const VERCEL_DEAD = new Set(["stopped", "failed", "aborted"]);

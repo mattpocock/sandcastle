@@ -142,7 +142,7 @@ await run({
 });
 ```
 
-`e2b()` accepts the SDK's `Sandbox.create()` options (`template`, `timeoutMs`, `apiKey`, `metadata`, `network`, ...) except `envs` and `lifecycle`, which the provider sets. The repo lands in `$HOME/workspace`. Each sandbox is killed on `close()`, or when `timeoutMs` (default 30 minutes) runs out, so the timeout must cover setup, the agent run and syncing the commits back. E2B's free Hobby plan caps a sandbox at 1 hour. The handle's `sandboxId` is the E2B sandbox id.
+`e2b()` accepts the installed SDK's `Sandbox.create()` options (`template`, `timeoutMs`, `apiKey`, `metadata`, `network`, ...) except `envs` and `lifecycle`, which the provider sets: pass either and `e2b()` throws, naming the option to use. The repo lands in `$HOME/workspace`. Each sandbox is killed on `close()`, or when `timeoutMs` (default 30 minutes) runs out, so the timeout must cover setup, the agent run and syncing the commits back. E2B's free Hobby plan caps a sandbox at 1 hour. The handle's `sandboxId` is the E2B sandbox id.
 
 ## Fly.io Sprites: `sprites()`
 
@@ -156,6 +156,7 @@ npm install @fly/sprites
 - **Node 24.** `@fly/sprites` asks for Node 24 or later on the host.
 - **Image.** Sprites have one base image, with `git`, Node and the `claude` CLI already installed. Install any other agent's CLI in an `onSandboxReady` hook.
 - **Teardown.** A Sprite keeps running until it's deleted. `close()` deletes it, and so does a failed setup. If the process is interrupted (`SIGINT`/`SIGTERM`) or exits without closing the sandbox, Sandcastle deletes the Sprite from a background process.
+- **Size and region.** `create` passes the installed SDK's `createSprite()` options through, such as `config: { ramMB, cpus, region, storageGB }`, `labels` and `waitForCapacity`. It doesn't take `environment`: set env with `env`. Sandcastle names each Sprite itself.
 - **`sandboxId`** is the Sprite's name, which the Sprites CLI and API take.
 - **`sudo: true`** uses the Sprite's own passwordless `sudo`.
 
@@ -194,9 +195,33 @@ await run({
 - **Image.** Modal has no default image, so `modal()` builds one: `node:24-bookworm` (Node LTS, `git`, `tar`) with Claude Code installed. Modal builds it once and caches it. Pass `image` to use your own: a registry tag such as `"node:24-bookworm"`, or a Modal `Image`. It needs `sh` and `git`; install other agents' CLIs in it, or in an `onSandboxReady` hook.
 - **Root.** Modal runs every command as root, whatever the image's `USER`, so `sudo: true` changes nothing. `modal()` sets `IS_SANDBOX=1`, which Claude Code needs before it skips its permission checks as root.
 - **Lifetime.** A sandbox lives for at most `timeoutMs`, an hour by default (Modal's own default is 5 minutes, and its limit is 24 hours). Modal can't extend it after create, so set it above your longest run. `close()` terminates the sandbox.
-- **Other options.** Sandboxes go in the Modal App named by `appName` (default `"sandcastle"`), created if missing. `create` passes other `sandboxes.create()` options through, such as `cpu`, `memoryMiB` and `regions`.
+- **Other options.** Sandboxes go in the Modal App named by `appName` (default `"sandcastle"`), created if missing. `create` passes the installed SDK's other `sandboxes.create()` options through, such as `cpu`, `memoryMiB` and `regions`. It doesn't take `env` (set env with `env`) or `timeoutMs` (the top-level `timeoutMs` above): pass either and `modal()` throws, naming the option to use.
 - **`sandboxId`** is the Modal sandbox id (`sb-…`). Reattach with `modal.sandboxes.fromId(<sandboxId>)` from the `modal` SDK, then `terminate()`. Some accounts' sandboxes don't appear in `sandboxes.list()`, so keep the id.
 - **Host.** The `modal` SDK needs Node 22 or later.
+
+## Vercel: `vercel()`
+
+`vercel()` runs the agent in a [Vercel Sandbox](https://vercel.com/docs/vercel-sandbox), a Firecracker microVM. Install the SDK alongside Sandcastle. Sandcastle supports `@vercel/sandbox` 3.8 and later, up to 4.x; 4.x needs Node 22.19 or later.
+
+```bash
+npm install @vercel/sandbox
+```
+
+```typescript
+import { run, claudeCode } from "@ai-hero/sandcastle";
+import { vercel } from "@ai-hero/sandcastle/sandboxes/vercel";
+
+await run({
+  agent: claudeCode("claude-opus-4-8"),
+  sandbox: vercel({ resources: { vcpus: 4 } }),
+  prompt: "...",
+});
+```
+
+- **Auth.** Set `VERCEL_TOKEN` with `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`, or pass the `token`, `teamId` and `projectId` options, which win. With no token, the SDK uses Vercel's OIDC token (`VERCEL_OIDC_TOKEN`).
+- **Options.** `vercel()` takes the installed SDK's own `Sandbox.create()` params, typed by the version you install: `image`, `source`, `resources`, `ports`, `timeout`, `networkPolicy`, `region` and the rest. Set env with `env`. `persistent` defaults to `false`, so stopping a sandbox leaves no snapshot behind.
+- **Image.** Omit `image` to get Vercel's default, `vercel/sandbox/universal`, which ships the `claude` CLI. `runtime` (such as `"node24"`) also picks one, though `@vercel/sandbox` 4.x marks it deprecated in favour of `image`. Install other agents' CLIs in an `onSandboxReady` hook.
+- **`sandboxId`** is the sandbox's name: pass it to the SDK's `Sandbox.get()`, then call `stop()`.
 
 ## Docker and Podman: extra `run` flags
 

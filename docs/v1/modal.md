@@ -90,7 +90,7 @@ modal({ create: { outboundCidrAllowlist: ["10.0.0.0/8"] } });
 modal({ create: { blockNetwork: true } });
 ```
 
-A blocked network also blocks the finish report and the agent's model calls. `create` takes everything else `sandboxes.create` does (`cpu`, `memoryMiB`, `regions`, `volumes`, …) except the fields Sandcastle sets: `timeoutMs` and `idleTimeoutMs` (from the time limit), `env` (it goes to each command), and `secrets`, which would put values in the sandbox that Sandcastle can't redact. Its `command` replaces the default `sleep infinity`, which keeps the sandbox running until its kill time: the sandbox ends when that command does.
+A blocked network also blocks the finish report and the agent's model calls. `create` takes everything else `sandboxes.create` does (`cpu`, `memoryMiB`, `regions`, `volumes`, …) except the fields Sandcastle sets: `timeoutMs` and `idleTimeoutMs` (from the time limit), `env` (it goes to each command), and `secrets`, which would put values in the sandbox that Sandcastle can't redact. Set one anyway, from untyped code, and `modal()` throws, naming the option to use. Its `command` replaces the default `sleep infinity`, which keeps the sandbox running until its kill time: the sandbox ends when that command does.
 
 ## What's left behind
 

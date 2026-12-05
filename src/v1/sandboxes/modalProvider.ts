@@ -8,6 +8,8 @@ import type {
 } from "modal";
 import type { SandboxProvider } from "../SandboxProvider.js";
 import { createSandboxProvider } from "../SandboxProvider.js";
+import { assertNoOwnedOptions } from "../../agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../../agentConfigOwnedKeys.js";
 import type { ModalCreateOptions } from "./modalSandbox.js";
 import {
   createModalSandbox,
@@ -78,6 +80,23 @@ const imageOf = (
 };
 
 /**
+ * The `create` keys its type omits, because Sandcastle sets them: rejected at
+ * construction too, for a call that bypasses the types.
+ */
+const MODAL_OWNED: readonly OwnedConfigKey[] = [
+  {
+    path: ["create", "timeoutMs"],
+    use: "`createSandbox`'s `timeLimitMinutes`",
+  },
+  {
+    path: ["create", "idleTimeoutMs"],
+    use: "`createSandbox`'s `timeLimitMinutes` (sandboxes have no idle timeout)",
+  },
+  { path: ["create", "env"], use: "`createSandbox`'s `env`" },
+  { path: ["create", "secrets"], use: "`createSandbox`'s `env`" },
+];
+
+/**
  * A provider of Modal sandboxes. Sandcastle creates each one with a
  * lifetime (`timeoutMs`) of the sandbox's time limit, at most Modal's 24
  * hours, and no idle timeout, so a run nobody hears back from can't bill
@@ -87,6 +106,9 @@ const imageOf = (
  * `close()` terminates the sandbox. Its sandboxes are detachable: a Modal
  * exec keeps running after the host lets go. `native` is `modal`'s
  * `Sandbox`.
+ *
+ * Throws at construction when `create` sets a key its type omits (from
+ * untyped code), naming the option to use instead.
  *
  * @example
  * ```ts
@@ -103,6 +125,7 @@ const imageOf = (
 export const modal = (
   options: ModalOptions = {},
 ): SandboxProvider<ModalSandbox, true> => {
+  assertNoOwnedOptions("modal", options, MODAL_OWNED);
   // One client per sandbox: closing a sandbox closes its client.
   const connect = async (): Promise<ModalClient> => {
     const { ModalClient: Client } = await import("modal");

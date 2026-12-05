@@ -6,9 +6,7 @@ import { daytona } from "@ai-hero/sandcastle/sandboxes/daytona";
 
 // daytona() puts the Daytona sandbox id on the handle as `sandboxId`.
 // Sandbox.sandboxId reading the handle is covered for isolated providers in
-// sandboxId.test.ts. vercel()'s case is in src/sandboxes/vercel.test.ts:
-// @vercel/sandbox is an optional peer dependency that isn't installed, so
-// tests/ can neither run it nor import it to mock it.
+// sandboxId.test.ts. vercel()'s case is in src/sandboxes/vercel.test.ts.
 //
 // daytona() runs the real @daytona/sdk against a fake Daytona API on
 // localhost. Creating a sandbox answers with a started sandbox whose toolbox

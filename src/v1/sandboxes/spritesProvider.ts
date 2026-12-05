@@ -3,6 +3,8 @@
 import type { Sprite, SpritesClient } from "@fly/sprites";
 import type { SandboxProvider } from "../SandboxProvider.js";
 import { createSandboxProvider } from "../SandboxProvider.js";
+import { assertNoOwnedOptions } from "../../agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../../agentConfigOwnedKeys.js";
 import type { SpritesCreateOptions } from "./spritesSandbox.js";
 import { spritesToken } from "./spritesToken.js";
 import {
@@ -20,6 +22,14 @@ export interface SpritesOptions {
 }
 
 /**
+ * The `create` keys its type omits, because Sandcastle sets them: rejected at
+ * construction too, for a call that bypasses the types.
+ */
+const SPRITES_OWNED: readonly OwnedConfigKey[] = [
+  { path: ["create", "environment"], use: "`createSandbox`'s `env`" },
+];
+
+/**
  * A provider of Fly.io Sprites. Each sandbox is a new sprite named
  * `sandcastle-<kill time in epoch seconds>-<uuid>`. Sprites have no time
  * limit of their own, so the kill time is now plus `timeLimitMinutes`, which
@@ -32,6 +42,9 @@ export interface SpritesOptions {
  *
  * Needs `@fly/sprites` installed beside Sandcastle (it asks for Node 24 or
  * later on the host).
+ *
+ * Throws at construction when `create` sets a key its type omits (from
+ * untyped code), naming the option to use instead.
  *
  * @example
  * ```ts
@@ -48,6 +61,7 @@ export interface SpritesOptions {
 export const sprites = (
   options: SpritesOptions = {},
 ): SandboxProvider<Sprite, true> => {
+  assertNoOwnedOptions("sprites", options, SPRITES_OWNED);
   let client: Promise<SpritesClient> | undefined;
   const connect = async (): Promise<SpritesClient> => {
     client ??= spritesToken(options.token, "sprites()")

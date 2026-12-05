@@ -3,6 +3,8 @@
 import type { Sandbox as E2BSandbox } from "e2b";
 import type { SandboxProvider } from "../SandboxProvider.js";
 import { createSandboxProvider } from "../SandboxProvider.js";
+import { assertNoOwnedOptions } from "../../agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../../agentConfigOwnedKeys.js";
 import type { E2BConnection, E2BCreateOptions } from "./e2bSandbox.js";
 import {
   createE2BSandbox,
@@ -40,6 +42,24 @@ const sdk = async () => {
 };
 
 /**
+ * The `create` keys its type omits, because Sandcastle sets them: rejected at
+ * construction too, for a call that bypasses the types.
+ */
+const E2B_OWNED: readonly OwnedConfigKey[] = [
+  { path: ["create", "envs"], use: "`createSandbox`'s `env`" },
+  {
+    path: ["create", "timeoutMs"],
+    use: "`createSandbox`'s `timeLimitMinutes`",
+  },
+  {
+    path: ["create", "lifecycle"],
+    use: "`createSandbox`'s `timeLimitMinutes` (the sandbox is always killed when it runs out, never paused)",
+  },
+  { path: ["create", "apiKey"], use: "`e2b()`'s `apiKey` option" },
+  { path: ["create", "domain"], use: "`e2b()`'s `domain` option" },
+];
+
+/**
  * A provider of E2B sandboxes. Sandcastle creates each one from E2B's
  * `claude` template unless `create` names another, with a timeout of the
  * sandbox's time limit and killed (never paused) when it runs out, so its
@@ -52,6 +72,9 @@ const sdk = async () => {
  *
  * E2B's plan caps a sandbox's life (1 hour on Hobby, 24 hours on Pro), so a
  * longer `timeLimitMinutes` fails at create with E2B's own message.
+ *
+ * Throws at construction when `create` sets a key its type omits (from
+ * untyped code), naming the option to use instead.
  *
  * @example
  * ```ts
@@ -68,6 +91,7 @@ const sdk = async () => {
 export const e2b = (
   options: E2BOptions = {},
 ): SandboxProvider<E2BSandbox, true> => {
+  assertNoOwnedOptions("e2b", options, E2B_OWNED);
   const connection = connectionOf(options);
   return createSandboxProvider({
     name: "e2b",
