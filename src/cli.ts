@@ -25,6 +25,7 @@ import {
   getSandboxProvider,
   getNextStepsLines,
   detectPackageManager,
+  getCustomizePrompt,
   addDependencyCommand,
   hostHasDependency,
   getTemplateDependencies,
@@ -39,6 +40,7 @@ import type {
   IssueTrackerEntry,
   PackageManager,
   SandboxProviderEntry,
+  ScaffoldResult,
 } from "./InitService.js";
 import { defaultImageName } from "./sandboxes/docker.js";
 import { ConfigDirError, InitError } from "./errors.js";
@@ -830,7 +832,7 @@ const scaffoldSelection = (
     readonly createLabel: boolean;
     readonly customImageName: string | undefined;
   },
-): Effect.Effect<{ mainFilename: string }, InitError, FileSystem.FileSystem> =>
+): Effect.Effect<ScaffoldResult, InitError, FileSystem.FileSystem> =>
   scaffold(options.cwd, {
     agent: selection.agent,
     model: selection.model,
@@ -862,9 +864,22 @@ const printLines = (
     }
   });
 
+/** Ends init with a prompt for the user's own coding agent to fit the files. */
+const printCustomizePrompt = (
+  mainFilename: string,
+  sandboxProvider: SandboxProviderEntry,
+): Effect.Effect<void, never, Display> =>
+  Effect.gen(function* () {
+    const d = yield* Display;
+    const { intro, prompt } = getCustomizePrompt(mainFilename, sandboxProvider);
+    yield* d.text(intro);
+    yield* d.text(prompt);
+  });
+
 /**
  * After scaffolding: offer the template's host dependencies and the image
- * build, then print the next steps.
+ * build, then print the next steps and the prompt that fits the scaffold to
+ * the project.
  */
 const completeInit = (
   selection: InitSelection,
@@ -873,7 +888,7 @@ const completeInit = (
     readonly cwd: string;
     readonly isInteractive: boolean;
     readonly flags: InitFlags;
-    readonly mainFilename: string;
+    readonly scaffold: ScaffoldResult;
   },
 ): Effect.Effect<
   void,
@@ -901,13 +916,19 @@ const completeInit = (
     yield* printLines(
       getNextStepsLines(
         selection.template,
-        context.mainFilename,
+        context.scaffold.mainFilename,
         selection.issueTracker,
         selection.agent,
         packageManager,
         installedDependencies,
         selection.sandboxProvider,
+        context.scaffold.projectCommands.install !== undefined,
       ),
+    );
+
+    yield* printCustomizePrompt(
+      context.scaffold.mainFilename,
+      selection.sandboxProvider,
     );
   });
 
@@ -959,7 +980,7 @@ const initCommand = Command.make(
       yield* completeInit(selection, choices, {
         ...context,
         flags,
-        mainFilename: scaffoldResult.mainFilename,
+        scaffold: scaffoldResult,
       });
     }),
 );

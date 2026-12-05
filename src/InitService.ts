@@ -185,6 +185,53 @@ const runScriptCommand = (
 const installCommand = (packageManager: PackageManager): string =>
   `${packageManager} install`;
 
+/** package.json's `scripts` map; anything else counts as no scripts. */
+const PackageScripts = Schema.Record({
+  key: Schema.String,
+  value: Schema.Unknown,
+});
+
+/** package.json scripts the scaffolded prompts run as checks, in order. */
+const CHECK_SCRIPTS = ["typecheck", "test"] as const;
+
+/**
+ * The project commands init writes into the scaffold. Init only writes what
+ * the host's package.json backs: no package.json, no commands.
+ */
+export interface ProjectCommands {
+  /** The sandbox install hook's command, or undefined to write no install. */
+  readonly install: string | undefined;
+  /** The checks the prompts run before committing (may be empty). */
+  readonly checks: readonly string[];
+}
+
+/**
+ * Work out the install and check commands from the host's package.json: the
+ * detected package manager's install, and a run command for each of its
+ * `typecheck` and `test` scripts that exists.
+ */
+const detectProjectCommands = (
+  repoDir: string,
+): Effect.Effect<ProjectCommands, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const pkg = yield* readHostPackageJson(repoDir);
+    if (Option.isNone(pkg)) {
+      return { install: undefined, checks: [] };
+    }
+    const packageManager = yield* detectPackageManager(repoDir);
+    const scripts = Schema.decodeUnknownOption(PackageScripts)(
+      pkg.value["scripts"],
+    );
+    const hasScript = (name: string): boolean =>
+      Option.isSome(scripts) && typeof scripts.value[name] === "string";
+    return {
+      install: installCommand(packageManager),
+      checks: CHECK_SCRIPTS.filter((name) => hasScript(name)).map((name) =>
+        runScriptCommand(packageManager, name),
+      ),
+    };
+  });
+
 /**
  * Whether the host package.json already declares `pkg` in any of its dependency
  * maps. Used so init doesn't offer to install something already present.
@@ -990,13 +1037,13 @@ const imagePackageManagerNote = (
   }
   const file = `.sandcastle/${image.containerfileName}`;
   if (packageManager === "bun") {
-    return `, then install bun in ${file}, before its \`USER\` line (\`RUN npm install -g bun\`), and rebuild the image`;
+    return `. The image has no bun: install it in ${file}, before its \`USER\` line (\`RUN npm install -g bun\`), and rebuild the image`;
   }
   return issueTracker.templateArgs.ISSUE_TRACKER_TOOLS.includes(
     "corepack enable",
   )
     ? ""
-    : `, then add \`RUN corepack enable\` to ${file}, before its \`USER\` line, and rebuild the image`;
+    : `. The image has no ${packageManager}: add \`RUN corepack enable\` to ${file}, before its \`USER\` line, and rebuild the image`;
 };
 
 /** Template step about `copyToWorktree` and the install hook. */
@@ -1005,11 +1052,7 @@ const copyToWorktreeStep = (
   issueTracker: IssueTrackerEntry,
   sandboxProvider: SandboxProviderEntry,
 ): string =>
-  `Templates use \`copyToWorktree: ["node_modules"]\` to copy your host node_modules into the sandbox for fast startup — the \`npm install\` in the onSandboxReady hook is a safety net for platform-specific binaries. ${
-    packageManager === "npm"
-      ? "Adjust both if you use a different package manager"
-      : `This project uses ${packageManager}, so change the hook to \`${installCommand(packageManager)}\` and check \`copyToWorktree\` suits it${imagePackageManagerNote(packageManager, issueTracker, sandboxProvider)}`
-  }`;
+  `Templates use \`copyToWorktree: ["node_modules"]\` to copy your host node_modules into the sandbox for fast startup — the \`${installCommand(packageManager)}\` in the onSandboxReady hook is a safety net for platform-specific binaries${imagePackageManagerNote(packageManager, issueTracker, sandboxProvider)}`;
 
 /** Template step for a planner whose `<plan>` schema needs Zod installed. */
 const planSchemaStep = (packageManager: PackageManager): string =>
@@ -1025,6 +1068,8 @@ export const getNextStepsLines = (
   installedDependencies: readonly string[],
   /** The chosen sandbox provider. Defaults to the first (Docker). */
   sandboxProvider: SandboxProviderEntry = SANDBOX_PROVIDER_REGISTRY[0],
+  /** Whether the scaffold has an install hook (the host has a package.json). */
+  hasInstallHook = true,
 ): string[] => {
   const runStep = `Run \`${runScriptCommand(packageManager, "sandcastle")}\` to start the agent`;
   // The custom issue tracker's steps win over template-specific steps
@@ -1043,27 +1088,22 @@ export const getNextStepsLines = (
   const needsPlanSchema =
     getTemplateDependencies(template).includes("zod") &&
     !installedDependencies.includes("zod");
-  let step = 1;
-  const lines: string[] = [
+  const laterSteps = [
+    `Add "sandcastle": "npx tsx .sandcastle/${mainFilename}" to your package.json scripts`,
+    hasInstallHook &&
+      copyToWorktreeStep(packageManager, issueTracker, sandboxProvider),
+    needsPlanSchema && planSchemaStep(packageManager),
+    "Read and customize the prompt files in .sandcastle/ — they shape what the agent does",
+    hasReviewer &&
+      "Customize .sandcastle/CODING_STANDARDS.md with your project's standards — the reviewer agent loads it during review",
+    runStep,
+  ].filter((text) => text !== false);
+  return [
     "Next steps:",
-    `${step++}. Set the required env vars in .sandcastle/.env (see .sandcastle/.env.example)`,
+    "1. Set the required env vars in .sandcastle/.env (see .sandcastle/.env.example)",
     ...envNotes(issueTracker, agent, sandboxProvider),
-    `${step++}. Add "sandcastle": "npx tsx .sandcastle/${mainFilename}" to your package.json scripts`,
-    `${step++}. ${copyToWorktreeStep(packageManager, issueTracker, sandboxProvider)}`,
+    ...laterSteps.map((text, i) => `${i + 2}. ${text}`),
   ];
-  if (needsPlanSchema) {
-    lines.push(`${step++}. ${planSchemaStep(packageManager)}`);
-  }
-  lines.push(
-    `${step++}. Read and customize the prompt files in .sandcastle/ — they shape what the agent does`,
-  );
-  if (hasReviewer) {
-    lines.push(
-      `${step++}. Customize .sandcastle/CODING_STANDARDS.md with your project's standards — the reviewer agent loads it during review`,
-    );
-  }
-  lines.push(`${step++}. ${runStep}`);
-  return lines;
 };
 
 // ---------------------------------------------------------------------------
@@ -1132,6 +1172,8 @@ const copyTemplateFiles = (
 
 /** What gets written into the scaffolded main file. */
 interface MainFileChoices {
+  /** The host repo, whose package.json decides the project's commands. */
+  readonly repoDir: string;
   readonly configDir: string;
   readonly mainFilename: string;
   readonly agent: AgentEntry;
@@ -1379,6 +1421,175 @@ const substituteTemplateArgs = (
     );
   });
 
+/** The prompt placeholder init fills with the project's check commands. */
+const CHECK_COMMANDS = "{{CHECK_COMMANDS}}";
+
+const HEADING_RE = /^#+\s/u;
+
+/**
+ * Remove `lines[index]`. Removing an ordered-list item renumbers the items
+ * after it; removing a paragraph drops the blank line it leaves, and the
+ * heading above it when that leaves the section empty.
+ */
+const removeLine = (lines: string[], index: number): void => {
+  const item = /^(?<indent>\s*)\d+\.\s/u.exec(lines[index] ?? "");
+  lines.splice(index, 1);
+  if (item === null) {
+    dropEmptiedParagraph(lines, index);
+  } else {
+    renumberItemsFrom(lines, index, item.groups?.["indent"] ?? "");
+  }
+};
+
+/** Decrement the numbers of the list items at `indent` from `index` on. */
+const renumberItemsFrom = (
+  lines: string[],
+  index: number,
+  indent: string,
+): void => {
+  const sibling = new RegExp(`^${indent}(\\d+)(\\.\\s)`, "u");
+  for (let i = index; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (sibling.test(line)) {
+      lines[i] = line.replace(
+        sibling,
+        (_match, n: string, rest: string) => `${indent}${Number(n) - 1}${rest}`,
+      );
+    } else if (
+      line.trim() !== "" &&
+      line.length - line.trimStart().length <= indent.length
+    ) {
+      return;
+    }
+  }
+};
+
+/**
+ * After a paragraph at `index` is removed: drop the blank line before it, and
+ * the heading above when its section is now empty.
+ */
+const dropEmptiedParagraph = (lines: string[], index: number): void => {
+  if (lines[index - 1]?.trim() !== "") {
+    return;
+  }
+  lines.splice(index - 1, 1);
+  const heading = index - 2;
+  const rest = lines.slice(index).find((line) => line.trim() !== "");
+  if (
+    HEADING_RE.test(lines[heading] ?? "") &&
+    (rest === undefined || HEADING_RE.test(rest))
+  ) {
+    lines.splice(heading, 2);
+  }
+};
+
+/**
+ * Fill a prompt's `{{CHECK_COMMANDS}}` with the project's checks, or, when it
+ * has none, remove each line that holds the placeholder.
+ */
+const fillCheckCommands = (
+  content: string,
+  checks: readonly string[],
+): string => {
+  if (checks.length > 0) {
+    return content.replaceAll(
+      CHECK_COMMANDS,
+      checks.map((command) => `\`${command}\``).join(" and "),
+    );
+  }
+  const lines = content.split("\n");
+  for (
+    let index = lines.findIndex((line) => line.includes(CHECK_COMMANDS));
+    index !== -1;
+    index = lines.findIndex((line) => line.includes(CHECK_COMMANDS))
+  ) {
+    removeLine(lines, index);
+  }
+  return lines.join("\n");
+};
+
+/** The install hook as the templates write it, for a package.json project. */
+const TEMPLATE_INSTALL_HOOK = '[{ command: "npm install" }]';
+
+/**
+ * Write the project's own commands into the scaffold: the main file's install
+ * hook (emptied without a package.json) and the prompts' check commands.
+ */
+const applyProjectCommands = (
+  choices: MainFileChoices,
+): Effect.Effect<ProjectCommands, InitError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const { configDir } = choices;
+    const commands = yield* detectProjectCommands(choices.repoDir);
+    const hook =
+      commands.install === undefined
+        ? "[]"
+        : `[{ command: "${commands.install}" }]`;
+    yield* editMainFile(choices, (content) =>
+      Effect.succeed(content.replaceAll(TEMPLATE_INSTALL_HOOK, hook)),
+    );
+    const files = yield* fs
+      .readDirectory(configDir)
+      .pipe(Effect.mapError((e) => new InitError({ message: e.message })));
+    yield* Effect.all(
+      files
+        .filter((f) => f.endsWith(".md"))
+        .map((f) =>
+          Effect.gen(function* () {
+            const filePath = join(configDir, f);
+            const content = yield* fs
+              .readFileString(filePath)
+              .pipe(
+                Effect.mapError((e) => new InitError({ message: e.message })),
+              );
+            const updated = fillCheckCommands(content, commands.checks);
+            if (updated !== content) {
+              yield* fs
+                .writeFileString(filePath, updated)
+                .pipe(
+                  Effect.mapError((e) => new InitError({ message: e.message })),
+                );
+            }
+          }),
+        ),
+      { concurrency: "unbounded" },
+    );
+    return commands;
+  });
+
+/**
+ * The prompt init prints last, for the user to paste into their own coding
+ * agent so it fits the generic scaffold to their project.
+ */
+export const getCustomizePrompt = (
+  mainFilename: string,
+  sandboxProvider: SandboxProviderEntry,
+): { readonly intro: string; readonly prompt: string } => {
+  const containerfile = sandboxProvider.image?.containerfileName;
+  const files = [
+    mainFilename,
+    "the prompt files (*.md)",
+    ...(containerfile === undefined ? [] : [containerfile]),
+  ];
+  return {
+    intro:
+      "To fit these files to your project, paste this prompt into your coding agent:",
+    prompt: [
+      `Adapt the files \`sandcastle init\` generated in .sandcastle/ to this project: ${files.join(", ")}. Read them first, then:`,
+      `- Install: the onSandboxReady hook in ${mainFilename} should install this project's dependencies with its own tooling, or nothing if it needs none.`,
+      "- Verify: the prompts should have the agent run this project's real checks (typecheck, lint, tests) before it commits.",
+      ...(containerfile === undefined
+        ? []
+        : [
+            `- ${containerfile}: the image should have the runtime, version and tools this project needs, and keep the agent CLI install.`,
+          ]),
+      "- Hooks: add any other setup the sandbox needs before the agent starts, and set copyToWorktree to what's worth copying from the host, if anything.",
+      "Keep everything else as it is.",
+    ].join("\n"),
+  };
+};
+
 /**
  * Build the `SETUP_ISSUE_TRACKER.md` prompt scaffolded for the `custom` issue
  * tracker. It addresses the user's coding agent and walks it through wiring up
@@ -1493,6 +1704,8 @@ export interface ScaffoldOptions {
 
 export interface ScaffoldResult {
   mainFilename: string;
+  /** The install and check commands written into the scaffold. */
+  projectCommands: ProjectCommands;
 }
 
 /**
@@ -1544,12 +1757,13 @@ const createConfigDir = (
 
 /**
  * Writes the Dockerfile (for a provider with an image), `.gitignore` and
- * `.env.example`, and copies the template's files.
+ * `.env.example`, and copies the template's files with only the install and
+ * check commands the host's package.json backs.
  */
 const writeScaffoldFiles = (
   choices: MainFileChoices,
   templateDir: string,
-): Effect.Effect<void, InitError, FileSystem.FileSystem> =>
+): Effect.Effect<ProjectCommands, InitError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const { configDir, agent, issueTracker } = choices;
@@ -1585,6 +1799,7 @@ const writeScaffoldFiles = (
       ],
       { concurrency: "unbounded" },
     );
+    return yield* applyProjectCommands(choices);
   });
 
 /**
@@ -1629,6 +1844,7 @@ export const scaffold = (
 
     const templateDir = yield* getTemplateDir(templateName);
     const choices: MainFileChoices = {
+      repoDir,
       configDir,
       mainFilename,
       agent: options.agent,
@@ -1638,7 +1854,7 @@ export const scaffold = (
       imageName: options.imageName,
     };
 
-    yield* writeScaffoldFiles(choices, templateDir);
+    const projectCommands = yield* writeScaffoldFiles(choices, templateDir);
 
     // Rewrite main file with the selected agent factory, model, and sandbox provider
     yield* rewriteMainTs(choices);
@@ -1658,5 +1874,5 @@ export const scaffold = (
       yield* writeSetupIssueTrackerDoc(choices);
     }
 
-    return { mainFilename };
+    return { mainFilename, projectCommands };
   });
