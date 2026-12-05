@@ -45,7 +45,6 @@ interface FakeRunCommandParams {
 
 interface FakeSandbox {
   name?: string;
-  sandboxId?: string;
   mkDir: (path: string) => Promise<void>;
   writeFiles: (files: { path: string; content: Uint8Array }[]) => Promise<void>;
   runCommand: (params: FakeRunCommandParams) => Promise<FakeResult>;
@@ -149,8 +148,8 @@ describe("vercel()", () => {
   it("passes through Vercel SDK options", () => {
     // Should not throw when arbitrary SDK options are provided
     const provider = vercel({
-      template: "node-22",
-      timeoutMs: 30_000,
+      image: "vercel/sandbox/universal",
+      timeout: 30_000,
     });
     expect(provider.tag).toBe("isolated");
   });
@@ -184,9 +183,10 @@ describe("vercel() setup", () => {
     expect(fs.dirs.has("/vercel/sandbox/workspace")).toBe(true);
   });
 
-  it("leaves the runtime unset by default, so Vercel uses its default image, which ships the claude CLI", async () => {
+  it("leaves the image unset by default, so Vercel uses its default image, which ships the claude CLI", async () => {
     await vercel().create({ env: {} });
 
+    expect(sandboxCreate.mock.lastCall?.[0]).not.toHaveProperty("image");
     expect(sandboxCreate.mock.lastCall?.[0]).not.toHaveProperty("runtime");
   });
 
@@ -206,20 +206,24 @@ describe("vercel() setup", () => {
     });
   });
 
-  it("passes the runtime option, then the template alias", async () => {
-    await vercel({ runtime: "node22", template: "python3.13" }).create({
+  it("passes the SDK's own create params through as is, with no runtime of its own", async () => {
+    await vercel({
+      image: "my-repo:v1",
+      region: "fra1",
+      tags: { team: "infra" },
+      timeout: 60_000,
+      resources: { vcpus: 4 },
+    }).create({ env: {} });
+
+    expect(sandboxCreate.mock.lastCall?.[0]).toStrictEqual({
+      image: "my-repo:v1",
+      region: "fra1",
+      tags: { team: "infra" },
+      timeout: 60_000,
+      resources: { vcpus: 4 },
+      persistent: false,
       env: {},
     });
-    await vercel({ template: "python3.13" }).create({ env: {} });
-
-    expect(sandboxCreate).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ runtime: "node22" }),
-    );
-    expect(sandboxCreate).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ runtime: "python3.13" }),
-    );
   });
 });
 
@@ -232,10 +236,7 @@ describe("vercel() sandboxId", () => {
     vi.unstubAllEnvs();
   });
 
-  const identifiedSandbox = (identity: {
-    name?: string;
-    sandboxId?: string;
-  }): FakeSandbox => ({
+  const identifiedSandbox = (identity: { name?: string }): FakeSandbox => ({
     ...identity,
     mkDir: async () => {},
     writeFiles: async () => {},
@@ -246,7 +247,7 @@ describe("vercel() sandboxId", () => {
     }),
   });
 
-  it("is the sandbox's name (SDK 2 and later)", async () => {
+  it("is the sandbox's name", async () => {
     sandboxCreate.mockImplementationOnce(async () =>
       identifiedSandbox({ name: "sbx_named" }),
     );
@@ -254,16 +255,6 @@ describe("vercel() sandboxId", () => {
     const handle = await vercel().create({ env: {} });
 
     expect(handle.sandboxId).toBe("sbx_named");
-  });
-
-  it("is the sandbox's sandboxId (SDK 1)", async () => {
-    sandboxCreate.mockImplementationOnce(async () =>
-      identifiedSandbox({ sandboxId: "sbx_v1" }),
-    );
-
-    const handle = await vercel().create({ env: {} });
-
-    expect(handle.sandboxId).toBe("sbx_v1");
   });
 });
 

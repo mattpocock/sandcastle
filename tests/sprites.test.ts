@@ -32,6 +32,8 @@ interface Exec {
 const api = {
   tokens: new Set<string>(),
   created: new Array<string>(),
+  /** The JSON body of each create request, as the API receives it. */
+  createBodies: new Array<unknown>(),
   /** Sprites that exist now: created, and not yet deleted. */
   live: new Set<string>(),
   deleted: new Array<string>(),
@@ -62,8 +64,10 @@ const json = (body: unknown, status = 200): Response =>
 const CreateRequest = z.object({ name: z.string() });
 
 const createSprite = async (body: Response): Promise<Response> => {
-  const request = CreateRequest.parse(await body.json());
+  const received: unknown = await body.json();
+  const request = CreateRequest.parse(received);
   api.created.push(request.name);
+  api.createBodies.push(received);
   if (api.createFails) {
     return new Response("capacity exhausted", { status: 500 });
   }
@@ -209,6 +213,7 @@ class FakeWebSocket extends EventTarget {
 beforeEach(() => {
   api.tokens.clear();
   api.created.length = 0;
+  api.createBodies.length = 0;
   api.live.clear();
   api.deleted.length = 0;
   api.deleteFails = false;
@@ -247,6 +252,32 @@ describe("sprites() lifecycle", () => {
     await handle.close();
     expect(api.deleted).toStrictEqual([handle.sandboxId]);
     expect([...api.live]).toStrictEqual([]);
+  });
+
+  it("creates the Sprite with only its name when no create options are given", async () => {
+    await create();
+
+    expect(api.createBodies).toStrictEqual([{ name: api.created[0] }]);
+  });
+
+  it("passes the SDK's create options through to the Sprites API", async () => {
+    await sprites({
+      token: "tok-option",
+      create: {
+        config: { ramMB: 4096, cpus: 2, region: "ord" },
+        labels: ["ci"],
+        waitForCapacity: true,
+      },
+    }).create({ env: { SECRET: "value" } });
+
+    expect(api.createBodies).toStrictEqual([
+      {
+        name: api.created[0],
+        config: { ram_mb: 4096, cpus: 2, region: "ord" },
+        labels: ["ci"],
+        wait_for_capacity: true,
+      },
+    ]);
   });
 
   it("closes without error when the Sprite is already gone", async () => {

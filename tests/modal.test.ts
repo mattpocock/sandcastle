@@ -260,11 +260,11 @@ describe("modal() create", () => {
     });
   });
 
-  it("passes appName, timeoutMs and create options through; create.env wins", async () => {
+  it("passes appName, timeoutMs and create options through, with the resolved env as the sandbox's only env", async () => {
     await modal({
       appName: "my-app",
       timeoutMs: 120_000,
-      create: { cpu: 2, env: { KEY: "from-create" } },
+      create: { cpu: 2, regions: ["us-east"] },
     }).create({ env: { KEY: "resolved", OTHER: "o" } });
 
     expect(fake.appNames).toStrictEqual([
@@ -272,8 +272,9 @@ describe("modal() create", () => {
     ]);
     expect(lastCreate().params).toStrictEqual({
       cpu: 2,
+      regions: ["us-east"],
       timeoutMs: 120_000,
-      env: { KEY: "from-create", OTHER: "o" },
+      env: { KEY: "resolved", OTHER: "o" },
     });
   });
 

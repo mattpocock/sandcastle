@@ -10,6 +10,8 @@ import type {
   IsolatedSandboxHandle,
   IsolatedSandboxProvider,
 } from "../SandboxProvider.js";
+import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { makeExec } from "./e2bExec.js";
 import { makeCopyIn, runToEnd } from "./e2bFiles.js";
@@ -38,6 +40,15 @@ export interface E2BOptions extends Omit<SandboxOpts, "envs" | "lifecycle"> {
 }
 
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
+
+/** The `Sandbox.create()` options `E2BOptions` omits, because e2b() sets them. */
+const E2B_OWNED: readonly OwnedConfigKey[] = [
+  { path: ["envs"], use: "the `env` option" },
+  {
+    path: ["lifecycle"],
+    use: "`timeoutMs` (the sandbox is always killed when it runs out, never paused)",
+  },
+];
 
 /** Why a setup command failed: its stderr when it has one, else the error. */
 const whyFailed = (error: unknown): string => {
@@ -80,8 +91,12 @@ const prepareWorktree = async (sandbox: Sandbox): Promise<string> => {
  * (or the `apiKey` option). E2B's default template has no agent CLI: use a
  * template that ships one (such as `"claude"` or `"codex"`), or install it in
  * an `onSandboxReady` hook.
+ *
+ * Throws at construction when `envs` or `lifecycle` is set anyway (the types
+ * omit them), naming the option to use instead.
  */
 export const e2b = (options?: E2BOptions): IsolatedSandboxProvider => {
+  assertNoOwnedOptions("e2b", options, E2B_OWNED);
   const {
     env,
     maxOutputTailChars: maxTail = MAX_TAIL_CHARS,

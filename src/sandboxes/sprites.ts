@@ -17,16 +17,30 @@ import type {
   IsolatedSandboxHandle,
   IsolatedSandboxProvider,
 } from "../SandboxProvider.js";
+import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { execInSprite } from "./spritesExec.js";
 import { registerSpriteDeletion } from "./spritesShutdown.js";
-import type { Sprite } from "@fly/sprites";
+import type { CreateSpriteOptions, Sprite } from "@fly/sprites";
 
 /** The Sprite user's home: the worktree's parent, which the user can write. */
 const SPRITE_HOME = "/home/sprite";
 
 /** Worktree path inside the Sprite. */
 const SPRITES_REPO_PATH = posix.join(SPRITE_HOME, "workspace");
+
+/**
+ * The installed `@fly/sprites` SDK's options for creating a Sprite (`config`
+ * for its size and region, `labels`, `urlSettings`, `waitForCapacity`, …),
+ * without `environment`: sandbox env has one home, the `env` option.
+ */
+export type SpritesCreateOptions = Omit<CreateSpriteOptions, "environment">;
+
+/** The `create` keys `SpritesCreateOptions` omits, rejected at construction. */
+const SPRITES_OWNED: readonly OwnedConfigKey[] = [
+  { path: ["create", "environment"], use: "the `env` option" },
+];
 
 /** Options for the Fly.io Sprites sandbox provider. */
 export interface SpritesOptions {
@@ -37,6 +51,14 @@ export interface SpritesOptions {
    * `SPRITE_TOKEN` (the name the Sprites CLI uses).
    */
   readonly token?: string;
+
+  /**
+   * Options passed through to the installed `@fly/sprites` SDK's
+   * `createSprite()`, such as `config: { ramMB, cpus, region, storageGB }`,
+   * `labels` or `waitForCapacity`. Not `environment`: the `env` option sets
+   * sandbox env. Sandcastle names each Sprite itself.
+   */
+  readonly create?: SpritesCreateOptions;
 
   /** Environment variables injected by this provider. Merged at launch time with env resolver and agent provider env. */
   readonly env?: Record<string, string>;
@@ -198,9 +220,13 @@ const makeWorktreeDir = async (sprite: Sprite): Promise<void> => {
  *
  * const provider = sprites({ env: { MY_VAR: "value" } });
  * ```
+ *
+ * Throws at construction when `create` sets `environment` anyway (the types
+ * omit it), naming the option to use instead.
  */
-export const sprites = (options?: SpritesOptions): IsolatedSandboxProvider =>
-  createIsolatedSandboxProvider({
+export const sprites = (options?: SpritesOptions): IsolatedSandboxProvider => {
+  assertNoOwnedOptions("sprites", options, SPRITES_OWNED);
+  return createIsolatedSandboxProvider({
     name: "sprites",
     env: options?.env,
     create: async ({ env }): Promise<IsolatedSandboxHandle> => {
@@ -217,7 +243,10 @@ export const sprites = (options?: SpritesOptions): IsolatedSandboxProvider =>
         name,
       );
       try {
-        const sprite = await client.createSprite(name);
+        // The overload that takes `config` apart from the other options, so
+        // the SDK never mistakes the options for a bare `config`.
+        const { config, ...rest } = options?.create ?? {};
+        const sprite = await client.createSprite(name, config, rest);
         await makeWorktreeDir(sprite);
         return makeHandle(sprite, {
           env,
@@ -233,3 +262,4 @@ export const sprites = (options?: SpritesOptions): IsolatedSandboxProvider =>
       }
     },
   });
+};
