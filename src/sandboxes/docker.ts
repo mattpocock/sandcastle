@@ -9,7 +9,11 @@
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { Effect } from "effect";
-import { startContainer, removeContainer } from "../DockerLifecycle.js";
+import {
+  dockerRunArgs,
+  startContainer,
+  removeContainer,
+} from "../DockerLifecycle.js";
 import type { LinuxCapability } from "../DockerLifecycle.js";
 import { createBindMountSandboxProvider } from "../SandboxProvider.js";
 import {
@@ -155,6 +159,20 @@ export interface DockerOptions {
    * `--pids-limit` flag is added.
    */
   readonly pidsLimit?: number;
+  /**
+   * Extra `docker run` flags, for the ones Sandcastle has no option for.
+   * They go after Sandcastle's own flags and before the image, as is:
+   *
+   * - `["--security-opt", "no-new-privileges"]` → no process can gain privileges (setuid, file capabilities)
+   * - `["--init"]` → an init process as PID 1, which reaps zombies and forwards signals
+   *
+   * A flag Sandcastle sets itself, or has an option for (`-e`, `-v`,
+   * `--user`, `--network`, `--name`, `-d`…), throws when `docker()` is
+   * called, naming the option to use instead. Every other flag is passed
+   * through unchecked, including ones that weaken the container, such as
+   * `--privileged`.
+   */
+  readonly runArgs?: readonly string[];
 }
 
 /**
@@ -164,6 +182,7 @@ export interface DockerOptions {
  * for the worktree and git directories.
  */
 export const docker = (options?: DockerOptions): SandboxProvider => {
+  const runArgs = dockerRunArgs(options);
   const configuredImageName = options?.imageName;
   const selinuxLabel = options?.selinuxLabel ?? "z";
   const maxOutputTailChars = options?.maxOutputTailChars ?? MAX_TAIL_CHARS;
@@ -231,6 +250,7 @@ export const docker = (options?: DockerOptions): SandboxProvider => {
             memory: options?.memory,
             pidsLimit: options?.pidsLimit,
             selinuxLabel,
+            runArgs,
           },
         ),
       );
