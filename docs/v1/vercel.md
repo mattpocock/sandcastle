@@ -34,6 +34,8 @@ None of these reach the sandbox. The sandbox gets exactly the `env` you pass to 
 - `persistent`, always `false` (see [What's left behind](#whats-left-behind)).
 - `token`, `teamId` and `projectId`, which are `vercel()`'s own options.
 
+Set one anyway, from untyped code, and `vercel()` throws, naming the option to use.
+
 `reattachSandbox` ignores `create`: it finds the sandbox by its id.
 
 ## The default image

@@ -4,13 +4,19 @@
 
 ```ts
 
+import { CreateSpriteOptions } from '@fly/sprites';
+
 // Warning: (ae-forgotten-export) The symbol "IsolatedSandboxProvider" needs to be exported by the entry point sprites.d.ts
 //
 // @public
 export const sprites: (options?: SpritesOptions) => IsolatedSandboxProvider;
 
 // @public
+export type SpritesCreateOptions = Omit<CreateSpriteOptions, "environment">;
+
+// @public
 export interface SpritesOptions {
+    readonly create?: SpritesCreateOptions;
     readonly env?: Record<string, string>;
     readonly maxOutputTailChars?: number;
     readonly token?: string;

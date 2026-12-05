@@ -21,7 +21,7 @@ Install `@fly/sprites` (0.2.4 or later) beside Sandcastle. It asks for Node 24 o
 
 `sprites({ token })` takes a Sprites API token. Without one it reads `SPRITES_TOKEN`, then `SPRITE_TOKEN` (the name the Sprites CLI uses). The token stays on the host: nothing in the sandbox can read it.
 
-`create` is passed to `@fly/sprites`' own create: `labels`, `urlSettings`, `config` and the rest. (On 2026-11-02 Sprites accepted `config`'s `cpus` and `ramMB` but gave every sprite 8 CPUs and 16 GB.) Two fields are Sandcastle's, and the types reject them: the sprite's name, which carries its kill time, and `environment`, since env goes to `createSandbox` and from there to each command.
+`create` is passed to `@fly/sprites`' own create: `labels`, `urlSettings`, `config` and the rest. (On 2026-11-02 Sprites accepted `config`'s `cpus` and `ramMB` but gave every sprite 8 CPUs and 16 GB.) Two fields are Sandcastle's, and the types reject them: the sprite's name, which carries its kill time, and `environment`, since env goes to `createSandbox` and from there to each command. Set `environment` anyway, from untyped code, and `sprites()` throws.
 
 ## The default image
 

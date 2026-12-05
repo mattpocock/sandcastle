@@ -6,6 +6,8 @@ import type {
 } from "@daytona/sdk";
 import type { SandboxProvider } from "../SandboxProvider.js";
 import { createSandboxProvider } from "../SandboxProvider.js";
+import { assertNoOwnedOptions } from "../../agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../../agentConfigOwnedKeys.js";
 import type { DaytonaCreateOptions } from "./daytonaSandbox.js";
 import {
   createDaytonaSandbox,
@@ -38,6 +40,26 @@ const clientConfig = (
 };
 
 /**
+ * The `create` keys its type omits, because Sandcastle sets them: rejected at
+ * construction too, for a call that bypasses the types.
+ */
+const DAYTONA_OWNED: readonly OwnedConfigKey[] = [
+  {
+    path: ["create", "autoStopInterval"],
+    use: "`createSandbox`'s `timeLimitMinutes` (auto-stop is off)",
+  },
+  {
+    path: ["create", "autoPauseInterval"],
+    use: "`createSandbox`'s `timeLimitMinutes` (auto-pause is off)",
+  },
+  {
+    path: ["create", "ttlMinutes"],
+    use: "`createSandbox`'s `timeLimitMinutes`",
+  },
+  { path: ["create", "envVars"], use: "`createSandbox`'s `env`" },
+];
+
+/**
  * A provider of Daytona sandboxes. Sandcastle creates each one with auto-stop
  * off and a TTL of the sandbox's time limit, so its kill time is known and a
  * run nobody hears back from can't bill forever. Env reaches each command
@@ -45,6 +67,9 @@ const clientConfig = (
  * sandbox. Its sandboxes are detachable: the session supervisor runs in a
  * Daytona session the host never ends. `native` is `@daytona/sdk`'s
  * `Sandbox`.
+ *
+ * Throws at construction when `create` sets a key its type omits (from
+ * untyped code), naming the option to use instead.
  *
  * @example
  * ```ts
@@ -61,6 +86,7 @@ const clientConfig = (
 export const daytona = (
   options: DaytonaOptions = {},
 ): SandboxProvider<DaytonaSandbox, true> => {
+  assertNoOwnedOptions("daytona", options, DAYTONA_OWNED);
   let client: Promise<DaytonaClient> | undefined;
   const connect = async (): Promise<DaytonaClient> => {
     client ??= import("@daytona/sdk").then(
