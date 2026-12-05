@@ -5,6 +5,10 @@ import type { SandboxProvider } from "../SandboxProvider.js";
 import type { ContainerEngine, EngineContainer } from "./containerEngine.js";
 import { containerProvider } from "./containerEngine.js";
 import { sharedRunFlags } from "./containerEngineFlags.js";
+import {
+  checkedCreateRunArgs,
+  DOCKER_OWNED_RUN_FLAGS,
+} from "./containerEngineRunArgs.js";
 
 /**
  * The `docker run` settings Sandcastle leaves to you, each mapped to its
@@ -40,6 +44,20 @@ export interface DockerCreateOptions {
   readonly capAdd?: readonly LinuxCapability[];
   /** Linux capabilities to drop, as `--cap-drop`, without the `CAP_` prefix; `"ALL"` drops every one. */
   readonly capDrop?: readonly LinuxCapability[];
+  /**
+   * Extra `docker run` flags, for the ones there's no setting for here. They
+   * go after Sandcastle's own flags and before the image, as is:
+   * `["--security-opt", "no-new-privileges"]` stops any process gaining
+   * privileges (setuid, file capabilities). The container already runs with
+   * `--init`.
+   *
+   * A flag Sandcastle sets itself, or has a setting for (`-e`, `-v`,
+   * `--device`, `--user`, `--network`, `--label`, `--entrypoint`, `--name`,
+   * `-d`…), throws when `docker()` is called, naming what to use instead.
+   * Every other flag is passed through unchecked, including ones that weaken
+   * the container, such as `--privileged`.
+   */
+  readonly runArgs?: readonly string[];
 }
 
 /** Options for `docker()`. */
@@ -93,4 +111,9 @@ export const docker = (
   containerProvider(DOCKER, {
     image: options.image,
     runFlags: sharedRunFlags(options.create),
+    runArgs: checkedCreateRunArgs(
+      "docker",
+      options.create,
+      DOCKER_OWNED_RUN_FLAGS,
+    ),
   });

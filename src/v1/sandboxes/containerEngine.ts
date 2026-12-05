@@ -40,6 +40,8 @@ export interface ContainerRun {
   readonly image: string;
   /** Flags for the settings the caller controls: network, limits, user, labels… Never a mount or env. */
   readonly runFlags: readonly string[];
+  /** The caller's own extra flags, already checked: they go last, just before the image. */
+  readonly runArgs?: readonly string[];
 }
 
 type ContainerSandbox = ProviderSandbox<EngineContainer>;
@@ -124,6 +126,7 @@ const runArgs = (
   `${KILL_TIME_LABEL}=${DateTime.formatIso(killTime)}`,
   "--entrypoint",
   "sh",
+  ...(run.runArgs ?? []),
   run.image,
   "-c",
   KEEP_ALIVE,

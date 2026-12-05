@@ -26,6 +26,7 @@ export interface PodmanCreateOptions {
     readonly memory?: string;
     readonly network?: string | readonly string[];
     readonly pidsLimit?: number;
+    readonly runArgs?: readonly string[];
     readonly user?: string;
     readonly userns?: string;
 }

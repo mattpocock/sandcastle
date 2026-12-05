@@ -122,6 +122,7 @@ const VALUE_FLAGS = new Set([
   "--cap-drop",
   "-w",
   "--env-file",
+  "--security-opt",
 ]);
 
 /** Splits `args` into flags (each a list of values) and what follows them. */
