@@ -360,20 +360,12 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
       // so concurrent sandboxes share a single exit/SIGINT/SIGTERM listener
       // instead of tripping Node's MaxListenersExceededWarning.
       // `--time 0`: PID 1 is `sleep infinity`, which ignores SIGTERM, so a
-      // plain `rm -f` waits out the 10 s StopTimeout before SIGKILL. The 5 s
-      // timeout below would kill that `rm` mid-stop and leave the container
-      // in `Stopping` indefinitely.
-      const removeContainerSync = () => {
-        try {
-          execFileSync("podman", ["rm", "-f", "--time", "0", containerName], {
-            stdio: "ignore",
-            timeout: 5000,
-          });
-        } catch {
-          /* best-effort */
-        }
-      };
-      const unregisterShutdown = registerShutdown(removeContainerSync);
+      // plain `rm -f` waits out the 10 s StopTimeout before SIGKILL. If `rm`
+      // still exceeds the 5 s sync cap (e.g. under load), fall back to a
+      // detached removal that outlives the exiting process.
+      const unregisterShutdown = registerShutdown(() => {
+        removeContainerOnShutdown(containerName);
+      });
 
       const handle: BindMountSandboxHandle = {
         worktreePath,
@@ -576,3 +568,30 @@ const isRunningMachine = (machine: unknown): boolean =>
   machine !== null &&
   "Running" in machine &&
   machine.Running === true;
+
+/**
+ * Force-remove a container during process shutdown. Caps the synchronous wait
+ * at 5 s so Ctrl+C cannot hang on lock contention or slow exec teardown, and
+ * falls back to a detached `podman rm` that outlives the exiting process.
+ */
+const removeContainerOnShutdown = (containerName: string): void => {
+  const args = ["rm", "-f", "--time", "0", containerName];
+  try {
+    execFileSync("podman", args, {
+      stdio: "ignore",
+      timeout: 5000,
+    });
+  } catch {
+    try {
+      const child = spawn("podman", args, {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: true,
+      });
+      child.on("error", () => undefined);
+      child.unref();
+    } catch {
+      /* best-effort */
+    }
+  }
+};
