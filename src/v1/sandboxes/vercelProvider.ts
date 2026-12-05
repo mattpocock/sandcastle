@@ -3,6 +3,8 @@
 import type { Sandbox as VercelSandbox } from "@vercel/sandbox";
 import type { SandboxProvider } from "../SandboxProvider.js";
 import { createSandboxProvider } from "../SandboxProvider.js";
+import { assertNoOwnedOptions } from "../../agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../../agentConfigOwnedKeys.js";
 import { resolveVercelAuth } from "./vercelAuth.js";
 import type { VercelCreateOptions, VercelSdk } from "./vercelSandbox.js";
 import {
@@ -29,6 +31,22 @@ export interface VercelOptions {
 }
 
 /**
+ * The `create` keys its type omits, because Sandcastle sets them: rejected at
+ * construction too, for a call that bypasses the types.
+ */
+const VERCEL_OWNED: readonly OwnedConfigKey[] = [
+  { path: ["create", "timeout"], use: "`createSandbox`'s `timeLimitMinutes`" },
+  { path: ["create", "env"], use: "`createSandbox`'s `env`" },
+  {
+    path: ["create", "persistent"],
+    use: "`close()` (sandboxes are never persistent, so stopping one leaves no snapshot)",
+  },
+  { path: ["create", "token"], use: "`vercel()`'s `token` option" },
+  { path: ["create", "teamId"], use: "`vercel()`'s `teamId` option" },
+  { path: ["create", "projectId"], use: "`vercel()`'s `projectId` option" },
+];
+
+/**
  * A provider of Vercel sandboxes. Sandcastle creates each one with a timeout
  * of the sandbox's time limit (so its kill time is known, and a run nobody
  * hears back from can't bill forever) and with `persistent: false`, so
@@ -39,6 +57,9 @@ export interface VercelOptions {
  *
  * Vercel's Hobby plan caps a sandbox's timeout at 45 minutes, under
  * `createSandbox`'s default time limit of 60: pass `timeLimitMinutes`.
+ *
+ * Throws at construction when `create` sets a key its type omits (from
+ * untyped code), naming the option to use instead.
  *
  * @example
  * ```ts
@@ -55,6 +76,7 @@ export interface VercelOptions {
 export const vercel = (
   options: VercelOptions = {},
 ): SandboxProvider<VercelSandbox, true> => {
+  assertNoOwnedOptions("vercel", options, VERCEL_OWNED);
   let sdk: Promise<VercelSdk> | undefined;
   const load = async (): Promise<VercelSdk> => {
     sdk ??= import("@vercel/sandbox").then(({ Sandbox }) => Sandbox);

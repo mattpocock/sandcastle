@@ -32,6 +32,8 @@ Install the `e2b` package (2.62.0 or later) beside Sandcastle. It's an optional 
   - `envs`: env goes to each command, never to the sandbox;
   - `apiKey` and `domain` are `e2b()`'s own options.
 
+  Set one anyway, from untyped code, and `e2b()` throws, naming the option to use.
+
 The credentials stay on the host. None of them reach the sandbox.
 
 ## Env

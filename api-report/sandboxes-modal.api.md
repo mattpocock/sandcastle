@@ -13,9 +13,12 @@ import { SandboxCreateParams } from 'modal';
 export const modal: (options?: ModalOptions) => IsolatedSandboxProvider;
 
 // @public
+export type ModalCreateOptions = Omit<SandboxCreateParams, "timeoutMs" | "env">;
+
+// @public
 export interface ModalOptions {
     readonly appName?: string;
-    readonly create?: Omit<SandboxCreateParams, "timeoutMs">;
+    readonly create?: ModalCreateOptions;
     readonly env?: Record<string, string>;
     readonly environment?: string;
     readonly image?: string | Image;
