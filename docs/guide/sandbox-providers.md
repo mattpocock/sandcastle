@@ -200,6 +200,28 @@ await run({
 - **`sandboxId`** is the Modal sandbox id (`sb-…`). Reattach with `modal.sandboxes.fromId(<sandboxId>)` from the `modal` SDK, then `terminate()`. Some accounts' sandboxes don't appear in `sandboxes.list()`, so keep the id.
 - **Host.** The `modal` SDK needs Node 22 or later.
 
+## Docker and Podman: extra `run` flags
+
+`docker()` and `podman()` have an option for the common `docker run` and `podman run` settings: `env`, `mounts`, `network`, `groups`, `capDrop`, `devices`, `cpus`, `memory` and `pidsLimit` (see the [`run()` reference](./run.md)). For any other flag, pass `runArgs`. Its flags go on `run` as is, after Sandcastle's own and before the image:
+
+```typescript
+import { run, claudeCode } from "@ai-hero/sandcastle";
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+
+await run({
+  agent: claudeCode("claude-opus-4-8"),
+  sandbox: docker({
+    capDrop: ["ALL"],
+    // No process can gain privileges through setuid binaries or file
+    // capabilities, and an init process runs as PID 1 to reap zombies.
+    runArgs: ["--security-opt", "no-new-privileges", "--init"],
+  }),
+  prompt: "...",
+});
+```
+
+A flag Sandcastle sets itself, or has an option for, throws when you call `docker()` or `podman()`, and the error names the option to use instead. Those are `-e`, `--env`, `--env-file`, `-v`, `--volume`, `--mount`, `-u`, `--user`, `--network`, `--group-add`, `--cap-drop`, `--device`, `--cpus`, `-m`, `--memory`, `--memory-swap`, `--pids-limit`, `-w`, `--workdir`, `--name`, `-d`, `-i`, `-t`, `-a` and `--rm`, plus `--userns` and `--entrypoint` for `podman()`, in any form (`--name=x`, `-it`). Every other flag passes through unchecked, including ones that weaken the container, such as `--privileged` or `--cap-add`.
+
 ## Containment
 
 What a sandbox protects you from depends on the provider. Native sandboxes are built for **accidents and prompt-injection attacks**: an agent that runs the wrong command, or follows instructions planted in an issue or a web page, can't read your credentials, write outside the repo, or touch your other processes.

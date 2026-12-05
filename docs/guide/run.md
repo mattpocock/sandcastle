@@ -92,6 +92,9 @@ const result = await run({
     // so there is no swap headroom) and the process count via --pids-limit.
     // memory: "2g",
     // pidsLimit: 256,
+    // Optional: any other docker run flags, after Sandcastle's own and before
+    // the image. A flag Sandcastle owns (-e, -v, --user, --name, ...) throws.
+    // runArgs: ["--security-opt", "no-new-privileges", "--init"],
   }),
 
   // Host repo directory — replaces process.cwd() as the anchor for

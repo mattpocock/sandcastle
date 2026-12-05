@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { DockerError, ImageNotFoundError } from "./errors.js";
+import { checkedRunArgs, DOCKER_OWNED_RUN_FLAGS } from "./engineRunArgs.js";
 import { formatVolumeMount } from "./mountUtils.js";
 import type { SelinuxLabel } from "./mountUtils.js";
 import type { LinuxCapability } from "./LinuxCapability.js";
@@ -100,7 +101,18 @@ export interface StartContainerOptions {
    * - `false` — disable labeling entirely.
    */
   readonly selinuxLabel?: SelinuxLabel;
+  /** Extra `docker run` flags, passed as is after every flag above. */
+  readonly runArgs?: readonly string[];
 }
+
+/**
+ * `docker()`'s `runArgs` (default none). Throws, naming the option to use
+ * instead, on a flag Sandcastle owns.
+ */
+export const dockerRunArgs = (
+  options: { readonly runArgs?: readonly string[] } | undefined,
+): readonly string[] =>
+  checkedRunArgs("docker", options, DOCKER_OWNED_RUN_FLAGS);
 
 /** Repeats `flag` before each value: `["--device", a, "--device", b]`. */
 const repeatFlag = (
@@ -145,6 +157,7 @@ const runFlags = (
     ...(options?.pidsLimit === undefined
       ? []
       : ["--pids-limit", String(options.pidsLimit)]),
+    ...(options?.runArgs ?? []),
   ];
 };
 
