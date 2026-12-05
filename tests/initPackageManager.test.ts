@@ -452,6 +452,69 @@ describe("sandcastle init: the install and check commands it writes", () => {
   });
 }, 60_000);
 
+const SCRIPT_STEP =
+  'Add "sandcastle": "npx tsx .sandcastle/main.mts" to your package.json scripts';
+
+// The next steps say how to start the agent by the same rule: a package.json
+// script only when the host has a package.json.
+describe("sandcastle init: the step that starts the agent", () => {
+  it.each(["simple-loop", "sequential-reviewer"])(
+    "%s runs the main file with npx tsx without a package.json",
+    async (template) => {
+      const result = await sandcastleInit(
+        hostProject({ "pom.xml": "<project />" }),
+        { template },
+      );
+
+      expect(result).toMatchObject({ exitCode: 0 });
+      expect(result.output).toMatch(
+        /\d\. Run `npx tsx \.sandcastle\/main\.mts` to start the agent/u,
+      );
+      expect(result.output).not.toContain("package.json scripts");
+      expect(result.output).not.toContain("run sandcastle");
+    },
+  );
+
+  it("numbers the blank template's run step after the dropped script step", async () => {
+    const result = await sandcastleInit(hostProject({}), {
+      template: "blank",
+    });
+
+    expect(result).toMatchObject({ exitCode: 0 });
+    expect(result.output).toContain(
+      "4. Run `npx tsx .sandcastle/main.mts` to start the agent",
+    );
+    expect(result.output).not.toContain("package.json scripts");
+    expect(result.output).not.toContain("5. ");
+  });
+
+  it.each<{
+    readonly template: string;
+    readonly files: Record<string, string>;
+    readonly run: string;
+  }>([
+    { template: "simple-loop", files: {}, run: "npm run sandcastle" },
+    {
+      template: "blank",
+      files: { "pnpm-lock.yaml": "" },
+      run: "pnpm run sandcastle",
+    },
+  ])(
+    "$template adds a script and runs it with $run with a package.json",
+    async ({ template, files, run }) => {
+      const result = await sandcastleInit(
+        hostProject({ ...PACKAGE_JSON, ...files }),
+        { template },
+      );
+
+      expect(result).toMatchObject({ exitCode: 0 });
+      expect(result.output).toContain(SCRIPT_STEP);
+      expect(result.output).toContain(`Run \`${run}\` to start the agent`);
+      expect(result.output).not.toContain("Run `npx tsx");
+    },
+  );
+}, 60_000);
+
 describe("sandcastle init: the prompt that fits the scaffold to the project", () => {
   it("ends by printing a prompt naming the generated files", async () => {
     const result = await sandcastleInit(hostProject({}), {
