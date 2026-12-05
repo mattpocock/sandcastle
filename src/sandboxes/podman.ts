@@ -10,6 +10,7 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import type { StdioOptions } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createBindMountSandboxProvider } from "../SandboxProvider.js";
+import { checkedRunArgs, PODMAN_OWNED_RUN_FLAGS } from "../engineRunArgs.js";
 import {
   collectEngineExec,
   shellArgsReportingExit,
@@ -21,8 +22,7 @@ import type {
   ExecResult,
   InteractiveExecOptions,
 } from "../SandboxProvider.js";
-import type { MountConfig } from "../MountConfig.js";
-import type { SelinuxLabel } from "../mountUtils.js";
+import type { MountConfig, SelinuxLabel } from "../mountUtils.js";
 import type { LinuxCapability } from "../LinuxCapability.js";
 import {
   defaultImageName,
@@ -172,6 +172,20 @@ export interface PodmanOptions {
    * `--pids-limit` flag is added.
    */
   readonly pidsLimit?: number;
+  /**
+   * Extra `podman run` flags, for the ones Sandcastle has no option for.
+   * They go after Sandcastle's own flags and before the image, as is:
+   *
+   * - `["--security-opt", "no-new-privileges"]` → no process can gain privileges (setuid, file capabilities)
+   * - `["--init"]` → an init process as PID 1, which reaps zombies and forwards signals
+   *
+   * A flag Sandcastle sets itself, or has an option for (`-e`, `-v`,
+   * `--user`, `--userns`, `--network`, `--entrypoint`, `--name`, `-d`…),
+   * throws when `podman()` is called, naming the option to use instead.
+   * Every other flag is passed through unchecked, including ones that weaken
+   * the container, such as `--privileged`.
+   */
+  readonly runArgs?: readonly string[];
 }
 
 /**
@@ -183,6 +197,7 @@ export interface PodmanOptions {
  * is running before container creation.
  */
 export const podman = (options?: PodmanOptions): SandboxProvider => {
+  const runArgs = checkedRunArgs("podman", options, PODMAN_OWNED_RUN_FLAGS);
   const configuredImageName = options?.imageName;
   const selinuxLabel = options?.selinuxLabel ?? "z";
   const userns = options?.userns ?? "keep-id";
@@ -294,6 +309,7 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
             ...volumeArgs,
             "--entrypoint",
             "sleep",
+            ...runArgs,
             imageName,
             "infinity",
           ],
