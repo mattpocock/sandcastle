@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -73,6 +73,9 @@ const sandcastleInit = async (
   });
 };
 
+/** A package.json with no scripts, so init writes an install hook. */
+const PACKAGE_JSON = { "package.json": JSON.stringify({ name: "host" }) };
+
 /** Init with the planner template, declining the zod install. */
 const initPlanner = async (files: Record<string, string>) =>
   sandcastleInit(hostProject(files), {
@@ -88,11 +91,11 @@ const SCHEMA_STEP = "Install a schema validator for the planner's";
 // all at once starves the other test files on a small CI machine.
 describe("sandcastle init: host package manager", () => {
   it("assumes npm when there is no lockfile or packageManager field", async () => {
-    const result = await initPlanner({});
+    const result = await initPlanner(PACKAGE_JSON);
 
     expect(result).toMatchObject({ exitCode: 0 });
     expect(result.output).toContain(
-      "Adjust both if you use a different package manager",
+      "the `npm install` in the onSandboxReady hook",
     );
     expect(result.output).toContain(
       "the template uses Zod (`npm install zod`)",
@@ -108,11 +111,11 @@ describe("sandcastle init: host package manager", () => {
   ])(
     "detects $pm from $file and prints its commands",
     async ({ file, pm, addZod }) => {
-      const result = await initPlanner({ [file]: "" });
+      const result = await initPlanner({ ...PACKAGE_JSON, [file]: "" });
 
       expect(result).toMatchObject({ exitCode: 0 });
       expect(result.output).toContain(
-        `This project uses ${pm}, so change the hook to \`${pm} install\``,
+        `the \`${pm} install\` in the onSandboxReady hook`,
       );
       expect(result.output).toContain(`the template uses Zod (\`${addZod}\`)`);
       expect(result.output).toContain(`Run \`${pm} run sandcastle\` to start`);
@@ -120,11 +123,14 @@ describe("sandcastle init: host package manager", () => {
   );
 
   it("treats package-lock.json as npm", async () => {
-    const result = await initPlanner({ "package-lock.json": "" });
+    const result = await initPlanner({
+      ...PACKAGE_JSON,
+      "package-lock.json": "",
+    });
 
     expect(result).toMatchObject({ exitCode: 0 });
     expect(result.output).toContain(
-      "Adjust both if you use a different package manager",
+      "the `npm install` in the onSandboxReady hook",
     );
     expect(result.output).toContain(
       "the template uses Zod (`npm install zod`)",
@@ -180,7 +186,7 @@ describe("sandcastle init: the package manager in the image", () => {
   it.each(["pnpm-lock.yaml", "yarn.lock"])(
     "tells a %s project to enable corepack in the Dockerfile",
     async (lockfile) => {
-      const result = await initPlanner({ [lockfile]: "" });
+      const result = await initPlanner({ ...PACKAGE_JSON, [lockfile]: "" });
 
       expect(result).toMatchObject({ exitCode: 0 });
       expect(result.output).toContain(COREPACK_STEP);
@@ -188,20 +194,23 @@ describe("sandcastle init: the package manager in the image", () => {
   );
 
   it("tells a bun project to install bun in the Dockerfile", async () => {
-    const result = await initPlanner({ "bun.lock": "" });
+    const result = await initPlanner({ ...PACKAGE_JSON, "bun.lock": "" });
 
     expect(result).toMatchObject({ exitCode: 0 });
     expect(result.output).toContain(
-      "install bun in .sandcastle/Dockerfile, before its `USER` line (`RUN npm install -g bun`)",
+      "The image has no bun: install it in .sandcastle/Dockerfile, before its `USER` line (`RUN npm install -g bun`)",
     );
     expect(result.output).not.toContain("corepack");
   });
 
   it("names the Containerfile for podman", async () => {
-    const result = await sandcastleInit(hostProject({ "pnpm-lock.yaml": "" }), {
-      template: "simple-loop",
-      sandbox: "podman",
-    });
+    const result = await sandcastleInit(
+      hostProject({ ...PACKAGE_JSON, "pnpm-lock.yaml": "" }),
+      {
+        template: "simple-loop",
+        sandbox: "podman",
+      },
+    );
 
     expect(result).toMatchObject({ exitCode: 0 });
     expect(result.output).toContain(
@@ -210,29 +219,39 @@ describe("sandcastle init: the package manager in the image", () => {
   });
 
   it("says nothing about the image for a native sandbox", async () => {
-    const result = await sandcastleInit(hostProject({ "pnpm-lock.yaml": "" }), {
-      template: "simple-loop",
-      sandbox: "bwrap",
-    });
+    const result = await sandcastleInit(
+      hostProject({ ...PACKAGE_JSON, "pnpm-lock.yaml": "" }),
+      {
+        template: "simple-loop",
+        sandbox: "bwrap",
+      },
+    );
 
     expect(result).toMatchObject({ exitCode: 0 });
-    expect(result.output).toContain("change the hook to `pnpm install`");
+    expect(result.output).toContain(
+      "the `pnpm install` in the onSandboxReady hook",
+    );
     expect(result.output).not.toContain("corepack");
   });
 
   it("says nothing for beads, whose image already enables corepack", async () => {
-    const result = await sandcastleInit(hostProject({ "pnpm-lock.yaml": "" }), {
-      template: "simple-loop",
-      issueTracker: "beads",
-    });
+    const result = await sandcastleInit(
+      hostProject({ ...PACKAGE_JSON, "pnpm-lock.yaml": "" }),
+      {
+        template: "simple-loop",
+        issueTracker: "beads",
+      },
+    );
 
     expect(result).toMatchObject({ exitCode: 0 });
-    expect(result.output).toContain("change the hook to `pnpm install`");
+    expect(result.output).toContain(
+      "the `pnpm install` in the onSandboxReady hook",
+    );
     expect(result.output).not.toContain("RUN corepack enable");
   });
 
   it("says nothing for an npm project", async () => {
-    const result = await initPlanner({});
+    const result = await initPlanner(PACKAGE_JSON);
 
     expect(result).toMatchObject({ exitCode: 0 });
     expect(result.output).not.toContain("corepack");
@@ -305,4 +324,168 @@ describe("sandcastle init: zod for the planner templates", () => {
       expect(result.output).toContain(MISSING_DEPS_FLAG);
     },
   );
+}, 60_000);
+
+/** A scaffolded file's text. */
+const scaffolded = (repo: string, file: string): string =>
+  readFileSync(path.join(repo, ".sandcastle", file), "utf8");
+
+/** Every prompt file the planner-with-review template scaffolds. */
+const PLANNER_PROMPTS = [
+  "implement-prompt.md",
+  "merge-prompt.md",
+  "plan-prompt.md",
+  "review-prompt.md",
+];
+
+/** package.json with the given scripts. */
+const packageJson = (fields: Record<string, unknown>) => ({
+  "package.json": JSON.stringify({ name: "host", ...fields }),
+});
+
+// Init writes an install, typecheck or test command only when the host's
+// package.json backs it, and never assumes a project is a Node project.
+describe("sandcastle init: the install and check commands it writes", () => {
+  it("writes no install, typecheck or test command without a package.json", async () => {
+    const repo = hostProject({ "pom.xml": "<project />" });
+    const result = await sandcastleInit(repo, { template: "simple-loop" });
+
+    expect(result).toMatchObject({ exitCode: 0 });
+    const main = scaffolded(repo, "main.mts");
+    expect(main).toContain("onSandboxReady: []");
+    expect(main).not.toContain("npm install");
+    const prompt = scaffolded(repo, "prompt.md");
+    expect(prompt).not.toMatch(/npm|CHECK_COMMANDS|\*\*Verify\*\*/u);
+    // The steps after the dropped one are renumbered.
+    expect(prompt).toContain("3. **Execute**");
+    expect(prompt).toContain("4. **Commit**");
+    expect(prompt).toContain("5. **Close**");
+    // No hook, so no next step about it.
+    expect(result.output).not.toContain("onSandboxReady hook is a safety net");
+  });
+
+  it("drops the planner's verify steps and their section without a package.json", async () => {
+    const repo = hostProject({});
+    const result = await sandcastleInit(repo, {
+      template: "parallel-planner-with-review",
+      installTemplateDeps: "false",
+    });
+
+    expect(result).toMatchObject({ exitCode: 0 });
+    expect(scaffolded(repo, "main.mts")).toContain("onSandboxReady: [] }");
+    for (const file of PLANNER_PROMPTS) {
+      expect(scaffolded(repo, file)).not.toMatch(/npm run|CHECK_COMMANDS/u);
+    }
+    const implement = scaffolded(repo, "implement-prompt.md");
+    expect(implement).not.toContain("FEEDBACK LOOPS");
+    expect(implement).toContain("4. REFACTOR the code\n\n# COMMIT");
+    expect(scaffolded(repo, "merge-prompt.md")).toContain(
+      "choosing the correct resolution\n\nAfter all branches are merged",
+    );
+  });
+
+  it("installs with npm but writes no checks for a package.json without scripts", async () => {
+    const repo = hostProject(packageJson({ scripts: { build: "tsc" } }));
+    const result = await sandcastleInit(repo, { template: "simple-loop" });
+
+    expect(result).toMatchObject({ exitCode: 0 });
+    expect(scaffolded(repo, "main.mts")).toContain(
+      'onSandboxReady: [{ command: "npm install" }]',
+    );
+    const prompt = scaffolded(repo, "prompt.md");
+    expect(prompt).not.toMatch(/npm run|CHECK_COMMANDS|\*\*Verify\*\*/u);
+    expect(prompt).toContain("4. **Commit**");
+    expect(result.output).toContain(
+      "the `npm install` in the onSandboxReady hook",
+    );
+  });
+
+  it("runs both scripts when package.json has typecheck and test", async () => {
+    const repo = hostProject(
+      packageJson({ scripts: { typecheck: "tsc", test: "vitest" } }),
+    );
+    const result = await sandcastleInit(repo, {
+      template: "parallel-planner-with-review",
+      installTemplateDeps: "false",
+    });
+
+    expect(result).toMatchObject({ exitCode: 0 });
+    expect(scaffolded(repo, "main.mts")).toContain(
+      'onSandboxReady: [{ command: "npm install" }]',
+    );
+    expect(scaffolded(repo, "implement-prompt.md")).toContain(
+      "Before committing, run `npm run typecheck` and `npm run test` and make sure they pass.",
+    );
+    expect(scaffolded(repo, "merge-prompt.md")).toContain(
+      "3. After resolving conflicts, run `npm run typecheck` and `npm run test` to verify everything works",
+    );
+  });
+
+  it("runs only the scripts that exist", async () => {
+    const repo = hostProject(packageJson({ scripts: { test: "jest" } }));
+    const result = await sandcastleInit(repo, {
+      template: "sequential-reviewer",
+    });
+
+    expect(result).toMatchObject({ exitCode: 0 });
+    expect(scaffolded(repo, "implement-prompt.md")).toContain(
+      "4. **Verify** — run `npm run test` before committing.",
+    );
+  });
+
+  it("uses a non-npm package manager for the install and the checks", async () => {
+    const repo = hostProject({
+      ...packageJson({ scripts: { typecheck: "tsc", test: "vitest" } }),
+      "pnpm-lock.yaml": "",
+    });
+    const result = await sandcastleInit(repo, { template: "simple-loop" });
+
+    expect(result).toMatchObject({ exitCode: 0 });
+    const main = scaffolded(repo, "main.mts");
+    expect(main).toContain('onSandboxReady: [{ command: "pnpm install" }]');
+    expect(main).not.toMatch(/\bnpm install/u);
+    const prompt = scaffolded(repo, "prompt.md");
+    expect(prompt).toContain(
+      "4. **Verify** — run `pnpm run typecheck` and `pnpm run test` before committing.",
+    );
+    expect(prompt).not.toMatch(/\bnpm run/u);
+  });
+}, 60_000);
+
+describe("sandcastle init: the prompt that fits the scaffold to the project", () => {
+  it("ends by printing a prompt naming the generated files", async () => {
+    const result = await sandcastleInit(hostProject({}), {
+      template: "simple-loop",
+    });
+
+    expect(result).toMatchObject({ exitCode: 0 });
+    const intro = result.output.indexOf(
+      "To fit these files to your project, paste this prompt into your coding agent:",
+    );
+    expect(intro).toBeGreaterThan(result.output.indexOf("Next steps:"));
+    expect(result.output).toContain(
+      "Adapt the files `sandcastle init` generated in .sandcastle/ to this project: main.mts, the prompt files (*.md), Dockerfile.",
+    );
+    for (const topic of [
+      "- Install:",
+      "- Verify:",
+      "- Dockerfile:",
+      "- Hooks:",
+    ]) {
+      expect(result.output).toContain(topic);
+    }
+  });
+
+  it("leaves the image out for a native sandbox", async () => {
+    const result = await sandcastleInit(hostProject({}), {
+      template: "simple-loop",
+      sandbox: "bwrap",
+    });
+
+    expect(result).toMatchObject({ exitCode: 0 });
+    expect(result.output).toContain(
+      "to this project: main.mts, the prompt files (*.md).",
+    );
+    expect(result.output).not.toContain("- Dockerfile:");
+  });
 }, 60_000);

@@ -59,6 +59,15 @@ Select a template during `sandcastle init` when prompted, or re-run init in a fr
 
 The scaffold templates contain [template arguments](./glossary.md#template-argument), `{{KEY}}` placeholders that init replaces with your choices as it writes the files: for example, `{{ISSUE_TRACKER_TOOLS}}` in the Dockerfile becomes the setup for the issue tracker you chose. They use the same `{{KEY}}` syntax as [prompt arguments](./prompts.md#prompt-arguments-with-key), but init fills them in once, when it writes the file.
 
+## Install and check commands
+
+Init writes your project's own commands into the templates only where your `package.json` backs them:
+
+- The `onSandboxReady` hook installs dependencies with the package manager init detects (the `packageManager` field, then the lockfile, then npm). Without a `package.json`, the hook is empty.
+- The prompts' verify step runs your `typecheck` and `test` scripts, only the ones that exist. With neither, the prompts have no verify step.
+
+Init ends by printing a prompt you can paste into your coding agent. It names the generated files and asks the agent to fit the install, the verify commands, the Dockerfile and the hooks to your project.
+
 ## Custom Dockerfile
 
 The `.sandcastle/Dockerfile` controls the sandbox environment. The default template installs:

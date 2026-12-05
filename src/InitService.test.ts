@@ -373,8 +373,9 @@ describe("InitService scaffold", () => {
     // When scaffolded with default model, simple-loop uses claude-opus-4-8
     // (rewritten from template's claude-sonnet-4-6)
     expect(mainTs).toContain("promptFile");
-    expect(mainTs).toContain("npm install");
-    expect(mainTs).toContain("onSandboxReady");
+    // No package.json in the repo, so no install command in the hook.
+    expect(mainTs).toContain("onSandboxReady: []");
+    expect(mainTs).not.toContain("npm install");
   });
 
   it("simple-loop prompt.md contains shell expressions for issues and commit history", async () => {
@@ -1100,15 +1101,16 @@ describe("InitService scaffold", () => {
       ).resolves.toBeUndefined();
     });
 
-    it("main.mts uses npm install hook and imports sandcastle", async () => {
+    it("main.mts uses the npm install hook for a package.json project and imports sandcastle", async () => {
       const dir = await makeDir();
+      await writeFile(join(dir, "package.json"), JSON.stringify({ name: "x" }));
       await runScaffold(dir, { templateName: "parallel-planner" });
 
       const mainTs = await readFile(
         join(dir, ".sandcastle", "main.mts"),
         "utf8",
       );
-      expect(mainTs).toContain("npm install");
+      expect(mainTs).toContain('onSandboxReady: [{ command: "npm install" }]');
       expect(mainTs).toContain("sandcastle");
     });
 
