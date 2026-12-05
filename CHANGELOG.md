@@ -1,5 +1,28 @@
 # @ai-hero/sandcastle
 
+## 0.19.0
+
+### Minor Changes
+
+- cd1e397: `docker()` and `podman()` take `runArgs`, extra flags for `docker run` / `podman run` that Sandcastle has no option for. They go after Sandcastle's own flags and before the image, so `docker({ runArgs: ["--security-opt", "no-new-privileges", "--init"] })` hardens the container without new options. A flag Sandcastle sets itself or has an option for (`-e`, `-v`, `--user`, `--network`, `--name`, `-d` and the like, plus `--userns` and `--entrypoint` on Podman) throws when the provider is made, naming the option to use instead.
+- b79a61c: `sandcastle init` no longer assumes every project uses npm. It writes the sandbox install hook only when the project has a `package.json`, with the package manager it detects (`pnpm install`, `yarn install`, `bun install` or `npm install`). The prompts' verify step runs the project's `typecheck` and `test` scripts only when `package.json` has them, and only the ones it has, with the same package manager. Without a `package.json`, init writes no install hook and no verify step, so a non-Node project no longer fails on a missing `package.json`.
+
+  Init now ends by printing a short prompt to paste into your own coding agent, which fits the generated files (install, verify commands, Dockerfile and hooks) to your project.
+
+- b4ccd24: The isolated sandbox providers take the installed SDK's own create options, minus the keys Sandcastle sets itself, so their types follow the SDK version you install.
+  - **`vercel()`** takes every `Sandbox.create()` param of the installed `@vercel/sandbox` (`image`, `source`, `resources`, `ports`, `timeout`, `networkPolicy`, `region`, `tags`, `mounts`, …) instead of a hand-copied subset. It no longer sends `runtime`, which `@vercel/sandbox` 5.0.0 removed: use `image` (on 4.x and earlier, `runtime` still passes through as the SDK's own param). The `template` and `timeoutMs` aliases are gone: use `image` (or `runtime` before 5.x) and `timeout`. Passing either throws at construction, naming the param to use. `persistent` still defaults to `false`. The peer range is now `>=2.0.0 <6.0.0` (was `>=1.0.0`), so `@vercel/sandbox` 5.x is supported and 1.x is not.
+  - **`sprites()`** gains `create`, passed to `createSprite()`: `config: { ramMB, cpus, region, storageGB }`, `labels`, `urlSettings`, `waitForCapacity`, `runtime`.
+  - **`e2b()`**, **`modal()`** and **`daytona()`** throw at construction when a key their types omit is set anyway (from untyped code), naming the option to use: `envs` and `lifecycle` on `e2b()`, `create.env` and `create.timeoutMs` on `modal()`, `create.envVars` on `daytona()`. `modal()` exports `ModalCreateOptions`, `daytona()` `DaytonaCreateOptions`, `sprites()` `SpritesCreateOptions` and `vercel()` `VercelCreateOptions`.
+
+  **Behaviour change: env precedence on `modal()` and `daytona()`.** The provider's `env` option is now the only way to set the sandbox's env; the SDK's own env key is no longer accepted. The sandbox env is now exactly the env every provider gets: the keys declared in `.sandcastle/.env`, overridden by the provider's `env`, overridden by the agent provider's `env` (a key in both provider `env`s is an error, as before).
+  - `modal()`: `create.env` used to be merged last, over all of that, so a key in `create.env` won over the same key in `.sandcastle/.env`, in `modal({ env })` (and the `IS_SANDBOX=1` it defaults), and in the agent provider's `env`. `create.env` is now a type error and throws at construction. Move those variables to `modal({ env })`: there they still win over `.sandcastle/.env` and `IS_SANDBOX`, but no longer over the agent provider's `env`, and a key in both throws.
+  - `daytona()`: `create.envVars` used to be merged last the same way, and won over `.sandcastle/.env`, `daytona({ env })` and the agent provider's `env`. `create.envVars` is now a type error and throws at construction. Move those variables to `daytona({ env })`, with the same result as for `modal()`.
+
+### Patch Changes
+
+- 14cd9e4: Hardening: `docker()` and `podman()` no longer put env values on the `docker run` / `podman run` command line. Each variable is passed as `-e KEY`, and its value reaches the container through the engine CLI's own environment. Variables the CLI reads itself (such as `HOME`, `PATH`, `DOCKER_*` and proxy settings) still go on the command line when the sandbox's value differs from the host's, so the CLI keeps using the host's configuration. So do empty values, and, on Windows, a variable whose name differs only in case from an earlier one.
+- 2e4cf54: `sandcastle init`'s next steps no longer tell a project without a `package.json` to add a `sandcastle` script to it. They say to start the agent with `npx tsx .sandcastle/main.mts` instead. With a `package.json`, they still add the script and run it with the detected package manager.
+
 ## 0.18.0
 
 ### Minor Changes
