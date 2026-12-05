@@ -6,7 +6,7 @@
 export interface OwnedRunFlag {
   /** Its names, long (`--env`) and short (`-e`). */
   readonly names: readonly string[];
-  /** What to do instead, e.g. "use the `env` option instead". */
+  /** What to do instead, e.g. "use the `env` option". */
   readonly instead: string;
 }
 
@@ -36,16 +36,25 @@ const flagsIn = (arg: string, owned: ReadonlySet<string>): string[] => {
   return flags;
 };
 
+/** Where the flags came from, for the error: `docker()`'s `runArgs`. */
+export interface RunArgsOption {
+  /** The provider factory's name, e.g. `docker`. */
+  readonly provider: string;
+  /** The option's path (default `runArgs`). */
+  readonly option?: string;
+}
+
 /**
  * Throws when `runArgs` has a flag in `owned`, naming the flag and what to
  * use instead. Reads every argument that starts with `-` as a flag, so a
  * flag's value that looks like an owned flag (`--label -e`) throws too.
  */
 export const assertNoOwnedRunFlags = (
-  provider: string,
   runArgs: readonly string[],
   owned: readonly OwnedRunFlag[],
+  where: RunArgsOption,
 ): void => {
+  const { provider, option = "runArgs" } = where;
   const byName = new Map(
     owned.flatMap((flag) => flag.names.map((name) => [name, flag] as const)),
   );
@@ -54,9 +63,9 @@ export const assertNoOwnedRunFlags = (
     for (const flag of flagsIn(arg, names)) {
       const found = byName.get(flag);
       if (found !== undefined) {
-        const where = arg === flag ? "" : ` (in \`${arg}\`)`;
+        const inArg = arg === flag ? "" : ` (in \`${arg}\`)`;
         throw new Error(
-          `${provider}(): remove \`${flag}\`${where} from \`runArgs\` and ${found.instead}: Sandcastle sets that flag itself, and each setting has one home.`,
+          `${provider}(): remove \`${flag}\`${inArg} from \`${option}\` and ${found.instead}: Sandcastle sets that flag itself, and each setting has one home.`,
         );
       }
     }
@@ -70,7 +79,7 @@ export const checkedRunArgs = (
   owned: readonly OwnedRunFlag[],
 ): readonly string[] => {
   const runArgs = options?.runArgs ?? [];
-  assertNoOwnedRunFlags(provider, runArgs, owned);
+  assertNoOwnedRunFlags(runArgs, owned, { provider });
   return runArgs;
 };
 

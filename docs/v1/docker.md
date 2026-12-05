@@ -41,6 +41,7 @@ const result = await sandbox.session({
   - `user`, as `--user`. Default the image's own user;
   - `labels`, as `--label`. Keys starting `sandcastle.` are Sandcastle's own;
   - `capAdd` and `capDrop`, as `--cap-add` and `--cap-drop`, with capability names written without `CAP_`.
+  - `runArgs`: any other `docker run` flags, as is, after Sandcastle's own and just before the image. `runArgs: ["--security-opt", "no-new-privileges"]` stops any process gaining privileges through setuid binaries or file capabilities. The container already runs with `--init`. A flag Sandcastle sets itself or has a setting for throws when you call `docker()`, naming what to use instead: `-e`, `--env`, `--env-file`, `-v`, `--volume`, `--mount`, `--device`, `-u`, `--user`, `--network`, `--cap-add`, `--cap-drop`, `-l`, `--label`, `--cpus`, `-m`, `--memory`, `--memory-swap`, `--pids-limit`, `-w`, `--workdir`, `--name`, `-d`, `-i`, `-t`, `-a`, `--rm` and `--entrypoint`, in any form (`--name=x`, `-it`). Every other flag passes through unchecked, including ones that weaken the container, such as `--privileged`.
 
 There's no option for mounts, volumes, env or the entrypoint: nothing of the host is mounted, env goes to each command, and Sandcastle sets the entrypoint itself (see [Time limit](#time-limit)).
 

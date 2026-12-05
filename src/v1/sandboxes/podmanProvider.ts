@@ -5,6 +5,10 @@ import type { SandboxProvider } from "../SandboxProvider.js";
 import type { ContainerEngine, EngineContainer } from "./containerEngine.js";
 import { containerProvider } from "./containerEngine.js";
 import { oneFlag, sharedRunFlags } from "./containerEngineFlags.js";
+import {
+  checkedCreateRunArgs,
+  PODMAN_OWNED_RUN_FLAGS,
+} from "./containerEngineRunArgs.js";
 
 /**
  * The `podman run` settings Sandcastle leaves to you, each mapped to its
@@ -52,6 +56,20 @@ export interface PodmanCreateOptions {
   readonly capAdd?: readonly LinuxCapability[];
   /** Linux capabilities to drop, as `--cap-drop`, without the `CAP_` prefix; `"ALL"` drops every one. */
   readonly capDrop?: readonly LinuxCapability[];
+  /**
+   * Extra `podman run` flags, for the ones there's no setting for here. They
+   * go after Sandcastle's own flags and before the image, as is:
+   * `["--security-opt", "no-new-privileges"]` stops any process gaining
+   * privileges (setuid, file capabilities). The container already runs with
+   * `--init`.
+   *
+   * A flag Sandcastle sets itself, or has a setting for (`-e`, `-v`,
+   * `--device`, `--user`, `--userns`, `--network`, `--label`, `--entrypoint`, `--name`,
+   * `-d`…), throws when `podman()` is called, naming what to use instead.
+   * Every other flag is passed through unchecked, including ones that weaken
+   * the container, such as `--privileged`.
+   */
+  readonly runArgs?: readonly string[];
 }
 
 /** Options for `podman()`. */
@@ -114,4 +132,9 @@ export const podman = (
       ...sharedRunFlags(options.create),
       ...oneFlag("--userns", options.create?.userns),
     ],
+    runArgs: checkedCreateRunArgs(
+      "podman",
+      options.create,
+      PODMAN_OWNED_RUN_FLAGS,
+    ),
   });
