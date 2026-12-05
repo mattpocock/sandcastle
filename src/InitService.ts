@@ -1005,21 +1005,49 @@ const customTrackerNextSteps = (
 const blankTemplateNextSteps = ({
   mainFilename,
   notes,
-  runStep,
+  runSteps,
 }: {
   readonly mainFilename: string;
   /** Lines under the env-var step (see `envNotes`). */
   readonly notes: readonly string[];
-  readonly runStep: string;
+  /** The steps that start the agent: an optional script step, then the run. */
+  readonly runSteps: readonly string[];
 }): string[] => [
   "Next steps:",
   `1. Set the required env vars in .sandcastle/.env (see .sandcastle/.env.example)`,
   ...notes,
   "2. Read and customize .sandcastle/prompt.md to describe what you want the agent to do",
   `3. Customize .sandcastle/${mainFilename} — it uses the JS API (\`run()\`) to control how the agent runs`,
-  `4. Add "sandcastle": "npx tsx .sandcastle/${mainFilename}" to your package.json scripts`,
-  `5. ${runStep}`,
+  ...runSteps.map((text, i) => `${i + 4}. ${text}`),
 ];
+
+/**
+ * The step that adds a `sandcastle` script to package.json, or undefined
+ * without a package.json.
+ */
+const addScriptStep = (
+  mainFilename: string,
+  hasPackageJson: boolean,
+): string | undefined =>
+  hasPackageJson
+    ? `Add "sandcastle": "npx tsx .sandcastle/${mainFilename}" to your package.json scripts`
+    : undefined;
+
+/**
+ * The step that starts the agent: the `sandcastle` script, run with the
+ * detected package manager, or without a package.json the main file itself,
+ * through `npx tsx`.
+ */
+const runStep = (
+  mainFilename: string,
+  packageManager: PackageManager,
+  hasPackageJson: boolean,
+): string => {
+  const command = hasPackageJson
+    ? runScriptCommand(packageManager, "sandcastle")
+    : `npx tsx .sandcastle/${mainFilename}`;
+  return `Run \`${command}\` to start the agent`;
+};
 
 /**
  * What a non-npm project must add to the image so its install hook runs, or
@@ -1068,10 +1096,11 @@ export const getNextStepsLines = (
   installedDependencies: readonly string[],
   /** The chosen sandbox provider. Defaults to the first (Docker). */
   sandboxProvider: SandboxProviderEntry = SANDBOX_PROVIDER_REGISTRY[0],
-  /** Whether the scaffold has an install hook (the host has a package.json). */
-  hasInstallHook = true,
+  /** Whether the host has a package.json (so the scaffold has an install hook). */
+  hasPackageJson = true,
 ): string[] => {
-  const runStep = `Run \`${runScriptCommand(packageManager, "sandcastle")}\` to start the agent`;
+  const scriptStep = addScriptStep(mainFilename, hasPackageJson);
+  const startStep = runStep(mainFilename, packageManager, hasPackageJson);
   // The custom issue tracker's steps win over template-specific steps
   // regardless of the chosen template.
   if (issueTracker.name === "custom") {
@@ -1081,7 +1110,7 @@ export const getNextStepsLines = (
     return blankTemplateNextSteps({
       mainFilename,
       notes: envNotes(issueTracker, agent, sandboxProvider),
-      runStep,
+      runSteps: [scriptStep, startStep].filter((text) => text !== undefined),
     });
   }
   const hasReviewer = template.includes("review");
@@ -1089,15 +1118,15 @@ export const getNextStepsLines = (
     getTemplateDependencies(template).includes("zod") &&
     !installedDependencies.includes("zod");
   const laterSteps = [
-    `Add "sandcastle": "npx tsx .sandcastle/${mainFilename}" to your package.json scripts`,
-    hasInstallHook &&
+    scriptStep,
+    hasPackageJson &&
       copyToWorktreeStep(packageManager, issueTracker, sandboxProvider),
     needsPlanSchema && planSchemaStep(packageManager),
     "Read and customize the prompt files in .sandcastle/ — they shape what the agent does",
     hasReviewer &&
       "Customize .sandcastle/CODING_STANDARDS.md with your project's standards — the reviewer agent loads it during review",
-    runStep,
-  ].filter((text) => text !== false);
+    startStep,
+  ].filter((text) => text !== false && text !== undefined);
   return [
     "Next steps:",
     "1. Set the required env vars in .sandcastle/.env (see .sandcastle/.env.example)",
