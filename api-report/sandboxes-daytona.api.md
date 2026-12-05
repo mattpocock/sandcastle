@@ -13,10 +13,13 @@ import { CreateSandboxFromSnapshotParams } from '@daytona/sdk';
 export const daytona: (options?: DaytonaOptions) => IsolatedSandboxProvider;
 
 // @public
+export type DaytonaCreateOptions = Omit<CreateSandboxFromImageParams, "envVars"> | Omit<CreateSandboxFromSnapshotParams, "envVars">;
+
+// @public
 export interface DaytonaOptions {
     readonly apiKey?: string;
     readonly apiUrl?: string;
-    readonly create?: CreateSandboxFromImageParams | CreateSandboxFromSnapshotParams;
+    readonly create?: DaytonaCreateOptions;
     readonly env?: Record<string, string>;
     readonly maxOutputTailChars?: number;
     readonly target?: string;

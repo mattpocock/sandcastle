@@ -149,19 +149,15 @@ describe("daytona()", () => {
     });
   });
 
-  it("keeps the user's create options and merges their envVars", async () => {
+  it("keeps the user's create options, with the resolved env as the only envVars", async () => {
     await daytona({
-      create: {
-        ephemeral: true,
-        labels: { a: "b" },
-        envVars: { USER_VAR: "u", FOO: "from-create" },
-      },
+      create: { ephemeral: true, labels: { a: "b" } },
     }).create({ env: { FOO: "resolved", BAR: "2" } });
 
     expect(sdk.createParams[0]).toStrictEqual({
       ephemeral: true,
       labels: { a: "b" },
-      envVars: { USER_VAR: "u", FOO: "from-create", BAR: "2" },
+      envVars: { FOO: "resolved", BAR: "2" },
     });
   });
 

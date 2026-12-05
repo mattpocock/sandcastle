@@ -253,9 +253,9 @@ export interface Sandbox {
    *   `docker rm -f <sandboxId>`.
    * - `podman()`: the container name: `podman inspect <sandboxId>`,
    *   `podman rm -f <sandboxId>`.
-   * - `vercel()`: the Vercel sandbox's id (its `name` from `@vercel/sandbox`
-   *   2 on, its `sandboxId` in 1.x): pass it to the SDK's `Sandbox.get()`,
-   *   then call `stop()`.
+   * - `vercel()`: the Vercel sandbox's id (its `name` from
+   *   `@vercel/sandbox`): pass it to the SDK's `Sandbox.get()`, then call
+   *   `stop()`.
    * - `daytona()`: the Daytona sandbox id: `daytona.get(<sandboxId>)`, then
    *   `delete()`, from `@daytona/sdk`.
    * - `modal()`: the Modal sandbox id: `modal.sandboxes.fromId(<sandboxId>)`,
