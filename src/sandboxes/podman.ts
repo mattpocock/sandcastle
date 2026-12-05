@@ -32,6 +32,7 @@ import {
 } from "../mountUtils.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { registerShutdown } from "../shutdownRegistry.js";
+import { engineEnv } from "../engineEnv.js";
 
 export type { LinuxCapability } from "../LinuxCapability.js";
 
@@ -231,11 +232,11 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
       // Pre-flight: verify image exists locally
       await checkImageExists(imageName);
 
-      const env = { ...createOptions.env, HOME: "/home/agent" };
-      const envArgs = Object.entries(env).flatMap(([key, value]) => [
-        "-e",
-        `${key}=${value}`,
-      ]);
+      // Values reach `podman run` through its own env, not its command line.
+      const { flags: envArgs, childEnv } = engineEnv({
+        ...createOptions.env,
+        HOME: "/home/agent",
+      });
       const volumeArgs = volumeMounts.flatMap((v) => ["-v", v]);
       const usernsArgs =
         userns === false
@@ -296,6 +297,7 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
             imageName,
             "infinity",
           ],
+          { env: childEnv },
           (error) => {
             if (error) {
               reject(new Error(`podman run failed: ${error.message}`));
