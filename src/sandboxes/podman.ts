@@ -20,8 +20,7 @@ import type {
   BindMountSandboxHandle,
   ExecResult,
 } from "../SandboxProvider.js";
-import type { MountConfig } from "../MountConfig.js";
-import type { SelinuxLabel } from "../mountUtils.js";
+import type { MountConfig, SelinuxLabel } from "../mountUtils.js";
 import type { LinuxCapability } from "../LinuxCapability.js";
 import {
   defaultImageName,
