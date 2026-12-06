@@ -244,7 +244,7 @@ describe("WorktreeManager.create", () => {
     // No origin to refresh from: the reuse says so and carries on.
     expect(log).toHaveBeenCalledWith(
       expect.stringMatching(
-        /^Could not fetch from origin \(reusing worktree at .* as-is, branch 'my-branch'\)$/u,
+        /^No origin to refresh from \(reusing worktree at .* as-is, branch 'my-branch'\)$/u,
       ),
     );
 
@@ -473,11 +473,11 @@ describe("WorktreeManager.create", () => {
       "remote-only commit",
     );
 
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const second = await run(create(repoDir, { branch: "my-branch" }));
-    expect(log).toHaveBeenCalledWith(
+    expect(warn).toHaveBeenCalledWith(
       expect.stringMatching(
-        /^Branch 'my-branch' has diverged from origin \(reusing worktree at .* as-is\)$/u,
+        /^Branch 'my-branch' has diverged from origin, so the worktree at .* is reused as-is, without origin\/my-branch's new commits: fatal: Not possible to fast-forward, aborting\.$/u,
       ),
     );
 
