@@ -84,6 +84,8 @@ Work on issue #{{ISSUE_NUMBER}} (priority: {{PRIORITY}}).
 !`gh issue view {{ISSUE_NUMBER}} --json body -q .body`
 ```
 
+Inside a shell expression, each value is quoted for the shell, so it always reaches the command as one argument, however many spaces, quotes, `$` signs or newlines it holds. A value the template already wraps in `'…'` or `"…"` is escaped to fit those quotes instead. A plain value (letters, digits and `_ @ + = : , . / -`) goes in bare. Write the whole command in the prompt file: `` !`{{COMMAND}}` `` runs the value as one quoted word, not as a command line. Outside shell expressions, values go in exactly as written.
+
 A `{{KEY}}` placeholder with no matching prompt argument is an error. Unused prompt arguments produce a warning.
 
 `` !`command` `` expansion only runs on shell blocks written in the prompt file itself. Any `` !`…` `` pattern that appears inside an argument value is treated as inert text — it won't be executed against the host shell. This makes it safe to pass user-authored content (issue titles, PR descriptions, docs excerpts) through `promptArgs`.

@@ -25,7 +25,7 @@ const AWKWARD_VALUES = [
   "single ' quote",
   'double " quote',
   "mixed 'single' and \"double\"",
-  "$HOME and $(echo expanded) and ${PATH}",
+  "$HOME and $(echo expanded) and $((1 + 1))",
   "glob * and ? and [ab]",
   "semicolon; and && and | pipe",
   "two\nlines",
@@ -102,7 +102,7 @@ describe("run() with prompt arguments inside shell expressions", () => {
   );
 
   it("keeps a placeholder the template already quotes as one argument", async () => {
-    const value = 'it\'s "$HOME" and $(whoami) \\ here';
+    const value = String.raw`it's "$HOME" and $(whoami) \ here`;
     const argv = await printedArgv(
       `!\`${PRINT_ARGV} "{{VALUE}}" '{{VALUE}}' --flag={{VALUE}}\``,
       { VALUE: value },
@@ -111,10 +111,23 @@ describe("run() with prompt arguments inside shell expressions", () => {
     expect(argv).toStrictEqual([value, value, `--flag=${value}`]);
   });
 
+  it("leaves a plain value bare, so a command cmd.exe runs on Windows still gets it", async () => {
+    const prompt = await expand("!`echo {{BRANCH}}`", {
+      BRANCH: "fix/1516-quote_args",
+    });
+
+    expect(prompt).toBe("fix/1516-quote_args");
+  });
+
   it("leaves a value outside a shell expression as written", async () => {
     const value = 'it\'s "quoted" & $HOME';
-    const prompt = await expand(`Title: {{VALUE}}`, { VALUE: value });
+    const prompt = await expand(
+      "Title: {{VALUE}}\n<!-- not run: !`echo {{VALUE}}` -->",
+      { VALUE: value },
+    );
 
-    expect(prompt).toBe(`Title: ${value}`);
+    expect(prompt).toBe(
+      `Title: ${value}\n<!-- not run: !\`echo ${value}\` -->`,
+    );
   });
 });
