@@ -10,7 +10,11 @@ import { join, posix } from "node:path";
 import { FileSystem } from "@effect/platform";
 import { Effect, Option } from "effect";
 import type { BindMountCreateOptions } from "./SandboxProvider.js";
-import { hostPathToolchainFromEnv } from "./hostPathToolchain.js";
+import {
+  hostPathToolchainFromEnv,
+  hostPathToolchainRunsFromEnv,
+} from "./hostPathToolchain.js";
+import type { HostPathToolchainRoots } from "./hostPathToolchain.js";
 import { resolveIdentityMounts } from "./identityMounts.js";
 import type { IdentityMount, MountConfig } from "./identityMounts.js";
 import { developerDirReadRoot } from "./seatbeltDeveloperDir.js";
@@ -139,6 +143,25 @@ const sandboxEnv = (
   TMPDIR: dirs.tmp,
 });
 
+/**
+ * What seatbelt() shows of the host toolchain whatever the host PATH names.
+ * Init checks the agent CLI against these too, so it warns when seatbelt()
+ * won't run it.
+ */
+const SEATBELT_TOOLCHAIN_ROOTS: HostPathToolchainRoots = {
+  coveredRoots: SYSTEM_READ_ROOTS,
+  deniedRoots: [],
+};
+
+/**
+ * True when seatbelt() can run `command` from the host `PATH`: init's agent CLI
+ * check, held to the rules seatbelt() mounts the host toolchain by.
+ */
+export const seatbeltRunsHostCommand = (
+  command: string,
+): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
+  hostPathToolchainRunsFromEnv(SEATBELT_TOOLCHAIN_ROOTS, command);
+
 /** The policy and env shared by every exec of one sandbox. */
 export const sandboxSetup = (
   options: BindMountCreateOptions,
@@ -147,10 +170,7 @@ export const sandboxSetup = (
 ): Effect.Effect<SandboxSetup, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const toolchain = yield* hostPathToolchainFromEnv({
-      coveredRoots: SYSTEM_READ_ROOTS,
-      deniedRoots: [],
-    });
+    const toolchain = yield* hostPathToolchainFromEnv(SEATBELT_TOOLCHAIN_ROOTS);
     const developerDir = yield* developerDirReadRoot(
       fs,
       options.env["DEVELOPER_DIR"],
