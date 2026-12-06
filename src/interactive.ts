@@ -279,15 +279,17 @@ export const interactive = async (
     let worktreeInfo: WorktreeManager.WorktreeInfo | undefined;
 
     if (!isHeadMode) {
+      const timeoutMs = options.timeouts?.worktreeCreationMs;
       worktreeInfo = yield* d.taskLog("Creating worktree", () =>
-        WorktreeManager.pruneStale(hostRepoDir).pipe(
+        WorktreeManager.pruneStale(hostRepoDir, { timeoutMs }).pipe(
           Effect.catchAll(() => Effect.void),
           Effect.andThen(
             branch !== undefined && branch !== ""
-              ? WorktreeManager.create(hostRepoDir, { branch })
+              ? WorktreeManager.create(hostRepoDir, { branch, timeoutMs })
               : WorktreeManager.create(hostRepoDir, {
                   name: options.name,
                   tempBranch: resolvedBranch,
+                  timeoutMs,
                 }),
           ),
         ),
