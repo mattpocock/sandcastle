@@ -4,7 +4,10 @@ import { posix } from "node:path";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Config, Effect } from "effect";
 import type { HostPathToolchain } from "../../hostPathToolchain.js";
-import { resolveHostPathToolchain } from "../../hostPathToolchain.js";
+import {
+  resolveHostPathToolchain,
+  toolchainRuns,
+} from "../../hostPathToolchain.js";
 
 // The host toolchain a local sandbox (bwrap(), seatbelt()) runs, read-only:
 // the host's system folders, and the folders on the host PATH that hold
@@ -64,6 +67,12 @@ export const hostPathDirs = async (): Promise<string[]> => {
     .map((dir) => posix.normalize(dir));
 };
 
+/** The host dirs a local provider shows, and those it keeps hidden, whatever the host `PATH` names. */
+export interface LocalToolchainRoots {
+  readonly systemDirs: readonly string[];
+  readonly deniedRoots: readonly string[];
+}
+
 /**
  * The host toolchain for a sandbox: of the host `PATH`, the system folders
  * and those holding a tool, and the install roots their symlinks lead to.
@@ -71,10 +80,7 @@ export const hostPathDirs = async (): Promise<string[]> => {
  */
 export const hostToolchain = async (
   hostPath: readonly string[],
-  roots: {
-    readonly systemDirs: readonly string[];
-    readonly deniedRoots: readonly string[];
-  },
+  roots: LocalToolchainRoots,
 ): Promise<HostPathToolchain> => {
   const keep = await Promise.all(
     hostPath.map(
@@ -90,6 +96,23 @@ export const hostToolchain = async (
       coveredRoots: roots.systemDirs,
       deniedRoots: roots.deniedRoots,
     }).pipe(Effect.provide(NodeFileSystem.layer)),
+  );
+};
+
+/**
+ * True when a local sandbox with `roots` can run `command` from the host
+ * `PATH`: init's agent CLI check, on the toolchain {@link hostToolchain}
+ * resolves for the sandbox itself, so the two never disagree.
+ */
+export const hostToolchainRuns = async (
+  command: string,
+  roots: LocalToolchainRoots,
+): Promise<boolean> => {
+  const toolchain = await hostToolchain(await hostPathDirs(), roots);
+  return Effect.runPromise(
+    toolchainRuns(toolchain, roots.systemDirs, command).pipe(
+      Effect.provide(NodeFileSystem.layer),
+    ),
   );
 };
 

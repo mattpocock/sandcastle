@@ -143,17 +143,32 @@ const isOnHostPath = (
     return found.includes(true);
   });
 
+/** True when the provider can run the agent CLI from the host `PATH`. */
+const canRunAgentCli = (
+  agent: AgentEntry,
+  sandboxProvider: SandboxProviderEntry,
+): Effect.Effect<boolean, never, FileSystem.FileSystem> => {
+  const { runsHostCommand } = sandboxProvider;
+  return runsHostCommand === undefined
+    ? isOnHostPath(agent.hostCli.command)
+    : Effect.promise(() => runsHostCommand(agent.hostCli.command));
+};
+
 /**
  * What init warns a user whose provider runs the host's own programs, when
- * the agent CLI isn't on the host `PATH`, or undefined when it is. Without
- * it, the first session fails inside the sandbox.
+ * it won't run the agent CLI, or undefined when it will. A native sandbox
+ * runs it from the host `PATH` but refuses some of its dirs (see
+ * `hostPathToolchain.ts`), so a CLI found only there is as good as missing.
+ * Without it, the first session fails inside the sandbox.
  */
 export const agentCliWarning = (
   agent: AgentEntry,
   sandboxProvider: SandboxProviderEntry,
 ): Effect.Effect<string | undefined, never, FileSystem.FileSystem> =>
-  Effect.map(isOnHostPath(agent.hostCli.command), (found) =>
-    found
-      ? undefined
-      : `The ${agent.label} CLI (\`${agent.hostCli.command}\`) isn't on your PATH, and ${sandboxProvider.name}() runs the host's own agent CLI. Install it with: ${agent.hostCli.install}`,
+  canRunAgentCli(agent, sandboxProvider).pipe(
+    Effect.map((runs) =>
+      runs
+        ? undefined
+        : `The ${agent.label} CLI (\`${agent.hostCli.command}\`) isn't on your PATH, and ${sandboxProvider.name}() runs the host's own agent CLI. Install it with: ${agent.hostCli.install}`,
+    ),
   );

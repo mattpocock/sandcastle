@@ -1,5 +1,7 @@
 import { assertBwrapUsable } from "./bwrapPreflight.js";
 import { assertSeatbeltUsable } from "./seatbeltPreflight.js";
+import { bwrapRunsHostCommand } from "./v1/sandboxes/bwrapArgs.js";
+import { seatbeltRunsHostCommand } from "./v1/sandboxes/seatbeltArgs.js";
 
 /**
  * A sandbox provider `sandcastle init` offers: one with a v1 factory at
@@ -30,6 +32,13 @@ export interface SandboxProviderEntry {
    */
   readonly runsHostPrograms: boolean;
   /**
+   * A native provider's check that it can run a command from the host
+   * `PATH`, by the rules it shows the host toolchain with. Init checks the
+   * agent CLI with it, so it counts the CLI as found only when it runs.
+   * Without one, init looks for the CLI on the host `PATH`.
+   */
+  readonly runsHostCommand?: (command: string) => Promise<boolean>;
+  /**
    * The one host OS a native provider runs on. Init offers it first (and
    * preselects it) on that OS, and doesn't offer it on any other.
    * `--sandbox <name>` still accepts it anywhere.
@@ -58,6 +67,7 @@ const SANDBOX_PROVIDER_REGISTRY: readonly SandboxProviderEntry[] = [
     runsHostPrograms: true,
     nativePlatform: "linux",
     preflight: assertBwrapUsable,
+    runsHostCommand: bwrapRunsHostCommand,
   },
   {
     name: "seatbelt",
@@ -70,6 +80,7 @@ const SANDBOX_PROVIDER_REGISTRY: readonly SandboxProviderEntry[] = [
     runsHostPrograms: true,
     nativePlatform: "darwin",
     preflight: assertSeatbeltUsable,
+    runsHostCommand: seatbeltRunsHostCommand,
   },
   {
     name: "docker",
