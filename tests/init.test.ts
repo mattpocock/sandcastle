@@ -4,7 +4,9 @@ import {
   mkdtempSync,
   readFileSync,
   mkdirSync,
+  realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -110,6 +112,7 @@ describe("sandcastle init (non-interactive)", () => {
     const initNative = async (
       provider: string,
       agent = "claude-code",
+      host: { readonly path?: string; readonly home?: string } = {},
     ): Promise<Awaited<ReturnType<typeof runCli>>> =>
       runCli(
         [
@@ -125,7 +128,11 @@ describe("sandcastle init (non-interactive)", () => {
           "--template",
           "blank",
         ],
-        { cwd: repo.dir, path: emptyPath },
+        {
+          cwd: repo.dir,
+          path: host.path ?? emptyPath,
+          ...(host.home === undefined ? {} : { env: { HOME: host.home } }),
+        },
       );
 
     // The install command is read from the distro, so this is Linux only.
@@ -178,6 +185,93 @@ describe("sandcastle init (non-interactive)", () => {
         );
       },
       60_000,
+    );
+    // A native sandbox refuses some host PATH dirs (the home dir and its
+    // ancestors; for bwrap(), also /mnt and /run/WSL), so a CLI found only
+    // there won't run inside it: init must warn as if it were missing.
+    describe.skipIf(process.platform === "win32")(
+      "an agent CLI the sandbox won't show",
+      () => {
+        // Real paths, so a symlinked tmpdir (macOS's /var) can't hide the home dir.
+        const scratch = (): string => realpathSync(emptyPath);
+        const writeClaude = (dir: string): string => {
+          mkdirSync(dir, { recursive: true });
+          const claude = join(dir, "claude");
+          writeFileSync(claude, "#!/bin/sh\n");
+          chmodSync(claude, 0o755);
+          return claude;
+        };
+
+        it.each(["bwrap", "seatbelt"])(
+          "%s: warns when the CLI's only PATH dir is the home dir",
+          async (provider) => {
+            const home = join(scratch(), "home", "dev");
+            writeClaude(home);
+
+            const result = await initNative(provider, "claude-code", {
+              path: home,
+              home,
+            });
+
+            expect(result).toMatchObject({ exitCode: 0 });
+            expect(`${result.stdout}${result.stderr}`).toContain(
+              "claude.ai/install.sh",
+            );
+          },
+          60_000,
+        );
+
+        it("warns when the CLI's only PATH dir is an ancestor of the home dir", async () => {
+          const home = join(scratch(), "home", "dev");
+          mkdirSync(home, { recursive: true });
+          writeClaude(join(scratch(), "home"));
+
+          const result = await initNative("bwrap", "claude-code", {
+            path: join(scratch(), "home"),
+            home,
+          });
+
+          expect(result).toMatchObject({ exitCode: 0 });
+          expect(`${result.stdout}${result.stderr}`).toContain(
+            "claude.ai/install.sh",
+          );
+        }, 60_000);
+
+        it("warns when the CLI on PATH is a symlink into the home dir", async () => {
+          const home = join(scratch(), "home", "dev");
+          const claude = writeClaude(home);
+          const bin = join(scratch(), "bin");
+          mkdirSync(bin);
+          symlinkSync(claude, join(bin, "claude"));
+
+          const result = await initNative("bwrap", "claude-code", {
+            path: bin,
+            home,
+          });
+
+          expect(result).toMatchObject({ exitCode: 0 });
+          expect(`${result.stdout}${result.stderr}`).toContain(
+            "claude.ai/install.sh",
+          );
+        }, 60_000);
+
+        it("doesn't warn when an allowed PATH dir also has the CLI", async () => {
+          const home = join(scratch(), "home", "dev");
+          writeClaude(home);
+          const bin = join(scratch(), "bin");
+          writeClaude(bin);
+
+          const result = await initNative("bwrap", "claude-code", {
+            path: [home, bin].join(delimiter),
+            home,
+          });
+
+          expect(result).toMatchObject({ exitCode: 0 });
+          expect(`${result.stdout}${result.stderr}`).not.toContain(
+            "claude.ai/install.sh",
+          );
+        }, 60_000);
+      },
     );
   });
 
