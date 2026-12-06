@@ -783,6 +783,7 @@ export interface Timeouts {
     readonly copyToWorktreeMs?: number;
     readonly gitSetupMs?: number;
     readonly mergeToHostMs?: number;
+    readonly worktreeCreationMs?: number;
 }
 
 // @public

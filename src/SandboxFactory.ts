@@ -163,8 +163,40 @@ const cleanupTempBranch = (
   );
 
 /**
+ * Remove a clean worktree, then a merge-to-head temp branch. A worktree git
+ * fails to remove is kept and its path returned, rather than failing the
+ * release, which would discard the run's result or replace its error (#1048).
+ */
+const removeWorktree = (
+  worktreePath: string,
+  exit: Exit.Exit<unknown, unknown>,
+  temp: { readonly hostRepoDir: string; readonly branch: string } | undefined,
+): Effect.Effect<string | undefined> =>
+  WorktreeManager.remove(worktreePath).pipe(
+    Effect.andThen(
+      Exit.isSuccess(exit)
+        ? Effect.void
+        : Console.error(`\nWorktree removed (no uncommitted changes)`),
+    ),
+    Effect.andThen(
+      temp ? cleanupTempBranch(temp.hostRepoDir, temp.branch) : Effect.void,
+    ),
+    Effect.as<string | undefined>(undefined),
+    Effect.catchAll((e) =>
+      Effect.sync(() => {
+        printWorktreePreservedMessage(
+          worktreePath,
+          `Could not remove the worktree (${e.message}); preserved at ${worktreePath}`,
+        );
+        return worktreePath;
+      }),
+    ),
+  );
+
+/**
  * Check for uncommitted changes and either preserve or remove the worktree.
- * Returns the preserved path if preserved, undefined if removed.
+ * Returns the preserved path if preserved, undefined if removed. A worktree
+ * git fails to remove is preserved too (see removeWorktree).
  *
  * `temp` is set for merge-to-head: once the worktree is removed, the
  * temp branch is deleted too unless it holds unmerged commits.
@@ -178,7 +210,7 @@ const cleanupWorktree = (
       | { readonly hostRepoDir: string; readonly branch: string }
       | undefined;
   },
-): Effect.Effect<string | undefined, WorktreeError> => {
+): Effect.Effect<string | undefined> => {
   const { signal, temp } = options;
   // An interrupted run keeps its worktree, clean or dirty, so the caller can
   // inspect it (ADR-0004). An abort after a successful run is a no-op.
@@ -204,16 +236,7 @@ const cleanupWorktree = (
         );
         return Effect.succeed(worktreePath);
       }
-      const announceRemoval = Exit.isSuccess(exit)
-        ? Effect.void
-        : Console.error(`\nWorktree removed (no uncommitted changes)`);
-      return announceRemoval.pipe(
-        Effect.andThen(WorktreeManager.remove(worktreePath)),
-        Effect.andThen(
-          temp ? cleanupTempBranch(temp.hostRepoDir, temp.branch) : Effect.void,
-        ),
-        Effect.map(() => undefined as string | undefined),
-      );
+      return removeWorktree(worktreePath, exit, temp);
     }),
   );
 };
@@ -310,9 +333,10 @@ export const WorktreeDockerSandboxFactory = {
           ? { hostRepoDir, branch: worktreeInfo.branch }
           : undefined;
 
+      const timeoutMs = timeouts?.worktreeCreationMs;
       /** Prune stale worktrees (best-effort), then create a fresh one. */
       const pruneAndCreate = () =>
-        WorktreeManager.pruneStale(hostRepoDir).pipe(
+        WorktreeManager.pruneStale(hostRepoDir, { timeoutMs }).pipe(
           Effect.catchAll((e) =>
             Console.error(
               "[sandcastle] Warning: failed to prune stale worktrees:",
@@ -321,8 +345,16 @@ export const WorktreeDockerSandboxFactory = {
           ),
           Effect.andThen(
             branch !== undefined && branch !== ""
-              ? WorktreeManager.create(hostRepoDir, { branch, baseBranch })
-              : WorktreeManager.create(hostRepoDir, { name, tempBranch }),
+              ? WorktreeManager.create(hostRepoDir, {
+                  branch,
+                  baseBranch,
+                  timeoutMs,
+                })
+              : WorktreeManager.create(hostRepoDir, {
+                  name,
+                  tempBranch,
+                  timeoutMs,
+                }),
           ),
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           // A SIGINT/SIGTERM exits the process before the release below runs,
@@ -498,7 +530,6 @@ export const WorktreeDockerSandboxFactory = {
                     preservedPath = p;
                   }),
                   Effect.asVoid,
-                  Effect.orDie,
                 ),
             ).pipe(
               Effect.map((value) => ({
@@ -558,7 +589,6 @@ export const WorktreeDockerSandboxFactory = {
                     preservedPath = p;
                   }),
                   Effect.asVoid,
-                  Effect.orDie,
                 ),
             ).pipe(
               Effect.map((value) => ({
@@ -684,7 +714,6 @@ export const WorktreeDockerSandboxFactory = {
                   preservedWorktreePath = p;
                 }),
                 Effect.asVoid,
-                Effect.orDie,
               ),
           ).pipe(
             Effect.map((value) => ({
