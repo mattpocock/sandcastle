@@ -2634,6 +2634,11 @@ describe("init scaffold consistency (every agent x template x sandbox x tracker)
           mainMustNotMatch:
             agent.factoryImport === "claudeCode" ? [] : [/\bclaudeCode\b/u],
           otherSandbox: sandboxProvider.name === "docker" ? "podman" : "docker",
+          // A tracker's sandbox options and the image name both reach every call.
+          expectedSandboxCall: (imageName: string): string =>
+            issueTracker.sandboxOptions === undefined
+              ? `${sandboxProvider.name}({ imageName: "${imageName}" })`
+              : `${sandboxProvider.name}({ ...sandboxOptions, imageName: "${imageName}" })`,
         })),
       ),
     ),
@@ -2654,6 +2659,7 @@ describe("init scaffold consistency (every agent x template x sandbox x tracker)
       issueTracker,
       mainMustNotMatch,
       otherSandbox,
+      expectedSandboxCall,
     }) => {
       const dir = await makeDir();
       const imageName = "sandcastle:custom-image";
@@ -2693,9 +2699,7 @@ describe("init scaffold consistency (every agent x template x sandbox x tracker)
       ].map(([call]) => call);
       expect(sandboxCalls.length).toBeGreaterThan(0);
       for (const call of sandboxCalls) {
-        expect(call).toBe(
-          `${sandboxProvider.name}({ imageName: "${imageName}" })`,
-        );
+        expect(call).toBe(expectedSandboxCall(imageName));
       }
 
       // .env.example: the agent's auth key declared, nothing declared twice.

@@ -1,10 +1,12 @@
 import { FileSystem } from "@effect/platform";
-import { Config, Effect, Option, Schema } from "effect";
-import { delimiter, dirname, join } from "node:path";
+import { Effect, Option, Schema } from "effect";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertBwrapUsable } from "./bwrapPreflight.js";
+import { bwrapRunsHostCommand } from "./bwrapSandbox.js";
 import { InitError } from "./errors.js";
 import { assertSeatbeltUsable } from "./seatbeltPreflight.js";
+import { seatbeltRunsHostCommand } from "./seatbeltSandbox.js";
 import { SANDBOX_REPO_DIR } from "./SandboxFactory.js";
 
 const GITIGNORE = `.env
@@ -582,56 +584,26 @@ COPILOT_GITHUB_TOKEN=`,
 
 export const listAgents = (): AgentEntry[] => AGENT_REGISTRY;
 
-/** True when `candidate` is a file (or a symlink to one). */
-const isFile = (
-  fs: FileSystem.FileSystem,
-  candidate: string,
-): Effect.Effect<boolean> =>
-  fs.stat(candidate).pipe(
-    Effect.map((info) => info.type === "File"),
-    Effect.orElseSucceed(() => false),
-  );
-
-/** True when a file named `command` is in one of the host `PATH` dirs. */
-const isOnHostPath = (
-  command: string,
-): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const pathValue = yield* Config.string("PATH").pipe(
-      Config.withDefault(""),
-      Effect.orElseSucceed(() => ""),
-    );
-    const pathExt = yield* Config.string("PATHEXT").pipe(
-      Config.withDefault(".EXE;.CMD;.BAT"),
-      Effect.orElseSucceed(() => ""),
-    );
-    const extensions =
-      process.platform === "win32" ? ["", ...pathExt.split(";")] : [""];
-    const candidates = pathValue
-      .split(delimiter)
-      .filter((dir) => dir !== "")
-      .flatMap((dir) => extensions.map((ext) => join(dir, `${command}${ext}`)));
-    const found = yield* Effect.all(
-      candidates.map((candidate) => isFile(fs, candidate)),
-      { concurrency: "unbounded" },
-    );
-    return found.includes(true);
-  });
-
 /**
- * What init warns a native-provider user whose agent CLI isn't on the host
- * `PATH`, or undefined when it is. A native sandbox runs the host's own
- * agent CLI, so without it the first run fails inside the sandbox.
+ * What init warns a native-provider user whose agent CLI the sandbox won't
+ * run, or undefined when it will. A native sandbox runs the host's own agent
+ * CLI from the host `PATH`, but refuses some of its dirs (see
+ * `hostPathToolchain.ts`), so a CLI found only there is as good as missing:
+ * without one it can run, the first run fails inside the sandbox.
  */
 export const agentCliWarning = (
   agent: AgentEntry,
   sandboxProvider: SandboxProviderEntry,
 ): Effect.Effect<string | undefined, never, FileSystem.FileSystem> =>
-  Effect.map(isOnHostPath(agent.hostCli.command), (found) =>
-    found
-      ? undefined
-      : `The ${agent.label} CLI (\`${agent.hostCli.command}\`) isn't on your PATH, and ${sandboxProvider.name}() runs the host's own agent CLI. Install it with: ${agent.hostCli.install}`,
+  (
+    sandboxProvider.runsHostCommand?.(agent.hostCli.command) ??
+    Effect.succeed(true)
+  ).pipe(
+    Effect.map((runs) =>
+      runs
+        ? undefined
+        : `The ${agent.label} CLI (\`${agent.hostCli.command}\`) isn't on your PATH, and ${sandboxProvider.name}() runs the host's own agent CLI. Install it with: ${agent.hostCli.install}`,
+    ),
   );
 
 // ---------------------------------------------------------------------------
@@ -889,6 +861,14 @@ export interface SandboxProviderEntry {
    * host can't run the provider. Init runs it and warns, but still scaffolds.
    */
   readonly preflight?: () => void;
+  /**
+   * The native provider's check that it can run a host command from the host
+   * `PATH`, by the same rules it mounts the host toolchain with. Init checks
+   * the agent CLI with it, so it counts the CLI as found only when it runs.
+   */
+  readonly runsHostCommand?: (
+    command: string,
+  ) => Effect.Effect<boolean, never, FileSystem.FileSystem>;
 }
 
 // A non-empty tuple type, so `[0]` (the default) is known to exist.
@@ -911,12 +891,14 @@ const SANDBOX_PROVIDER_REGISTRY: [
     label: "Bubblewrap",
     nativePlatform: "linux",
     preflight: assertBwrapUsable,
+    runsHostCommand: bwrapRunsHostCommand,
   },
   {
     name: "seatbelt",
     label: "Seatbelt",
     nativePlatform: "darwin",
     preflight: assertSeatbeltUsable,
+    runsHostCommand: seatbeltRunsHostCommand,
   },
 ];
 
@@ -1257,12 +1239,48 @@ const editMainFile = (
       .pipe(Effect.mapError((e) => new InitError({ message: e.message })));
   });
 
+/**
+ * The issue tracker's `sandboxOptions` declaration for the chosen sandbox
+ * provider, or undefined when the tracker needs none.
+ */
+const issueTrackerSandboxOptions = ({
+  issueTracker,
+  sandboxProvider,
+}: MainFileChoices): string | undefined => {
+  const sandboxOptions =
+    sandboxProvider.image === undefined
+      ? (issueTracker.nativeSandboxOptions ?? issueTracker.sandboxOptions)
+      : issueTracker.sandboxOptions;
+  return sandboxOptions === "" ? undefined : sandboxOptions;
+};
+
+/**
+ * Every sandbox provider call in the main file, e.g. `docker()`,
+ * `docker(sandboxOptions)` or `docker({ ...sandboxOptions, imageName: "x" })`.
+ * The issue tracker's `sandboxOptions` (see `applyIssueTrackerSandboxOptions`)
+ * and a custom image name (init --image-name) must both reach the provider:
+ * without the image name the run starts the default-named image instead of
+ * the one init built, and without the options a Beads sandbox has no .beads/.
+ */
+const sandboxProviderCall = (choices: MainFileChoices): string => {
+  const { sandboxProvider, imageName } = choices;
+  const hasSandboxOptions = issueTrackerSandboxOptions(choices) !== undefined;
+  const provider = sandboxProvider.name;
+  if (imageName === undefined || sandboxProvider.image === undefined) {
+    return hasSandboxOptions ? `${provider}(sandboxOptions)` : `${provider}()`;
+  }
+  const imageNameProperty = `imageName: ${JSON.stringify(imageName)}`;
+  return hasSandboxOptions
+    ? `${provider}({ ...sandboxOptions, ${imageNameProperty} })`
+    : `${provider}({ ${imageNameProperty} })`;
+};
+
 /** The main file's text with the chosen agent, model and sandbox provider. */
 const rewriteMainContent = (
   original: string,
   choices: MainFileChoices,
 ): string => {
-  const { agent, model, sandboxProvider, imageName } = choices;
+  const { agent, model, sandboxProvider } = choices;
   let content = original;
   // Templates use main.mts as the canonical filename in comments.
   // When the target is main.ts, rewrite those references.
@@ -1292,16 +1310,11 @@ const rewriteMainContent = (
   // docker is selected.
   content = content.replaceAll(/\bdocker\b/gu, sandboxProvider.name);
 
-  // A custom image name (init --image-name) must reach every sandbox factory
-  // call, or the scaffolded run starts the default-named image instead of
-  // the one init built.
-  if (imageName !== undefined && sandboxProvider.image !== undefined) {
-    content = content.replaceAll(
-      new RegExp(`\\b${sandboxProvider.name}\\(\\)`, "gu"),
-      `${sandboxProvider.name}({ imageName: ${JSON.stringify(imageName)} })`,
-    );
-  }
-  return content;
+  // Templates call the provider bare; write each call's options in one place.
+  return content.replaceAll(
+    new RegExp(`\\b${sandboxProvider.name}\\(\\)`, "gu"),
+    sandboxProviderCall(choices),
+  );
 };
 
 /**
@@ -1319,21 +1332,16 @@ const rewriteMainTs = (
   );
 
 /**
- * Pass the issue tracker's `sandboxOptions` (if any) to every sandbox provider
- * call in a scaffolded main file: declare the options after the provider
- * import, then rewrite each bare `<provider>()` call to
- * `<provider>(sandboxOptions)`. Runs after `rewriteMainTs`, so the provider
- * name is already the selected one.
+ * Declare the issue tracker's `sandboxOptions` (if any) after the sandbox
+ * provider import in a scaffolded main file. `rewriteMainTs` has already
+ * passed them to every provider call (see `sandboxProviderCall`).
  */
 const applyIssueTrackerSandboxOptions = (
   choices: MainFileChoices,
 ): Effect.Effect<void, InitError, FileSystem.FileSystem> => {
   const { issueTracker, sandboxProvider, mainFilename } = choices;
-  const sandboxOptions =
-    sandboxProvider.image === undefined
-      ? (issueTracker.nativeSandboxOptions ?? issueTracker.sandboxOptions)
-      : issueTracker.sandboxOptions;
-  if (sandboxOptions === undefined || sandboxOptions === "") {
+  const sandboxOptions = issueTrackerSandboxOptions(choices);
+  if (sandboxOptions === undefined) {
     return Effect.void;
   }
   const provider = sandboxProvider.name;
@@ -1344,12 +1352,7 @@ const applyIssueTrackerSandboxOptions = (
   return editMainFile(choices, (content) =>
     importRe.test(content)
       ? Effect.succeed(
-          content
-            .replace(importRe, (line) => `${line}\n\n${sandboxOptions}`)
-            .replaceAll(
-              new RegExp(`\\b${provider}\\(\\)`, "gu"),
-              `${provider}(sandboxOptions)`,
-            ),
+          content.replace(importRe, (line) => `${line}\n\n${sandboxOptions}`),
         )
       : Effect.fail(
           new InitError({
@@ -1740,7 +1743,8 @@ export interface ScaffoldOptions {
   sandboxProvider?: SandboxProviderEntry;
   /**
    * Custom image name (`init --image-name`). When set, every sandbox factory
-   * call in the main file is scaffolded as `<provider>({ imageName })`.
+   * call in the main file passes it, alongside any issue tracker
+   * `sandboxOptions`: `<provider>({ ...sandboxOptions, imageName })`.
    * Omit to keep the provider's default, repo-scoped image name.
    */
   imageName?: string;
