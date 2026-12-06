@@ -132,7 +132,8 @@ describe("run() with a scripted Claude Code sandbox", () => {
             "agent work",
           );
           git("worktree", "lock", options.worktreePath);
-          locked.path = options.worktreePath;
+          // The host path, in the platform's own form (backslashes on Windows).
+          locked.path = path.resolve(options.worktreePath);
           for (const line of lines) {
             execOptions?.onLine?.(line);
           }
