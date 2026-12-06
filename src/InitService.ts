@@ -728,6 +728,16 @@ RUN ARCH=$(dpkg --print-architecture) \\
 RUN corepack enable`;
 
 /** `bd version` prints `bd version 1.3.2 (<commit>)`; returns `1.3.2`. */
+/**
+ * What running `bd version` on the host found: no bd on the PATH, a bd that
+ * failed (exited non-zero, crashed, or printed no version), with what it
+ * said, or a bd and its version.
+ */
+export type HostBd =
+  | { readonly _tag: "Missing" }
+  | { readonly _tag: "Failed"; readonly output: string }
+  | { readonly _tag: "Found"; readonly version: string };
+
 export const parseBdVersion = (output: string): string | undefined =>
   /\bbd version v?(?<version>\d+\.\d+\.\d+)\b/u.exec(output)?.groups?.version;
 
@@ -752,20 +762,25 @@ const compareVersions = (a: string, b: string): number => {
  * BEADS_DIR mount is verified on 1.3.2 only, and bd 1.2.2 with it silently
  * reads an empty database.
  */
-export const beadsVersionWarning = (
-  hostVersion?: string,
-): string | undefined => {
-  if (hostVersion === BEADS_VERSION) {
+export const beadsVersionWarning = (hostBd: HostBd): string | undefined => {
+  if (hostBd._tag === "Found" && hostBd.version === BEADS_VERSION) {
     return undefined;
   }
   const shared = `the image installs bd ${BEADS_VERSION}, and every sandbox opens your .beads/ with it`;
-  if (hostVersion === undefined) {
-    return `bd isn't on your PATH, and ${shared}. Use bd ${BEADS_VERSION} on the host too, or an older host bd can no longer create issues once a sandbox has opened the database.`;
+  switch (hostBd._tag) {
+    case "Missing": {
+      return `bd isn't on your PATH, and ${shared}. Use bd ${BEADS_VERSION} on the host too, or an older host bd can no longer create issues once a sandbox has opened the database.`;
+    }
+    case "Failed": {
+      return `\`bd version\` failed on your host, and ${shared}. Fix the host's bd and run bd ${BEADS_VERSION} there too, or an older host bd can no longer create issues once a sandbox has opened the database.${hostBd.output === "" ? "" : ` bd said:\n${hostBd.output}`}`;
+    }
+    case "Found": {
+      if (compareVersions(hostBd.version, BEADS_VERSION) < 0) {
+        return `Your host runs bd ${hostBd.version}, but ${shared}. bd ${BEADS_VERSION} migrates the database, after which host bd ${hostBd.version} can no longer create issues in it. Upgrade the host's bd to ${BEADS_VERSION} before you run.`;
+      }
+      return `Your host runs bd ${hostBd.version}, but ${shared}, and an older bd can't safely write a database a newer one has migrated. Set ARG BEADS_VERSION in the Dockerfile to ${hostBd.version} and rebuild the image, or use bd ${BEADS_VERSION} on the host.`;
+    }
   }
-  if (compareVersions(hostVersion, BEADS_VERSION) < 0) {
-    return `Your host runs bd ${hostVersion}, but ${shared}. bd ${BEADS_VERSION} migrates the database, after which host bd ${hostVersion} can no longer create issues in it. Upgrade the host's bd to ${BEADS_VERSION} before you run.`;
-  }
-  return `Your host runs bd ${hostVersion}, but ${shared}, and an older bd can't safely write a database a newer one has migrated. Set ARG BEADS_VERSION in the Dockerfile to ${hostVersion} and rebuild the image, or use bd ${BEADS_VERSION} on the host.`;
 };
 
 // Sentinels baked into the scaffold for the `custom` issue tracker. The

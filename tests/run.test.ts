@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -150,6 +150,117 @@ describe("run() with a scripted Claude Code sandbox", () => {
     });
     return { sandbox, locked };
   };
+
+  /**
+   * A sandbox whose agent commits once in its worktree. With `moveHost`, the
+   * host's checked-out branch also gains a commit while the agent runs, as if
+   * someone committed on the host mid-run. `agentCommit.sha` is the agent's
+   * commit; `hostCommit.sha` the host's, when there is one.
+   */
+  const committingSandbox = (moveHost: boolean) => {
+    const agentCommit = { sha: "" };
+    const hostCommit = { sha: "" };
+    const lines = streamJson(
+      { type: "system", subtype: "init", session_id: "sess-commit" },
+      {
+        type: "result",
+        subtype: "success",
+        result: "Committed. <promise>COMPLETE</promise>",
+      },
+    );
+    const commitIn = (cwd: string, file: string): string => {
+      const git = (...args: string[]): string =>
+        execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+      writeFileSync(path.join(cwd, file), "x\n");
+      git("add", file);
+      git(
+        "-c",
+        "user.name=someone",
+        "-c",
+        "user.email=someone@example.com",
+        "commit",
+        "-m",
+        `add ${file}`,
+      );
+      return git("rev-parse", "HEAD");
+    };
+    const sandbox = createBindMountSandboxProvider({
+      name: "scripted",
+      create: async (options): Promise<BindMountSandboxHandle> => ({
+        worktreePath: options.worktreePath,
+        exec: async (command, execOptions) => {
+          // The worktree's own git commands (reading its branch, detaching it
+          // before the merge) run for real; `git config --global` must not.
+          if (command.startsWith("git ") && !command.startsWith("git config")) {
+            const stdout = execSync(command, {
+              cwd: execOptions?.cwd ?? options.worktreePath,
+              encoding: "utf8",
+              stdio: ["ignore", "pipe", "ignore"],
+            });
+            return { stdout, stderr: "", exitCode: 0 };
+          }
+          if (!command.startsWith("claude ")) {
+            return { stdout: "", stderr: "", exitCode: 0 };
+          }
+          agentCommit.sha = commitIn(options.worktreePath, "agent.txt");
+          if (moveHost) {
+            hostCommit.sha = commitIn(repo, "host.txt");
+          }
+          for (const line of lines) {
+            execOptions?.onLine?.(line);
+          }
+          return { stdout: lines.join("\n"), stderr: "", exitCode: 0 };
+        },
+        copyFileIn: async () => undefined,
+        copyFileOut: async () => undefined,
+        close: async () => undefined,
+      }),
+    });
+    return { sandbox, agentCommit, hostCommit };
+  };
+
+  it("reports only the agent's commits when the target branch moves during a merge-to-head run", async () => {
+    const { sandbox, agentCommit, hostCommit } = committingSandbox(true);
+    const result = await run({
+      agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+      sandbox,
+      cwd: repo,
+      prompt: "Commit your work.",
+      branchStrategy: { type: "merge-to-head" },
+      logging: { type: "file", path: path.join(repo, "run.log") },
+    });
+
+    // The host's commit and the agent's both reached main, through a merge.
+    const onMain = execFileSync("git", ["rev-list", "main"], {
+      cwd: repo,
+      encoding: "utf8",
+    });
+    expect(onMain).toContain(hostCommit.sha);
+    expect(onMain).toContain(agentCommit.sha);
+    expect(result.branch).toBe("main");
+    expect(result.commits).toStrictEqual([{ sha: agentCommit.sha }]);
+  });
+
+  it.each([
+    { type: "head" },
+    { type: "merge-to-head" },
+    { type: "branch", branch: "agent/work" },
+  ] as const)(
+    "reports exactly the agent's commit with the $type branch strategy",
+    async (branchStrategy) => {
+      const { sandbox, agentCommit } = committingSandbox(false);
+      const result = await run({
+        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        sandbox,
+        cwd: repo,
+        prompt: "Commit your work.",
+        branchStrategy,
+        logging: { type: "file", path: path.join(repo, "run.log") },
+      });
+
+      expect(result.commits).toStrictEqual([{ sha: agentCommit.sha }]);
+    },
+  );
 
   it("returns a finished run's result when its worktree can't be removed afterwards", async () => {
     const { sandbox, locked } = lockingSandbox(0);
