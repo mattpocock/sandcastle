@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -38,7 +38,9 @@ describe("run() with a scripted Claude Code sandbox", () => {
   let repo = "";
 
   beforeEach(() => {
-    repo = mkdtempSync(path.join(tmpdir(), "e2e-run-"));
+    // The long path: on Windows, tmpdir() can be an 8.3 short path, which the
+    // host git guard won't match against the worktree's gitdir.
+    repo = realpathSync.native(mkdtempSync(path.join(tmpdir(), "e2e-run-")));
     const git = (...args: string[]): void => {
       execFileSync("git", args, { cwd: repo, stdio: "ignore" });
     };
