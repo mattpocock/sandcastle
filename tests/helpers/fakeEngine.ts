@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -23,7 +24,10 @@ import { vi } from "vitest";
  * container would, except that one whose command contains
  * `fake-engine-sigterm` prints `partial` and then gets SIGTERM before the
  * command ends. Like the real `docker` and `podman` CLIs, it traps the signal
- * and exits 0. Every other call succeeds silently.
+ * and exits 0. It logs the arguments of each `<engine> rm` once it has
+ * finished; with `slowFirstRmSeconds`, the first `rm` sleeps that long before
+ * it finishes, like a removal held up by a slow exec session's shutdown.
+ * Every other call succeeds silently.
  */
 export interface FakeEngineWorld {
   /** Host path to the repo. */
@@ -34,6 +38,8 @@ export interface FakeEngineWorld {
   readonly containerEnv: () => Record<string, string>;
   /** A variable in the last `<engine> run` CLI's own env, if it was set. */
   readonly cliEnv: (key: string) => string | undefined;
+  /** The arguments of each `<engine> rm` that finished, one line each. */
+  readonly finishedRms: () => string[];
   /** Restores PATH and removes the repo and the fake. */
   readonly cleanup: () => void;
 }
@@ -41,6 +47,7 @@ export interface FakeEngineWorld {
 export const setUpFakeEngine = (
   engine: "docker" | "podman",
   repoPrefix: string,
+  options?: { readonly slowFirstRmSeconds?: number },
 ): FakeEngineWorld => {
   const repo = realpathSync(mkdtempSync(path.join(tmpdir(), repoPrefix)));
   const git = (...args: string[]): void => {
@@ -55,6 +62,8 @@ export const setUpFakeEngine = (
   const runLog = path.join(binDir, "run-args");
   const containerEnvLog = path.join(binDir, "container-env");
   const cliEnvLog = path.join(binDir, "cli-env");
+  const rmLog = path.join(binDir, "rm-args");
+  const rmStarted = path.join(binDir, "rm-started");
   writeFileSync(
     path.join(binDir, engine),
     [
@@ -75,6 +84,14 @@ export const setUpFakeEngine = (
       `    fi`,
       `  done`,
       `  env > '${cliEnvLog}'`,
+      `fi`,
+      `if [ "$1" = rm ]; then`,
+      ...(options?.slowFirstRmSeconds === undefined
+        ? []
+        : [
+            `  if [ ! -e '${rmStarted}' ]; then : > '${rmStarted}'; sleep ${options.slowFirstRmSeconds}; fi`,
+          ]),
+      `  echo "$*" >> '${rmLog}'`,
       `fi`,
       `if [ "$1" = machine ]; then echo '[{"Running":true}]'; fi`,
       `if [ "$1" = exec ]; then`,
@@ -108,6 +125,10 @@ export const setUpFakeEngine = (
         .split("\n")
         .find((line) => line.startsWith(`${key}=`))
         ?.slice(key.length + 1),
+    finishedRms: () =>
+      existsSync(rmLog)
+        ? readFileSync(rmLog, "utf8").trimEnd().split("\n")
+        : [],
     cleanup: () => {
       vi.unstubAllEnvs();
       rmSync(repo, { recursive: true, force: true });

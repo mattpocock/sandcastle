@@ -363,14 +363,31 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
       // plain `rm -f` waits out the 10 s StopTimeout before SIGKILL. The 5 s
       // timeout below would kill that `rm` mid-stop and leave the container
       // in `Stopping` indefinitely.
+      // The 5 s wait keeps Ctrl+C from hanging on a wedged engine. Under load
+      // `rm` can take longer (an exec session can take many seconds to shut
+      // down), so when the wait runs out or `rm` fails, a detached `rm` takes
+      // over and finishes the removal after this process exits.
+      const removeArgs = ["rm", "-f", "--time", "0", containerName];
       const removeContainerSync = () => {
         try {
-          execFileSync("podman", ["rm", "-f", "--time", "0", containerName], {
+          execFileSync("podman", removeArgs, {
             stdio: "ignore",
             timeout: 5000,
           });
         } catch {
-          /* best-effort */
+          try {
+            const detachedRemove = spawn("podman", removeArgs, {
+              detached: true,
+              windowsHide: true,
+              stdio: "ignore",
+            });
+            detachedRemove.on("error", () => {
+              /* best-effort */
+            });
+            detachedRemove.unref();
+          } catch {
+            /* best-effort */
+          }
         }
       };
       const unregisterShutdown = registerShutdown(removeContainerSync);
