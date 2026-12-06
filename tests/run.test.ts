@@ -241,6 +241,27 @@ describe("run() with a scripted Claude Code sandbox", () => {
     expect(result.commits).toStrictEqual([{ sha: agentCommit.sha }]);
   });
 
+  it.each([
+    { type: "head" },
+    { type: "merge-to-head" },
+    { type: "branch", branch: "agent/work" },
+  ] as const)(
+    "reports exactly the agent's commit with the $type branch strategy",
+    async (branchStrategy) => {
+      const { sandbox, agentCommit } = committingSandbox(false);
+      const result = await run({
+        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        sandbox,
+        cwd: repo,
+        prompt: "Commit your work.",
+        branchStrategy,
+        logging: { type: "file", path: path.join(repo, "run.log") },
+      });
+
+      expect(result.commits).toStrictEqual([{ sha: agentCommit.sha }]);
+    },
+  );
+
   it("returns a finished run's result when its worktree can't be removed afterwards", async () => {
     const { sandbox, locked } = lockingSandbox(0);
     const result = await run({
