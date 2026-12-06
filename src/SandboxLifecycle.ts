@@ -210,8 +210,12 @@ const syncToHost = (
   });
 
 /**
- * Temp branch mode: merges the temp branch into the host's branch and
- * returns the commits now on it.
+ * Temp branch mode: merges the source branch into the target branch and
+ * returns the agent's commits.
+ *
+ * The commits are read from the source branch before the merge: the target
+ * branch may have gained commits while the agent ran, and after a merge
+ * `baseHead..HEAD` on the host would also list those and the merge commit.
  */
 const mergeBack = (
   run: LifecycleRun,
@@ -222,14 +226,10 @@ const mergeBack = (
   },
 ): Effect.Effect<{ sha: string }[], SandboxError, Display> =>
   Effect.gen(function* () {
-    const { baseHead } = branches;
-    // Check if there are any new commits on the temp branch
-    const hasNewCommits = yield* hostGit(
-      ["rev-list", `${baseHead}..HEAD`, "--count"],
+    const commits = yield* collectCommitsLogged(
+      `${branches.baseHead}..HEAD`,
       run.hostSideWorktreePath,
-    ).pipe(
-      Effect.map((stdout) => Number(stdout.trim()) > 0),
-      Effect.orElseSucceed(() => false),
+      run.commitCollectionTimeoutMs,
     );
     yield* mergeTempBranch({
       sandbox: run.sandbox,
@@ -237,16 +237,11 @@ const mergeBack = (
       hostRepoDir: run.options.hostRepoDir,
       keepSourceBranch: run.options.keepSourceBranch === true,
       mergeToHostTimeoutMs: run.mergeToHostTimeoutMs,
-      hasNewCommits,
+      hasNewCommits: commits.length > 0,
       tempBranch: branches.tempBranch,
       hostBranch: branches.hostBranch,
     });
-    // Collect the commits now on the host branch
-    return yield* collectCommitsLogged(
-      `${baseHead}..HEAD`,
-      run.options.hostRepoDir,
-      run.commitCollectionTimeoutMs,
-    );
+    return commits;
   });
 
 export const withSandboxLifecycle = <A>(
