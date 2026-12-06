@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { join, normalize } from "node:path";
 import { WorktreeError, WorktreeTimeoutError, withTimeout } from "./errors.js";
 import { hostGit } from "./hostGit.js";
+import { hostRealpath } from "./hostRealpath.js";
 
 /** How long creating (or pruning) worktrees may take unless `timeouts.worktreeCreationMs` says otherwise. */
 const DEFAULT_WORKTREE_CREATION_MS = 30_000;
@@ -629,6 +630,14 @@ const listActiveWorktreePaths = (
     ),
   );
 
+/** `dir`'s real path, as {@link hostRealpath} resolves it, or `dir` itself when it has none. */
+const realPathOrSelf = (dir: string): Effect.Effect<string> =>
+  Effect.async((resume) => {
+    hostRealpath(dir, (error, real) => {
+      resume(Effect.succeed(error === null ? real : dir));
+    });
+  });
+
 /** Removes `dir` and everything in it. */
 const removeDir = (
   fs: FileSystem.FileSystem,
@@ -671,12 +680,11 @@ export const pruneStale = (
     }
 
     // `git worktree list` canonicalizes paths via realpath. If repoDir or
-    // .sandcastle is a symlink, joining the un-canonicalized prefix produces
-    // strings that never match git's output, and every active worktree looks
-    // orphaned. Resolve the prefix once so the Set lookup below works.
-    const realWorktreesDir = yield* fs
-      .realPath(worktreesDir)
-      .pipe(Effect.catchAll(() => Effect.succeed(worktreesDir)));
+    // .sandcastle is a symlink, or (on Windows) spelled with an 8.3 short
+    // name, joining the un-canonicalized prefix produces strings that never
+    // match git's output, and every active worktree looks orphaned. Resolve
+    // the prefix once so the Set lookup below works.
+    const realWorktreesDir = yield* realPathOrSelf(worktreesDir);
 
     const activeWorktreePaths = yield* listActiveWorktreePaths(repoDir);
 

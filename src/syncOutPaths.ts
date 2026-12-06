@@ -6,10 +6,11 @@
  */
 
 import type { Stats } from "node:fs";
-import { lstat, readlink, realpath } from "node:fs";
+import { lstat, readlink } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { Effect, Option } from "effect";
 import type { SyncOutPathError } from "./errors.js";
+import { hostRealpath } from "./hostRealpath.js";
 import { isAbsoluteAnywhere, isGitSegment, refusal } from "./syncOutRefusal.js";
 
 export { checkPatchFileSymlinks } from "./syncOutPatchSymlinks.js";
@@ -78,7 +79,7 @@ const lstatOf = (p: string) =>
 
 const realPathOf = (p: string) =>
   attempt<string>((done) => {
-    realpath(p, done);
+    hostRealpath(p, done);
   });
 
 const readLinkOf = (p: string) =>
