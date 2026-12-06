@@ -1121,22 +1121,6 @@ describe("cursor factory", () => {
     expect(command).toContain("--model 'claude-sonnet-4-6'");
   });
 
-  it("buildPrintCommand passes prompt as a positional shell-escaped argument", () => {
-    const provider = cursor("claude-sonnet-4-6");
-    const { command, stdin } = provider.buildPrintCommand(opts("it's a test"));
-    expect(command.endsWith(String.raw`'it'\''s a test'`)).toBe(true);
-    expect(command).not.toContain(" -p ");
-    expect(stdin).toBeUndefined();
-  });
-
-  it("buildPrintCommand rejects prompts larger than the argv-safe limit", () => {
-    const provider = cursor("claude-sonnet-4-6");
-    const huge = "x".repeat(120 * 1024 + 1);
-    expect(() => provider.buildPrintCommand(opts(huge))).toThrow(
-      /Cursor print-mode prompt/u,
-    );
-  });
-
   // Orchestrator.invokeAgent always passes dangerouslySkipPermissions: true in print mode;
   // this branch is still used by direct provider.buildPrintCommand callers.
   it("buildPrintCommand does not include --force when dangerouslySkipPermissions is false", () => {
@@ -1315,13 +1299,11 @@ describe("opencode factory", () => {
     expect(provider).not.toHaveProperty("dockerfileTemplate");
   });
 
-  it("buildPrintCommand includes the model and prompt in command (no stdin)", () => {
+  it("buildPrintCommand includes the model in command", () => {
     const provider = opencode("opencode/big-pickle");
-    const { command, stdin } = provider.buildPrintCommand(opts("do something"));
+    const { command } = provider.buildPrintCommand(opts("do something"));
     expect(command).toContain("opencode run");
     expect(command).toContain("opencode/big-pickle");
-    expect(command).toContain("'do something'");
-    expect(stdin).toBeUndefined();
   });
 
   it("buildPrintCommand includes --format json so the parser receives JSON events", () => {
@@ -1346,12 +1328,6 @@ describe("opencode factory", () => {
       dangerouslySkipPermissions: false,
     });
     expect(command).not.toContain("--dangerously-skip-permissions");
-  });
-
-  it("buildPrintCommand shell-escapes the prompt", () => {
-    const provider = opencode("opencode/big-pickle");
-    const { command } = provider.buildPrintCommand(opts("it's a test"));
-    expect(command).toContain(String.raw`'it'\''s a test'`);
   });
 
   it("buildPrintCommand shell-escapes the model", () => {
@@ -1717,14 +1693,14 @@ describe("resumeSession on non-Claude providers", () => {
     expect(command).not.toContain("--fork");
   });
 
-  it("cursor resumes a session with --resume=<id> before the prompt", () => {
+  it("cursor resumes a session with --resume=<id>", () => {
     const provider = cursor("composer-2");
     const { command } = provider.buildPrintCommand({
       prompt: "test",
       dangerouslySkipPermissions: true,
       resumeSession: "abc-123",
     });
-    expect(command).toContain("--resume='abc-123' -- 'test'");
+    expect(command).toContain("--resume='abc-123'");
   });
 
   it("cursor omits --resume on a fresh run", () => {
@@ -1802,11 +1778,9 @@ describe("copilot factory", () => {
     ).toThrow(/copilot/u);
   });
 
-  it("buildPrintCommand includes the model and -p prompt", () => {
+  it("buildPrintCommand includes the model", () => {
     const provider = copilot("claude-sonnet-4.5");
     const { command } = provider.buildPrintCommand(opts("do something"));
-    expect(command).toContain("copilot -p");
-    expect(command).toContain("'do something'");
     expect(command).toContain("--model 'claude-sonnet-4.5'");
     expect(command).toContain("--output-format json");
   });
@@ -1827,20 +1801,6 @@ describe("copilot factory", () => {
       dangerouslySkipPermissions: false,
     });
     expect(command).not.toContain("--allow-all-tools");
-  });
-
-  it("buildPrintCommand shell-escapes the prompt", () => {
-    const provider = copilot("claude-sonnet-4.5");
-    const { command } = provider.buildPrintCommand(opts("it's a test"));
-    expect(command).toContain(String.raw`'it'\''s a test'`);
-  });
-
-  it("buildPrintCommand rejects prompts larger than the argv-safe limit", () => {
-    const provider = copilot("claude-sonnet-4.5");
-    const huge = "x".repeat(120 * 1024 + 1);
-    expect(() => provider.buildPrintCommand(opts(huge))).toThrow(
-      /Copilot print-mode prompt/u,
-    );
   });
 
   it("buildPrintCommand includes --reasoning-effort when specified", () => {

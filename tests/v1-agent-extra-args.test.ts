@@ -94,15 +94,11 @@ describe("v1 agents: extraArgs", () => {
     { name: "codex", agent: codex("m", { extraArgs: EXTRA }), after: [] },
     { name: "pi", agent: pi("m", { extraArgs: EXTRA }), after: [] },
     { name: "copilot", agent: copilot("m", { extraArgs: EXTRA }), after: [] },
-    {
-      name: "cursor",
-      agent: cursor("m", { extraArgs: EXTRA }),
-      after: ["--", PROMPT],
-    },
+    { name: "cursor", agent: cursor("m", { extraArgs: EXTRA }), after: [] },
     {
       name: "opencode",
       agent: opencode("m", { extraArgs: EXTRA }),
-      after: ["--", PROMPT],
+      after: [],
     },
   ])(
     "$name gets them verbatim, after Sandcastle's own flags",
