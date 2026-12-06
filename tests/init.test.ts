@@ -373,6 +373,83 @@ describe("sandcastle init (non-interactive)", () => {
       return structuredClone(options);
     };
 
+    /**
+     * The argument of every `<provider>(...)` call in the scaffolded main
+     * file, each evaluated as the main file would evaluate it when run from
+     * `cwd`, with the main file's own `sandboxOptions` (if any) in scope. A
+     * bare `<provider>()` call evaluates to `undefined`.
+     */
+    const scaffoldedProviderCallArgs = (
+      main: string,
+      provider: string,
+      cwd: string,
+    ): unknown[] => {
+      const args = [
+        ...main.matchAll(new RegExp(`\\b${provider}\\(([^)]*)\\)`, "gu")),
+      ].map(([, arg]) => (arg === "" ? "undefined" : arg));
+      expect(args.length).toBeGreaterThan(0);
+      const declaration =
+        /^const sandboxOptions = \{$[\s\S]*?^\};$/mu.exec(main)?.[0] ?? "";
+      const prelude = main.slice(0, main.indexOf(declaration));
+      const helpers = prelude
+        .split("\n")
+        .filter((line) => line.startsWith("const "))
+        .join("\n");
+      // Each in its own context; the clone gives plain objects of this realm.
+      return args.map((arg) =>
+        structuredClone<unknown>(
+          runInNewContext(`${helpers}\n${declaration}\n(${arg});`, {
+            process: { cwd: () => cwd },
+          }),
+        ),
+      );
+    };
+
+    // #1303: --image-name and the beads mount must both reach the provider.
+    it.each(["docker", "podman"])(
+      "passes both the custom image name and the beads mount to every %s() call",
+      async (provider) => {
+        const result = await runCli(
+          [
+            "init",
+            "--sandbox",
+            provider,
+            "--agent",
+            "claude-code",
+            "--issue-tracker",
+            "beads",
+            "--template",
+            "parallel-planner",
+            "--install-template-deps",
+            "false",
+            "--build-image",
+            "false",
+            "--image-name",
+            "sandcastle:custom-beads",
+          ],
+          { cwd: repo.dir },
+        );
+
+        expect(result).toMatchObject({ exitCode: 0 });
+        const main = readFileSync(
+          join(repo.dir, ".sandcastle", "main.mts"),
+          "utf8",
+        );
+        const calls = scaffoldedProviderCallArgs(main, provider, repo.dir);
+        expect(calls).toHaveLength(3);
+        for (const options of calls) {
+          expect(options).toStrictEqual({
+            imageName: "sandcastle:custom-beads",
+            mounts: [
+              { hostPath: ".beads", sandboxPath: "/home/agent/host-beads" },
+            ],
+            env: { BEADS_DIR: "/home/agent/host-beads" },
+          });
+        }
+      },
+      60_000,
+    );
+
     // Native providers run on POSIX hosts only, where the scaffold's paths use `/`.
     it.skipIf(process.platform === "win32").each(["bwrap", "seatbelt"])(
       "scaffolds an identity mount of .beads/ and a matching BEADS_DIR for %s, with no bd version warning",
