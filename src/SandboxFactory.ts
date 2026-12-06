@@ -310,8 +310,8 @@ export const WorktreeDockerSandboxFactory = {
           ? { hostRepoDir, branch: worktreeInfo.branch }
           : undefined;
 
-      /** Prune stale worktrees (best-effort), then create a fresh one. */
       const timeoutMs = timeouts?.worktreeCreationMs;
+      /** Prune stale worktrees (best-effort), then create a fresh one. */
       const pruneAndCreate = () =>
         WorktreeManager.pruneStale(hostRepoDir, { timeoutMs }).pipe(
           Effect.catchAll((e) =>
