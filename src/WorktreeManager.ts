@@ -221,6 +221,54 @@ const tryUnlockedGit = (
   Effect.either(execGit([...NO_CONFIG_LOCK_FLAGS, ...args], worktreePath));
 
 /**
+ * git's error from a failed command, without its `hint:` advice lines (how
+ * to resolve a divergence, say), which are noise in a one-line report. Git
+ * already strips credentials from the remote URLs it prints.
+ */
+const gitReason = (error: WorktreeError): string =>
+  error.message
+    .split("\n")
+    .filter((line) => !line.startsWith("hint:"))
+    .join("\n")
+    .trim();
+
+/**
+ * Says why `git fetch origin <branch>` failed on reuse. A repo with no
+ * `origin`, or a branch never pushed, has nothing to be behind: a log.
+ * Anything else (an unreachable host, authentication, a bad remote URL)
+ * leaves the worktree possibly behind origin: a warning with git's error.
+ */
+const reportFailedFetch = (
+  worktreePath: string,
+  branch: string,
+  error: WorktreeError,
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const hasOrigin = yield* execGit(
+      ["remote", "get-url", "origin"],
+      worktreePath,
+    ).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
+    const reason = gitReason(error);
+    if (!hasOrigin) {
+      yield* Console.log(
+        `No origin to refresh from (reusing worktree at ${worktreePath} as-is, branch '${branch}')`,
+      );
+    } else if (reason.includes("couldn't find remote ref")) {
+      // git runs under LC_ALL=C (hostGit), so its wording is stable.
+      yield* Console.log(
+        `Branch '${branch}' is not on origin yet (reusing worktree at ${worktreePath} as-is)`,
+      );
+    } else {
+      yield* Console.warn(
+        `Could not fetch '${branch}' from origin, so the worktree at ${worktreePath} is reused as-is and may be behind origin/${branch}: ${reason}`,
+      );
+    }
+  });
+
+/**
  * On the clean-reuse path, fetches `origin/<branch>` into the worktree and
  * fast-forwards local HEAD. Skipped silently (with an explanatory log) when:
  *
@@ -228,11 +276,16 @@ const tryUnlockedGit = (
  *   `edit`/`exec`/`break` instruction has a clean working tree but a detached
  *   HEAD pointing at the pause point. `git merge --ff-only` there would
  *   silently advance HEAD past the pause and break `git rebase --continue`;
- * - the fetch fails (no `origin`, unreachable network, branch missing on
- *   origin) — the worktree is reused as-is, never breaking the run; or
+ * - there is no `origin`, or the branch is not on it yet (never pushed) —
+ *   there is nothing to be behind, so this is a plain log;
+ * - the fetch fails for any other reason (unreachable network,
+ *   authentication, a bad remote URL) — the worktree is reused as-is, never breaking the run,
+ *   with a warning carrying git's error, since the run may build on a base
+ *   that is behind origin; or
  * - the local branch has diverged from `origin/<branch>` (unpushed commits +
  *   moved origin), in which case `--ff-only` refuses and the unpushed work
- *   is preserved exactly as it was.
+ *   is preserved exactly as it was, again with a warning carrying git's
+ *   error: origin's new commits are not in the worktree.
  *
  * Errors here are non-fatal by design (ADR 0003): the worst case is the same
  * stale-but-usable worktree the caller would have had before this refresh
@@ -264,9 +317,7 @@ const fastForwardFromOrigin = (
       worktreePath,
     );
     if (fetchResult._tag === "Left") {
-      yield* Console.log(
-        `Could not fetch from origin (reusing worktree at ${worktreePath} as-is, branch '${branch}')`,
-      );
+      yield* reportFailedFetch(worktreePath, branch, fetchResult.left);
       return;
     }
     const before = yield* headSha(worktreePath);
@@ -275,8 +326,8 @@ const fastForwardFromOrigin = (
       worktreePath,
     );
     if (mergeResult._tag === "Left") {
-      yield* Console.log(
-        `Branch '${branch}' has diverged from origin (reusing worktree at ${worktreePath} as-is)`,
+      yield* Console.warn(
+        `Branch '${branch}' has diverged from origin, so the worktree at ${worktreePath} is reused as-is, without origin/${branch}'s new commits: ${gitReason(mergeResult.left)}`,
       );
       return;
     }
