@@ -182,7 +182,7 @@ export interface CopilotAgentOptions {
     | "xhigh"
     | "max";
   /**
-   * Extra arguments for the `copilot -p` command, for flags Sandcastle has no
+   * Extra arguments for the `copilot` print command, for flags Sandcastle has no
    * option for (e.g. `["--max-ai-credits", "30"]`). Each is shell-quoted and
    * added after Sandcastle's own flags. Don't repeat a flag Sandcastle already
    * passes.
