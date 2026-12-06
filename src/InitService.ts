@@ -1257,12 +1257,48 @@ const editMainFile = (
       .pipe(Effect.mapError((e) => new InitError({ message: e.message })));
   });
 
+/**
+ * The issue tracker's `sandboxOptions` declaration for the chosen sandbox
+ * provider, or undefined when the tracker needs none.
+ */
+const issueTrackerSandboxOptions = ({
+  issueTracker,
+  sandboxProvider,
+}: MainFileChoices): string | undefined => {
+  const sandboxOptions =
+    sandboxProvider.image === undefined
+      ? (issueTracker.nativeSandboxOptions ?? issueTracker.sandboxOptions)
+      : issueTracker.sandboxOptions;
+  return sandboxOptions === "" ? undefined : sandboxOptions;
+};
+
+/**
+ * Every sandbox provider call in the main file, e.g. `docker()`,
+ * `docker(sandboxOptions)` or `docker({ ...sandboxOptions, imageName: "x" })`.
+ * The issue tracker's `sandboxOptions` (see `applyIssueTrackerSandboxOptions`)
+ * and a custom image name (init --image-name) must both reach the provider:
+ * without the image name the run starts the default-named image instead of
+ * the one init built, and without the options a Beads sandbox has no .beads/.
+ */
+const sandboxProviderCall = (choices: MainFileChoices): string => {
+  const { sandboxProvider, imageName } = choices;
+  const hasSandboxOptions = issueTrackerSandboxOptions(choices) !== undefined;
+  const provider = sandboxProvider.name;
+  if (imageName === undefined || sandboxProvider.image === undefined) {
+    return hasSandboxOptions ? `${provider}(sandboxOptions)` : `${provider}()`;
+  }
+  const imageNameProperty = `imageName: ${JSON.stringify(imageName)}`;
+  return hasSandboxOptions
+    ? `${provider}({ ...sandboxOptions, ${imageNameProperty} })`
+    : `${provider}({ ${imageNameProperty} })`;
+};
+
 /** The main file's text with the chosen agent, model and sandbox provider. */
 const rewriteMainContent = (
   original: string,
   choices: MainFileChoices,
 ): string => {
-  const { agent, model, sandboxProvider, imageName } = choices;
+  const { agent, model, sandboxProvider } = choices;
   let content = original;
   // Templates use main.mts as the canonical filename in comments.
   // When the target is main.ts, rewrite those references.
@@ -1292,16 +1328,11 @@ const rewriteMainContent = (
   // docker is selected.
   content = content.replaceAll(/\bdocker\b/gu, sandboxProvider.name);
 
-  // A custom image name (init --image-name) must reach every sandbox factory
-  // call, or the scaffolded run starts the default-named image instead of
-  // the one init built.
-  if (imageName !== undefined && sandboxProvider.image !== undefined) {
-    content = content.replaceAll(
-      new RegExp(`\\b${sandboxProvider.name}\\(\\)`, "gu"),
-      `${sandboxProvider.name}({ imageName: ${JSON.stringify(imageName)} })`,
-    );
-  }
-  return content;
+  // Templates call the provider bare; write each call's options in one place.
+  return content.replaceAll(
+    new RegExp(`\\b${sandboxProvider.name}\\(\\)`, "gu"),
+    sandboxProviderCall(choices),
+  );
 };
 
 /**
@@ -1319,21 +1350,16 @@ const rewriteMainTs = (
   );
 
 /**
- * Pass the issue tracker's `sandboxOptions` (if any) to every sandbox provider
- * call in a scaffolded main file: declare the options after the provider
- * import, then rewrite each bare `<provider>()` call to
- * `<provider>(sandboxOptions)`. Runs after `rewriteMainTs`, so the provider
- * name is already the selected one.
+ * Declare the issue tracker's `sandboxOptions` (if any) after the sandbox
+ * provider import in a scaffolded main file. `rewriteMainTs` has already
+ * passed them to every provider call (see `sandboxProviderCall`).
  */
 const applyIssueTrackerSandboxOptions = (
   choices: MainFileChoices,
 ): Effect.Effect<void, InitError, FileSystem.FileSystem> => {
   const { issueTracker, sandboxProvider, mainFilename } = choices;
-  const sandboxOptions =
-    sandboxProvider.image === undefined
-      ? (issueTracker.nativeSandboxOptions ?? issueTracker.sandboxOptions)
-      : issueTracker.sandboxOptions;
-  if (sandboxOptions === undefined || sandboxOptions === "") {
+  const sandboxOptions = issueTrackerSandboxOptions(choices);
+  if (sandboxOptions === undefined) {
     return Effect.void;
   }
   const provider = sandboxProvider.name;
@@ -1344,12 +1370,7 @@ const applyIssueTrackerSandboxOptions = (
   return editMainFile(choices, (content) =>
     importRe.test(content)
       ? Effect.succeed(
-          content
-            .replace(importRe, (line) => `${line}\n\n${sandboxOptions}`)
-            .replaceAll(
-              new RegExp(`\\b${provider}\\(\\)`, "gu"),
-              `${provider}(sandboxOptions)`,
-            ),
+          content.replace(importRe, (line) => `${line}\n\n${sandboxOptions}`),
         )
       : Effect.fail(
           new InitError({
@@ -1740,7 +1761,8 @@ export interface ScaffoldOptions {
   sandboxProvider?: SandboxProviderEntry;
   /**
    * Custom image name (`init --image-name`). When set, every sandbox factory
-   * call in the main file is scaffolded as `<provider>({ imageName })`.
+   * call in the main file passes it, alongside any issue tracker
+   * `sandboxOptions`: `<provider>({ ...sandboxOptions, imageName })`.
    * Omit to keep the provider's default, repo-scoped image name.
    */
   imageName?: string;
