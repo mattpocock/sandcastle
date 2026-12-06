@@ -2771,23 +2771,37 @@ describe("parseBdVersion", () => {
 
 describe("beadsVersionWarning", () => {
   it("says nothing when the host runs the image's bd", () => {
-    expect(beadsVersionWarning("1.3.2")).toBeUndefined();
+    expect(
+      beadsVersionWarning({ _tag: "Found", version: "1.3.2" }),
+    ).toBeUndefined();
   });
 
   it("warns that an older host bd will lose writes, and to upgrade it", () => {
-    const warning = beadsVersionWarning("1.0.0");
+    const warning = beadsVersionWarning({ _tag: "Found", version: "1.0.0" });
     expect(warning).toContain("bd 1.0.0");
     expect(warning).toContain("can no longer create issues");
     expect(warning).toContain("Upgrade the host's bd to 1.3.2");
   });
 
   it("compares versions numerically, not as strings", () => {
-    expect(beadsVersionWarning("1.10.0")).toContain(
+    expect(beadsVersionWarning({ _tag: "Found", version: "1.10.0" })).toContain(
       "Set ARG BEADS_VERSION in the Dockerfile to 1.10.0",
     );
   });
 
   it("warns when bd isn't on the host", () => {
-    expect(beadsVersionWarning()).toContain("bd isn't on your PATH");
+    expect(beadsVersionWarning({ _tag: "Missing" })).toContain(
+      "bd isn't on your PATH",
+    );
+  });
+
+  it("reports a host bd that failed, with what it said, as failing", () => {
+    const warning = beadsVersionWarning({
+      _tag: "Failed",
+      output: "Error: database is locked",
+    });
+    expect(warning).toContain("`bd version` failed on your host");
+    expect(warning).toContain("Error: database is locked");
+    expect(warning).not.toContain("isn't on your PATH");
   });
 });
