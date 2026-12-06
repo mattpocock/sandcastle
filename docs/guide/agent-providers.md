@@ -98,9 +98,9 @@ agent: claudeCode("claude-opus-4-8", {
 | `claudeCode()` | `claude -p`     | Last (the [prompt](./glossary.md#prompt) arrives on stdin) |
 | `codex()`      | `codex exec`    | Last, before the `-` that reads the prompt from stdin      |
 | `pi()`         | `pi -p`         | Last (the prompt arrives on stdin)                         |
-| `copilot()`    | `copilot -p`    | Last                                                       |
-| `cursor()`     | `agent --print` | Before `--` and the prompt                                 |
-| `opencode()`   | `opencode run`  | Before `--` and the prompt                                 |
+| `copilot()`    | `copilot`       | Last (the prompt arrives on stdin)                         |
+| `cursor()`     | `agent --print` | Last (the prompt arrives on stdin)                         |
+| `opencode()`   | `opencode run`  | Last (the prompt arrives on stdin)                         |
 
 Pass a function instead of an array to work the arguments out each time. Sandcastle calls it every time it starts the agent: once per iteration, and again for `resume()` and `fork()`. For example, a budget your own code keeps up to date between iterations:
 

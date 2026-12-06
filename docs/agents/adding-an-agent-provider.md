@@ -16,7 +16,7 @@ Before implementing, confirm the agent's CLI satisfies the must-haves below. If 
 ### Must-have CLI capabilities
 
 - **Non-interactive run mode.** A flag (often `--print`, `exec`, `run`) that takes a prompt, runs the agent to completion, and exits. Without this, Sandcastle cannot drive the agent unattended.
-- **Prompt input via argv or stdin.** stdin is strongly preferred — Linux caps `argv` at ~128 KB, which large prompts blow past.
+- **Prompt input on stdin.** Every built-in provider's print command passes the prompt on stdin. On argv, Linux caps one argument at 128 KiB (`spawn E2BIG`), and on Windows an npm `.cmd` shim can't receive an argument with a newline.
 - **Auto-approval / bypass-permissions flag.** The agent runs inside a **sandbox**, so any "are you sure?" prompts will hang it. Examples: Claude Code's `--dangerously-skip-permissions`, Codex's `--dangerously-bypass-approvals-and-sandbox`.
 - **Model selection.** A flag that picks the model (e.g. `--model`, `-m`).
 - **Env-based authentication.** Auth via environment variables (API key) — no interactive login required at first run.
