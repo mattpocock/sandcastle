@@ -115,12 +115,21 @@ const resolvConfArgs: Effect.Effect<string[], never, FileSystem.FileSystem> =
       : ["--ro-bind", target.value, target.value];
   });
 
-/** Every mount at its host path, in order, so read-only overlays land on their writable parents. */
-const mountArgs = (
-  mounts: readonly { readonly hostPath: string; readonly readonly?: boolean }[],
-): string[] =>
+interface Mount {
+  readonly hostPath: string;
+  readonly readonly?: boolean;
+  readonly optional?: boolean;
+}
+
+/**
+ * Every mount at its host path, in order, so read-only overlays land on
+ * their writable parents. An optional one (another worktree's git files) is
+ * bound with `-try`, so bwrap skips it once its host path has gone: each
+ * exec starts bwrap again, with the mounts collected at sandbox start.
+ */
+const mountArgs = (mounts: readonly Mount[]): string[] =>
   mounts.flatMap((m) => [
-    m.readonly === true ? "--ro-bind" : "--bind",
+    `${m.readonly === true ? "--ro-bind" : "--bind"}${m.optional === true ? "-try" : ""}`,
     m.hostPath,
     m.hostPath,
   ]);
@@ -129,13 +138,13 @@ const mountArgs = (
  * Each dir between a read-only overlay and the writable mount that holds it,
  * bound onto itself, each chain shallowest first. A mount point can't be renamed or
  * removed, so the overlay can't be moved aside by moving a parent (the git
- * worktree admin dir that holds `commondir`, say).
+ * worktree admin dir that holds `commondir`, say). An anchor that only
+ * optional overlays need is optional too.
  */
-const anchorArgs = (
-  mounts: readonly { readonly hostPath: string; readonly readonly?: boolean }[],
-): string[] => {
+const anchorArgs = (mounts: readonly Mount[]): string[] => {
   const writable = mounts.filter((m) => m.readonly !== true);
-  const anchors = new Set<string>();
+  // Each anchor, and whether only optional overlays need it.
+  const anchors = new Map<string, boolean>();
   for (const overlay of mounts.filter((m) => m.readonly === true)) {
     const roots = writable.filter((m) =>
       isWithin(overlay.hostPath, m.hostPath),
@@ -147,10 +156,15 @@ const anchorArgs = (
       dir = posix.dirname(dir);
     }
     for (const anchor of chain) {
-      anchors.add(anchor);
+      anchors.set(
+        anchor,
+        overlay.optional === true && anchors.get(anchor) !== false,
+      );
     }
   }
-  return [...anchors].flatMap((anchor) => ["--bind", anchor, anchor]);
+  return mountArgs(
+    [...anchors].map(([hostPath, optional]) => ({ hostPath, optional })),
+  );
 };
 
 /**

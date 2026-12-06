@@ -103,11 +103,16 @@ export interface BindMountCreateOptions {
   readonly worktreePath: string;
   /** Host-side path to the original repo root. */
   readonly hostRepoPath: string;
-  /** Volume mounts to apply (host:sandbox pairs). */
+  /**
+   * Volume mounts to apply (host:sandbox pairs). An `optional` mount covers
+   * a path that may be removed while the sandbox runs (another worktree's git
+   * files): skip it, rather than fail, if its host path is missing.
+   */
   readonly mounts: {
     hostPath: string;
     sandboxPath: string;
     readonly?: boolean;
+    optional?: boolean;
   }[];
   /** Environment variables to inject into the sandbox. */
   readonly env: Record<string, string>;
