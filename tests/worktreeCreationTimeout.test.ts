@@ -11,7 +11,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createWorktree, type Timeouts } from "@ai-hero/sandcastle";
+import type { BindMountSandboxHandle, Timeouts } from "@ai-hero/sandcastle";
+import {
+  claudeCode,
+  createBindMountSandboxProvider,
+  createWorktree,
+  run,
+} from "@ai-hero/sandcastle";
 
 // Creating a worktree is a full checkout of the source branch, which can take
 // longer than 30 seconds on a slow disk or a repo with large files (#924).
@@ -22,18 +28,48 @@ import { createWorktree, type Timeouts } from "@ai-hero/sandcastle";
 
 const DEFAULT_WORKTREE_CREATION_MS = 30_000;
 
+const COMPLETE = "Done. <promise>COMPLETE</promise>";
+
+const STREAM = [
+  { type: "system", subtype: "init", session_id: "sess-slow-worktree" },
+  {
+    type: "assistant",
+    message: { content: [{ type: "text", text: COMPLETE }] },
+  },
+  { type: "result", subtype: "success", result: COMPLETE },
+].map((event) => JSON.stringify(event));
+
+/** A sandbox whose agent completes straight away. */
+const sandbox = createBindMountSandboxProvider({
+  name: "scripted",
+  create: async (options): Promise<BindMountSandboxHandle> => ({
+    worktreePath: options.worktreePath,
+    exec: async (_command, execOptions) => {
+      for (const line of STREAM) {
+        execOptions?.onLine?.(line);
+      }
+      return { stdout: STREAM.join("\n"), stderr: "", exitCode: 0 };
+    },
+    copyFileIn: async () => undefined,
+    copyFileOut: async () => undefined,
+    close: async () => undefined,
+  }),
+});
+
 /** Polls in real time: `node:timers/promises` is not faked by vi.useFakeTimers. */
-const waitForFile = async (file: string): Promise<void> => {
-  for (let i = 0; i < 400 && !existsSync(file); i++) {
-    await sleep(25);
+const waitForFile = async (file: string, triesLeft = 400): Promise<void> => {
+  if (existsSync(file)) {
+    return;
   }
-  if (!existsSync(file)) {
+  if (triesLeft === 0) {
     throw new Error(`${file} never appeared`);
   }
+  await sleep(25);
+  return waitForFile(file, triesLeft - 1);
 };
 
 describe.skipIf(process.platform === "win32")(
-  "createWorktree() and a slow worktree creation",
+  "a slow worktree creation",
   () => {
     let repo = "";
     let binDir = "";
@@ -90,51 +126,69 @@ describe.skipIf(process.platform === "win32")(
       rmSync(binDir, { recursive: true, force: true });
     });
 
-    /** Starts createWorktree(), waits until `git worktree add` is held, then advances the clock by `elapsedMs`. */
-    const createTaking = async (elapsedMs: number, timeouts?: Timeouts) => {
-      const created = createWorktree({
-        branchStrategy: { type: "merge-to-head" },
-        cwd: repo,
-        timeouts,
-      }).then(
-        (worktree) => ({ ok: true as const, worktree }),
-        (error: unknown) => ({ ok: false as const, error }),
-      );
+    /**
+     * Waits until `git worktree add` is held, advances the clock by
+     * `elapsedMs`, then lets git finish. Resolves or rejects as `pending` does.
+     */
+    const takeTime = async <T>(
+      elapsedMs: number,
+      pending: Promise<T>,
+    ): Promise<T> => {
+      // Handled here so a timeout during the wait is not an unhandled rejection.
+      pending.catch(() => undefined);
       await waitForFile(started);
       await vi.advanceTimersByTimeAsync(elapsedMs);
       writeFileSync(release, "");
-      return created;
+      return pending;
     };
 
-    it("still times out at 30 seconds by default", async () => {
-      const result = await createTaking(DEFAULT_WORKTREE_CREATION_MS + 1);
-
-      expect(String(result.ok ? "created" : result.error)).toContain(
-        "Worktree creation timed out after 30000ms",
+    /** createWorktree() in merge-to-head, its `git worktree add` taking `elapsedMs`. */
+    const createTaking = async (elapsedMs: number, timeouts?: Timeouts) =>
+      takeTime(
+        elapsedMs,
+        createWorktree({
+          branchStrategy: { type: "merge-to-head" },
+          cwd: repo,
+          timeouts,
+        }),
       );
+
+    it("still times out at 30 seconds by default", async () => {
+      await expect(
+        createTaking(DEFAULT_WORKTREE_CREATION_MS + 1),
+      ).rejects.toThrow("Worktree creation timed out after 30000ms");
     }, 30_000);
 
     it("lets a creation run past 30 seconds when timeouts.worktreeCreationMs allows it", async () => {
-      const result = await createTaking(DEFAULT_WORKTREE_CREATION_MS + 1, {
-        worktreeCreationMs: 120_000,
-      });
+      await using worktree = await createTaking(
+        DEFAULT_WORKTREE_CREATION_MS + 1,
+        { worktreeCreationMs: 120_000 },
+      );
 
-      expect(result.ok ? "created" : String(result.error)).toBe("created");
-      if (result.ok) {
-        expect(existsSync(result.worktree.worktreePath)).toBe(true);
-        await result.worktree.close();
-      }
+      expect(existsSync(worktree.worktreePath)).toBe(true);
     }, 30_000);
 
     it("times out at timeouts.worktreeCreationMs when it is lower", async () => {
-      const result = await createTaking(5_001, { worktreeCreationMs: 5_000 });
-      if (result.ok) {
-        await result.worktree.close();
-      }
+      await expect(
+        createTaking(5001, { worktreeCreationMs: 5000 }),
+      ).rejects.toThrow("Worktree creation timed out after 5000ms");
+    }, 30_000);
 
-      expect(String(result.ok ? "created" : result.error)).toContain(
-        "Worktree creation timed out after 5000ms",
+    it("lets run() create its worktree past 30 seconds when timeouts.worktreeCreationMs allows it", async () => {
+      const result = await takeTime(
+        DEFAULT_WORKTREE_CREATION_MS + 1,
+        run({
+          agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+          sandbox,
+          cwd: repo,
+          prompt: "Finish the task.",
+          branchStrategy: { type: "merge-to-head" },
+          logging: { type: "file", path: path.join(binDir, "run.log") },
+          timeouts: { worktreeCreationMs: 120_000 },
+        }),
       );
+
+      expect(result.completionSignal).toBe("<promise>COMPLETE</promise>");
     }, 30_000);
   },
 );

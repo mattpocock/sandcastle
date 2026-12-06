@@ -338,6 +338,12 @@ const buildVerboseRawLineSink = (
 
 /** Override default timeouts for built-in lifecycle steps. Unset keys keep their defaults. */
 export interface Timeouts {
+  /**
+   * Timeout (ms) for creating the worktree: a full checkout of the source
+   * branch, which a slow disk or large files can make slow. Also bounds the
+   * prune of stale worktrees that runs first. Default: 30_000.
+   */
+  readonly worktreeCreationMs?: number;
   /** Timeout (ms) for the host-side copy of `copyToWorktree` paths into the worktree. Default: 60_000. */
   readonly copyToWorktreeMs?: number;
   /** Timeout (ms) for each in-sandbox git setup command (safe.directory, user.name/email, branch discovery). Default: 10_000. */

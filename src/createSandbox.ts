@@ -1070,12 +1070,14 @@ const setUpWorktreeSandbox = (
   Effect.gen(function* () {
     const hostRepoDir = yield* resolveCwd(options.cwd);
 
-    yield* WorktreeManager.pruneStale(hostRepoDir).pipe(
+    const timeoutMs = options.timeouts?.worktreeCreationMs;
+    yield* WorktreeManager.pruneStale(hostRepoDir, { timeoutMs }).pipe(
       Effect.catchAll(() => Effect.void),
     );
     const { path: worktreePath } = yield* WorktreeManager.create(hostRepoDir, {
       branch: options.branch,
       baseBranch: options.baseBranch,
+      timeoutMs,
     });
 
     const prepared = yield* prepareSandboxOnWorktree(options, {

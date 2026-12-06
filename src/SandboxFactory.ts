@@ -310,9 +310,10 @@ export const WorktreeDockerSandboxFactory = {
           ? { hostRepoDir, branch: worktreeInfo.branch }
           : undefined;
 
+      const timeoutMs = timeouts?.worktreeCreationMs;
       /** Prune stale worktrees (best-effort), then create a fresh one. */
       const pruneAndCreate = () =>
-        WorktreeManager.pruneStale(hostRepoDir).pipe(
+        WorktreeManager.pruneStale(hostRepoDir, { timeoutMs }).pipe(
           Effect.catchAll((e) =>
             Console.error(
               "[sandcastle] Warning: failed to prune stale worktrees:",
@@ -321,8 +322,16 @@ export const WorktreeDockerSandboxFactory = {
           ),
           Effect.andThen(
             branch !== undefined && branch !== ""
-              ? WorktreeManager.create(hostRepoDir, { branch, baseBranch })
-              : WorktreeManager.create(hostRepoDir, { name, tempBranch }),
+              ? WorktreeManager.create(hostRepoDir, {
+                  branch,
+                  baseBranch,
+                  timeoutMs,
+                })
+              : WorktreeManager.create(hostRepoDir, {
+                  name,
+                  tempBranch,
+                  timeoutMs,
+                }),
           ),
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           // A SIGINT/SIGTERM exits the process before the release below runs,
