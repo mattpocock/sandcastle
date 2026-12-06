@@ -67,6 +67,7 @@ export interface BindMountCreateOptions {
         hostPath: string;
         sandboxPath: string;
         readonly?: boolean;
+        optional?: boolean;
     }[];
     readonly worktreePath: string;
 }
