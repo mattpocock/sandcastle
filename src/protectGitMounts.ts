@@ -36,6 +36,7 @@ export interface GitMount {
   readonly hostPath: string;
   readonly sandboxPath: string;
   readonly readonly?: boolean;
+  readonly optional?: boolean;
 }
 
 const GITDIR_LINE = /^gitdir: (?<path>.+)$/u;
