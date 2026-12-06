@@ -1,10 +1,12 @@
 import { FileSystem } from "@effect/platform";
-import { Config, Effect, Option, Schema } from "effect";
-import { delimiter, dirname, join } from "node:path";
+import { Effect, Option, Schema } from "effect";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertBwrapUsable } from "./bwrapPreflight.js";
+import { bwrapRunsHostCommand } from "./bwrapSandbox.js";
 import { InitError } from "./errors.js";
 import { assertSeatbeltUsable } from "./seatbeltPreflight.js";
+import { seatbeltRunsHostCommand } from "./seatbeltSandbox.js";
 import { SANDBOX_REPO_DIR } from "./SandboxFactory.js";
 
 const GITIGNORE = `.env
@@ -582,56 +584,26 @@ COPILOT_GITHUB_TOKEN=`,
 
 export const listAgents = (): AgentEntry[] => AGENT_REGISTRY;
 
-/** True when `candidate` is a file (or a symlink to one). */
-const isFile = (
-  fs: FileSystem.FileSystem,
-  candidate: string,
-): Effect.Effect<boolean> =>
-  fs.stat(candidate).pipe(
-    Effect.map((info) => info.type === "File"),
-    Effect.orElseSucceed(() => false),
-  );
-
-/** True when a file named `command` is in one of the host `PATH` dirs. */
-const isOnHostPath = (
-  command: string,
-): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const pathValue = yield* Config.string("PATH").pipe(
-      Config.withDefault(""),
-      Effect.orElseSucceed(() => ""),
-    );
-    const pathExt = yield* Config.string("PATHEXT").pipe(
-      Config.withDefault(".EXE;.CMD;.BAT"),
-      Effect.orElseSucceed(() => ""),
-    );
-    const extensions =
-      process.platform === "win32" ? ["", ...pathExt.split(";")] : [""];
-    const candidates = pathValue
-      .split(delimiter)
-      .filter((dir) => dir !== "")
-      .flatMap((dir) => extensions.map((ext) => join(dir, `${command}${ext}`)));
-    const found = yield* Effect.all(
-      candidates.map((candidate) => isFile(fs, candidate)),
-      { concurrency: "unbounded" },
-    );
-    return found.includes(true);
-  });
-
 /**
- * What init warns a native-provider user whose agent CLI isn't on the host
- * `PATH`, or undefined when it is. A native sandbox runs the host's own
- * agent CLI, so without it the first run fails inside the sandbox.
+ * What init warns a native-provider user whose agent CLI the sandbox won't
+ * run, or undefined when it will. A native sandbox runs the host's own agent
+ * CLI from the host `PATH`, but refuses some of its dirs (see
+ * `hostPathToolchain.ts`), so a CLI found only there is as good as missing:
+ * without one it can run, the first run fails inside the sandbox.
  */
 export const agentCliWarning = (
   agent: AgentEntry,
   sandboxProvider: SandboxProviderEntry,
 ): Effect.Effect<string | undefined, never, FileSystem.FileSystem> =>
-  Effect.map(isOnHostPath(agent.hostCli.command), (found) =>
-    found
-      ? undefined
-      : `The ${agent.label} CLI (\`${agent.hostCli.command}\`) isn't on your PATH, and ${sandboxProvider.name}() runs the host's own agent CLI. Install it with: ${agent.hostCli.install}`,
+  (
+    sandboxProvider.runsHostCommand?.(agent.hostCli.command) ??
+    Effect.succeed(true)
+  ).pipe(
+    Effect.map((runs) =>
+      runs
+        ? undefined
+        : `The ${agent.label} CLI (\`${agent.hostCli.command}\`) isn't on your PATH, and ${sandboxProvider.name}() runs the host's own agent CLI. Install it with: ${agent.hostCli.install}`,
+    ),
   );
 
 // ---------------------------------------------------------------------------
@@ -889,6 +861,14 @@ export interface SandboxProviderEntry {
    * host can't run the provider. Init runs it and warns, but still scaffolds.
    */
   readonly preflight?: () => void;
+  /**
+   * The native provider's check that it can run a host command from the host
+   * `PATH`, by the same rules it mounts the host toolchain with. Init checks
+   * the agent CLI with it, so it counts the CLI as found only when it runs.
+   */
+  readonly runsHostCommand?: (
+    command: string,
+  ) => Effect.Effect<boolean, never, FileSystem.FileSystem>;
 }
 
 // A non-empty tuple type, so `[0]` (the default) is known to exist.
@@ -911,12 +891,14 @@ const SANDBOX_PROVIDER_REGISTRY: [
     label: "Bubblewrap",
     nativePlatform: "linux",
     preflight: assertBwrapUsable,
+    runsHostCommand: bwrapRunsHostCommand,
   },
   {
     name: "seatbelt",
     label: "Seatbelt",
     nativePlatform: "darwin",
     preflight: assertSeatbeltUsable,
+    runsHostCommand: seatbeltRunsHostCommand,
   },
 ];
 

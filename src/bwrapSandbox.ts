@@ -8,8 +8,14 @@ import { join, posix } from "node:path";
 import { FileSystem } from "@effect/platform";
 import { Effect, Option } from "effect";
 import type { BindMountCreateOptions } from "./SandboxProvider.js";
-import { hostPathToolchainFromEnv } from "./hostPathToolchain.js";
-import type { HostPathToolchain } from "./hostPathToolchain.js";
+import {
+  hostPathToolchainFromEnv,
+  hostPathToolchainRunsFromEnv,
+} from "./hostPathToolchain.js";
+import type {
+  HostPathToolchain,
+  HostPathToolchainRoots,
+} from "./hostPathToolchain.js";
 import { resolveIdentityMounts } from "./identityMounts.js";
 import type { IdentityMount, MountConfig } from "./identityMounts.js";
 import { BwrapError } from "./errors.js";
@@ -51,6 +57,24 @@ const SYSTEM_DIRS = [
  * Windows drives and interop, so a planted `.exe` can't run.
  */
 const DENIED_ROOTS = ["/mnt", "/run/WSL"];
+
+/**
+ * What bwrap() shows of the host toolchain whatever the host PATH names. Init
+ * checks the agent CLI against these too, so it warns when bwrap() won't run it.
+ */
+const BWRAP_TOOLCHAIN_ROOTS: HostPathToolchainRoots = {
+  coveredRoots: SYSTEM_DIRS,
+  deniedRoots: DENIED_ROOTS,
+};
+
+/**
+ * True when bwrap() can run `command` from the host `PATH`: init's agent CLI
+ * check, held to the rules bwrap() mounts the host toolchain by.
+ */
+export const bwrapRunsHostCommand = (
+  command: string,
+): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
+  hostPathToolchainRunsFromEnv(BWRAP_TOOLCHAIN_ROOTS, command);
 const FALLBACK_PATH = "/usr/local/bin:/usr/bin:/bin";
 
 const isWithin = (path: string, root: string): boolean =>
@@ -195,10 +219,7 @@ export const sandboxArgs = (
   userMounts: readonly IdentityMount[],
 ): Effect.Effect<string[], never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
-    const toolchain = yield* hostPathToolchainFromEnv({
-      coveredRoots: SYSTEM_DIRS,
-      deniedRoots: DENIED_ROOTS,
-    });
+    const toolchain = yield* hostPathToolchainFromEnv(BWRAP_TOOLCHAIN_ROOTS);
     return [
       ...(yield* systemDirArgs),
       ...(yield* resolvConfArgs),

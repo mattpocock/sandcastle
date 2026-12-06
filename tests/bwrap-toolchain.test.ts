@@ -17,6 +17,7 @@ import {
   assertUsable,
   skipsHere,
 } from "./helpers/nativeProviders.js";
+import { createTempGitRepo, runCli } from "./helpers/runCli.js";
 
 // bwrap()'s toolchain and mounts: what the host PATH and the `mounts` option
 // make visible inside the sandbox, probed through createSandbox() and exec.
@@ -33,6 +34,13 @@ const HOST_PATH = process.env["PATH"] ?? "";
 const writeScript = (file: string, body: string): void => {
   writeFileSync(file, `#!/bin/sh\n${body}\n`);
   chmodSync(file, 0o755);
+};
+
+/** A stand-in `claude` in `dir` (created if missing); returns `dir`. */
+const writeClaude = (dir: string): string => {
+  mkdirSync(dir, { recursive: true });
+  writeScript(path.join(dir, "claude"), "echo stand-in claude");
+  return dir;
 };
 
 describe("bwrap() mounts", () => {
@@ -162,5 +170,84 @@ describe.skipIf(skipsHere(BWRAP))(
       expect(read).toMatchObject({ exitCode: 0, stdout: "shared notes\n" });
       expect(writeReadonly.exitCode).not.toBe(0);
     }, 30_000);
+
+    // init's agent CLI check and the sandbox must agree: init warns exactly
+    // when the CLI it finds on PATH won't run inside bwrap(). Each case also
+    // pins what the sandbox does, so agreement can't come from both breaking.
+    it.each([
+      ["only in the home dir", false, (home: string) => writeClaude(home)],
+      [
+        "only in an ancestor of the home dir",
+        false,
+        (home: string) => writeClaude(path.dirname(home)),
+      ],
+      [
+        "symlinked from a PATH dir into the home dir",
+        false,
+        (home: string) => {
+          const bin = path.join(scratch, "bin");
+          mkdirSync(bin);
+          symlinkSync(
+            path.join(writeClaude(home), "claude"),
+            path.join(bin, "claude"),
+          );
+          return bin;
+        },
+      ],
+      [
+        "in an allowed PATH dir",
+        true,
+        () => writeClaude(path.join(scratch, "bin")),
+      ],
+    ])(
+      "init warns about the agent CLI exactly when bwrap() can't run it: %s",
+      async (_case, runs, placeClaude) => {
+        const home = path.join(scratch, "home", "dev");
+        mkdirSync(home, { recursive: true });
+        const hostPath = `${placeClaude(home)}:/usr/bin:/bin`;
+        process.env["HOME"] = home;
+        process.env["PATH"] = hostPath;
+        const initRepo = createTempGitRepo();
+
+        try {
+          const init = await runCli(
+            [
+              "init",
+              "--sandbox",
+              "bwrap",
+              "--agent",
+              "claude-code",
+              "--issue-tracker",
+              "github-issues",
+              "--create-label",
+              "false",
+              "--template",
+              "blank",
+            ],
+            { cwd: initRepo.dir, path: hostPath, env: { HOME: home } },
+          );
+          await using sandbox = await createSandbox({
+            branch: "work",
+            sandbox: bwrap(),
+            cwd: repo,
+          });
+          const run = await sandbox.exec("claude");
+
+          expect(init.exitCode).toBe(0);
+          const initWarns = `${init.stdout}${init.stderr}`.includes(
+            "claude.ai/install.sh",
+          );
+          // Only the stand-in prints this, so it ran.
+          const sandboxRuns = run.stdout === "stand-in claude\n";
+          expect({ initWarns, sandboxRuns }).toStrictEqual({
+            initWarns: !runs,
+            sandboxRuns: runs,
+          });
+        } finally {
+          initRepo.cleanup();
+        }
+      },
+      60_000,
+    );
   },
 );

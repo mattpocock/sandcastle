@@ -7,7 +7,8 @@
  * install root that holds a `.git` is refused, so it never exposes a repo.
  *
  * Provider-agnostic: it takes paths and returns paths. Shared by the native
- * sandbox providers.
+ * sandbox providers, and by init's agent CLI check, so init counts a CLI as
+ * found exactly when the sandbox will run it.
  */
 
 import { homedir } from "node:os";
@@ -15,16 +16,20 @@ import { posix } from "node:path";
 import { FileSystem } from "@effect/platform";
 import { Config, Effect, Option } from "effect";
 
-/** What to resolve the toolchain from. */
-export interface HostPathToolchainInput {
-  /** The host `PATH`. */
-  readonly path: string;
-  /** The host home dir: it and its ancestors are never made readable. */
-  readonly home: string;
+/** The dirs a native sandbox provider shows or hides, whatever the host `PATH`. */
+export interface HostPathToolchainRoots {
   /** Dirs the sandbox already shows: nothing inside them is returned to mount. */
   readonly coveredRoots: readonly string[];
   /** Dirs that must stay hidden: `PATH` dirs and install roots inside them are refused. */
   readonly deniedRoots: readonly string[];
+}
+
+/** What to resolve the toolchain from. */
+export interface HostPathToolchainInput extends HostPathToolchainRoots {
+  /** The host `PATH`. */
+  readonly path: string;
+  /** The host home dir: it and its ancestors are never made readable. */
+  readonly home: string;
 }
 
 /** The toolchain a sandbox needs, all at host paths. */
@@ -224,14 +229,66 @@ export const resolveHostPathToolchain = (
   });
 
 /**
- * {@link resolveHostPathToolchain} for this process: the host `PATH` and home
- * dir come from the environment.
+ * True when a sandbox given `toolchain` can run `command` from its `PATH`: a
+ * file of that name in one of the toolchain's `PATH` dirs whose real file the
+ * sandbox can read (inside `coveredRoots` or a readable dir).
  */
-export const hostPathToolchainFromEnv = (roots: {
-  readonly coveredRoots: readonly string[];
-  readonly deniedRoots: readonly string[];
-}): Effect.Effect<HostPathToolchain, never, FileSystem.FileSystem> =>
+export const toolchainRuns = (
+  toolchain: HostPathToolchain,
+  coveredRoots: readonly string[],
+  command: string,
+): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
-    const path = yield* Config.string("PATH").pipe(Config.withDefault(""));
-    return yield* resolveHostPathToolchain({ path, home: homedir(), ...roots });
-  }).pipe(Effect.orDie);
+    const fs = yield* FileSystem.FileSystem;
+    const readable = [...coveredRoots, ...toolchain.readableDirs];
+    const found = yield* Effect.all(
+      toolchain.pathEntries.map((entry) =>
+        Effect.gen(function* () {
+          const real = yield* realPathOf(fs, posix.join(entry, command));
+          if (Option.isNone(real) || !isWithinAny(real.value, readable)) {
+            return false;
+          }
+          const info = yield* Effect.option(fs.stat(real.value));
+          return Option.isSome(info) && info.value.type === "File";
+        }),
+      ),
+    );
+    return found.includes(true);
+  });
+
+/**
+ * True when a sandbox given the toolchain resolved from `input` can run
+ * `command` from its `PATH`.
+ */
+export const hostPathToolchainRuns = (
+  input: HostPathToolchainInput,
+  command: string,
+): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
+  Effect.flatMap(resolveHostPathToolchain(input), (toolchain) =>
+    toolchainRuns(toolchain, input.coveredRoots, command),
+  );
+
+/** The toolchain input for this process: the host `PATH` and home dir come from the environment. */
+const inputFromEnv = (
+  roots: HostPathToolchainRoots,
+): Effect.Effect<HostPathToolchainInput> =>
+  Config.string("PATH").pipe(
+    Config.withDefault(""),
+    Effect.map((path) => ({ path, home: homedir(), ...roots })),
+    Effect.orDie,
+  );
+
+/** {@link resolveHostPathToolchain} for this process. */
+export const hostPathToolchainFromEnv = (
+  roots: HostPathToolchainRoots,
+): Effect.Effect<HostPathToolchain, never, FileSystem.FileSystem> =>
+  Effect.flatMap(inputFromEnv(roots), resolveHostPathToolchain);
+
+/** {@link hostPathToolchainRuns} for this process. */
+export const hostPathToolchainRunsFromEnv = (
+  roots: HostPathToolchainRoots,
+  command: string,
+): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
+  Effect.flatMap(inputFromEnv(roots), (input) =>
+    hostPathToolchainRuns(input, command),
+  );
