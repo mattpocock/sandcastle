@@ -119,10 +119,10 @@ The prompt goes on stdin; on resume and fork a trailing `-` positional says so.
 `CursorOptions`: `env`, `captureSessions`, `sessionStorage`. Print command:
 
 ```
-agent --print --output-format stream-json --model M [--force] [--resume=ID] 'PROMPT'
+agent --print --output-format stream-json --model M [--force] [--resume=ID]
 ```
 
-The prompt is a positional argument (argv-size guarded at 120 KiB).
+The prompt goes on stdin (#968, #1291); with no positional prompt, print mode reads it from there.
 
 ### What the CLI accepts
 
@@ -146,8 +146,10 @@ None. Cursor's CLI docs URLs (`cursor.com/docs/cli/...`) now return `308` redire
 `OpenCodeOptions`: `variant`, `agent`, `env`, `captureSessions`, `sessionStorage`. Print command:
 
 ```
-opencode run --format json --model M [--variant V] [--agent A] [--dangerously-skip-permissions] [--session ID [--fork]] 'PROMPT'
+opencode run --format json --model M [--variant V] [--agent A] [--dangerously-skip-permissions] [--session ID [--fork]]
 ```
+
+The prompt goes on stdin (#968, #1291): `opencode run` appends a piped stdin to its message, so with no message it is the whole prompt.
 
 ### What the CLI accepts
 
@@ -174,8 +176,10 @@ opencode run --format json --model M [--variant V] [--agent A] [--dangerously-sk
 `CopilotOptions`: `effort`, `env`, `captureSessions`, `sessionStorage`. Print command:
 
 ```
-copilot -p 'PROMPT' --output-format json --model M [--allow-all-tools] [--effort E] [--resume=ID]
+copilot --output-format json --model M [--allow-all-tools] [--effort E] [--resume=ID]
 ```
+
+The prompt goes on stdin (#968, #1291). Copilot's docs call a piped prompt a non-interactive session, like `-p`, and ignore stdin when `-p` is given, so the command has no `-p`.
 
 ### What the CLI accepts
 
