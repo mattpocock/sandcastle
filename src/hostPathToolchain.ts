@@ -7,7 +7,8 @@
  * install root that holds a `.git` is refused, so it never exposes a repo.
  *
  * Provider-agnostic: it takes paths and returns paths. Shared by the native
- * sandbox providers.
+ * sandbox providers, and by init's agent CLI check, so init counts a CLI as
+ * found exactly when the sandbox will run it.
  */
 
 import { homedir } from "node:os";
@@ -221,6 +222,34 @@ export const resolveHostPathToolchain = (
         )
         .map((a) => ({ path: a.entry, target: a.real })),
     };
+  });
+
+/**
+ * True when a sandbox given `toolchain` can run `command` from its `PATH`: a
+ * file of that name in one of the toolchain's `PATH` dirs whose real file the
+ * sandbox can read (inside `coveredRoots` or a readable dir).
+ */
+export const toolchainRuns = (
+  toolchain: HostPathToolchain,
+  coveredRoots: readonly string[],
+  command: string,
+): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const readable = [...coveredRoots, ...toolchain.readableDirs];
+    const found = yield* Effect.all(
+      toolchain.pathEntries.map((entry) =>
+        Effect.gen(function* () {
+          const real = yield* realPathOf(fs, posix.join(entry, command));
+          if (Option.isNone(real) || !isWithinAny(real.value, readable)) {
+            return false;
+          }
+          const info = yield* Effect.option(fs.stat(real.value));
+          return Option.isSome(info) && info.value.type === "File";
+        }),
+      ),
+    );
+    return found.includes(true);
   });
 
 /**

@@ -13,11 +13,12 @@ import {
 } from "../../bwrapSandbox.js";
 import type { LocalLaunch } from "./localProviderSandbox.js";
 import type { LocalSandboxFolder } from "./localSandboxState.js";
-import type { LocalSettings } from "./localToolchain.js";
+import type { LocalSettings, LocalToolchainRoots } from "./localToolchain.js";
 import {
   firstHolding,
   hostPathDirs,
   hostToolchain,
+  hostToolchainRuns,
   requireTools,
 } from "./localToolchain.js";
 
@@ -38,15 +39,25 @@ export type BwrapSettings = LocalSettings;
 /** Makes each command's argv and env for one sandbox. */
 export type BwrapLaunch = LocalLaunch;
 
+/** What bwrap() shows of the host, and keeps hidden, whatever its PATH names. */
+const BWRAP_ROOTS: LocalToolchainRoots = {
+  systemDirs: SYSTEM_DIRS,
+  deniedRoots: DENIED_ROOTS,
+};
+
+/**
+ * True when bwrap() can run `command` from the host `PATH`: init's agent CLI
+ * check, on the toolchain bwrap() itself would show.
+ */
+export const bwrapRunsHostCommand = async (command: string): Promise<boolean> =>
+  hostToolchainRuns(command, BWRAP_ROOTS);
+
 /** The host's toolchain for the sandbox: bwrap args, and the sandbox's PATH. */
 const resolveToolchain = async (
   hostPath: readonly string[],
   extra: readonly string[],
 ): Promise<{ readonly args: string[]; readonly path: string[] }> => {
-  const toolchain = await hostToolchain(hostPath, {
-    systemDirs: SYSTEM_DIRS,
-    deniedRoots: DENIED_ROOTS,
-  });
+  const toolchain = await hostToolchain(hostPath, BWRAP_ROOTS);
   const path = [...toolchain.pathEntries, ...extra];
   return {
     args: [

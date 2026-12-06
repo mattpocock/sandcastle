@@ -5,8 +5,13 @@ import { SANDBOX_EXEC, sandboxExecArgs } from "../../seatbeltSandbox.js";
 import { LIFELINE_FD } from "./localKeeperServer.js";
 import type { LocalSetup } from "./localProviderSandbox.js";
 import type { LocalSandboxFolder } from "./localSandboxState.js";
-import type { LocalSettings } from "./localToolchain.js";
-import { hostPathDirs, hostToolchain, requireTools } from "./localToolchain.js";
+import type { LocalSettings, LocalToolchainRoots } from "./localToolchain.js";
+import {
+  hostPathDirs,
+  hostToolchain,
+  hostToolchainRuns,
+  requireTools,
+} from "./localToolchain.js";
 import { hostDeveloperDirRoots } from "./seatbeltDeveloperDir.js";
 import type { SeatbeltPolicy } from "./seatbeltPolicy.js";
 import { SYSTEM_READ_ROOTS, sandboxPolicy } from "./seatbeltPolicy.js";
@@ -135,6 +140,20 @@ const commandEnv = (
   ...env,
 });
 
+/** What seatbelt() shows of the host, and keeps hidden, whatever its PATH names. */
+const SEATBELT_ROOTS: LocalToolchainRoots = {
+  systemDirs: SYSTEM_READ_ROOTS,
+  deniedRoots: [],
+};
+
+/**
+ * True when seatbelt() can run `command` from the host `PATH`: init's agent
+ * CLI check, on the toolchain seatbelt() itself would show.
+ */
+export const seatbeltRunsHostCommand = async (
+  command: string,
+): Promise<boolean> => hostToolchainRuns(command, SEATBELT_ROOTS);
+
 /**
  * How to run commands in the sandbox in `folder`. Rejects, before anything
  * runs, when a required tool isn't on the host PATH.
@@ -148,10 +167,7 @@ export const seatbeltSetup = async (
   const home = join(real, "home");
   const tmp = join(real, "tmp");
   const extra = settings.toolchainPaths;
-  const toolchain = await hostToolchain(await hostPathDirs(), {
-    systemDirs: SYSTEM_READ_ROOTS,
-    deniedRoots: [],
-  });
+  const toolchain = await hostToolchain(await hostPathDirs(), SEATBELT_ROOTS);
   const found = [...toolchain.pathEntries, ...extra];
   const path = found.length > 0 ? found : FALLBACK_PATH;
   await requireTools("seatbelt", path);
