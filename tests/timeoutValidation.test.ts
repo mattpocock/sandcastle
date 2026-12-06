@@ -90,6 +90,7 @@ describe("run() timeout validation", () => {
       idleTimeoutSeconds: 0.1,
       completionTimeoutSeconds: 5,
       timeouts: {
+        worktreeCreationMs: 30_000,
         copyToWorktreeMs: 1,
         gitSetupMs: 10_000,
         commitCollectionMs: 30_000,
@@ -122,6 +123,7 @@ describe("run() timeout validation", () => {
   it.each(
     (
       [
+        "worktreeCreationMs",
         "copyToWorktreeMs",
         "gitSetupMs",
         "commitCollectionMs",
