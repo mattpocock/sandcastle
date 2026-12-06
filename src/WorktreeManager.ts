@@ -6,7 +6,8 @@ import { join, normalize } from "node:path";
 import { WorktreeError, WorktreeTimeoutError, withTimeout } from "./errors.js";
 import { hostGit } from "./hostGit.js";
 
-const WORKTREE_TIMEOUT_MS = 30_000;
+/** How long creating (or pruning) worktrees may take unless `timeouts.worktreeCreationMs` says otherwise. */
+const DEFAULT_WORKTREE_CREATION_MS = 30_000;
 
 /**
  * Git global flags that prevent `git worktree add -b` from writing upstream
@@ -185,18 +186,25 @@ const listWorktrees = (
     }),
   );
 
-/** The error for a worktree `operation` on `repoDir` that hit WORKTREE_TIMEOUT_MS. */
-const worktreeTimeout = (
+/**
+ * Fails a worktree `operation` on `repoDir` with `WorktreeTimeoutError` once
+ * it has run for `timeoutMs` (default 30 s).
+ */
+const withWorktreeTimeout = (
   repoDir: string,
   operation: "create" | "prune",
-  noun: string,
-): WorktreeTimeoutError =>
-  new WorktreeTimeoutError({
-    message: `Worktree ${noun} timed out after ${WORKTREE_TIMEOUT_MS}ms`,
-    timeoutMs: WORKTREE_TIMEOUT_MS,
-    path: repoDir,
-    operation,
-  });
+  timeoutMs = DEFAULT_WORKTREE_CREATION_MS,
+) =>
+  withTimeout(
+    timeoutMs,
+    () =>
+      new WorktreeTimeoutError({
+        message: `Worktree ${operation === "create" ? "creation" : "prune"} timed out after ${timeoutMs}ms`,
+        timeoutMs,
+        path: repoDir,
+        operation,
+      }),
+  );
 
 /** HEAD's commit sha in `worktreePath`, or "" when it can't be read. */
 const headSha = (worktreePath: string): Effect.Effect<string> =>
@@ -447,6 +455,8 @@ const addTempBranchWorktree = (
  * Collisions with the main working tree or external worktrees always throw,
  * as does a worktree folder held by another branch (`feature/x` and
  * `feature-x` share the folder `feature-x`).
+ *
+ * Fails with `WorktreeTimeoutError` after `timeoutMs` (default 30 s).
  */
 export const create = (
   repoDir: string,
@@ -455,6 +465,7 @@ export const create = (
     baseBranch?: string;
     name?: string;
     tempBranch?: string;
+    timeoutMs?: number;
   },
 ): Effect.Effect<
   WorktreeInfo,
@@ -485,11 +496,7 @@ export const create = (
     }
     yield* addTempBranchWorktree(repoDir, worktreePath, branch);
     return { path: worktreePath, branch };
-  }).pipe(
-    withTimeout(WORKTREE_TIMEOUT_MS, () =>
-      worktreeTimeout(repoDir, "create", "creation"),
-    ),
-  );
+  }).pipe(withWorktreeTimeout(repoDir, "create", opts?.timeoutMs));
 
 /**
  * Returns true if the worktree at `worktreePath` has any uncommitted changes:
@@ -639,9 +646,12 @@ const removeDir = (
 /**
  * Prunes stale git worktree metadata and removes orphaned directories under
  * `.sandcastle/worktrees/`.
+ *
+ * Fails with `WorktreeTimeoutError` after `timeoutMs` (default 30 s).
  */
 export const pruneStale = (
   repoDir: string,
+  opts?: { timeoutMs?: number },
 ): Effect.Effect<
   void,
   WorktreeError | WorktreeTimeoutError,
@@ -681,8 +691,4 @@ export const pruneStale = (
         yield* removeDir(fs, entryPath);
       }
     }
-  }).pipe(
-    withTimeout(WORKTREE_TIMEOUT_MS, () =>
-      worktreeTimeout(repoDir, "prune", "prune"),
-    ),
-  );
+  }).pipe(withWorktreeTimeout(repoDir, "prune", opts?.timeoutMs));
