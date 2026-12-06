@@ -81,7 +81,7 @@ agent: copilot("claude-sonnet-4.6", { effort: "high" });
 | `effort`          | `"none"` \| `"minimal"` \| `"low"` \| `"medium"` \| `"high"` \| `"xhigh"` \| `"max"` | —       | Copilot reasoning effort level via the `--reasoning-effort` flag. Which levels work depends on the model. Copilot 1.0.10 to 1.0.40 accept `"low"` to `"xhigh"`; `"none"` and `"max"` need 1.0.60, `"minimal"` 1.0.80. |
 | `env`             | `Record<string, string>`                                                             | `{}`    | Environment variables injected by this agent provider                                                                                                                                                                 |
 | `captureSessions` | `boolean`                                                                            | `true`  | Capture Copilot's session events to host for `copilot --resume`                                                                                                                                                       |
-| `extraArgs`       | `string[]` \| `() => string[]`                                                       | —       | More arguments for `copilot -p`. See [Extra CLI arguments](#extra-cli-arguments).                                                                                                                                     |
+| `extraArgs`       | `string[]` \| `() => string[]`                                                       | —       | More arguments for `copilot`.    See [Extra CLI arguments](#extra-cli-arguments).                                                                                                                                     |
 
 ## Extra CLI arguments
 

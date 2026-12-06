@@ -1775,7 +1775,7 @@ const parseCopilotStreamLine = (line: string): ParsedStreamEvent[] => {
 /** Options for the GitHub Copilot CLI agent provider. */
 export interface CopilotOptions {
   /**
-   * Extra arguments for the `copilot -p` command, for flags Sandcastle has no
+   * Extra arguments for the `copilot` print command, for flags Sandcastle has no
    * option for (e.g. `["--max-ai-credits", "30"]`). Appended after Sandcastle's
    * own flags, each shell-quoted. Pass a function to compute them per
    * invocation: Sandcastle calls it each time it builds the command (every
