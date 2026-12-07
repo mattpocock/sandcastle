@@ -311,7 +311,7 @@ const sessionCases = (makeWorld: (rootDir: string) => SessionWorld): void => {
     await expect(
       sandbox.spawnSession({
         name: "retry",
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         prompt: "Hello",
         env: { PATH: NOWHERE },
       }),
@@ -330,7 +330,7 @@ const sessionCases = (makeWorld: (rootDir: string) => SessionWorld): void => {
 
     // No `claude` on this session's PATH.
     const spawning = sandbox.spawnSession({
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       prompt: "Hello",
       env: { PATH: NOWHERE },
     });

@@ -18,7 +18,7 @@ await run({
 The `claudeCode()` factory accepts an optional second argument for provider-specific options:
 
 ```typescript
-agent: claudeCode("claude-opus-4-8", { effort: "high" });
+agent: claudeCode("claude-opus-5-5", { effort: "high" });
 ```
 
 | Option            | Type                                                                                                         | Default | Description                                                                                                                                                                                                                                                     |
@@ -88,7 +88,7 @@ agent: copilot("claude-sonnet-4.6", { effort: "high" });
 Every agent provider accepts `extraArgs`: arguments for a flag of the agent's CLI that Sandcastle has no option for. Each one is shell-quoted and added to the command Sandcastle runs for `run()`, after Sandcastle's own flags:
 
 ```typescript
-agent: claudeCode("claude-opus-4-8", {
+agent: claudeCode("claude-opus-5-5", {
   extraArgs: ["--mcp-config", ".sandcastle/mcp.json"],
 });
 ```
@@ -107,7 +107,7 @@ Pass a function instead of an array to work the arguments out each time. Sandcas
 ```typescript
 import { readFileSync } from "node:fs";
 
-const agent = claudeCode("claude-opus-4-8", {
+const agent = claudeCode("claude-opus-5-5", {
   extraArgs: () => [
     "--max-budget-usd",
     readFileSync("budget-left.txt", "utf8").trim(),
@@ -164,7 +164,7 @@ Sandcastle turns each value into one `-c key=value` override, its key dotted and
 It rejects the keys Sandcastle sets itself: `model` (the model argument), `effortLevel` (`effort`), `env` (`env`) and `permissions.defaultMode` (`permissionMode`). They're typed `never` rather than left out, so the index signature can't let them back in.
 
 ```typescript
-agent: claudeCode("claude-opus-4-8", {
+agent: claudeCode("claude-opus-5-5", {
   config: {
     permissions: { deny: ["WebFetch", "Bash(curl:*)"] },
     includeCoAuthoredBy: false,
@@ -208,7 +208,7 @@ Both **agent providers** and **[sandbox providers](./glossary.md#sandbox-provide
 
 ```typescript
 await run({
-  agent: claudeCode("claude-opus-4-8", {
+  agent: claudeCode("claude-opus-5-5", {
     env: { ANTHROPIC_API_KEY: "sk-ant-..." },
   }),
   sandbox: docker({

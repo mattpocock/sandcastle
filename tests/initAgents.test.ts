@@ -40,7 +40,7 @@ const AGENTS = [
   {
     name: "claude-code",
     factory: "claudeCode",
-    model: "claude-opus-4-8",
+    model: "claude-opus-5-5",
   },
   {
     name: "pi",

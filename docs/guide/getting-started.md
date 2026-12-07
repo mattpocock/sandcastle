@@ -53,7 +53,7 @@ import { run, claudeCode } from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: bwrap(), // seatbelt() on macOS, or docker(), podman(), vercel(), or your own provider
   promptFile: ".sandcastle/prompt.md",
 });

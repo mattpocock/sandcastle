@@ -134,7 +134,7 @@ export const expandUnderLeastPrivilegeGh = async (
     git("commit", "--allow-empty", "-m", "init");
     const received: string[] = [];
     await run({
-      agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+      agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
       sandbox: leastPrivilegeSandbox(received),
       cwd: repo,
       branchStrategy: { type: "head" },

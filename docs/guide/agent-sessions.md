@@ -31,7 +31,7 @@ Pass `resumeSession` to `run()` to continue a prior Claude Code, Codex, Pi, Copi
 
 ```typescript
 const result = await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: docker(),
   prompt: "Continue where you left off",
   resumeSession: "abc-123-def",
@@ -79,7 +79,7 @@ Fork enables fan-out workflows where a single parent run is the starting point f
 
 ```typescript
 const parent = await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: docker(),
   prompt: "Read the codebase and summarise the data model",
 });

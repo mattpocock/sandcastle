@@ -24,7 +24,7 @@ const AGENT_REGISTRY: readonly AgentEntry[] = [
   {
     name: "claude-code",
     label: "Claude Code",
-    defaultModel: "claude-opus-4-8",
+    defaultModel: "claude-opus-5-5",
     factoryImport: "claudeCode",
     envExample: `# Claude Code OAuth token — get one by running \`claude setup-token\` on your host.
 # Lets the agent use your Claude subscription instead of an API key.

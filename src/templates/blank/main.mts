@@ -38,7 +38,7 @@ const expandShellExpressions = async (prompt: string): Promise<string> => {
 };
 
 const result = await sandbox.session({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   prompt: await expandShellExpressions(
     await readFile(".sandcastle/prompt.md", "utf8"),
   ),

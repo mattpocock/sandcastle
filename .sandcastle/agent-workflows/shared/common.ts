@@ -53,7 +53,7 @@ export const writeText = (filename: string, value: string): void => {
 };
 
 /** The agent every workflow runs. Its token reaches it through the sandbox's env (shared/sandbox.ts). */
-export const claudeAgent = () => claudeCode("claude-opus-4-8");
+export const claudeAgent = () => claudeCode("claude-opus-5-5");
 
 export const standardSchema = <T>(
   validate: (value: unknown) => T,

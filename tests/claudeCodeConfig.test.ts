@@ -101,7 +101,7 @@ describe.skipIf(process.platform === "win32")("claudeCode config", () => {
     (invocation) => {
       const argv = argvOf(
         commandFor(
-          claudeCode("claude-opus-4-8", { config: CONFIG }),
+          claudeCode("claude-opus-5-5", { config: CONFIG }),
           invocation,
         ),
       );
@@ -121,7 +121,7 @@ describe.skipIf(process.platform === "win32")("claudeCode config", () => {
     (invocation, sessionFlags) => {
       const argv = argvOf(
         commandFor(
-          claudeCode("claude-opus-4-8", {
+          claudeCode("claude-opus-5-5", {
             maxTurns: 5,
             config: { includeCoAuthoredBy: false },
             extraArgs: FROM_EXTRA_ARGS,
@@ -144,10 +144,10 @@ describe.skipIf(process.platform === "win32")("claudeCode config", () => {
   it.each<Invocation>(["fresh", "resume", "fork"])(
     "no config, or an empty one, leaves the command unchanged (%s)",
     (invocation) => {
-      const before = commandFor(claudeCode("claude-opus-4-8"), invocation);
+      const before = commandFor(claudeCode("claude-opus-5-5"), invocation);
       expect(before).not.toContain("--settings");
       const after = [{}, undefined, { hooks: undefined }].map((config) =>
-        commandFor(claudeCode("claude-opus-4-8", { config }), invocation),
+        commandFor(claudeCode("claude-opus-5-5", { config }), invocation),
       );
       expect(after).toStrictEqual([before, before, before]);
     },

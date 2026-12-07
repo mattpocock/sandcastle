@@ -156,7 +156,7 @@ describe("cleanup when the worktree status check fails", () => {
       const branchesBefore = git(repo, "branch", "--list");
 
       const result = await run({
-        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
         sandbox: agentLeavesWorkSandbox((w) => {
           work = w;
         }),

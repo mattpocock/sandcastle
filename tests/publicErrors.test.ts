@@ -23,7 +23,7 @@ const unusedSandbox = createBindMountSandboxProvider({
   },
 });
 
-const agent = claudeCode("claude-opus-4-8", { captureSessions: false });
+const agent = claudeCode("claude-opus-5-5", { captureSessions: false });
 
 describe("a cwd that does not exist", () => {
   let root = "";

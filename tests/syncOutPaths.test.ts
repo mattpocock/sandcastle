@@ -203,7 +203,7 @@ describe.skipIf(process.platform === "win32")(
 
     const runWith = async (script: Script) =>
       run({
-        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
         sandbox: scriptedIsolated(script),
         cwd: host,
         prompt: "Do the task.",
