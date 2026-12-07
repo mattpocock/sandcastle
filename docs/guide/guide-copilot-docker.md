@@ -30,7 +30,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 await run({
-  agent: copilot("claude-sonnet-4.5"),
+  agent: copilot("claude-sonnet-5.5"),
   sandbox: docker(),
   promptFile: "./.sandcastle/prompt.md",
 });

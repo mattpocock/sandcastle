@@ -17,7 +17,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 const result = await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   prompt: "Fix the failing tests, and commit.",
   logging: { type: "file", path: ".sandcastle/logs/fix-tests.log" },
@@ -38,7 +38,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   prompt: "Fix the failing tests, and commit.",
   logging: { type: "stdout" },
@@ -59,7 +59,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   prompt: "Fix the failing tests, and commit.",
   logging: {

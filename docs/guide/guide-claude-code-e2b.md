@@ -20,7 +20,7 @@ import { e2b } from "@ai-hero/sandcastle/sandboxes/e2b";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: e2b({ template: "claude", timeoutMs: 60 * 60 * 1000 }),
   promptFile: "./.sandcastle/prompt.md",
 });

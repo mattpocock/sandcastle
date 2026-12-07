@@ -17,7 +17,7 @@ Run init from the root of your repo:
 npx @ai-hero/sandcastle init --agent pi
 ```
 
-Init writes a main file that calls [`pi()`](./agent-provider-api.md#pi) with `claude-sonnet-4-6`. Pass [`--model`](./cli.md#model) for another model. [`sandcastle init`](./cli.md#sandcastle-init) lists its other questions.
+Init writes a main file that calls [`pi()`](./agent-provider-api.md#pi) with `anthropic/sonnet`. Pass [`--model`](./cli.md#model) for another model. [`sandcastle init`](./cli.md#sandcastle-init) lists its other questions.
 
 ## 2. Install the Pi CLI
 
@@ -51,7 +51,7 @@ Pass options to [`pi()`](./agent-provider-api.md#pi) in the main file. [`PiOptio
 import { pi } from "@ai-hero/sandcastle";
 // #endregion
 
-const agent = pi("claude-sonnet-4-6", { thinking: "high" });
+const agent = pi("anthropic/sonnet", { thinking: "high" });
 ```
 
 Some models reject Pi's default `thinking`. With Pi 0.73.1, `anthropic/claude-haiku-5-5` fails with a 400 error (`"thinking.type.enabled" is not supported for this model`). Pass `{ thinking: "off" }` for such a model:
@@ -75,7 +75,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 const plan = await run({
-  agent: pi("claude-sonnet-4-6"),
+  agent: pi("anthropic/sonnet"),
   sandbox: docker(),
   prompt: "Read the codebase, and plan how to add rate limiting.",
 });
@@ -102,7 +102,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 await run({
-  agent: pi("claude-sonnet-4-6", { thinking: "high" }),
+  agent: pi("anthropic/sonnet", { thinking: "high" }),
   sandbox: docker(),
   promptFile: "./.sandcastle/prompt.md",
 });

@@ -104,7 +104,7 @@ export interface CreateWorktreeOptions {
  * future minor release.
  */
 export interface WorktreeInteractiveOptions {
-  /** Agent provider to use (e.g. claudeCode("claude-opus-5-5")) */
+  /** Agent provider to use (e.g. claudeCode("opus")) */
   readonly agent: AgentProvider;
   /** Sandbox provider (e.g. docker(), noSandbox()). Defaults to noSandbox(). */
   readonly sandbox?: SandboxProvider;
@@ -139,7 +139,7 @@ export interface WorktreeInteractiveOptions {
  * @see {@link https://www.aihero.dev/sandcastle/create-worktree#worktreerunoptions}
  */
 export interface WorktreeRunOptions {
-  /** The agent provider, such as `claudeCode("claude-opus-5-5")`. */
+  /** The agent provider, such as `claudeCode("opus")`. */
   readonly agent: AgentProvider;
   /** The sandbox provider, such as `docker()`. */
   readonly sandbox: SandboxProvider;

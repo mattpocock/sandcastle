@@ -128,7 +128,7 @@ import { podman } from "@ai-hero/sandcastle/sandboxes/podman";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: podman({
     cpus: 2,
     memory: "4g",

@@ -41,7 +41,7 @@ import { vercel } from "@ai-hero/sandcastle/sandboxes/vercel";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: vercel(),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -80,7 +80,7 @@ import { vercel } from "@ai-hero/sandcastle/sandboxes/vercel";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: vercel({
     timeout: 45 * 60 * 1000,
   }),

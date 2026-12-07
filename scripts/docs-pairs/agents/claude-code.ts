@@ -4,7 +4,7 @@ export const claudeCode: AgentData = {
   id: "claude-code",
   name: "Claude Code",
   factory: "claudeCode",
-  model: "claude-opus-5-5",
+  model: "opus",
   cli: "the `claude` CLI",
   install: "curl -fsSL https://claude.ai/install.sh | bash",
   installStep: "2-install-the-claude-code-cli",

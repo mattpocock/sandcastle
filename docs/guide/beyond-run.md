@@ -21,7 +21,7 @@ await using sandbox = await createSandbox({
 });
 
 await sandbox.run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   promptFile: ".sandcastle/implement.md",
   maxIterations: 5,
 });
@@ -32,7 +32,7 @@ if (tests.exitCode !== 0) {
 }
 
 await sandbox.run({
-  agent: claudeCode("claude-sonnet-4-6"),
+  agent: claudeCode("sonnet"),
   prompt: "Review the changes and fix any issues.",
 });
 ```
@@ -57,7 +57,7 @@ await using wt = await createWorktree({
 });
 
 await wt.run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   prompt: "Fix issue #42.",
 });

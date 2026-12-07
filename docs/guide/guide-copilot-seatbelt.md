@@ -28,7 +28,7 @@ import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 // #endregion
 
 await run({
-  agent: copilot("claude-sonnet-4.5"),
+  agent: copilot("claude-sonnet-5.5"),
   sandbox: seatbelt(),
   promptFile: "./.sandcastle/prompt.md",
 });

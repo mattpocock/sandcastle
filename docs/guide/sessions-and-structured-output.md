@@ -17,7 +17,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 const result = await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   prompt: "Read the codebase, and plan how to add rate limiting.",
 });
@@ -44,7 +44,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 const plan = await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   prompt: "Read the codebase, and plan how to add rate limiting.",
 });
@@ -68,7 +68,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 const parent = await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   prompt: "Read the codebase, and summarise the data model.",
 });
@@ -105,7 +105,7 @@ import { z } from "zod";
 // #endregion
 
 const result = await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   prompt: `Review the last commit.
 Print your review as JSON inside <review> tags: { "summary": string, "score": number }`,
@@ -135,7 +135,7 @@ import { z } from "zod";
 // #endregion
 
 const result = await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   prompt:
     "Review the last commit. Print { score: number } inside <review> tags.",

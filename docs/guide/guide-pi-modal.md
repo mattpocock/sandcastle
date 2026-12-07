@@ -20,7 +20,7 @@ import { modal } from "@ai-hero/sandcastle/sandboxes/modal";
 // #endregion
 
 await run({
-  agent: pi("claude-sonnet-4-6"),
+  agent: pi("anthropic/sonnet"),
   sandbox: modal({ timeoutMs: 2 * 60 * 60 * 1000 }),
   promptFile: "./.sandcastle/prompt.md",
   hooks: {

@@ -28,7 +28,7 @@ import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 // #endregion
 
 await run({
-  agent: pi("claude-sonnet-4-6"),
+  agent: pi("anthropic/sonnet"),
   sandbox: seatbelt(),
   promptFile: "./.sandcastle/prompt.md",
 });

@@ -22,7 +22,7 @@ import { noSandbox } from "@ai-hero/sandcastle/sandboxes/no-sandbox";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-5-5", { permissionMode: "auto" }),
+  agent: claudeCode("opus", { permissionMode: "auto" }),
   sandbox: noSandbox(),
   promptFile: "./.sandcastle/prompt.md",
 });

@@ -28,7 +28,7 @@ import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 // #endregion
 
 await run({
-  agent: pi("claude-sonnet-4-6"),
+  agent: pi("anthropic/sonnet"),
   sandbox: bwrap(),
   promptFile: "./.sandcastle/prompt.md",
 });

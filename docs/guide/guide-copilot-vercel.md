@@ -20,7 +20,7 @@ import { vercel } from "@ai-hero/sandcastle/sandboxes/vercel";
 // #endregion
 
 await run({
-  agent: copilot("claude-sonnet-4.5"),
+  agent: copilot("claude-sonnet-5.5"),
   sandbox: vercel({ timeout: 45 * 60 * 1000 }),
   promptFile: "./.sandcastle/prompt.md",
   hooks: {

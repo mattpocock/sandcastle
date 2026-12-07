@@ -42,7 +42,7 @@ The [agent provider](./pieces-of-a-run.md#agent-provider) the main file calls. I
 --model <model>
 ```
 
-The model the main file passes to the [agent provider](./pieces-of-a-run.md#agent-provider), such as `claude-sonnet-4-6`. Defaults to the agent's default model. Init never asks for it.
+The model the main file passes to the [agent provider](./pieces-of-a-run.md#agent-provider), such as `sonnet`. Defaults to the agent's default model. Init never asks for it.
 
 ### `--sandbox`
 
