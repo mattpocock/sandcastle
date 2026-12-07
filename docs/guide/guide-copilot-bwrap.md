@@ -28,7 +28,7 @@ import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 // #endregion
 
 await run({
-  agent: copilot("claude-sonnet-4.5"),
+  agent: copilot("claude-sonnet-5.5"),
   sandbox: bwrap(),
   promptFile: "./.sandcastle/prompt.md",
 });

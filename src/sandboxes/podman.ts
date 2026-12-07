@@ -3,7 +3,7 @@
  *
  * Usage:
  *   import { podman } from "sandcastle/sandboxes/podman";
- *   await run({ agent: claudeCode("claude-opus-5-5"), sandbox: podman() });
+ *   await run({ agent: claudeCode("opus"), sandbox: podman() });
  */
 
 import { execFile, execFileSync, spawn } from "node:child_process";

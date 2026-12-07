@@ -4,7 +4,7 @@ export const pi: AgentData = {
   id: "pi",
   name: "Pi",
   factory: "pi",
-  model: "claude-sonnet-4-6",
+  model: "anthropic/sonnet",
   cli: "the Pi CLI",
   install: "npm install -g @earendil-works/pi-coding-agent",
   installStep: "2-install-the-pi-cli",

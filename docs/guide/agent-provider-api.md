@@ -16,7 +16,7 @@ Two options sit on more than one options type, so their rules are here, once.
 import { claudeCode } from "@ai-hero/sandcastle";
 // #endregion
 
-const agent = claudeCode("claude-opus-5-5", {
+const agent = claudeCode("opus", {
   extraArgs: ["--mcp-config", ".sandcastle/mcp.json"],
 });
 ```
@@ -38,7 +38,7 @@ import { readFileSync } from "node:fs";
 import { claudeCode } from "@ai-hero/sandcastle";
 // #endregion
 
-const agent = claudeCode("claude-opus-5-5", {
+const agent = claudeCode("opus", {
   extraArgs: () => [
     "--max-budget-usd",
     readFileSync("budget-left.txt", "utf8").trim(),
@@ -437,7 +437,7 @@ const config: ClaudeCodeConfig = {
   includeCoAuthoredBy: false,
 };
 
-const agent = claudeCode("claude-opus-5-5", { config });
+const agent = claudeCode("opus", { config });
 ```
 
 The type of [`claudeCode()`](#claudecode)'s `config` option: any key of Claude Code's `settings.json`, such as `permissions` or `hooks`. The top of this page has the rules all three config types share, and [Agent provider](./pieces-of-a-run.md#agent-provider) for what an agent provider is.

@@ -30,7 +30,7 @@ import { podman } from "@ai-hero/sandcastle/sandboxes/podman";
 // #endregion
 
 await run({
-  agent: pi("claude-sonnet-4-6"),
+  agent: pi("anthropic/sonnet"),
   sandbox: podman(),
   promptFile: "./.sandcastle/prompt.md",
 });

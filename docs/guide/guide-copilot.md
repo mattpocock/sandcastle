@@ -17,7 +17,7 @@ Run init from the root of your repo:
 npx @ai-hero/sandcastle init --agent copilot
 ```
 
-Init writes a main file that calls [`copilot()`](./agent-provider-api.md#copilot) with `claude-sonnet-4.5`. Pass [`--model`](./cli.md#model) for another model. [`sandcastle init`](./cli.md#sandcastle-init) lists its other questions.
+Init writes a main file that calls [`copilot()`](./agent-provider-api.md#copilot) with `claude-sonnet-5.5`. Pass [`--model`](./cli.md#model) for another model. [`sandcastle init`](./cli.md#sandcastle-init) lists its other questions.
 
 ## 2. Install the GitHub Copilot CLI
 
@@ -55,7 +55,7 @@ Pass options to [`copilot()`](./agent-provider-api.md#copilot) in the main file.
 import { copilot } from "@ai-hero/sandcastle";
 // #endregion
 
-const agent = copilot("claude-sonnet-4.5", { effort: "high" });
+const agent = copilot("claude-sonnet-5.5", { effort: "high" });
 ```
 
 ## 5. Resume its sessions
@@ -69,7 +69,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 const plan = await run({
-  agent: copilot("claude-sonnet-4.5"),
+  agent: copilot("claude-sonnet-5.5"),
   sandbox: docker(),
   prompt: "Read the codebase, and plan how to add rate limiting.",
 });
@@ -96,7 +96,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 await run({
-  agent: copilot("claude-sonnet-4.5", { effort: "high" }),
+  agent: copilot("claude-sonnet-5.5", { effort: "high" }),
   sandbox: docker(),
   promptFile: "./.sandcastle/prompt.md",
 });

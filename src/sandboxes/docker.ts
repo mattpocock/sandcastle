@@ -3,7 +3,7 @@
  *
  * Usage:
  *   import { docker } from "sandcastle/sandboxes/docker";
- *   await run({ agent: claudeCode("claude-opus-5-5"), sandbox: docker() });
+ *   await run({ agent: claudeCode("opus"), sandbox: docker() });
  */
 
 import { execFile, execFileSync, spawn } from "node:child_process";

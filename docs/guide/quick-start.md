@@ -102,7 +102,7 @@ import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 // Or add to package.json scripts: "sandcastle": "npx tsx .sandcastle/main.mts"
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: bwrap(),
   promptFile: "./.sandcastle/prompt.md",
 });

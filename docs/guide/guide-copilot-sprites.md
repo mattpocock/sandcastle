@@ -20,7 +20,7 @@ import { sprites } from "@ai-hero/sandcastle/sandboxes/sprites";
 // #endregion
 
 await run({
-  agent: copilot("claude-sonnet-4.5"),
+  agent: copilot("claude-sonnet-5.5"),
   sandbox: sprites(),
   promptFile: "./.sandcastle/prompt.md",
   hooks: {

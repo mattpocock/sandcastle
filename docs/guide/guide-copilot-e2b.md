@@ -20,7 +20,7 @@ import { e2b } from "@ai-hero/sandcastle/sandboxes/e2b";
 // #endregion
 
 await run({
-  agent: copilot("claude-sonnet-4.5"),
+  agent: copilot("claude-sonnet-5.5"),
   sandbox: e2b({ timeoutMs: 60 * 60 * 1000 }),
   promptFile: "./.sandcastle/prompt.md",
   hooks: {

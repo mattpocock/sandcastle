@@ -13,9 +13,9 @@ await run({
   sandbox: docker(),
 
   // The agent provider. Pass a model string to claudeCode() — sonnet balances
-  // capability and speed for most tasks. Switch to claude-opus-5-5 for harder
-  // problems, or claude-haiku-4-5-20251001 for speed.
-  agent: claudeCode("claude-sonnet-4-6"),
+  // capability and speed for most tasks. Switch to opus for harder
+  // problems, or haiku for speed.
+  agent: claudeCode("sonnet"),
 
   // Path to the prompt file. Shell expressions inside are evaluated inside the
   // sandbox at the start of each iteration, so the agent always sees fresh data.

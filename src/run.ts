@@ -341,7 +341,7 @@ export interface Timeouts {
  * @see {@link https://www.aihero.dev/sandcastle/run#runoptions}
  */
 export interface RunOptions<A extends AgentProvider = AgentProvider> {
-  /** The agent provider, such as `claudeCode("claude-opus-5-5")`. */
+  /** The agent provider, such as `claudeCode("opus")`. */
   readonly agent: A;
   /** The sandbox provider, such as `docker()`. */
   readonly sandbox: SandboxProvider;

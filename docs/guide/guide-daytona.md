@@ -37,7 +37,7 @@ import { daytona } from "@ai-hero/sandcastle/sandboxes/daytona";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: daytona(),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -74,7 +74,7 @@ import { daytona } from "@ai-hero/sandcastle/sandboxes/daytona";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: daytona({
     create: { autoDeleteInterval: 60 },
   }),

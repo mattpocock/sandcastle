@@ -28,7 +28,7 @@ import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: bwrap(),
   promptFile: "./.sandcastle/prompt.md",
 });

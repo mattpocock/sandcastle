@@ -15,7 +15,7 @@ import { vercel } from "@ai-hero/sandcastle/sandboxes/vercel";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: vercel(),
   promptFile: "./.sandcastle/prompt.md",
   hooks: {
@@ -50,7 +50,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   branchStrategy: { type: "merge-to-head" },
   promptFile: "./.sandcastle/prompt.md",

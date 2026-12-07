@@ -20,7 +20,7 @@ import { noSandbox } from "@ai-hero/sandcastle/sandboxes/no-sandbox";
 // #endregion
 
 await run({
-  agent: pi("claude-sonnet-4-6"),
+  agent: pi("anthropic/sonnet"),
   sandbox: noSandbox(),
   promptFile: "./.sandcastle/prompt.md",
 });

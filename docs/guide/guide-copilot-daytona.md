@@ -20,7 +20,7 @@ import { daytona } from "@ai-hero/sandcastle/sandboxes/daytona";
 // #endregion
 
 await run({
-  agent: copilot("claude-sonnet-4.5"),
+  agent: copilot("claude-sonnet-5.5"),
   sandbox: daytona(),
   promptFile: "./.sandcastle/prompt.md",
   hooks: {
