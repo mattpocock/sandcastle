@@ -24,12 +24,8 @@ const CODEX_OWNED: readonly OwnedConfigKey[] = Object.entries(
 
 /**
  * Codex configuration: any key of Codex's `config.toml`, as a nested object.
- * Generated from the `config-schema.json` of a pinned `openai/codex` release
- * (the CLI version is in the agent providers docs and in
- * `src/generated/codexConfig.ts`). Strict like its schema, so an unknown key
- * is a type error. Omits the keys Sandcastle sets itself: `model`,
- * `model_reasoning_effort`, `approval_policy`, `sandbox_mode` and
- * `approvals_reviewer`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#codexconfig}
  */
 export type CodexConfig = Omit<CodexConfigToml, CodexOwnedConfigKey>;
 

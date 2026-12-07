@@ -27,6 +27,11 @@ const GIT_SETUP_TIMEOUT_MS = 10_000;
 const COMMIT_COLLECTION_TIMEOUT_MS = 30_000;
 const MERGE_TO_HOST_TIMEOUT_MS = 30_000;
 
+/**
+ * The host hooks and sandbox hooks of a run, each a shell command.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/option-types#sandboxhooks}
+ */
 export interface SandboxHooks {
   readonly host?: {
     readonly onWorktreeReady?: readonly {
@@ -47,11 +52,7 @@ export interface SandboxHooks {
   };
 }
 
-/**
- * Runs an array of host-side hook commands sequentially.
- * Each command runs on the host with the given cwd.
- * Fails fast on non-zero exit.
- */
+/** Runs host-side hook commands in order, in `cwd`, failing fast on a non-zero exit. */
 export const runHostHooks = (
   hooks: readonly {
     readonly command: string;

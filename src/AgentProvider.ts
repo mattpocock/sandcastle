@@ -360,30 +360,35 @@ const parseCursorStreamLine = (line: string): ParsedStreamEvent[] => {
   return parseStreamJsonLine(line);
 };
 
-/** Options passed to buildPrintCommand and buildInteractiveArgs. */
+/**
+ * What Sandcastle passes to an agent provider's `buildPrintCommand()` for one iteration.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#agentcommandoptions}
+ */
 export interface AgentCommandOptions {
   readonly prompt: string;
   readonly dangerouslySkipPermissions: boolean;
   /** When set, the agent should resume the given session ID instead of starting fresh. */
   readonly resumeSession?: string;
-  /**
-   * When true alongside `resumeSession`, the agent should fork the session
-   * instead of mutating it — Claude's `--fork-session`, pi's `--fork`, Codex's
-   * `codex exec fork`. The parent session JSONL is left intact and the agent
-   * writes a new session under a fresh id.
-   */
+  /** When true alongside `resumeSession`, the agent forks the session instead of continuing it. */
   readonly forkSession?: boolean;
 }
 
-/** Return type of buildPrintCommand — command string plus optional stdin content.
- *  When `stdin` is set, the sandbox pipes it to the child process's stdin
- *  instead of inlining the prompt in argv, avoiding the Linux 128 KB per-arg limit. */
+/**
+ * The shell command that runs the agent for one iteration, and the text piped to its stdin.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#printcommand}
+ */
 export interface PrintCommand {
   readonly command: string;
   readonly stdin?: string;
 }
 
-/** Per-iteration token usage snapshot extracted from the agent session. */
+/**
+ * The token usage of an iteration's last model call, read from its agent session.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/run#iterationusage}
+ */
 export interface IterationUsage {
   readonly inputTokens: number;
   readonly cacheCreationInputTokens: number;
@@ -428,11 +433,16 @@ export interface AgentSessionStorage {
   readonly canFork?: boolean;
 }
 
+/**
+ * What every agent provider factory returns, for the `agent` option of `run()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#agentprovider}
+ */
 export interface AgentProvider {
   readonly name: string;
-  /** Environment variables injected by this agent provider. Merged at launch time with env resolver and sandbox provider env. */
+  /** Environment variables injected by this agent provider. */
   readonly env: Record<string, string>;
-  /** When true, session capture is enabled for this provider. Default: true for Claude Code, false for others. */
+  /** When true, session capture is enabled for this provider. */
   readonly captureSessions: boolean;
   /** Provider-owned storage and transfer behavior for resumable agent sessions. */
   readonly sessionStorage?: AgentSessionStorage;
@@ -441,11 +451,7 @@ export interface AgentProvider {
   parseStreamLine(line: string): ParsedStreamEvent[];
   /** Parse token usage from the captured session JSONL content. Only implemented by Claude Code. */
   parseSessionUsage?(content: string): IterationUsage | undefined;
-  /**
-   * Parse the last model call's context window from the captured session
-   * JSONL. For agents whose stream has no per-call figure (codex). Overrides
-   * the stream's `context_window` events when it returns a value.
-   */
+  /** Parse the last model call's context window from the captured session JSONL. */
   parseSessionContextWindow?(content: string): ContextWindow | undefined;
 }
 
@@ -967,15 +973,13 @@ const parsePiStreamLine = (line: string): ParsedStreamEvent[] => {
   return [];
 };
 
-/** Options for the pi agent provider. */
+/**
+ * Options for `pi()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#pioptions}
+ */
 export interface PiOptions {
-  /**
-   * Reasoning effort level. Maps to the CLI's --thinking flag. When omitted,
-   * no flag is passed and pi uses its own default (`medium`), which some
-   * models reject: with pi 0.73.1, `anthropic/claude-haiku-5-5` returns a 400.
-   * Pass `"off"` for those. `"max"` needs pi 1.x: pi 0.73.1 warns that it is
-   * invalid and falls back to its default.
-   */
+  /** Reasoning effort level, passed as Pi's `--thinking` flag. */
   readonly thinking?:
     | "off"
     | "minimal"
@@ -984,14 +988,7 @@ export interface PiOptions {
     | "high"
     | "xhigh"
     | "max";
-  /**
-   * Extra arguments for the `pi -p` command, for flags Sandcastle has no option
-   * for (e.g. `["--approve"]`). Appended after Sandcastle's own flags, each
-   * shell-quoted. Pass a function to compute them per invocation: Sandcastle
-   * calls it each time it builds the command (every iteration, `resume()` and
-   * `fork()`). Not applied to `interactive()`. Don't repeat a flag Sandcastle
-   * already passes.
-   */
+  /** More arguments for the print command, for flags Sandcastle has no option for. */
   readonly extraArgs?: readonly string[] | (() => readonly string[]);
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
@@ -1004,6 +1001,11 @@ export interface PiOptions {
   };
 }
 
+/**
+ * The agent provider for Pi, running the given model.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#pi}
+ */
 export const pi = (
   model: string,
   options?: PiOptions,
@@ -1168,7 +1170,11 @@ const parseCodexStreamLine = (line: string): ParsedStreamEvent[] => {
   return [];
 };
 
-/** Options for the codex agent provider. */
+/**
+ * Options for `codex()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#codexoptions}
+ */
 export interface CodexOptions {
   readonly effort?: "low" | "medium" | "high" | "xhigh" | "max";
   /** Environment variables injected by this agent provider. */
@@ -1180,42 +1186,11 @@ export interface CodexOptions {
     readonly hostSessionsDir?: string;
     readonly sandboxSessionsDir?: string;
   };
-  /**
-   * Maps to Codex's `approvals_reviewer` config key (set via
-   * `-c approvals_reviewer="<value>"`). When set to `"auto_review"`, the
-   * provider swaps the default `--dangerously-bypass-approvals-and-sandbox`
-   * for an interactive approval policy (`approval_policy="on-request"`) and
-   * Codex's most permissive sandbox (`sandbox_mode="danger-full-access"`),
-   * both set with `-c` — auto-review needs something to review, and the
-   * safety boundary is the reviewer agent rather than the filesystem sandbox.
-   */
+  /** Codex's `approvals_reviewer` config; `"auto_review"` has Codex's reviewer agent judge each approval request. */
   readonly approvalsReviewer?: "user" | "auto_review";
-  /**
-   * Codex configuration: any key of Codex's `config.toml`, as a nested object
-   * (`CodexConfig`, generated from the `config-schema.json` of Codex 0.173.0).
-   * Each leaf becomes one `-c dotted.key=<TOML literal>` on every print
-   * command (every iteration, `resume()` and `fork()`), after Sandcastle's own
-   * flags and before `extraArgs`. Codex keeps the last `-c` for a key, so a
-   * `-c` in `extraArgs` wins over the same key here. Keys that aren't bare
-   * TOML keys (`"my.server"`) can't be dotted, so they go in one inline table
-   * at their parent's path, ahead of their siblings; Codex 0.173.0 merges that
-   * table into the same table of the user's `config.toml` rather than
-   * replacing it. Not applied to `interactive()`. Omits the keys Sandcastle
-   * sets from its own options (`model`, `model_reasoning_effort`,
-   * `approval_policy`, `sandbox_mode`, `approvals_reviewer`), and throws if
-   * one is set anyway.
-   */
+  /** Codex configuration, passed as `-c` overrides. */
   readonly config?: CodexConfig;
-  /**
-   * Extra arguments for the `codex exec` command, for flags Sandcastle has no
-   * option for (e.g. `["-c", 'developer_instructions="..."']`). Appended after
-   * Sandcastle's own flags and before the prompt, each shell-quoted. `codex
-   * exec resume` and `codex exec fork` reject some flags `codex exec` takes
-   * (such as `-s` and `--add-dir`); `-c` works on all three. Pass a function to
-   * compute them per invocation: Sandcastle calls it each time it builds the
-   * command (every iteration, `resume()` and `fork()`). Not applied to
-   * `interactive()`. Don't repeat a flag Sandcastle already passes.
-   */
+  /** More arguments for the print command, for flags Sandcastle has no option for. */
   readonly extraArgs?: readonly string[] | (() => readonly string[]);
 }
 
@@ -1294,6 +1269,11 @@ const makeCodexProvider = (
   },
 });
 
+/**
+ * The agent provider for Codex, running the given model.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#codex}
+ */
 export const codex = (
   model: string,
   options?: CodexOptions,
@@ -1306,16 +1286,13 @@ export const codex = (
 // Cursor agent provider
 // ---------------------------------------------------------------------------
 
-/** Options for the cursor agent provider. */
+/**
+ * Options for `cursor()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#cursoroptions}
+ */
 export interface CursorOptions {
-  /**
-   * Extra arguments for the `agent --print` command, for flags Sandcastle has
-   * no option for (e.g. `["--approve-mcps"]`). Appended after Sandcastle's own
-   * flags and before the prompt (which follows a `--`), each shell-quoted. Pass
-   * a function to compute them per invocation: Sandcastle calls it each time it
-   * builds the command (every iteration, `resume()` and `fork()`). Not applied
-   * to `interactive()`. Don't repeat a flag Sandcastle already passes.
-   */
+  /** More arguments for the print command, for flags Sandcastle has no option for. */
   readonly extraArgs?: readonly string[] | (() => readonly string[]);
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
@@ -1358,6 +1335,11 @@ const makeCursorSessionStorage = (
   };
 };
 
+/**
+ * The agent provider for Cursor, running the given model.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#cursor}
+ */
 export const cursor = (
   model: string,
   options?: CursorOptions,
@@ -1483,38 +1465,19 @@ const parseOpenCodeStreamLine = (line: string): ParsedStreamEvent[] => {
   return [];
 };
 
-/** Options for the opencode agent provider. */
+/**
+ * Options for `opencode()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#opencodeoptions}
+ */
 export interface OpenCodeOptions {
-  /**
-   * Extra arguments for the `opencode run` command, for flags Sandcastle has no
-   * option for (e.g. `["--file", "notes.md"]`). Appended after Sandcastle's own
-   * flags and before the prompt (which follows a `--`), each shell-quoted. Pass
-   * a function to compute them per invocation: Sandcastle calls it each time it
-   * builds the command (every iteration, `resume()` and `fork()`). Not applied
-   * to `interactive()`. Don't repeat a flag Sandcastle already passes.
-   */
+  /** More arguments for the print command, for flags Sandcastle has no option for. */
   readonly extraArgs?: readonly string[] | (() => readonly string[]);
   /** Provider-specific reasoning effort variant (e.g. "high", "max", "low", "minimal"). */
   readonly variant?: string;
-  /**
-   * Named OpenCode agent/mode to run, mapped to OpenCode's own `--agent` flag
-   * (e.g. "build", "plan"). This is distinct from Sandcastle's `--agent`
-   * provider selector — it chooses an agent *inside* OpenCode.
-   */
+  /** The mode OpenCode runs in (OpenCode calls it an agent), passed as OpenCode's `--agent` flag. */
   readonly agent?: string;
-  /**
-   * OpenCode configuration: any key of `opencode.json`, as an object
-   * (`OpenCodeConfig`, generated from `@opencode-ai/sdk` 1.19.6, which matches
-   * `opencode-ai` 1.19.6). Sent as JSON in the `OPENCODE_CONFIG_CONTENT`
-   * environment variable of every print command (every iteration, `resume()`
-   * and `fork()`), which OpenCode deep-merges over the repo's own
-   * `opencode.json`: a key set here wins, keys it doesn't set are kept, and
-   * arrays such as `instructions` are appended. Not applied to
-   * `interactive()`. Throws if `env` also sets `OPENCODE_CONFIG_CONTENT`.
-   * Omits the keys Sandcastle sets from its own options (`model`, set with
-   * `opencode(model)`, and `default_agent`, set with `agent`), and throws if
-   * one is set anyway.
-   */
+  /** OpenCode configuration, passed in the `OPENCODE_CONFIG_CONTENT` environment variable. */
   readonly config?: OpenCodeConfig;
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
@@ -1646,6 +1609,11 @@ const buildOpenCodePrintCommand = (
   };
 };
 
+/**
+ * The agent provider for OpenCode, running the given model.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#opencode}
+ */
 export const opencode = (
   model: string,
   options?: OpenCodeOptions,
@@ -1772,23 +1740,15 @@ const parseCopilotStreamLine = (line: string): ParsedStreamEvent[] => {
   return [];
 };
 
-/** Options for the GitHub Copilot CLI agent provider. */
+/**
+ * Options for `copilot()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#copilotoptions}
+ */
 export interface CopilotOptions {
-  /**
-   * Extra arguments for the `copilot` print command, for flags Sandcastle has no
-   * option for (e.g. `["--max-ai-credits", "30"]`). Appended after Sandcastle's
-   * own flags, each shell-quoted. Pass a function to compute them per
-   * invocation: Sandcastle calls it each time it builds the command (every
-   * iteration, `resume()` and `fork()`). Not applied to `interactive()`. Don't
-   * repeat a flag Sandcastle already passes.
-   */
+  /** More arguments for the print command, for flags Sandcastle has no option for. */
   readonly extraArgs?: readonly string[] | (() => readonly string[]);
-  /**
-   * Reasoning effort level. Maps to the CLI's `--reasoning-effort` flag.
-   * Which levels a model supports is up to the model. Copilot 1.0.10 to
-   * 1.0.40 accept `low` to `xhigh`; `none` and `max` need 1.0.60, `minimal`
-   * 1.0.80.
-   */
+  /** Reasoning effort level, passed as Copilot's `--reasoning-effort` flag. */
   readonly effort?:
     | "none"
     | "minimal"
@@ -1844,6 +1804,11 @@ const makeCopilotSessionStorage = (
 const copilotEffortFlag = (effort: CopilotOptions["effort"]): string =>
   effort ? ` --reasoning-effort ${effort}` : "";
 
+/**
+ * The agent provider for the GitHub Copilot CLI, running the given model.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#copilot}
+ */
 export const copilot = (
   model: string,
   options?: CopilotOptions,
@@ -1899,6 +1864,11 @@ export const copilot = (
 // Claude Code agent provider
 // ---------------------------------------------------------------------------
 
+/**
+ * Options for `claudeCode()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#claudecodeoptions}
+ */
 export interface ClaudeCodeOptions {
   readonly effort?: "low" | "medium" | "high" | "xhigh" | "max";
   /** Environment variables injected by this agent provider. */
@@ -1910,15 +1880,7 @@ export interface ClaudeCodeOptions {
     readonly hostProjectsDir?: string;
     readonly sandboxProjectsDir?: string;
   };
-  /**
-   * Maps directly to Claude's `--permission-mode` flag. When set, replaces the
-   * default `--dangerously-skip-permissions` Sandcastle passes on AFK runs —
-   * the two flags are mutually exclusive on Claude's CLI. Use `"auto"` for
-   * AI-mediated per-tool approve/deny on unsandboxed host runs. `"manual"`
-   * needs a recent Claude Code (2.1.250 has it; 2.1.100 rejects it), and
-   * `"default"` still parses on current Claude Code though it's no longer
-   * listed.
-   */
+  /** Passed as Claude Code's `--permission-mode` flag, in place of `--dangerously-skip-permissions`. */
   readonly permissionMode?:
     | "default"
     | "acceptEdits"
@@ -1927,42 +1889,13 @@ export interface ClaudeCodeOptions {
     | "dontAsk"
     | "bypassPermissions"
     | "manual";
-  /**
-   * Stop each `claude --print` invocation once its estimated spend reaches
-   * this many US dollars. Maps to Claude Code's `--max-budget-usd`. The cap
-   * applies per invocation (each iteration, `resume()` and `fork()`), not
-   * across a whole run, and spend can pass it slightly. Not applied to
-   * `interactive()`.
-   */
+  /** Passed as Claude Code's `--max-budget-usd`, a spend cap in US dollars for each print command. */
   readonly maxBudgetUsd?: number;
-  /**
-   * Stop each `claude --print` invocation after this many agentic turns.
-   * Maps to Claude Code's `--max-turns`. Applies per invocation, like
-   * `maxBudgetUsd`. Not applied to `interactive()`.
-   */
+  /** Passed as Claude Code's `--max-turns`, a cap on agentic turns for each print command. */
   readonly maxTurns?: number;
-  /**
-   * Claude Code configuration: any key of Claude Code's `settings.json`, such
-   * as `permissions` or `hooks` (`ClaudeCodeConfig`, generated from the Agent
-   * SDK for Claude Code 2.1.334). Passed as Claude Code's
-   * `--settings '<json>'` on every print command (every iteration, `resume()`
-   * and `fork()`), after Sandcastle's own flags and before `extraArgs`. Claude
-   * Code loads it into its "flag settings" layer, merged over the user's and
-   * the project's settings. A `--settings` in `extraArgs` replaces this one
-   * wholesale: Claude Code keeps only the last. Not applied to `interactive()`.
-   * Rejects the keys Sandcastle sets from its own options (`model`,
-   * `effortLevel`, `env`, `permissions.defaultMode`), and throws if one is set
-   * anyway.
-   */
+  /** Claude Code configuration, passed as one `--settings` flag. */
   readonly config?: ClaudeCodeConfig;
-  /**
-   * Extra arguments for the `claude --print` command, for Claude Code flags
-   * Sandcastle has no option for (e.g. `["--mcp-config", "mcp.json"]`).
-   * Appended after Sandcastle's own flags, each shell-quoted. Pass a function
-   * to compute them per invocation: Sandcastle calls it each time it builds the
-   * command (every iteration, `resume()` and `fork()`). Not applied to
-   * `interactive()`. Don't repeat a flag Sandcastle already passes.
-   */
+  /** More arguments for the print command, for flags Sandcastle has no option for. */
   readonly extraArgs?: readonly string[] | (() => readonly string[]);
 }
 
@@ -2094,6 +2027,11 @@ const makeClaudeCodeProvider = (
   },
 });
 
+/**
+ * The agent provider for Claude Code, running the given model.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#claudecode}
+ */
 export const claudeCode = (
   model: string,
   options?: ClaudeCodeOptions,

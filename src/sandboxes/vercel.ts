@@ -160,15 +160,9 @@ const makeHandle = (
 });
 
 /**
- * Create a Vercel isolated sandbox provider.
+ * Returns an isolated sandbox provider that runs the agent in a Vercel Sandbox, a Firecracker microVM.
  *
- * The returned provider creates Vercel Firecracker microVM sandboxes via
- * the `@vercel/sandbox` SDK. Each sandbox is ephemeral — one sandbox per run.
- *
- * Requires `@vercel/sandbox` 2.x to 5.x to be installed as a peer dependency.
- *
- * Throws at construction when the removed `template` or `timeoutMs` option is
- * set (the types no longer have them), naming the SDK param to use instead.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-vercel#vercel}
  */
 export const vercel = (options?: VercelOptions): IsolatedSandboxProvider => {
   assertNoRemovedVercelOptions(options);

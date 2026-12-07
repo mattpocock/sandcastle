@@ -10,7 +10,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix, relative } from "node:path";
-import { Config, Effect } from "effect";
 import { createIsolatedSandboxProvider } from "../SandboxProvider.js";
 import type {
   ExecResult,
@@ -21,6 +20,7 @@ import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
 import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { execInSprite } from "./spritesExec.js";
+import { resolveSpritesToken } from "./spritesToken.js";
 import { registerSpriteDeletion } from "./spritesShutdown.js";
 import type { CreateSpriteOptions, Sprite } from "@fly/sprites";
 
@@ -42,14 +42,13 @@ const SPRITES_OWNED: readonly OwnedConfigKey[] = [
   { path: ["create", "environment"], use: "the `env` option" },
 ];
 
-/** Options for the Fly.io Sprites sandbox provider. */
+/**
+ * The options of `sprites()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-sprites#spritesoptions}
+ */
 export interface SpritesOptions {
-  /**
-   * Sprites API token.
-   *
-   * Falls back to the `SPRITES_TOKEN` environment variable, then to
-   * `SPRITE_TOKEN` (the name the Sprites CLI uses).
-   */
+  /** The Sprites API token, from `SPRITES_TOKEN` or `SPRITE_TOKEN` by default. */
   readonly token?: string;
 
   /**
@@ -63,43 +62,9 @@ export interface SpritesOptions {
   /** Environment variables injected by this provider. Merged at launch time with env resolver and agent provider env. */
   readonly env?: Record<string, string>;
 
-  /**
-   * Maximum number of characters of streamed `exec` output retained per stream
-   * (stdout and stderr) when an `onLine` callback is supplied (default: 64KiB).
-   *
-   * Output is delivered live to `onLine` regardless; this only bounds the tail
-   * returned in `ExecResult`, preventing a long-running agent's output from
-   * overflowing V8's max string length and crashing the run.
-   */
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
 }
-
-/** An option or env var counts as unset when it is missing or empty. */
-const setOrUndefined = (value: string | undefined): string | undefined =>
-  value === "" ? undefined : value;
-
-/** `SPRITES_TOKEN` then `SPRITE_TOKEN` from the environment, "" when unset. */
-const envTokens = Effect.all([
-  Config.string("SPRITES_TOKEN").pipe(Config.withDefault("")),
-  Config.string("SPRITE_TOKEN").pipe(Config.withDefault("")),
-]);
-
-/** The token: the option, then `SPRITES_TOKEN`, then `SPRITE_TOKEN`. */
-const resolveToken = async (
-  options: SpritesOptions | undefined,
-): Promise<string> => {
-  const [plural, singular] = await Effect.runPromise(envTokens);
-  const token =
-    setOrUndefined(options?.token) ??
-    setOrUndefined(plural) ??
-    setOrUndefined(singular);
-  if (token === undefined) {
-    throw new Error(
-      "sprites(): no Sprites token. Set SPRITES_TOKEN (or SPRITE_TOKEN), or pass the token option.",
-    );
-  }
-  return token;
-};
 
 /** Copy a host file, or every file under a host directory, into the Sprite. */
 const copyIntoSprite = async (
@@ -203,26 +168,9 @@ const makeWorktreeDir = async (sprite: Sprite): Promise<void> => {
 };
 
 /**
- * Create a Fly.io Sprites isolated sandbox provider.
+ * Returns an isolated sandbox provider that runs each sandbox in a new Fly.io Sprite.
  *
- * Each `create()` makes a new Sprite, and `close()` deletes it. Sprites
- * persist until deleted, so Sandcastle also deletes the Sprite when setup
- * fails, and when the process is interrupted or exits without closing it.
- * The default Sprite image ships `git`, Node and the `claude` CLI; install
- * other agent CLIs in an `onSandboxReady` hook.
- *
- * Requires `@fly/sprites` to be installed as a peer dependency (it asks for
- * Node 24 or later).
- *
- * @example
- * ```ts
- * import { sprites } from "@ai-hero/sandcastle/sandboxes/sprites";
- *
- * const provider = sprites({ env: { MY_VAR: "value" } });
- * ```
- *
- * Throws at construction when `create` sets `environment` anyway (the types
- * omit it), naming the option to use instead.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-sprites#sprites}
  */
 export const sprites = (options?: SpritesOptions): IsolatedSandboxProvider => {
   assertNoOwnedOptions("sprites", options, SPRITES_OWNED);
@@ -230,7 +178,7 @@ export const sprites = (options?: SpritesOptions): IsolatedSandboxProvider => {
     name: "sprites",
     env: options?.env,
     create: async ({ env }): Promise<IsolatedSandboxHandle> => {
-      const token = await resolveToken(options);
+      const token = await resolveSpritesToken(options?.token);
       // Dynamic import so the peer dependency is only loaded at runtime
       const { SpritesClient } = await import("@fly/sprites");
       const client = new SpritesClient(token);

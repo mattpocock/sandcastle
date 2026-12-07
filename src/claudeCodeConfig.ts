@@ -21,18 +21,9 @@ interface ClaudeCodePermissionsConfig
 }
 
 /**
- * Claude Code configuration: any key of Claude Code's `settings.json`, as an
- * object. Sandcastle sends it as Claude Code's `--settings '<json>'`.
- * Generated from `interface Settings` in a pinned
- * `@anthropic-ai/claude-agent-sdk` (the CLI version is in the agent providers
- * docs and in `src/generated/claudeCodeConfig.ts`). Keeps upstream's
- * `[k: string]: unknown` index signature, so a key newer than the generated
- * type still type-checks.
+ * Claude Code configuration: any key of Claude Code's `settings.json`, as an object.
  *
- * The keys Sandcastle sets itself are typed `never`, so setting one is a type
- * error even through the index signature: `model`, `effortLevel`, `env` and
- * `permissions.defaultMode`. Set them with `claudeCode(model)`, `effort`,
- * `env` and `permissionMode`.
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#claudecodeconfig}
  */
 export interface ClaudeCodeConfig
   extends Without<

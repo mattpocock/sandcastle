@@ -43,49 +43,28 @@ const DEFAULT_IMAGE_COMMANDS = [
   "RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force",
 ];
 
-/** Options for the Modal sandbox provider. */
+/**
+ * The options of `modal()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-modal#modaloptions}
+ */
 export interface ModalOptions {
-  /**
-   * Modal token id. Falls back to the `MODAL_TOKEN_ID` environment variable,
-   * then to `~/.modal.toml` (written by `modal token new`).
-   */
+  /** The Modal token id, from `MODAL_TOKEN_ID` or `~/.modal.toml` by default. */
   readonly tokenId?: string;
 
-  /**
-   * Modal token secret. Falls back to the `MODAL_TOKEN_SECRET` environment
-   * variable, then to `~/.modal.toml`.
-   */
+  /** The Modal token secret, from `MODAL_TOKEN_SECRET` or `~/.modal.toml` by default. */
   readonly tokenSecret?: string;
 
-  /**
-   * Modal environment to create sandboxes in. Falls back to
-   * `MODAL_ENVIRONMENT`, then to the profile's default.
-   */
+  /** The Modal environment to create sandboxes in, from `MODAL_ENVIRONMENT` or the profile by default. */
   readonly environment?: string;
 
-  /**
-   * Name of the Modal App the sandboxes belong to (default: `"sandcastle"`).
-   * It is created if it does not exist; no deploy step is needed.
-   */
+  /** The Modal App the sandboxes belong to, `"sandcastle"` by default. */
   readonly appName?: string;
 
-  /**
-   * The sandbox image: a registry tag such as `"node:24-bookworm"`, or a
-   * Modal `Image` you built yourself (e.g. with `dockerfileCommands`).
-   *
-   * Omit it for Sandcastle's default: `node:24-bookworm` (Node LTS, git, tar)
-   * with Claude Code installed. Any other image must have `sh`, `git` and
-   * your agent's CLI, or install the CLI in an `onSandboxReady` hook.
-   *
-   * Modal runs every command as root, whatever the image's `USER`.
-   */
+  /** A registry tag or a Modal `Image`, `node:24-bookworm` with Claude Code installed by default. */
   readonly image?: string | Image;
 
-  /**
-   * Maximum lifetime of the sandbox in milliseconds (default: one hour,
-   * Modal's own default is 5 minutes). Modal can't extend it after create,
-   * so set it above your longest run. Modal allows up to 24 hours.
-   */
+  /** The sandbox's lifetime in milliseconds, one hour by default. */
   readonly timeoutMs?: number;
 
   /**
@@ -96,17 +75,10 @@ export interface ModalOptions {
    */
   readonly create?: ModalCreateOptions;
 
-  /** Environment variables injected by this provider. Merged at launch time with env resolver and agent provider env. */
+  /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
   readonly env?: Record<string, string>;
 
-  /**
-   * Maximum number of characters of streamed `exec` output retained per stream
-   * (stdout and stderr) when an `onLine` callback is supplied (default: 64KiB).
-   *
-   * Output is delivered live to `onLine` regardless; this only bounds the tail
-   * returned in `ExecResult`, preventing a long-running agent's output from
-   * overflowing V8's max string length and crashing the run.
-   */
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
 }
 
@@ -232,14 +204,9 @@ const makeHandle = (
 });
 
 /**
- * Create a Modal isolated sandbox provider.
+ * Returns an isolated sandbox provider that runs the agent in a Modal sandbox.
  *
- * Each `create()` starts a new Modal sandbox via the `modal` SDK, and
- * `close()` terminates it. Requires `modal` to be installed as a peer
- * dependency.
- *
- * Throws at construction when `create` sets `env` or `timeoutMs` anyway (the
- * types omit them), naming the option to use instead.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-modal#modal}
  */
 export const modal = (options?: ModalOptions): IsolatedSandboxProvider => {
   assertNoOwnedOptions("modal", options, MODAL_OWNED);

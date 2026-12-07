@@ -1,14 +1,11 @@
 import { SyncOutPathError as SyncOutPathErrorImpl } from "./errors.js";
 
+// Re-declares the public shape of the internal `Data.TaggedError` as a plain
+// `Error` subclass, so Effect's types stay out of the published `.d.ts` files.
 /**
- * Sync-out refused to write a file on the host because its path, as reported
- * by an isolated sandbox, would land outside the host worktree (or in its
- * `.git`): an absolute path, a `..` segment, or a symlink leading out.
+ * Sandcastle refused to bring a file back from an isolated sandbox, because its path would land outside the host worktree.
  *
- * Public-facing type for `SyncOutPathError`. The runtime class is the same
- * `Data.TaggedError` from `errors.ts`, re-declared here as a plain `Error`
- * subclass so that Effect's types stay out of Sandcastle's published `.d.ts`
- * files.
+ * @see {@link https://www.aihero.dev/sandcastle/errors#syncoutpatherror}
  */
 export interface SyncOutPathError extends Error {
   readonly _tag: "SyncOutPathError";
@@ -25,6 +22,10 @@ interface SyncOutPathErrorConstructor {
   readonly prototype: SyncOutPathError;
 }
 
-/** Sync-out refused a host path that would land outside the worktree. */
+/**
+ * Sandcastle refused to bring a file back from an isolated sandbox, because its path would land outside the host worktree.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/errors#syncoutpatherror}
+ */
 export const SyncOutPathError: SyncOutPathErrorConstructor =
   SyncOutPathErrorImpl;

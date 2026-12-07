@@ -1,15 +1,11 @@
 import { NativeSandboxUnavailableError as NativeSandboxUnavailableErrorImpl } from "./errors.js";
 
+// Re-declares the public shape of the internal `Data.TaggedError` as a plain
+// `Error` subclass, so Effect's types stay out of the published `.d.ts` files.
 /**
- * A native sandbox provider (`bwrap()`, `seatbelt()`) can't run on this host:
- * the wrong OS, its tool isn't installed, or the kernel blocks it. Thrown when
- * the provider is constructed, before any worktree exists, so a run never
- * falls back to running unsandboxed.
+ * A native sandbox provider can't run on this host.
  *
- * Public-facing type for `NativeSandboxUnavailableError`. The runtime class is
- * the same `Data.TaggedError` from `errors.ts`, re-declared here as a plain
- * `Error` subclass so that Effect's types stay out of Sandcastle's published
- * `.d.ts` files.
+ * @see {@link https://www.aihero.dev/sandcastle/errors#nativesandboxunavailableerror}
  */
 export interface NativeSandboxUnavailableError extends Error {
   readonly _tag: "NativeSandboxUnavailableError";
@@ -26,6 +22,10 @@ interface NativeSandboxUnavailableErrorConstructor {
   readonly prototype: NativeSandboxUnavailableError;
 }
 
-/** A native sandbox provider can't run on this host. */
+/**
+ * A native sandbox provider can't run on this host.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/errors#nativesandboxunavailableerror}
+ */
 export const NativeSandboxUnavailableError: NativeSandboxUnavailableErrorConstructor =
   NativeSandboxUnavailableErrorImpl;
