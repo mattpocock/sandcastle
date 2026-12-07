@@ -185,7 +185,7 @@ const agentOption = Options.text("agent").pipe(
 
 const initModelOption = Options.text("model").pipe(
   Options.withDescription(
-    "Model to use for the agent (e.g. claude-sonnet-4-6). Defaults to the agent's default model",
+    "Model to use for the agent (e.g. sonnet). Defaults to the agent's default model",
   ),
   Options.optional,
 );

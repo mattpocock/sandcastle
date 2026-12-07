@@ -108,7 +108,7 @@ const TEMPLATE_PROVIDER_IMPORT =
   'import { bwrap } from "@ai-hero/sandcastle/v1/sandboxes/bwrap";';
 const TEMPLATE_PROVIDER_CALL = "provider: bwrap(),";
 const TEMPLATE_ENV_BINDING = "const env = Object.fromEntries(";
-const TEMPLATE_AGENT_CALL = 'claudeCode("claude-opus-5-5")';
+const TEMPLATE_AGENT_CALL = 'claudeCode("opus")';
 
 const BACKSLASH = "\u005C";
 

@@ -355,7 +355,7 @@ export interface Timeouts {
 }
 
 export interface RunOptions<A extends AgentProvider = AgentProvider> {
-  /** Agent provider to use (e.g. claudeCode("claude-opus-5-5")) */
+  /** Agent provider to use (e.g. claudeCode("opus")) */
   readonly agent: A;
   /** Sandbox provider (e.g. docker({ imageName: "sandcastle:myrepo" })). */
   readonly sandbox: SandboxProvider;

@@ -155,7 +155,7 @@ describe("the scaffolded blank main file", () => {
             `fakeSandbox({ rootDir: ${JSON.stringify(sandboxes)} })`,
           )
           .replace(
-            'claudeCode("claude-opus-5-5")',
+            'claudeCode("opus")',
             `fakeAgent({ lines: ${JSON.stringify(fakeLines)} })`,
           ),
       );

@@ -9,7 +9,7 @@ See [Init](./init.md) for what [init](./glossary.md#init) asks, checks and write
 | Option       | Required | Default               | Description                                                                                                                                                 |
 | ------------ | -------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--agent`    | No       | Asked interactively   | [Agent](./glossary.md#agent) to use (`claude-code`, `pi`, `codex`, `cursor`, `opencode`, `copilot`)                                                         |
-| `--model`    | No       | Agent's default model | Model to use (e.g. `claude-sonnet-4-6`). Defaults to agent's default                                                                                        |
+| `--model`    | No       | Agent's default model | Model to use (e.g. `sonnet`). Defaults to agent's default                                                                                                   |
 | `--sandbox`  | No       | Asked interactively   | [Sandbox provider](./glossary.md#sandbox-provider) to use (`bwrap`, `seatbelt`, `docker`, `podman`, `daytona`, `e2b`, `modal`, `sprites`, `vercel`, `host`) |
 | `--template` | No       | `blank`               | Template to scaffold. `blank` is the only one                                                                                                               |
 

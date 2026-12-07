@@ -40,12 +40,12 @@ const AGENTS = [
   {
     name: "claude-code",
     factory: "claudeCode",
-    model: "claude-opus-5-5",
+    model: "opus",
   },
   {
     name: "pi",
     factory: "pi",
-    model: "claude-sonnet-4-6",
+    model: "anthropic/sonnet",
   },
   {
     name: "codex",
@@ -65,7 +65,7 @@ const AGENTS = [
   {
     name: "copilot",
     factory: "copilot",
-    model: "claude-sonnet-4.5",
+    model: "claude-sonnet-5.5",
   },
 ] as const;
 

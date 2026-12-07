@@ -15,7 +15,7 @@ await using sandbox = await createSandbox({
 });
 const result = await sandbox.session({
   name: "hello",
-  agent: claudeCode("claude-haiku-4-5"),
+  agent: claudeCode("haiku"),
   prompt: "Say hello.",
 });
 ```

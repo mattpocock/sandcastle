@@ -4,7 +4,7 @@
  *
  * Usage:
  *   import { sprites } from "@ai-hero/sandcastle/sandboxes/sprites";
- *   await run({ agent: claudeCode("claude-opus-5-5"), sandbox: sprites() });
+ *   await run({ agent: claudeCode("opus"), sandbox: sprites() });
  */
 
 import { randomUUID } from "node:crypto";

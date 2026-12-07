@@ -8,7 +8,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 import { z } from "zod";
 
 const result = await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   prompt: `Analyze the code, and output the result as JSON inside <result> tags.
     The result must match this schema:
@@ -34,7 +34,7 @@ Pass `maxRetries` to have Sandcastle handle the retry loop for you. Each retry r
 
 ```ts
 const result = await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   prompt: "Analyze the code and emit JSON inside <result> tags.",
   output: Output.object({

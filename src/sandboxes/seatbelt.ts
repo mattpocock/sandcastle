@@ -3,7 +3,7 @@
  *
  * Usage:
  *   import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
- *   await run({ agent: claudeCode("claude-opus-5-5"), sandbox: seatbelt() });
+ *   await run({ agent: claudeCode("opus"), sandbox: seatbelt() });
  *
  * Each `exec` runs under the system `sandbox-exec` with a deny-by-default
  * profile: the system toolchain read-only, the worktree and git dirs

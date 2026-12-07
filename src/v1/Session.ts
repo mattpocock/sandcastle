@@ -23,7 +23,7 @@ export interface SessionOptions<
    * among the sandbox's sessions running at once.
    */
   readonly name?: string;
-  /** The built-in agent and model this session runs, e.g. `claudeCode("claude-opus-5-5")`. */
+  /** The built-in agent and model this session runs, e.g. `claudeCode("opus")`. */
   readonly agent: AgentProvider;
   /**
    * The prompt, used exactly as written. When `output` is set it must contain
