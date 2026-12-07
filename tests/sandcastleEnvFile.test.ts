@@ -83,7 +83,7 @@ const sandboxEnv = async (
     },
   });
   await run({
-    agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+    agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
     sandbox,
     cwd: repo,
     prompt: "Do the task.",

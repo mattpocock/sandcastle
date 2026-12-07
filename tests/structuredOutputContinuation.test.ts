@@ -103,7 +103,7 @@ describe("run() output across assistant messages", () => {
   });
 
   const baseOptions = () => ({
-    agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+    agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
     cwd: repo,
     prompt: "Answer inside <result> tags.",
     branchStrategy: { type: "head" } as const,

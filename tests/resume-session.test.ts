@@ -116,7 +116,7 @@ describe("run({ resumeSession }) checks the session before starting", () => {
         ),
       );
       const agent = harmless(
-        claudeCode("claude-opus-4-8", {
+        claudeCode("claude-opus-5-5", {
           captureSessions: false,
           sessionStorage: { hostProjectsDir: store },
         }),
@@ -129,7 +129,7 @@ describe("run({ resumeSession }) checks the session before starting", () => {
 
     it("rejects a missing Claude Code session, naming the store it searched", async () => {
       const agent = harmless(
-        claudeCode("claude-opus-4-8", {
+        claudeCode("claude-opus-5-5", {
           captureSessions: false,
           sessionStorage: { hostProjectsDir: store },
         }),
@@ -198,7 +198,7 @@ describe("run({ resumeSession }) checks the session before starting", () => {
 
   describe("in a sandbox", () => {
     it("finds a Claude Code session at the host repo's store location", async () => {
-      const agent = claudeCode("claude-opus-4-8", {
+      const agent = claudeCode("claude-opus-5-5", {
         captureSessions: false,
         sessionStorage: { hostProjectsDir: store },
       });
@@ -215,7 +215,7 @@ describe("run({ resumeSession }) checks the session before starting", () => {
     });
 
     it("rejects a missing Claude Code session, naming the file it expected", async () => {
-      const agent = claudeCode("claude-opus-4-8", {
+      const agent = claudeCode("claude-opus-5-5", {
         captureSessions: false,
         sessionStorage: { hostProjectsDir: store },
       });
@@ -260,7 +260,7 @@ describe("run({ resumeSession }) checks the session before starting", () => {
 
   it("rejects resumeSession for an agent with no session storage", async () => {
     const { sessionStorage: _none, ...agent } = harmless(
-      claudeCode("claude-opus-4-8", { captureSessions: false }),
+      claudeCode("claude-opus-5-5", { captureSessions: false }),
     );
 
     await expect(
@@ -301,7 +301,7 @@ describe("RunResult.fork()", () => {
     });
 
   it("rejects with ForkNotSupportedError naming an agent that can't fork", async () => {
-    const claude = claudeCode("claude-opus-4-8", {
+    const claude = claudeCode("claude-opus-5-5", {
       captureSessions: false,
       sessionStorage: { hostProjectsDir: store },
     });
@@ -327,7 +327,7 @@ describe("RunResult.fork()", () => {
   });
 
   it("forks for an agent that can (canFork omitted)", async () => {
-    const agent = claudeCode("claude-opus-4-8", {
+    const agent = claudeCode("claude-opus-5-5", {
       captureSessions: false,
       sessionStorage: { hostProjectsDir: store },
     });

@@ -91,7 +91,7 @@ describe.skipIf(process.platform === "win32")(
         ].join("\n"),
       });
       await sandbox.exec("chmod +x bin/claude");
-      const agent = claudeCode("claude-opus-4-8");
+      const agent = claudeCode("claude-opus-5-5");
       const env = { PATH: `${sandbox.workingDirectory}/bin:${hostPath()}` };
       await sandbox.spawnSession({
         name: "answers",

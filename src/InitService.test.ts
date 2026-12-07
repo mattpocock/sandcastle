@@ -30,7 +30,7 @@ const provider = (name: string) => registered(getSandboxProvider(name), name);
 
 const defaultOptions: ScaffoldOptions = {
   agent: claudeCodeAgent,
-  model: "claude-opus-4-8",
+  model: "claude-opus-5-5",
   sandboxProvider: provider("bwrap"),
 };
 
@@ -160,7 +160,7 @@ describe("scaffold", () => {
     );
     expect(main).toContain("await using sandbox = await createSandbox({");
     expect(main.match(/sandbox\.session\(/gu)).toHaveLength(1);
-    expect(main).toContain('agent: claudeCode("claude-opus-4-8"),');
+    expect(main).toContain('agent: claudeCode("claude-opus-5-5"),');
     expect(main).toContain("console.log(result.finalMessage);");
   });
 

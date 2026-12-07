@@ -75,7 +75,7 @@ describe("run() with a scripted Claude Code sandbox", () => {
     );
 
     const result = await run({
-      agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+      agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
       sandbox,
       cwd: repo,
       prompt: "Finish the task.",
@@ -222,7 +222,7 @@ describe("run() with a scripted Claude Code sandbox", () => {
   it("reports only the agent's commits when the target branch moves during a merge-to-head run", async () => {
     const { sandbox, agentCommit, hostCommit } = committingSandbox(true);
     const result = await run({
-      agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+      agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
       sandbox,
       cwd: repo,
       prompt: "Commit your work.",
@@ -250,7 +250,7 @@ describe("run() with a scripted Claude Code sandbox", () => {
     async (branchStrategy) => {
       const { sandbox, agentCommit } = committingSandbox(false);
       const result = await run({
-        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
         sandbox,
         cwd: repo,
         prompt: "Commit your work.",
@@ -265,7 +265,7 @@ describe("run() with a scripted Claude Code sandbox", () => {
   it("returns a finished run's result when its worktree can't be removed afterwards", async () => {
     const { sandbox, locked } = lockingSandbox(0);
     const result = await run({
-      agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+      agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
       sandbox,
       cwd: repo,
       prompt: "Commit your work.",
@@ -283,7 +283,7 @@ describe("run() with a scripted Claude Code sandbox", () => {
   it("rejects a failed run with the agent's error when its worktree can't be removed afterwards", async () => {
     const { sandbox, locked } = lockingSandbox(1);
     const promise = run({
-      agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+      agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
       sandbox,
       cwd: repo,
       prompt: "Commit your work.",

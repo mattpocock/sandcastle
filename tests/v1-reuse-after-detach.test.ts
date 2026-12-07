@@ -231,7 +231,7 @@ describe.skipIf(process.platform === "win32")(
       await sandbox.exec(`chmod +x ${bin}/claude`);
       await sandbox.spawnSession({
         name: "step",
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         env: { PATH: `${sandbox.workingDirectory}/${bin}:${hostPath()}` },
         prompt: "Reply in <answer> tags.",
         output: answer,

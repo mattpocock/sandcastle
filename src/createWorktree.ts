@@ -92,7 +92,7 @@ export interface CreateWorktreeOptions {
 }
 
 export interface WorktreeRunOptions {
-  /** Agent provider to use (e.g. claudeCode("claude-opus-4-8")) */
+  /** Agent provider to use (e.g. claudeCode("claude-opus-5-5")) */
   readonly agent: AgentProvider;
   /** Sandbox provider (e.g. docker()). Required — AFK agents should always be sandboxed. */
   readonly sandbox: SandboxProvider;

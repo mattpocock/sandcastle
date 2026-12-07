@@ -7,7 +7,7 @@ import { run, claudeCode } from "@ai-hero/sandcastle";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 
 const result = await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: docker(),
   promptFile: ".sandcastle/prompt.md",
 });
@@ -24,7 +24,7 @@ Every option and result field below links to the page for its term.
 
 | Option                     | Type               | Default                       | Description                                                                                                                                                                                                                                                                                                     |
 | -------------------------- | ------------------ | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent`                    | AgentProvider      | —                             | **Required.** [Agent provider](./glossary.md#agent-provider) (e.g. `claudeCode("claude-opus-4-8")`, `pi("claude-sonnet-4-6")`, `codex("gpt-5.4")`, `cursor("composer-2")`, `opencode("opencode/big-pickle")`, `copilot("claude-sonnet-4.5")`). See [Agent providers](./agent-providers.md).                     |
+| `agent`                    | AgentProvider      | —                             | **Required.** [Agent provider](./glossary.md#agent-provider) (e.g. `claudeCode("claude-opus-5-5")`, `pi("claude-sonnet-4-6")`, `codex("gpt-5.4")`, `cursor("composer-2")`, `opencode("opencode/big-pickle")`, `copilot("claude-sonnet-4.5")`). See [Agent providers](./agent-providers.md).                     |
 | `sandbox`                  | SandboxProvider    | —                             | **Required.** [Sandbox provider](./glossary.md#sandbox-provider) (e.g. `docker()`, `podman()`, `docker({ imageName: "sandcastle:local" })`). See [Sandbox providers](./sandbox-providers.md).                                                                                                                   |
 | `cwd`                      | string             | `process.cwd()`               | [Host](./glossary.md#host) repo directory — anchor for `.sandcastle/` artifacts and git operations. Relative paths resolve against `process.cwd()`. See [Core concepts](./core-concepts.md).                                                                                                                    |
 | `prompt`                   | string             | —                             | [Inline prompt](./glossary.md#inline-prompt) (mutually exclusive with `promptFile`). See [Prompts](./prompts.md).                                                                                                                                                                                               |
@@ -53,7 +53,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 const result = await run({
   // Agent provider — required. Pass a model string to claudeCode().
   // Optional second arg for provider-specific options like effort level.
-  agent: claudeCode("claude-opus-4-8", { effort: "high" }),
+  agent: claudeCode("claude-opus-5-5", { effort: "high" }),
 
   // Sandbox provider — required. Any SandboxProvider works (docker, podman, vercel, or custom).
   // Provider-specific config (like imageName, mounts) lives inside the provider factory call.
@@ -252,7 +252,7 @@ await using sandbox = await createSandbox({
 });
 
 const result = await sandbox.run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   prompt: "Fix issue #42 in this repo.",
 });
 
@@ -273,7 +273,7 @@ await using sandbox = await createSandbox({
 
 // Step 1: implement
 const implResult = await sandbox.run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   promptFile: ".sandcastle/implement.md",
   maxIterations: 5,
 });
@@ -297,7 +297,7 @@ await using sandbox = await createSandbox({
 });
 
 await sandbox.run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   promptFile: ".sandcastle/implement.md",
   maxIterations: 5,
 });
@@ -361,7 +361,7 @@ if (closeResult.preservedWorktreePath) {
 
 | Option                     | Type               | Default                       | Description                                                                                                                          |
 | -------------------------- | ------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `agent`                    | AgentProvider      | —                             | **Required.** Agent provider (e.g. `claudeCode("claude-opus-4-8")`)                                                                  |
+| `agent`                    | AgentProvider      | —                             | **Required.** Agent provider (e.g. `claudeCode("claude-opus-5-5")`)                                                                  |
 | `prompt`                   | string             | —                             | Inline prompt (mutually exclusive with `promptFile`)                                                                                 |
 | `promptFile`               | string             | —                             | Path to prompt file (mutually exclusive with `prompt`)                                                                               |
 | `promptArgs`               | PromptArgs         | —                             | Key-value map for `{{KEY}}` placeholder substitution                                                                                 |

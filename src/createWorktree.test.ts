@@ -496,7 +496,7 @@ describe("worktree.run()", () => {
     try {
       await expect(
         ws.run({
-          agent: claudeCode("claude-opus-4-8"),
+          agent: claudeCode("claude-opus-5-5"),
           sandbox,
           prompt: "do something",
           idleTimeoutSeconds: 0,
@@ -525,7 +525,7 @@ describe("worktree.run()", () => {
 
     try {
       const result = await ws.run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox,
         prompt: "do something",
         maxIterations: 1,
@@ -614,7 +614,7 @@ describe("worktree.run()", () => {
                 JSON.stringify({
                   type: "assistant",
                   message: {
-                    model: "claude-opus-4-8",
+                    model: "claude-opus-5-5",
                     usage: {
                       input_tokens: 50_000,
                       cache_creation_input_tokens: 0,
@@ -714,7 +714,7 @@ describe("worktree.run()", () => {
 
     try {
       await ws.run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox,
         prompt: "create a file",
         maxIterations: 1,
@@ -753,7 +753,7 @@ describe("worktree.run()", () => {
 
     try {
       const result = await ws.run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox,
         prompt: "create a file",
         maxIterations: 1,
@@ -791,7 +791,7 @@ describe("worktree.run()", () => {
 
     try {
       const result = await ws.run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox,
         prompt: "create a file",
         maxIterations: 1,
@@ -845,7 +845,7 @@ describe("worktree.run()", () => {
 
     try {
       await ws.run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox,
         prompt: "create a file",
         maxIterations: 1,
@@ -928,7 +928,7 @@ describe("worktree.run()", () => {
 
     try {
       await ws.run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox,
         prompt: "first",
         maxIterations: 1,
@@ -937,7 +937,7 @@ describe("worktree.run()", () => {
       // Second run() reuses the same worktree handle — the source branch must
       // still exist on disk for the iteration to find HEAD inside the sandbox.
       await ws.run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox,
         prompt: "second",
         maxIterations: 1,
@@ -986,7 +986,7 @@ describe("worktree.run()", () => {
 
       try {
         await ws.run({
-          agent: claudeCode("claude-opus-4-8"),
+          agent: claudeCode("claude-opus-5-5"),
           sandbox,
           promptFile: promptPath,
           maxIterations: 1,
@@ -1029,7 +1029,7 @@ describe("worktree.run()", () => {
 
       await expect(
         ws.run({
-          agent: claudeCode("claude-opus-4-8"),
+          agent: claudeCode("claude-opus-5-5"),
           sandbox,
           prompt: "do something",
           signal: ac.signal,
@@ -1064,7 +1064,7 @@ describe("worktree.run()", () => {
     try {
       await expect(
         ws.run({
-          agent: claudeCode("claude-opus-4-8"),
+          agent: claudeCode("claude-opus-5-5"),
           sandbox,
           prompt: "do something",
           signal: ac.signal,
@@ -1099,7 +1099,7 @@ describe("worktree.run()", () => {
     try {
       await expect(
         ws.run({
-          agent: claudeCode("claude-opus-4-8"),
+          agent: claudeCode("claude-opus-5-5"),
           sandbox,
           prompt: "do something",
           signal: ac.signal,
@@ -1140,7 +1140,7 @@ describe("worktree.run()", () => {
       // First call: aborted
       await expect(
         ws.run({
-          agent: claudeCode("claude-opus-4-8"),
+          agent: claudeCode("claude-opus-5-5"),
           sandbox,
           prompt: "do something",
           signal: ac.signal,
@@ -1149,7 +1149,7 @@ describe("worktree.run()", () => {
 
       // Second call: should succeed without signal
       const result = await ws.run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox,
         prompt: "do something else",
       });
@@ -1400,7 +1400,7 @@ describe("isolated provider: createWorktree({ copyToWorktree })", () => {
 
     try {
       await ws.run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: makeIsolatedProvider(seen),
         prompt: "read the secret",
         maxIterations: 1,

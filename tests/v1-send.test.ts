@@ -230,7 +230,7 @@ describe.skipIf(process.platform === "win32")("send() (v1)", () => {
   }, 30_000);
 
   it("says which agents take input", () => {
-    expect(claudeCode("claude-opus-4-8").acceptsInput).toBe(true);
+    expect(claudeCode("claude-opus-5-5").acceptsInput).toBe(true);
     expect(fakeAgent({ lines: [] }).acceptsInput).toBe(true);
     expect(codex("gpt-5.5").acceptsInput).toBe(false);
     expect(fakeAgent({ format: "codex", lines: [] }).acceptsInput).toBe(false);

@@ -178,7 +178,7 @@ describe.skipIf(process.platform === "win32")(
       const result = await takeTime(
         DEFAULT_WORKTREE_CREATION_MS + 1,
         run({
-          agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+          agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
           sandbox,
           cwd: repo,
           prompt: "Finish the task.",

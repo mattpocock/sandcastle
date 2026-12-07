@@ -157,7 +157,7 @@ describe.skipIf(process.platform === "win32")(
       });
       await sandbox.exec("chmod +x bin/claude");
       return {
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         env: { PATH: `${sandbox.workingDirectory}/bin:${hostPath()}` },
         /** Lets the session print its answer. */
         answer: async () =>
@@ -563,7 +563,7 @@ describe.skipIf(process.platform === "win32")(
       });
       await sandbox.exec("chmod +x bin/claude");
       await sandbox.spawnSession({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         prompt: "Record your env.",
         env: { PATH: `${sandbox.workingDirectory}/bin:${hostPath()}` },
       });
