@@ -1,10 +1,12 @@
 import { FileSystem } from "@effect/platform";
-import { Config, Effect, Option, Schema } from "effect";
-import { delimiter, dirname, join } from "node:path";
+import { Effect, Option, Schema } from "effect";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertBwrapUsable } from "./bwrapPreflight.js";
+import { bwrapRunsHostCommand } from "./bwrapSandbox.js";
 import { InitError } from "./errors.js";
 import { assertSeatbeltUsable } from "./seatbeltPreflight.js";
+import { seatbeltRunsHostCommand } from "./seatbeltSandbox.js";
 import { SANDBOX_REPO_DIR } from "./SandboxFactory.js";
 
 const GITIGNORE = `.env
@@ -184,6 +186,53 @@ const runScriptCommand = (
 /** Build the command that installs all dependencies for the given package manager. */
 const installCommand = (packageManager: PackageManager): string =>
   `${packageManager} install`;
+
+/** package.json's `scripts` map; anything else counts as no scripts. */
+const PackageScripts = Schema.Record({
+  key: Schema.String,
+  value: Schema.Unknown,
+});
+
+/** package.json scripts the scaffolded prompts run as checks, in order. */
+const CHECK_SCRIPTS = ["typecheck", "test"] as const;
+
+/**
+ * The project commands init writes into the scaffold. Init only writes what
+ * the host's package.json backs: no package.json, no commands.
+ */
+export interface ProjectCommands {
+  /** The sandbox install hook's command, or undefined to write no install. */
+  readonly install: string | undefined;
+  /** The checks the prompts run before committing (may be empty). */
+  readonly checks: readonly string[];
+}
+
+/**
+ * Work out the install and check commands from the host's package.json: the
+ * detected package manager's install, and a run command for each of its
+ * `typecheck` and `test` scripts that exists.
+ */
+const detectProjectCommands = (
+  repoDir: string,
+): Effect.Effect<ProjectCommands, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const pkg = yield* readHostPackageJson(repoDir);
+    if (Option.isNone(pkg)) {
+      return { install: undefined, checks: [] };
+    }
+    const packageManager = yield* detectPackageManager(repoDir);
+    const scripts = Schema.decodeUnknownOption(PackageScripts)(
+      pkg.value["scripts"],
+    );
+    const hasScript = (name: string): boolean =>
+      Option.isSome(scripts) && typeof scripts.value[name] === "string";
+    return {
+      install: installCommand(packageManager),
+      checks: CHECK_SCRIPTS.filter((name) => hasScript(name)).map((name) =>
+        runScriptCommand(packageManager, name),
+      ),
+    };
+  });
 
 /**
  * Whether the host package.json already declares `pkg` in any of its dependency
@@ -535,56 +584,26 @@ COPILOT_GITHUB_TOKEN=`,
 
 export const listAgents = (): AgentEntry[] => AGENT_REGISTRY;
 
-/** True when `candidate` is a file (or a symlink to one). */
-const isFile = (
-  fs: FileSystem.FileSystem,
-  candidate: string,
-): Effect.Effect<boolean> =>
-  fs.stat(candidate).pipe(
-    Effect.map((info) => info.type === "File"),
-    Effect.orElseSucceed(() => false),
-  );
-
-/** True when a file named `command` is in one of the host `PATH` dirs. */
-const isOnHostPath = (
-  command: string,
-): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const pathValue = yield* Config.string("PATH").pipe(
-      Config.withDefault(""),
-      Effect.orElseSucceed(() => ""),
-    );
-    const pathExt = yield* Config.string("PATHEXT").pipe(
-      Config.withDefault(".EXE;.CMD;.BAT"),
-      Effect.orElseSucceed(() => ""),
-    );
-    const extensions =
-      process.platform === "win32" ? ["", ...pathExt.split(";")] : [""];
-    const candidates = pathValue
-      .split(delimiter)
-      .filter((dir) => dir !== "")
-      .flatMap((dir) => extensions.map((ext) => join(dir, `${command}${ext}`)));
-    const found = yield* Effect.all(
-      candidates.map((candidate) => isFile(fs, candidate)),
-      { concurrency: "unbounded" },
-    );
-    return found.includes(true);
-  });
-
 /**
- * What init warns a native-provider user whose agent CLI isn't on the host
- * `PATH`, or undefined when it is. A native sandbox runs the host's own
- * agent CLI, so without it the first run fails inside the sandbox.
+ * What init warns a native-provider user whose agent CLI the sandbox won't
+ * run, or undefined when it will. A native sandbox runs the host's own agent
+ * CLI from the host `PATH`, but refuses some of its dirs (see
+ * `hostPathToolchain.ts`), so a CLI found only there is as good as missing:
+ * without one it can run, the first run fails inside the sandbox.
  */
 export const agentCliWarning = (
   agent: AgentEntry,
   sandboxProvider: SandboxProviderEntry,
 ): Effect.Effect<string | undefined, never, FileSystem.FileSystem> =>
-  Effect.map(isOnHostPath(agent.hostCli.command), (found) =>
-    found
-      ? undefined
-      : `The ${agent.label} CLI (\`${agent.hostCli.command}\`) isn't on your PATH, and ${sandboxProvider.name}() runs the host's own agent CLI. Install it with: ${agent.hostCli.install}`,
+  (
+    sandboxProvider.runsHostCommand?.(agent.hostCli.command) ??
+    Effect.succeed(true)
+  ).pipe(
+    Effect.map((runs) =>
+      runs
+        ? undefined
+        : `The ${agent.label} CLI (\`${agent.hostCli.command}\`) isn't on your PATH, and ${sandboxProvider.name}() runs the host's own agent CLI. Install it with: ${agent.hostCli.install}`,
+    ),
   );
 
 // ---------------------------------------------------------------------------
@@ -627,9 +646,10 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \\
 
 // The bd release baked into the beads image. 1.0.4 is the first release whose
 // embedded backend lets several bd processes open one database at once (the
-// parallel templates' sandboxes plus the host); 1.3.2 is the release this
-// scaffold was verified with.
-const BEADS_VERSION = "1.3.2";
+// parallel templates' sandboxes plus the host); 1.3.4 is the release this
+// scaffold was verified with. bd's linux release binaries link only against
+// libc, so the image needs no extra system packages for it.
+const BEADS_VERSION = "1.3.4";
 
 // Every sandbox, including worktree sandboxes, mounts the host's .beads/ and
 // points bd at it, so all phases share the one issue database.
@@ -655,17 +675,7 @@ const sandboxOptions = {
   env: { BEADS_DIR: beadsDir },
 };`;
 
-const BEADS_TOOLS = `# Install system dependencies for Beads
-RUN apt-get update && apt-get install -y \\
-  dpkg-dev \\
-  libicu72 \\
-  && rm -rf /var/lib/apt/lists/* \\
-  && ARCH_DIR=$(dpkg-architecture -qDEB_HOST_MULTIARCH) \\
-  && for lib in /usr/lib/$ARCH_DIR/libicu*.so.72; do \\
-       ln -s "$lib" "\${lib%.72}.74"; \\
-     done
-
-# Pinned bd release. Every sandbox opens your host's beads database (see
+const BEADS_TOOLS = `# Pinned bd release. Every sandbox opens your host's beads database (see
 # sandboxOptions in main), so keep this equal to the host's \`bd version\`.
 ARG BEADS_VERSION=${BEADS_VERSION}
 RUN ARCH=$(dpkg --print-architecture) \\
@@ -681,6 +691,16 @@ RUN ARCH=$(dpkg --print-architecture) \\
 RUN corepack enable`;
 
 /** `bd version` prints `bd version 1.3.2 (<commit>)`; returns `1.3.2`. */
+/**
+ * What running `bd version` on the host found: no bd on the PATH, a bd that
+ * failed (exited non-zero, crashed, or printed no version), with what it
+ * said, or a bd and its version.
+ */
+export type HostBd =
+  | { readonly _tag: "Missing" }
+  | { readonly _tag: "Failed"; readonly output: string }
+  | { readonly _tag: "Found"; readonly version: string };
+
 export const parseBdVersion = (output: string): string | undefined =>
   /\bbd version v?(?<version>\d+\.\d+\.\d+)\b/u.exec(output)?.groups?.version;
 
@@ -702,23 +722,28 @@ const compareVersions = (a: string, b: string): number => {
  * image's pinned bd. A newer bd migrates the database, after which an older
  * host bd can't create issues (`fk_events_issue`, or "Your bd binary is
  * stale"). init doesn't pin the image to the host's bd instead: the scaffold's
- * BEADS_DIR mount is verified on 1.3.2 only, and bd 1.2.2 with it silently
+ * BEADS_DIR mount is verified on 1.3.4 only, and bd 1.2.2 with it silently
  * reads an empty database.
  */
-export const beadsVersionWarning = (
-  hostVersion?: string,
-): string | undefined => {
-  if (hostVersion === BEADS_VERSION) {
+export const beadsVersionWarning = (hostBd: HostBd): string | undefined => {
+  if (hostBd._tag === "Found" && hostBd.version === BEADS_VERSION) {
     return undefined;
   }
   const shared = `the image installs bd ${BEADS_VERSION}, and every sandbox opens your .beads/ with it`;
-  if (hostVersion === undefined) {
-    return `bd isn't on your PATH, and ${shared}. Use bd ${BEADS_VERSION} on the host too, or an older host bd can no longer create issues once a sandbox has opened the database.`;
+  switch (hostBd._tag) {
+    case "Missing": {
+      return `bd isn't on your PATH, and ${shared}. Use bd ${BEADS_VERSION} on the host too, or an older host bd can no longer create issues once a sandbox has opened the database.`;
+    }
+    case "Failed": {
+      return `\`bd version\` failed on your host, and ${shared}. Fix the host's bd and run bd ${BEADS_VERSION} there too, or an older host bd can no longer create issues once a sandbox has opened the database.${hostBd.output === "" ? "" : ` bd said:\n${hostBd.output}`}`;
+    }
+    case "Found": {
+      if (compareVersions(hostBd.version, BEADS_VERSION) < 0) {
+        return `Your host runs bd ${hostBd.version}, but ${shared}. bd ${BEADS_VERSION} migrates the database, after which host bd ${hostBd.version} can no longer create issues in it. Upgrade the host's bd to ${BEADS_VERSION} before you run.`;
+      }
+      return `Your host runs bd ${hostBd.version}, but ${shared}, and an older bd can't safely write a database a newer one has migrated. Set ARG BEADS_VERSION in the Dockerfile to ${hostBd.version} and rebuild the image, or use bd ${BEADS_VERSION} on the host.`;
+    }
   }
-  if (compareVersions(hostVersion, BEADS_VERSION) < 0) {
-    return `Your host runs bd ${hostVersion}, but ${shared}. bd ${BEADS_VERSION} migrates the database, after which host bd ${hostVersion} can no longer create issues in it. Upgrade the host's bd to ${BEADS_VERSION} before you run.`;
-  }
-  return `Your host runs bd ${hostVersion}, but ${shared}, and an older bd can't safely write a database a newer one has migrated. Set ARG BEADS_VERSION in the Dockerfile to ${hostVersion} and rebuild the image, or use bd ${BEADS_VERSION} on the host.`;
 };
 
 // Sentinels baked into the scaffold for the `custom` issue tracker. The
@@ -827,6 +852,14 @@ export interface SandboxProviderEntry {
    * host can't run the provider. Init runs it and warns, but still scaffolds.
    */
   readonly preflight?: () => void;
+  /**
+   * The native provider's check that it can run a host command from the host
+   * `PATH`, by the same rules it mounts the host toolchain with. Init checks
+   * the agent CLI with it, so it counts the CLI as found only when it runs.
+   */
+  readonly runsHostCommand?: (
+    command: string,
+  ) => Effect.Effect<boolean, never, FileSystem.FileSystem>;
 }
 
 // A non-empty tuple type, so `[0]` (the default) is known to exist.
@@ -849,12 +882,14 @@ const SANDBOX_PROVIDER_REGISTRY: [
     label: "Bubblewrap",
     nativePlatform: "linux",
     preflight: assertBwrapUsable,
+    runsHostCommand: bwrapRunsHostCommand,
   },
   {
     name: "seatbelt",
     label: "Seatbelt",
     nativePlatform: "darwin",
     preflight: assertSeatbeltUsable,
+    runsHostCommand: seatbeltRunsHostCommand,
   },
 ];
 
@@ -958,21 +993,49 @@ const customTrackerNextSteps = (
 const blankTemplateNextSteps = ({
   mainFilename,
   notes,
-  runStep,
+  runSteps,
 }: {
   readonly mainFilename: string;
   /** Lines under the env-var step (see `envNotes`). */
   readonly notes: readonly string[];
-  readonly runStep: string;
+  /** The steps that start the agent: an optional script step, then the run. */
+  readonly runSteps: readonly string[];
 }): string[] => [
   "Next steps:",
   `1. Set the required env vars in .sandcastle/.env (see .sandcastle/.env.example)`,
   ...notes,
   "2. Read and customize .sandcastle/prompt.md to describe what you want the agent to do",
   `3. Customize .sandcastle/${mainFilename} — it uses the JS API (\`run()\`) to control how the agent runs`,
-  `4. Add "sandcastle": "npx tsx .sandcastle/${mainFilename}" to your package.json scripts`,
-  `5. ${runStep}`,
+  ...runSteps.map((text, i) => `${i + 4}. ${text}`),
 ];
+
+/**
+ * The step that adds a `sandcastle` script to package.json, or undefined
+ * without a package.json.
+ */
+const addScriptStep = (
+  mainFilename: string,
+  hasPackageJson: boolean,
+): string | undefined =>
+  hasPackageJson
+    ? `Add "sandcastle": "npx tsx .sandcastle/${mainFilename}" to your package.json scripts`
+    : undefined;
+
+/**
+ * The step that starts the agent: the `sandcastle` script, run with the
+ * detected package manager, or without a package.json the main file itself,
+ * through `npx tsx`.
+ */
+const runStep = (
+  mainFilename: string,
+  packageManager: PackageManager,
+  hasPackageJson: boolean,
+): string => {
+  const command = hasPackageJson
+    ? runScriptCommand(packageManager, "sandcastle")
+    : `npx tsx .sandcastle/${mainFilename}`;
+  return `Run \`${command}\` to start the agent`;
+};
 
 /**
  * What a non-npm project must add to the image so its install hook runs, or
@@ -990,13 +1053,13 @@ const imagePackageManagerNote = (
   }
   const file = `.sandcastle/${image.containerfileName}`;
   if (packageManager === "bun") {
-    return `, then install bun in ${file}, before its \`USER\` line (\`RUN npm install -g bun\`), and rebuild the image`;
+    return `. The image has no bun: install it in ${file}, before its \`USER\` line (\`RUN npm install -g bun\`), and rebuild the image`;
   }
   return issueTracker.templateArgs.ISSUE_TRACKER_TOOLS.includes(
     "corepack enable",
   )
     ? ""
-    : `, then add \`RUN corepack enable\` to ${file}, before its \`USER\` line, and rebuild the image`;
+    : `. The image has no ${packageManager}: add \`RUN corepack enable\` to ${file}, before its \`USER\` line, and rebuild the image`;
 };
 
 /** Template step about `copyToWorktree` and the install hook. */
@@ -1005,11 +1068,7 @@ const copyToWorktreeStep = (
   issueTracker: IssueTrackerEntry,
   sandboxProvider: SandboxProviderEntry,
 ): string =>
-  `Templates use \`copyToWorktree: ["node_modules"]\` to copy your host node_modules into the sandbox for fast startup — the \`npm install\` in the onSandboxReady hook is a safety net for platform-specific binaries. ${
-    packageManager === "npm"
-      ? "Adjust both if you use a different package manager"
-      : `This project uses ${packageManager}, so change the hook to \`${installCommand(packageManager)}\` and check \`copyToWorktree\` suits it${imagePackageManagerNote(packageManager, issueTracker, sandboxProvider)}`
-  }`;
+  `Templates use \`copyToWorktree: ["node_modules"]\` to copy your host node_modules into the sandbox for fast startup — the \`${installCommand(packageManager)}\` in the onSandboxReady hook is a safety net for platform-specific binaries${imagePackageManagerNote(packageManager, issueTracker, sandboxProvider)}`;
 
 /** Template step for a planner whose `<plan>` schema needs Zod installed. */
 const planSchemaStep = (packageManager: PackageManager): string =>
@@ -1025,8 +1084,11 @@ export const getNextStepsLines = (
   installedDependencies: readonly string[],
   /** The chosen sandbox provider. Defaults to the first (Docker). */
   sandboxProvider: SandboxProviderEntry = SANDBOX_PROVIDER_REGISTRY[0],
+  /** Whether the host has a package.json (so the scaffold has an install hook). */
+  hasPackageJson = true,
 ): string[] => {
-  const runStep = `Run \`${runScriptCommand(packageManager, "sandcastle")}\` to start the agent`;
+  const scriptStep = addScriptStep(mainFilename, hasPackageJson);
+  const startStep = runStep(mainFilename, packageManager, hasPackageJson);
   // The custom issue tracker's steps win over template-specific steps
   // regardless of the chosen template.
   if (issueTracker.name === "custom") {
@@ -1036,34 +1098,29 @@ export const getNextStepsLines = (
     return blankTemplateNextSteps({
       mainFilename,
       notes: envNotes(issueTracker, agent, sandboxProvider),
-      runStep,
+      runSteps: [scriptStep, startStep].filter((text) => text !== undefined),
     });
   }
   const hasReviewer = template.includes("review");
   const needsPlanSchema =
     getTemplateDependencies(template).includes("zod") &&
     !installedDependencies.includes("zod");
-  let step = 1;
-  const lines: string[] = [
+  const laterSteps = [
+    scriptStep,
+    hasPackageJson &&
+      copyToWorktreeStep(packageManager, issueTracker, sandboxProvider),
+    needsPlanSchema && planSchemaStep(packageManager),
+    "Read and customize the prompt files in .sandcastle/ — they shape what the agent does",
+    hasReviewer &&
+      "Customize .sandcastle/CODING_STANDARDS.md with your project's standards — the reviewer agent loads it during review",
+    startStep,
+  ].filter((text) => text !== false && text !== undefined);
+  return [
     "Next steps:",
-    `${step++}. Set the required env vars in .sandcastle/.env (see .sandcastle/.env.example)`,
+    "1. Set the required env vars in .sandcastle/.env (see .sandcastle/.env.example)",
     ...envNotes(issueTracker, agent, sandboxProvider),
-    `${step++}. Add "sandcastle": "npx tsx .sandcastle/${mainFilename}" to your package.json scripts`,
-    `${step++}. ${copyToWorktreeStep(packageManager, issueTracker, sandboxProvider)}`,
+    ...laterSteps.map((text, i) => `${i + 2}. ${text}`),
   ];
-  if (needsPlanSchema) {
-    lines.push(`${step++}. ${planSchemaStep(packageManager)}`);
-  }
-  lines.push(
-    `${step++}. Read and customize the prompt files in .sandcastle/ — they shape what the agent does`,
-  );
-  if (hasReviewer) {
-    lines.push(
-      `${step++}. Customize .sandcastle/CODING_STANDARDS.md with your project's standards — the reviewer agent loads it during review`,
-    );
-  }
-  lines.push(`${step++}. ${runStep}`);
-  return lines;
 };
 
 // ---------------------------------------------------------------------------
@@ -1132,6 +1189,8 @@ const copyTemplateFiles = (
 
 /** What gets written into the scaffolded main file. */
 interface MainFileChoices {
+  /** The host repo, whose package.json decides the project's commands. */
+  readonly repoDir: string;
   readonly configDir: string;
   readonly mainFilename: string;
   readonly agent: AgentEntry;
@@ -1171,12 +1230,48 @@ const editMainFile = (
       .pipe(Effect.mapError((e) => new InitError({ message: e.message })));
   });
 
+/**
+ * The issue tracker's `sandboxOptions` declaration for the chosen sandbox
+ * provider, or undefined when the tracker needs none.
+ */
+const issueTrackerSandboxOptions = ({
+  issueTracker,
+  sandboxProvider,
+}: MainFileChoices): string | undefined => {
+  const sandboxOptions =
+    sandboxProvider.image === undefined
+      ? (issueTracker.nativeSandboxOptions ?? issueTracker.sandboxOptions)
+      : issueTracker.sandboxOptions;
+  return sandboxOptions === "" ? undefined : sandboxOptions;
+};
+
+/**
+ * Every sandbox provider call in the main file, e.g. `docker()`,
+ * `docker(sandboxOptions)` or `docker({ ...sandboxOptions, imageName: "x" })`.
+ * The issue tracker's `sandboxOptions` (see `applyIssueTrackerSandboxOptions`)
+ * and a custom image name (init --image-name) must both reach the provider:
+ * without the image name the run starts the default-named image instead of
+ * the one init built, and without the options a Beads sandbox has no .beads/.
+ */
+const sandboxProviderCall = (choices: MainFileChoices): string => {
+  const { sandboxProvider, imageName } = choices;
+  const hasSandboxOptions = issueTrackerSandboxOptions(choices) !== undefined;
+  const provider = sandboxProvider.name;
+  if (imageName === undefined || sandboxProvider.image === undefined) {
+    return hasSandboxOptions ? `${provider}(sandboxOptions)` : `${provider}()`;
+  }
+  const imageNameProperty = `imageName: ${JSON.stringify(imageName)}`;
+  return hasSandboxOptions
+    ? `${provider}({ ...sandboxOptions, ${imageNameProperty} })`
+    : `${provider}({ ${imageNameProperty} })`;
+};
+
 /** The main file's text with the chosen agent, model and sandbox provider. */
 const rewriteMainContent = (
   original: string,
   choices: MainFileChoices,
 ): string => {
-  const { agent, model, sandboxProvider, imageName } = choices;
+  const { agent, model, sandboxProvider } = choices;
   let content = original;
   // Templates use main.mts as the canonical filename in comments.
   // When the target is main.ts, rewrite those references.
@@ -1206,16 +1301,11 @@ const rewriteMainContent = (
   // docker is selected.
   content = content.replaceAll(/\bdocker\b/gu, sandboxProvider.name);
 
-  // A custom image name (init --image-name) must reach every sandbox factory
-  // call, or the scaffolded run starts the default-named image instead of
-  // the one init built.
-  if (imageName !== undefined && sandboxProvider.image !== undefined) {
-    content = content.replaceAll(
-      new RegExp(`\\b${sandboxProvider.name}\\(\\)`, "gu"),
-      `${sandboxProvider.name}({ imageName: ${JSON.stringify(imageName)} })`,
-    );
-  }
-  return content;
+  // Templates call the provider bare; write each call's options in one place.
+  return content.replaceAll(
+    new RegExp(`\\b${sandboxProvider.name}\\(\\)`, "gu"),
+    sandboxProviderCall(choices),
+  );
 };
 
 /**
@@ -1233,21 +1323,16 @@ const rewriteMainTs = (
   );
 
 /**
- * Pass the issue tracker's `sandboxOptions` (if any) to every sandbox provider
- * call in a scaffolded main file: declare the options after the provider
- * import, then rewrite each bare `<provider>()` call to
- * `<provider>(sandboxOptions)`. Runs after `rewriteMainTs`, so the provider
- * name is already the selected one.
+ * Declare the issue tracker's `sandboxOptions` (if any) after the sandbox
+ * provider import in a scaffolded main file. `rewriteMainTs` has already
+ * passed them to every provider call (see `sandboxProviderCall`).
  */
 const applyIssueTrackerSandboxOptions = (
   choices: MainFileChoices,
 ): Effect.Effect<void, InitError, FileSystem.FileSystem> => {
   const { issueTracker, sandboxProvider, mainFilename } = choices;
-  const sandboxOptions =
-    sandboxProvider.image === undefined
-      ? (issueTracker.nativeSandboxOptions ?? issueTracker.sandboxOptions)
-      : issueTracker.sandboxOptions;
-  if (sandboxOptions === undefined || sandboxOptions === "") {
+  const sandboxOptions = issueTrackerSandboxOptions(choices);
+  if (sandboxOptions === undefined) {
     return Effect.void;
   }
   const provider = sandboxProvider.name;
@@ -1258,12 +1343,7 @@ const applyIssueTrackerSandboxOptions = (
   return editMainFile(choices, (content) =>
     importRe.test(content)
       ? Effect.succeed(
-          content
-            .replace(importRe, (line) => `${line}\n\n${sandboxOptions}`)
-            .replaceAll(
-              new RegExp(`\\b${provider}\\(\\)`, "gu"),
-              `${provider}(sandboxOptions)`,
-            ),
+          content.replace(importRe, (line) => `${line}\n\n${sandboxOptions}`),
         )
       : Effect.fail(
           new InitError({
@@ -1379,6 +1459,175 @@ const substituteTemplateArgs = (
     );
   });
 
+/** The prompt placeholder init fills with the project's check commands. */
+const CHECK_COMMANDS = "{{CHECK_COMMANDS}}";
+
+const HEADING_RE = /^#+\s/u;
+
+/**
+ * Remove `lines[index]`. Removing an ordered-list item renumbers the items
+ * after it; removing a paragraph drops the blank line it leaves, and the
+ * heading above it when that leaves the section empty.
+ */
+const removeLine = (lines: string[], index: number): void => {
+  const item = /^(?<indent>\s*)\d+\.\s/u.exec(lines[index] ?? "");
+  lines.splice(index, 1);
+  if (item === null) {
+    dropEmptiedParagraph(lines, index);
+  } else {
+    renumberItemsFrom(lines, index, item.groups?.["indent"] ?? "");
+  }
+};
+
+/** Decrement the numbers of the list items at `indent` from `index` on. */
+const renumberItemsFrom = (
+  lines: string[],
+  index: number,
+  indent: string,
+): void => {
+  const sibling = new RegExp(`^${indent}(\\d+)(\\.\\s)`, "u");
+  for (let i = index; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (sibling.test(line)) {
+      lines[i] = line.replace(
+        sibling,
+        (_match, n: string, rest: string) => `${indent}${Number(n) - 1}${rest}`,
+      );
+    } else if (
+      line.trim() !== "" &&
+      line.length - line.trimStart().length <= indent.length
+    ) {
+      return;
+    }
+  }
+};
+
+/**
+ * After a paragraph at `index` is removed: drop the blank line before it, and
+ * the heading above when its section is now empty.
+ */
+const dropEmptiedParagraph = (lines: string[], index: number): void => {
+  if (lines[index - 1]?.trim() !== "") {
+    return;
+  }
+  lines.splice(index - 1, 1);
+  const heading = index - 2;
+  const rest = lines.slice(index).find((line) => line.trim() !== "");
+  if (
+    HEADING_RE.test(lines[heading] ?? "") &&
+    (rest === undefined || HEADING_RE.test(rest))
+  ) {
+    lines.splice(heading, 2);
+  }
+};
+
+/**
+ * Fill a prompt's `{{CHECK_COMMANDS}}` with the project's checks, or, when it
+ * has none, remove each line that holds the placeholder.
+ */
+const fillCheckCommands = (
+  content: string,
+  checks: readonly string[],
+): string => {
+  if (checks.length > 0) {
+    return content.replaceAll(
+      CHECK_COMMANDS,
+      checks.map((command) => `\`${command}\``).join(" and "),
+    );
+  }
+  const lines = content.split("\n");
+  for (
+    let index = lines.findIndex((line) => line.includes(CHECK_COMMANDS));
+    index !== -1;
+    index = lines.findIndex((line) => line.includes(CHECK_COMMANDS))
+  ) {
+    removeLine(lines, index);
+  }
+  return lines.join("\n");
+};
+
+/** The install hook as the templates write it, for a package.json project. */
+const TEMPLATE_INSTALL_HOOK = '[{ command: "npm install" }]';
+
+/**
+ * Write the project's own commands into the scaffold: the main file's install
+ * hook (emptied without a package.json) and the prompts' check commands.
+ */
+const applyProjectCommands = (
+  choices: MainFileChoices,
+): Effect.Effect<ProjectCommands, InitError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const { configDir } = choices;
+    const commands = yield* detectProjectCommands(choices.repoDir);
+    const hook =
+      commands.install === undefined
+        ? "[]"
+        : `[{ command: "${commands.install}" }]`;
+    yield* editMainFile(choices, (content) =>
+      Effect.succeed(content.replaceAll(TEMPLATE_INSTALL_HOOK, hook)),
+    );
+    const files = yield* fs
+      .readDirectory(configDir)
+      .pipe(Effect.mapError((e) => new InitError({ message: e.message })));
+    yield* Effect.all(
+      files
+        .filter((f) => f.endsWith(".md"))
+        .map((f) =>
+          Effect.gen(function* () {
+            const filePath = join(configDir, f);
+            const content = yield* fs
+              .readFileString(filePath)
+              .pipe(
+                Effect.mapError((e) => new InitError({ message: e.message })),
+              );
+            const updated = fillCheckCommands(content, commands.checks);
+            if (updated !== content) {
+              yield* fs
+                .writeFileString(filePath, updated)
+                .pipe(
+                  Effect.mapError((e) => new InitError({ message: e.message })),
+                );
+            }
+          }),
+        ),
+      { concurrency: "unbounded" },
+    );
+    return commands;
+  });
+
+/**
+ * The prompt init prints last, for the user to paste into their own coding
+ * agent so it fits the generic scaffold to their project.
+ */
+export const getCustomizePrompt = (
+  mainFilename: string,
+  sandboxProvider: SandboxProviderEntry,
+): { readonly intro: string; readonly prompt: string } => {
+  const containerfile = sandboxProvider.image?.containerfileName;
+  const files = [
+    mainFilename,
+    "the prompt files (*.md)",
+    ...(containerfile === undefined ? [] : [containerfile]),
+  ];
+  return {
+    intro:
+      "To fit these files to your project, paste this prompt into your coding agent:",
+    prompt: [
+      `Adapt the files \`sandcastle init\` generated in .sandcastle/ to this project: ${files.join(", ")}. Read them first, then:`,
+      `- Install: the onSandboxReady hook in ${mainFilename} should install this project's dependencies with its own tooling, or nothing if it needs none.`,
+      "- Verify: the prompts should have the agent run this project's real checks (typecheck, lint, tests) before it commits.",
+      ...(containerfile === undefined
+        ? []
+        : [
+            `- ${containerfile}: the image should have the runtime, version and tools this project needs, and keep the agent CLI install.`,
+          ]),
+      "- Hooks: add any other setup the sandbox needs before the agent starts, and set copyToWorktree to what's worth copying from the host, if anything.",
+      "Keep everything else as it is.",
+    ].join("\n"),
+  };
+};
+
 /**
  * Build the `SETUP_ISSUE_TRACKER.md` prompt scaffolded for the `custom` issue
  * tracker. It addresses the user's coding agent and walks it through wiring up
@@ -1485,7 +1734,8 @@ export interface ScaffoldOptions {
   sandboxProvider?: SandboxProviderEntry;
   /**
    * Custom image name (`init --image-name`). When set, every sandbox factory
-   * call in the main file is scaffolded as `<provider>({ imageName })`.
+   * call in the main file passes it, alongside any issue tracker
+   * `sandboxOptions`: `<provider>({ ...sandboxOptions, imageName })`.
    * Omit to keep the provider's default, repo-scoped image name.
    */
   imageName?: string;
@@ -1493,6 +1743,8 @@ export interface ScaffoldOptions {
 
 export interface ScaffoldResult {
   mainFilename: string;
+  /** The install and check commands written into the scaffold. */
+  projectCommands: ProjectCommands;
 }
 
 /**
@@ -1544,12 +1796,13 @@ const createConfigDir = (
 
 /**
  * Writes the Dockerfile (for a provider with an image), `.gitignore` and
- * `.env.example`, and copies the template's files.
+ * `.env.example`, and copies the template's files with only the install and
+ * check commands the host's package.json backs.
  */
 const writeScaffoldFiles = (
   choices: MainFileChoices,
   templateDir: string,
-): Effect.Effect<void, InitError, FileSystem.FileSystem> =>
+): Effect.Effect<ProjectCommands, InitError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const { configDir, agent, issueTracker } = choices;
@@ -1585,6 +1838,7 @@ const writeScaffoldFiles = (
       ],
       { concurrency: "unbounded" },
     );
+    return yield* applyProjectCommands(choices);
   });
 
 /**
@@ -1629,6 +1883,7 @@ export const scaffold = (
 
     const templateDir = yield* getTemplateDir(templateName);
     const choices: MainFileChoices = {
+      repoDir,
       configDir,
       mainFilename,
       agent: options.agent,
@@ -1638,7 +1893,7 @@ export const scaffold = (
       imageName: options.imageName,
     };
 
-    yield* writeScaffoldFiles(choices, templateDir);
+    const projectCommands = yield* writeScaffoldFiles(choices, templateDir);
 
     // Rewrite main file with the selected agent factory, model, and sandbox provider
     yield* rewriteMainTs(choices);
@@ -1658,5 +1913,5 @@ export const scaffold = (
       yield* writeSetupIssueTrackerDoc(choices);
     }
 
-    return { mainFilename };
+    return { mainFilename, projectCommands };
   });

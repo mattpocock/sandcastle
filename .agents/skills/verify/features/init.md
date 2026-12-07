@@ -24,7 +24,7 @@ The agent's shell has no TTY, so every prompt must come as a flag. A missing one
 | `--install-template-deps` | true/false (planner templates, when zod is absent)                                                   |
 | `--image-name`            | overrides `sandcastle:<dir>`. Keep the run id in it, or cleanup can't find the image                 |
 
-There is no package-manager flag. It is detected from `packageManager`, then the lockfile, then npm (`src/InitService.ts:95-130`).
+There is no package-manager flag. It is detected from `packageManager`, then the lockfile, then npm (`detectPackageManager` in `src/InitService.ts`). Init writes the `onSandboxReady` install, and the prompts' `typecheck`/`test` commands, only from the host's package.json (`detectProjectCommands`): no package.json, no install hook (`onSandboxReady: []`) and no verify step.
 
 ## Proof
 
@@ -35,6 +35,7 @@ There is no package-manager flag. It is detected from `packageManager`, then the
   - `.sandcastle/.gitignore` holding `.env`, `logs/`, `worktrees/`.
   - `.sandcastle/.env.example`: the agent's keys, then the tracker's.
   - The template's prompt files.
+- **Output** ends with `To fit these files to your project, paste this prompt into your coding agent:` and the prompt.
 - **The main file** calls the chosen factory with the chosen model. `init` rewrites every `factory("…")` model to the one `--model` gives, so a template's per-phase models collapse into one (`src/InitService.ts:764-815`).
 - **Re-running** on an existing `.sandcastle/` fails with `.sandcastle/ directory already exists…` (`src/InitService.ts:1036`).
 

@@ -373,8 +373,9 @@ describe("InitService scaffold", () => {
     // When scaffolded with default model, simple-loop uses claude-opus-4-8
     // (rewritten from template's claude-sonnet-4-6)
     expect(mainTs).toContain("promptFile");
-    expect(mainTs).toContain("npm install");
-    expect(mainTs).toContain("onSandboxReady");
+    // No package.json in the repo, so no install command in the hook.
+    expect(mainTs).toContain("onSandboxReady: []");
+    expect(mainTs).not.toContain("npm install");
   });
 
   it("simple-loop prompt.md contains shell expressions for issues and commit history", async () => {
@@ -1100,15 +1101,16 @@ describe("InitService scaffold", () => {
       ).resolves.toBeUndefined();
     });
 
-    it("main.mts uses npm install hook and imports sandcastle", async () => {
+    it("main.mts uses the npm install hook for a package.json project and imports sandcastle", async () => {
       const dir = await makeDir();
+      await writeFile(join(dir, "package.json"), JSON.stringify({ name: "x" }));
       await runScaffold(dir, { templateName: "parallel-planner" });
 
       const mainTs = await readFile(
         join(dir, ".sandcastle", "main.mts"),
         "utf8",
       );
-      expect(mainTs).toContain("npm install");
+      expect(mainTs).toContain('onSandboxReady: [{ command: "npm install" }]');
       expect(mainTs).toContain("sandcastle");
     });
 
@@ -1462,7 +1464,10 @@ describe("InitService scaffold", () => {
       expect(manager.templateArgs.CLOSE_TASK_COMMAND).toContain("bd close");
       expect(manager.templateArgs.CLOSE_TASK_COMMAND).toContain("--reason=");
       expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).toContain("beads");
-      expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).toContain("libicu72");
+      expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).not.toContain("libicu");
+      expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).not.toContain(
+        "dpkg-dev",
+      );
       expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).toContain(
         "corepack enable",
       );
@@ -1470,8 +1475,11 @@ describe("InitService scaffold", () => {
       expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).not.toContain(
         "x86_64-linux-gnu",
       );
+      expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).not.toContain(
+        "dpkg-architecture",
+      );
       expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).toContain(
-        "dpkg-architecture -qDEB_HOST_MULTIARCH",
+        "ARG BEADS_VERSION=1.3.4",
       );
     });
 
@@ -2217,12 +2225,14 @@ describe("InitService scaffold", () => {
         "utf8",
       );
       expect(dockerfile).toContain("beads");
-      expect(dockerfile).toContain("libicu72");
+      expect(dockerfile).not.toContain("libicu");
+      expect(dockerfile).not.toContain("dpkg-dev");
       expect(dockerfile).toContain("corepack enable");
       expect(dockerfile).not.toContain("GitHub CLI");
       expect(dockerfile).not.toContain("{{ISSUE_TRACKER_TOOLS}}");
       expect(dockerfile).not.toContain("x86_64-linux-gnu");
-      expect(dockerfile).toContain("dpkg-architecture -qDEB_HOST_MULTIARCH");
+      expect(dockerfile).not.toContain("dpkg-architecture");
+      expect(dockerfile).toContain("ARG BEADS_VERSION=1.3.4");
     });
 
     it("scaffold with beads + podman produces Containerfile with beads install", async () => {
@@ -2238,11 +2248,13 @@ describe("InitService scaffold", () => {
         "utf8",
       );
       expect(containerfile).toContain("beads");
-      expect(containerfile).toContain("libicu72");
+      expect(containerfile).not.toContain("libicu");
+      expect(containerfile).not.toContain("dpkg-dev");
       expect(containerfile).not.toContain("GitHub CLI");
       expect(containerfile).not.toContain("{{ISSUE_TRACKER_TOOLS}}");
       expect(containerfile).not.toContain("x86_64-linux-gnu");
-      expect(containerfile).toContain("dpkg-architecture -qDEB_HOST_MULTIARCH");
+      expect(containerfile).not.toContain("dpkg-architecture");
+      expect(containerfile).toContain("ARG BEADS_VERSION=1.3.4");
     });
 
     it("scaffold with beads + pi agent produces Dockerfile with beads install and pi agent", async () => {
@@ -2632,6 +2644,11 @@ describe("init scaffold consistency (every agent x template x sandbox x tracker)
           mainMustNotMatch:
             agent.factoryImport === "claudeCode" ? [] : [/\bclaudeCode\b/u],
           otherSandbox: sandboxProvider.name === "docker" ? "podman" : "docker",
+          // A tracker's sandbox options and the image name both reach every call.
+          expectedSandboxCall: (imageName: string): string =>
+            issueTracker.sandboxOptions === undefined
+              ? `${sandboxProvider.name}({ imageName: "${imageName}" })`
+              : `${sandboxProvider.name}({ ...sandboxOptions, imageName: "${imageName}" })`,
         })),
       ),
     ),
@@ -2652,6 +2669,7 @@ describe("init scaffold consistency (every agent x template x sandbox x tracker)
       issueTracker,
       mainMustNotMatch,
       otherSandbox,
+      expectedSandboxCall,
     }) => {
       const dir = await makeDir();
       const imageName = "sandcastle:custom-image";
@@ -2691,9 +2709,7 @@ describe("init scaffold consistency (every agent x template x sandbox x tracker)
       ].map(([call]) => call);
       expect(sandboxCalls.length).toBeGreaterThan(0);
       for (const call of sandboxCalls) {
-        expect(call).toBe(
-          `${sandboxProvider.name}({ imageName: "${imageName}" })`,
-        );
+        expect(call).toBe(expectedSandboxCall(imageName));
       }
 
       // .env.example: the agent's auth key declared, nothing declared twice.
@@ -2769,23 +2785,37 @@ describe("parseBdVersion", () => {
 
 describe("beadsVersionWarning", () => {
   it("says nothing when the host runs the image's bd", () => {
-    expect(beadsVersionWarning("1.3.2")).toBeUndefined();
+    expect(
+      beadsVersionWarning({ _tag: "Found", version: "1.3.4" }),
+    ).toBeUndefined();
   });
 
   it("warns that an older host bd will lose writes, and to upgrade it", () => {
-    const warning = beadsVersionWarning("1.0.0");
+    const warning = beadsVersionWarning({ _tag: "Found", version: "1.0.0" });
     expect(warning).toContain("bd 1.0.0");
     expect(warning).toContain("can no longer create issues");
-    expect(warning).toContain("Upgrade the host's bd to 1.3.2");
+    expect(warning).toContain("Upgrade the host's bd to 1.3.4");
   });
 
   it("compares versions numerically, not as strings", () => {
-    expect(beadsVersionWarning("1.10.0")).toContain(
+    expect(beadsVersionWarning({ _tag: "Found", version: "1.10.0" })).toContain(
       "Set ARG BEADS_VERSION in the Dockerfile to 1.10.0",
     );
   });
 
   it("warns when bd isn't on the host", () => {
-    expect(beadsVersionWarning()).toContain("bd isn't on your PATH");
+    expect(beadsVersionWarning({ _tag: "Missing" })).toContain(
+      "bd isn't on your PATH",
+    );
+  });
+
+  it("reports a host bd that failed, with what it said, as failing", () => {
+    const warning = beadsVersionWarning({
+      _tag: "Failed",
+      output: "Error: database is locked",
+    });
+    expect(warning).toContain("`bd version` failed on your host");
+    expect(warning).toContain("Error: database is locked");
+    expect(warning).not.toContain("isn't on your PATH");
   });
 });

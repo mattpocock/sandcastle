@@ -80,6 +80,10 @@ _Avoid_: "base branch", "destination branch", "merge target"
 A pluggable implementation that builds commands and parses output for a specific **agent**, injected into `run()` via the `agent` option.
 _Avoid_: "agent adapter", "agent driver"
 
+**Agent config**:
+The **agent**'s own configuration -- Codex's `config.toml`, Claude Code's `settings.json`, OpenCode's `opencode.json` -- passed as a typed object via the **agent provider**'s `config` option. Distinct from the **config directory**, which configures Sandcastle.
+_Avoid_: "agent settings", "provider config"
+
 ### Execution
 
 **Agent invoker**:
@@ -199,7 +203,7 @@ A provider-namespaced CLI command that removes the image (e.g. `sandcastle docke
 _Avoid_: "cleanup-sandbox" (old name)
 
 **Agent session**:
-The **agent**'s persisted conversation record. Storage shape and location are owned by the **agent provider** -- Claude Code writes a `<session-id>.jsonl` under `~/.claude/projects/<encoded-cwd>/`; other agents use their own conventions (e.g. `~/.codex/sessions/`, `~/.pi/agent/sessions/`, OpenCode's SQLite store, which Sandcastle moves as `opencode export` JSON). Resumable when the **agent provider** declares session-storage support; the resume mechanism is the agent's native flag (e.g. `claude --resume`, `codex exec resume`, `pi --session`, `opencode run --session`).
+The **agent**'s persisted conversation record. Storage shape and location are owned by the **agent provider** -- Claude Code writes a `<session-id>.jsonl` under `~/.claude/projects/<encoded-cwd>/`; other agents use their own conventions (e.g. `~/.codex/sessions/`, `~/.pi/agent/sessions/`, OpenCode's SQLite store, which Sandcastle moves as the JSON of `opencode export`, or `opencode session export` on OpenCode v2). Resumable when the **agent provider** declares session-storage support; the resume mechanism is the agent's native flag (e.g. `claude --resume`, `codex exec resume`, `pi --session`, `opencode run --session`).
 _Avoid_: "chat history", "transcript"
 
 **Session resume**:

@@ -323,7 +323,13 @@ const buildVerboseRawLineSink = (
  * @see {@link https://www.aihero.dev/sandcastle/run#timeouts}
  */
 export interface Timeouts {
-  /** Timeout (ms) for copying the `copyToWorktree` paths into the worktree, 60_000 by default. */
+  /**
+   * Timeout (ms) for creating the worktree: a full checkout of the source
+   * branch, which a slow disk or large files can make slow. Also bounds the
+   * prune of stale worktrees that runs first. Default: 30_000.
+   */
+  readonly worktreeCreationMs?: number;
+  /** Timeout (ms) for the host-side copy of `copyToWorktree` paths into the worktree. Default: 60_000. */
   readonly copyToWorktreeMs?: number;
   /** Timeout (ms) for each git setup command in the sandbox, 10_000 by default. */
   readonly gitSetupMs?: number;
@@ -420,7 +426,7 @@ export interface RunResult {
   readonly branch: string;
   /** Path to the log file, if logging was drained to a file. */
   readonly logFilePath?: string;
-  /** Host path to the preserved worktree, set when the run succeeded but the worktree had uncommitted changes. */
+  /** Host path to the preserved worktree, set when the run succeeded but the worktree had uncommitted changes, or git couldn't check it or remove it. */
   readonly preservedWorktreePath?: string;
   /** Runs one more iteration that resumes the last captured agent session. */
   readonly resume?: (

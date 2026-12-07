@@ -1,5 +1,71 @@
 # @ai-hero/sandcastle
 
+## 0.19.0
+
+### Minor Changes
+
+- cd1e397: `docker()` and `podman()` take `runArgs`, extra flags for `docker run` / `podman run` that Sandcastle has no option for. They go after Sandcastle's own flags and before the image, so `docker({ runArgs: ["--security-opt", "no-new-privileges", "--init"] })` hardens the container without new options. A flag Sandcastle sets itself or has an option for (`-e`, `-v`, `--user`, `--network`, `--name`, `-d` and the like, plus `--userns` and `--entrypoint` on Podman) throws when the provider is made, naming the option to use instead.
+- b79a61c: `sandcastle init` no longer assumes every project uses npm. It writes the sandbox install hook only when the project has a `package.json`, with the package manager it detects (`pnpm install`, `yarn install`, `bun install` or `npm install`). The prompts' verify step runs the project's `typecheck` and `test` scripts only when `package.json` has them, and only the ones it has, with the same package manager. Without a `package.json`, init writes no install hook and no verify step, so a non-Node project no longer fails on a missing `package.json`.
+
+  Init now ends by printing a short prompt to paste into your own coding agent, which fits the generated files (install, verify commands, Dockerfile and hooks) to your project.
+
+- b4ccd24: The isolated sandbox providers take the installed SDK's own create options, minus the keys Sandcastle sets itself, so their types follow the SDK version you install.
+  - **`vercel()`** takes every `Sandbox.create()` param of the installed `@vercel/sandbox` (`image`, `source`, `resources`, `ports`, `timeout`, `networkPolicy`, `region`, `tags`, `mounts`, …) instead of a hand-copied subset. It no longer sends `runtime`, which `@vercel/sandbox` 5.0.0 removed: use `image` (on 4.x and earlier, `runtime` still passes through as the SDK's own param). The `template` and `timeoutMs` aliases are gone: use `image` (or `runtime` before 5.x) and `timeout`. Passing either throws at construction, naming the param to use. `persistent` still defaults to `false`. The peer range is now `>=2.0.0 <6.0.0` (was `>=1.0.0`), so `@vercel/sandbox` 5.x is supported and 1.x is not.
+  - **`sprites()`** gains `create`, passed to `createSprite()`: `config: { ramMB, cpus, region, storageGB }`, `labels`, `urlSettings`, `waitForCapacity`, `runtime`.
+  - **`e2b()`**, **`modal()`** and **`daytona()`** throw at construction when a key their types omit is set anyway (from untyped code), naming the option to use: `envs` and `lifecycle` on `e2b()`, `create.env` and `create.timeoutMs` on `modal()`, `create.envVars` on `daytona()`. `modal()` exports `ModalCreateOptions`, `daytona()` `DaytonaCreateOptions`, `sprites()` `SpritesCreateOptions` and `vercel()` `VercelCreateOptions`.
+
+  **Behaviour change: env precedence on `modal()` and `daytona()`.** The provider's `env` option is now the only way to set the sandbox's env; the SDK's own env key is no longer accepted. The sandbox env is now exactly the env every provider gets: the keys declared in `.sandcastle/.env`, overridden by the provider's `env`, overridden by the agent provider's `env` (a key in both provider `env`s is an error, as before).
+  - `modal()`: `create.env` used to be merged last, over all of that, so a key in `create.env` won over the same key in `.sandcastle/.env`, in `modal({ env })` (and the `IS_SANDBOX=1` it defaults), and in the agent provider's `env`. `create.env` is now a type error and throws at construction. Move those variables to `modal({ env })`: there they still win over `.sandcastle/.env` and `IS_SANDBOX`, but no longer over the agent provider's `env`, and a key in both throws.
+  - `daytona()`: `create.envVars` used to be merged last the same way, and won over `.sandcastle/.env`, `daytona({ env })` and the agent provider's `env`. `create.envVars` is now a type error and throws at construction. Move those variables to `daytona({ env })`, with the same result as for `modal()`.
+
+### Patch Changes
+
+- 14cd9e4: Hardening: `docker()` and `podman()` no longer put env values on the `docker run` / `podman run` command line. Each variable is passed as `-e KEY`, and its value reaches the container through the engine CLI's own environment. Variables the CLI reads itself (such as `HOME`, `PATH`, `DOCKER_*` and proxy settings) still go on the command line when the sandbox's value differs from the host's, so the CLI keeps using the host's configuration. So do empty values, and, on Windows, a variable whose name differs only in case from an earlier one.
+- 2e4cf54: `sandcastle init`'s next steps no longer tell a project without a `package.json` to add a `sandcastle` script to it. They say to start the agent with `npx tsx .sandcastle/main.mts` instead. With a `package.json`, they still add the script and run it with the detected package manager.
+
+## 0.18.0
+
+### Minor Changes
+
+- 941b1f9: `claudeCode()` takes `config`: any key of Claude Code's `settings.json` as a typed object, such as `permissions` or `hooks`. Its type, `ClaudeCodeConfig` (exported), is generated from `interface Settings` in `@anthropic-ai/claude-agent-sdk` 0.3.334 (Claude Code 2.1.334), and keeps upstream's index signature so newer keys still type-check. It rejects the keys Sandcastle sets from its own options (`model`, `effortLevel`, `env`, `permissions.defaultMode`: use the model argument, `effort`, `env` and `permissionMode`), and throws if one is set anyway. It reaches every print command (each iteration, `resume()` and `fork()`) as Claude Code's `--settings '<json>'`, after Sandcastle's own flags and before `extraArgs`; Claude Code merges it over the user's and the project's settings. A `--settings` in `extraArgs` replaces it wholesale.
+- 941b1f9: `codex()` takes `config`: any key of Codex's `config.toml` as a typed, nested object, such as `developer_instructions` or `mcp_servers`. Its type, `CodexConfig` (exported), is generated from the `config-schema.json` of Codex 0.173.0, so your editor completes and checks every key; it leaves out the keys Sandcastle sets itself (`model`, `model_reasoning_effort`, `approval_policy`, `sandbox_mode`, `approvals_reviewer`), and throws if one is set anyway. Each value reaches `codex exec`, `codex exec resume` and `codex exec fork` as a `-c key=<TOML>` override, after Sandcastle's own flags and before `extraArgs`.
+- 941b1f9: `opencode()` takes `config`: any key of OpenCode's `opencode.json` as a typed object, such as `permission`, `agent` (with each agent's `steps` cap) or `mcp`. Its type, `OpenCodeConfig` (exported), is generated from `@opencode-ai/sdk` 1.19.6 (OpenCode 1.19.6), so your editor completes and checks every key; it leaves out the keys Sandcastle sets itself (`model` and `default_agent`: use the model argument and `agent`), and throws if one is set anyway. Sandcastle sends it as JSON in `OPENCODE_CONFIG_CONTENT` on every print command (each iteration, `resume()` and `fork()`, not `interactive()`), and OpenCode deep-merges it over the repo's own `opencode.json`. Passing both `config` and `env.OPENCODE_CONFIG_CONTENT` throws.
+
+## 0.17.0
+
+### Minor Changes
+
+- 7c61dad: Every agent provider takes `extraArgs`: more CLI arguments for the agent's non-interactive command, as an array or a function Sandcastle calls each time it starts the agent. Each argument is shell-quoted and added after Sandcastle's own flags (before `--` and the prompt for `cursor()` and `opencode()`). `claudeCode()` also takes `maxBudgetUsd` and `maxTurns`, which map to Claude Code's `--max-budget-usd` and `--max-turns`.
+
+### Patch Changes
+
+- 64fa506: Bring three agent option value lists up to date with their CLIs:
+  - `claudeCode`'s `permissionMode` accepts `"manual"` (Claude Code 2.1.334 lists it; older builds such as 2.1.100 reject it).
+  - `pi`'s `thinking` accepts `"max"` (pi 1.x; pi 0.73.1 warns and falls back to its default).
+  - `copilot`'s `effort` accepts `"none"`, `"minimal"`, `"xhigh"` and `"max"` as well as `"low"`, `"medium"` and `"high"`, and is now passed as `--reasoning-effort`. Current Copilot keeps `--effort` only as a hidden alias; both spellings have parsed since Copilot 1.0.10. The newer levels need a newer Copilot (`none` and `max` from 1.0.60, `minimal` from 1.0.80), and which ones work depends on the model.
+
+- a1c5433: Fix `codex({ approvalsReviewer: "auto_review" })` on current Codex CLIs. The provider passed `-a on-request -s danger-full-access`, but `codex exec` rejects `-a` (a top-level `codex` option since Codex 0.145), and `codex exec resume`/`fork` reject `-s` too, so every auto-review run exited with code 2. It now sets the approval policy and sandbox with `-c approval_policy="on-request" -c sandbox_mode="danger-full-access"`, which fresh runs, resume and fork all accept.
+
+## 0.16.1
+
+### Patch Changes
+
+- c124644: `mktemp` now works inside `seatbelt()`. macOS's `mktemp` ignores `TMPDIR` and makes its file in your user temp dir, which the sandbox can't write, so `mktemp`, `mktemp -d` and `mktemp -t foo` failed with `mkstemp failed on /var/folders/…: Operation not permitted`, and so did tools that call it, like hk's builtins. `seatbelt()` now puts a small `mktemp` first on the sandbox's `PATH`, read-only to the sandbox: when a call names neither a dir (`-p`, `--tmpdir`) nor a template, it adds `-p "$TMPDIR"`; otherwise it runs `/usr/bin/mktemp` unchanged. A call to `/usr/bin/mktemp` by its full path skips it; give that call `-p "$TMPDIR"`. Thanks to @CallumKerson for the report, the diagnosis and the shim.
+
+## 0.16.0
+
+### Minor Changes
+
+- 4e4f50a: `seatbelt()` takes a new `fsevents` option. With `fsevents: true`, a sandbox may use FSEvents, so watching a folder (`fs.watch` on a directory, recursive watch mode in test runners and dev servers) works in it. It's off by default, because it also lets the sandbox see the names of files outside its readable paths, and when they change. Without it, those watchers fail at once; use a polling watcher instead. Any value other than a boolean throws at construction.
+
+### Patch Changes
+
+- acd33a2: The `.git/commondir` that Sandcastle creates in the main repo, so it can mount it read-only in bind-mount worktree mode, now holds `./` instead of `.`. libgit2 resolves a bare `.` against the process's working directory, so tools built on it (pygit2, git2-rs and others) failed to open the main checkout with "Repository not found at .". A `commondir` holding just `.`, written by Sandcastle 0.14.2 to 0.15.0, is rewritten as `./` the next time a sandbox starts; any other contents are left alone. Thanks to @CallumKerson for the report.
+- 936babb: `sandcastle init` now checks for an existing `.sandcastle/` before it asks anything or changes anything. Before, it created the "Sandcastle" GitHub label first, so a failed init still changed the repo on GitHub. The label is now created only after the scaffold is written.
+- fd3f6f7: Session capture and resume now work with OpenCode v2 (`@opencode/cli`). v2 moved `opencode export` and `opencode import` under `opencode session`, so capture failed after a successful run. Sandcastle now checks `opencode --version` in the sandbox and runs `opencode session export` / `opencode session import` with `--standalone` on v2, and the old commands on v1.
+- fcd7d6d: Preserve the worktree when the status check fails. Cleanup after `run()`, `interactive()`, `Sandbox.close()` and `Worktree.close()` used to treat a worktree as clean when `git status` failed, and removed it. Now it keeps the worktree, its uncommitted changes and (for merge-to-head) its temp branch, warns with git's error and the path, and returns the path as `preservedWorktreePath`.
+- adbad77: `run()`, `interactive()`, `createSandbox()` and `createWorktree()` (and the methods on the handles they return) now reject with Sandcastle's own error, not one wrapped in Effect's `FiberFailure`. So `err instanceof CwdError` and `err instanceof SyncOutPathError` now work. Before, they were always false.
+
 ## 0.15.0
 
 ### Minor Changes

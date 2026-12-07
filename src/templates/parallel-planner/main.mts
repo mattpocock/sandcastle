@@ -59,7 +59,7 @@ const isAheadOfHead = async (branch: string): Promise<boolean> => {
 const MAX_ITERATIONS = 10;
 
 // Install hooks only for worktree phases (execute). Planner and merger
-// bind-mount the real checkout (no branchStrategy), so an `npm install`
+// bind-mount the real checkout (no branchStrategy), so an install
 // there would rewrite the host's node_modules — e.g. Linux native binaries
 // on macOS, or packages removed from the host tree.
 const installHooks = {
@@ -67,7 +67,7 @@ const installHooks = {
 };
 
 // Copy node_modules from the host into the worktree before each execute
-// sandbox starts. Avoids a full npm install from scratch; the hook above
+// sandbox starts. Avoids a full install from scratch; the hook above
 // handles platform-specific binaries and any packages added since the last
 // copy. Safe only with a worktree — never pair this with a head bind-mount.
 const copyToWorktree = ["node_modules"];

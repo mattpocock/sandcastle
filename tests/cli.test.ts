@@ -1,9 +1,12 @@
 import { execFileSync, spawn } from "node:child_process";
 import {
+  copyFileSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -11,7 +14,7 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { CLI_BIN } from "./helpers/runCli.js";
+import { CLI_BIN, runCli } from "./helpers/runCli.js";
 
 // The `sandcastle` CLI: its commands, its help, and how `init` fails or
 // scaffolds when stdin is not a TTY. It runs the built bin (dist/main.js) as
@@ -383,9 +386,9 @@ describe("sandcastle init without a TTY", () => {
   });
 }, 30_000);
 
-// Every beads sandbox opens the host's .beads/ with the image's bd 1.3.2. A
+// Every beads sandbox opens the host's .beads/ with the image's bd 1.3.4. A
 // different host bd breaks one side (an older one can't create issues once
-// 1.3.2 has migrated the database), so init warns. The fake bd is a POSIX
+// 1.3.4 has migrated the database), so init warns. The fake bd is a POSIX
 // shell script, so these don't run on Windows.
 describe.skipIf(process.platform === "win32")(
   "sandcastle init --issue-tracker beads and the host's bd version",
@@ -418,14 +421,14 @@ describe.skipIf(process.platform === "win32")(
       );
 
       expect(result).toMatchObject({ exitCode: 0 });
-      expect(dockerfile).toContain("ARG BEADS_VERSION=1.3.2");
+      expect(dockerfile).toContain("ARG BEADS_VERSION=1.3.4");
       expect(result.output).toContain("bd 1.0.0");
       expect(result.output).toContain("can no longer create issues");
     });
 
     it("says nothing when the host bd matches the image's", async () => {
       const { result } = await initWithHostBd(
-        "bd version 1.3.2 (0123abcd: HEAD@0123abcd)",
+        "bd version 1.3.4 (0123abcd: HEAD@0123abcd)",
       );
 
       expect(result.output).toContain("Init complete");
@@ -433,3 +436,60 @@ describe.skipIf(process.platform === "win32")(
     });
   },
 );
+
+// A host bd that is on the PATH but fails is not a missing bd, so init must
+// not say it is. The failing bd is Node itself, linked in as `bd`: `bd
+// version` asks Node to run a script named `version`, which doesn't exist, so
+// it exits 1 with "Cannot find module" on stderr. Unlike a shell script stand-in,
+// it runs on Windows too.
+describe("sandcastle init --issue-tracker beads and a host bd that fails", () => {
+  const BD = process.platform === "win32" ? "bd.exe" : "bd";
+
+  /** The host's PATH, less every directory that holds a bd. */
+  const pathWithoutBd = (): string[] =>
+    (process.env["PATH"] ?? "")
+      .split(path.delimiter)
+      .filter(
+        (dir) =>
+          dir !== "" &&
+          !["bd", "bd.exe", "bd.cmd"].some((name) =>
+            existsSync(path.join(dir, name)),
+          ),
+      );
+
+  const initWithPath = async (dirs: readonly string[]) => {
+    const repo = hostRepo();
+    const result = await runCli(initArgs(INIT_FLAGS), {
+      cwd: repo,
+      path: dirs.join(path.delimiter),
+    });
+    return { exitCode: result.exitCode, output: result.stdout + result.stderr };
+  };
+
+  it("reports the failing bd with its stderr, not that bd isn't on the PATH", async () => {
+    const binDir = mkdtempSync(path.join(tmpdir(), "e2e-cli-failing-bd-"));
+    onTestFinished(() => {
+      rmSync(binDir, { recursive: true, force: true });
+    });
+    const node = realpathSync(process.execPath);
+    try {
+      linkSync(node, path.join(binDir, BD));
+    } catch {
+      copyFileSync(node, path.join(binDir, BD));
+    }
+
+    const result = await initWithPath([binDir, ...pathWithoutBd()]);
+
+    expect(result).toMatchObject({ exitCode: 0 });
+    expect(result.output).toContain("`bd version` failed on your host");
+    expect(result.output).toContain("Cannot find module");
+    expect(result.output).not.toContain("bd isn't on your PATH");
+  });
+
+  it("says bd isn't on the PATH when it is missing", async () => {
+    const result = await initWithPath(pathWithoutBd());
+
+    expect(result).toMatchObject({ exitCode: 0 });
+    expect(result.output).toContain("bd isn't on your PATH");
+  });
+}, 30_000);

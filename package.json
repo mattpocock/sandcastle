@@ -1,6 +1,6 @@
 {
   "name": "@ai-hero/sandcastle",
-  "version": "0.15.0",
+  "version": "0.19.0",
   "description": "CLI for orchestrating AI agents in isolated sandbox environments",
   "type": "module",
   "main": "./dist/index.js",
@@ -85,7 +85,8 @@
     "docs:cross-links": "tsx scripts/docs-cross-links.ts",
     "docs:links": "tsx scripts/docs-links.ts",
     "docs:pairs": "tsx scripts/docs-pairs.ts",
-    "docs:urls": "tsx scripts/docs-urls.ts"
+    "docs:urls": "tsx scripts/docs-urls.ts",
+    "agent-config": "tsx scripts/agent-config.ts"
   },
   "keywords": [
     "cli",
@@ -115,15 +116,18 @@
     "@sindresorhus/slugify": "^2.2.1",
     "@types/node": "^25.5.0",
     "@typescript/native": "npm:typescript@7.0.2",
+    "@vercel/sandbox": "^5.2.0",
     "@vitest/coverage-v8": "^3.2.4",
     "dependency-cruiser": "^18.7.0",
     "e2b": "^2.62.0",
     "effect": "^3.20.0",
     "husky": "^9.1.7",
+    "json-schema-to-typescript": "16.0.0",
     "lint-staged": "^15.5.1",
     "modal": "^0.11.1",
     "oxlint": "1.90.0",
     "oxlint-tsgolint": "7.0.2005",
+    "smol-toml": "^1.9.1",
     "tsup": "^8.5.1",
     "tsx": "^4.21.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
@@ -137,7 +141,7 @@
   "peerDependencies": {
     "@daytona/sdk": ">=0.164.0 <1.0.0",
     "@fly/sprites": ">=0.2.4 <1.0.0",
-    "@vercel/sandbox": ">=1.0.0",
+    "@vercel/sandbox": ">=2.0.0 <6.0.0",
     "e2b": ">=2.62.0 <3.0.0",
     "modal": ">=0.11.0 <1.0.0"
   },

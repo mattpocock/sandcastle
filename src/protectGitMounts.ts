@@ -27,6 +27,7 @@ import {
   listDir,
   readText,
   realPath,
+  replaceFile,
   statOf,
 } from "./gitMountFs.js";
 
@@ -35,6 +36,7 @@ export interface GitMount {
   readonly hostPath: string;
   readonly sandboxPath: string;
   readonly readonly?: boolean;
+  readonly optional?: boolean;
 }
 
 const GITDIR_LINE = /^gitdir: (?<path>.+)$/u;
@@ -77,15 +79,25 @@ const worktreeConfigIn = (dir: string) =>
   });
 
 /**
- * A common dir's own `commondir`, created as `.` (the common dir itself) if
+ * A common dir's own `commondir`, created as `./` (the common dir itself) if
  * missing: git reads it to find the common dir, so one the sandbox created
  * there would point the host's later git runs elsewhere. It is never empty:
- * git fails on an empty `commondir`.
+ * git fails on an empty `commondir`. It is `./`, not `.`: libgit2 resolves a
+ * bare `.` against the process's cwd, so a `.` that Sandcastle 0.14.2 to
+ * 0.15.0 wrote is rewritten. Any other existing file is left as it is.
  */
 const ownCommondirIn = (commonDir: string) =>
   Effect.gen(function* () {
-    yield* ensureFile(join(commonDir, "commondir"), ".\n");
-    return yield* fileAt(join(commonDir, "commondir"));
+    const commondir = join(commonDir, "commondir");
+    yield* ensureFile(commondir, "./\n");
+    const stat = yield* statOf(commondir);
+    if (Option.isSome(stat) && stat.value.isFile()) {
+      const text = yield* readText(commondir);
+      if (Option.isSome(text) && (text.value === "." || text.value === ".\n")) {
+        yield* replaceFile(commondir, "./\n");
+      }
+    }
+    return yield* fileAt(commondir);
   });
 
 /** Each linked worktree's admin dir under a common dir. */

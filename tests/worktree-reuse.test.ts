@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWorktree } from "@ai-hero/sandcastle";
 
 // How createWorktree() treats the worktrees git already knows about: reuse
@@ -113,6 +113,135 @@ describe("createWorktree() and existing worktrees", () => {
 
     expect(existsSync(stray)).toBe(false);
     expect(existsSync(path.join(live.worktreePath, "README.md"))).toBe(true);
+  }, 30_000);
+});
+
+// A reused worktree is fast-forwarded from origin. When that can't happen,
+// what Sandcastle prints must say why: a branch that was never pushed is
+// routine, but a fetch that fails (network, authentication, a bad remote) or
+// a branch that has diverged leaves the run building on a base that may be
+// behind origin, and git's own error is the only clue to which it was.
+describe("createWorktree() refreshing a reused worktree from origin", () => {
+  let repo = "";
+  let origin = "";
+
+  beforeEach(() => {
+    repo = realpathSync.native(mkdtempSync(path.join(tmpdir(), "e2e-reuse-")));
+    origin = realpathSync.native(
+      mkdtempSync(path.join(tmpdir(), "e2e-reuse-origin-")),
+    );
+    git(origin, "init", "--bare", "-b", "main");
+    git(repo, "init", "-b", "main");
+    writeFileSync(path.join(repo, "README.md"), "# repo\n");
+    git(repo, "add", ".");
+    git(repo, "commit", "-m", "init");
+    git(repo, "remote", "add", "origin", origin);
+    git(repo, "push", "-u", "origin", "main");
+  }, 30_000);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(repo, { recursive: true, force: true });
+    rmSync(origin, { recursive: true, force: true });
+  });
+
+  const reuse = async () => {
+    const first = await createWorktree({
+      branchStrategy: { type: "branch", branch: "feature-x" },
+      cwd: repo,
+    });
+    return first.worktreePath;
+  };
+
+  /** Everything Sandcastle printed through `console[method]`, one string per call. */
+  const printed = (spy: { mock: { calls: unknown[][] } }): string[] =>
+    spy.mock.calls.map((args) => args.map(String).join(" "));
+
+  it("warns with git's error, and no credentials, when origin can't be fetched", async () => {
+    const worktreePath = await reuse();
+    // Nothing listens on port 1: the fetch fails as an unreachable host would.
+    git(
+      repo,
+      "remote",
+      "set-url",
+      "origin",
+      "https://user:SECRET@127.0.0.1:1/repo.git",
+    );
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const second = await reuse();
+
+    expect(second).toBe(worktreePath);
+    const warnings = printed(warn);
+    expect(warnings).toStrictEqual([
+      expect.stringMatching(
+        /^Could not fetch 'feature-x' from origin, so the worktree at .* is reused as-is and may be behind origin\/feature-x: fatal: unable to access 'https:\/\/127\.0\.0\.1:1\/repo\.git\/'/u,
+      ),
+    ]);
+    expect([...warnings, ...printed(log)].join("\n")).not.toContain("SECRET");
+  }, 30_000);
+
+  it("logs, without a warning, that a branch never pushed is not on origin yet", async () => {
+    const worktreePath = await reuse();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const second = await reuse();
+
+    expect(second).toBe(worktreePath);
+    expect(printed(log)).toContainEqual(
+      expect.stringMatching(
+        /^Branch 'feature-x' is not on origin yet \(reusing worktree at .* as-is\)$/u,
+      ),
+    );
+    expect(warn).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it("logs, without a warning, that a repo with no origin has nothing to refresh from", async () => {
+    git(repo, "remote", "remove", "origin");
+    const worktreePath = await reuse();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const second = await reuse();
+
+    expect(second).toBe(worktreePath);
+    expect(printed(log)).toContainEqual(
+      expect.stringMatching(
+        /^No origin to refresh from \(reusing worktree at .* as-is, branch 'feature-x'\)$/u,
+      ),
+    );
+    expect(warn).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it("warns with git's error when the branch has diverged from origin", async () => {
+    const worktreePath = await reuse();
+    writeFileSync(path.join(worktreePath, "local.txt"), "local\n");
+    git(worktreePath, "add", ".");
+    git(worktreePath, "commit", "-m", "local");
+    git(worktreePath, "push", "-u", "origin", "feature-x");
+    git(worktreePath, "commit", "--allow-empty", "-m", "unpushed");
+    // Someone else moves origin/feature-x on: local and origin now diverge.
+    const clone = realpathSync.native(
+      mkdtempSync(path.join(tmpdir(), "e2e-reuse-clone-")),
+    );
+    git(clone, "clone", "-q", "-b", "feature-x", origin, ".");
+    git(clone, "commit", "--allow-empty", "-m", "remote");
+    git(clone, "push", "origin", "feature-x");
+    rmSync(clone, { recursive: true, force: true });
+    const unpushed = git(worktreePath, "rev-parse", "HEAD");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await reuse();
+
+    expect(printed(warn)).toStrictEqual([
+      expect.stringMatching(
+        /^Branch 'feature-x' has diverged from origin, so the worktree at .* is reused as-is, without origin\/feature-x's new commits: fatal: Not possible to fast-forward, aborting\.$/u,
+      ),
+    ]);
+    expect(git(worktreePath, "rev-parse", "HEAD")).toBe(unpushed);
   }, 30_000);
 });
 

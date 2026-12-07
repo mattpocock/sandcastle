@@ -11,6 +11,8 @@ import type {
   IsolatedSandboxHandle,
   IsolatedSandboxProvider,
 } from "../SandboxProvider.js";
+import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { copyInToSandbox, createWorkspaceFolder } from "./daytonaFiles.js";
 import {
@@ -33,6 +35,20 @@ import type {
 } from "@daytona/sdk";
 
 /**
+ * The installed `@daytona/sdk`'s params for creating a sandbox, from an image
+ * or a snapshot, without `envVars`: sandbox env has one home, the `env`
+ * option.
+ */
+export type DaytonaCreateOptions =
+  | Omit<CreateSandboxFromImageParams, "envVars">
+  | Omit<CreateSandboxFromSnapshotParams, "envVars">;
+
+/** The `create` keys `DaytonaCreateOptions` omits, rejected at construction. */
+const DAYTONA_OWNED: readonly OwnedConfigKey[] = [
+  { path: ["create", "envVars"], use: "the `env` option" },
+];
+
+/**
  * The options of `daytona()`.
  *
  * @see {@link https://www.aihero.dev/sandcastle/sandboxes-daytona#daytonaoptions}
@@ -47,10 +63,12 @@ export interface DaytonaOptions {
   /** The Daytona target for sandboxes, from `DAYTONA_TARGET` by default. */
   readonly target?: string;
 
-  /** Options passed to the Daytona SDK when creating a sandbox, from an image or a snapshot. */
-  readonly create?:
-    | CreateSandboxFromImageParams
-    | CreateSandboxFromSnapshotParams;
+  /**
+   * Options passed through to the installed Daytona SDK when creating a
+   * sandbox, image-based or snapshot-based. Not `envVars`: the `env` option
+   * sets sandbox env.
+   */
+  readonly create?: DaytonaCreateOptions;
 
   /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
   readonly env?: Record<string, string>;
@@ -223,8 +241,9 @@ const daytonaExec = async (
  *
  * @see {@link https://www.aihero.dev/sandcastle/sandboxes-daytona#daytona}
  */
-export const daytona = (options?: DaytonaOptions): IsolatedSandboxProvider =>
-  createIsolatedSandboxProvider({
+export const daytona = (options?: DaytonaOptions): IsolatedSandboxProvider => {
+  assertNoOwnedOptions("daytona", options, DAYTONA_OWNED);
+  return createIsolatedSandboxProvider({
     name: "daytona",
     env: options?.env,
     create: async (createOptions): Promise<IsolatedSandboxHandle> => {
@@ -232,10 +251,10 @@ export const daytona = (options?: DaytonaOptions): IsolatedSandboxProvider =>
       const { Daytona } = await import("@daytona/sdk");
 
       const client: DaytonaClient = new Daytona(toDaytonaConfig(options));
-      // Pass the resolved env (env resolver + provider + agent) to the
-      // sandbox. Explicit `create.envVars` win, as the most specific source.
+      // The resolved env (env resolver + provider + agent) is the sandbox's
+      // only env: `create` can't carry `envVars`.
       const createParams = options?.create;
-      const envVars = { ...createOptions.env, ...createParams?.envVars };
+      const envVars = createOptions.env;
       // `client.create` is overloaded per params shape, so call the overload
       // that matches instead of passing the union.
       const sandbox =
@@ -266,3 +285,4 @@ export const daytona = (options?: DaytonaOptions): IsolatedSandboxProvider =>
       };
     },
   });
+};

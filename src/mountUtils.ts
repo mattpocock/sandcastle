@@ -30,6 +30,7 @@ export {
   resolveHostPath,
   resolveSandboxPath,
 } from "./mountPaths.js";
+export type { MountConfig } from "./MountConfig.js";
 
 /**
  * SELinux volume label suffix applied to bind mounts.

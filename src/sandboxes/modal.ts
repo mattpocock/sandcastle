@@ -14,6 +14,8 @@ import type {
   IsolatedSandboxHandle,
   IsolatedSandboxProvider,
 } from "../SandboxProvider.js";
+import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { collectBuffered, collectStreamed, feedStdin } from "./modalExec.js";
 import type {
@@ -65,8 +67,13 @@ export interface ModalOptions {
   /** The sandbox's lifetime in milliseconds, one hour by default. */
   readonly timeoutMs?: number;
 
-  /** Other options for Modal's `sandboxes.create()`, whose `env` wins over the env Sandcastle resolves. */
-  readonly create?: Omit<SandboxCreateParams, "timeoutMs">;
+  /**
+   * Other `sandboxes.create()` options of the installed `modal` SDK, passed
+   * through to Modal (`cpu`, `memoryMiB`, `regions`, `blockNetwork`, …).
+   * Not `env`, which the `env` option sets, nor `timeoutMs`, which the
+   * `timeoutMs` option above sets.
+   */
+  readonly create?: ModalCreateOptions;
 
   /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
   readonly env?: Record<string, string>;
@@ -74,6 +81,19 @@ export interface ModalOptions {
   /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
 }
+
+/**
+ * The installed `modal` SDK's `sandboxes.create()` params, without the ones
+ * `modal()` sets itself: `env` (sandbox env has one home, the `env` option)
+ * and `timeoutMs` (the `timeoutMs` option).
+ */
+export type ModalCreateOptions = Omit<SandboxCreateParams, "timeoutMs" | "env">;
+
+/** The `create` keys `ModalCreateOptions` omits, rejected at construction. */
+const MODAL_OWNED: readonly OwnedConfigKey[] = [
+  { path: ["create", "env"], use: "the `env` option" },
+  { path: ["create", "timeoutMs"], use: "the `timeoutMs` option" },
+];
 
 /** The `ModalClient` params: only the connection options that are set. */
 const toClientParams = (options: ModalOptions | undefined): ModalClientParams =>
@@ -188,8 +208,9 @@ const makeHandle = (
  *
  * @see {@link https://www.aihero.dev/sandcastle/sandboxes-modal#modal}
  */
-export const modal = (options?: ModalOptions): IsolatedSandboxProvider =>
-  createIsolatedSandboxProvider({
+export const modal = (options?: ModalOptions): IsolatedSandboxProvider => {
+  assertNoOwnedOptions("modal", options, MODAL_OWNED);
+  return createIsolatedSandboxProvider({
     name: "modal",
     // Modal runs every command as root, where Claude Code refuses
     // --dangerously-skip-permissions unless it knows it is in a sandbox.
@@ -209,7 +230,7 @@ export const modal = (options?: ModalOptions): IsolatedSandboxProvider =>
           {
             ...options?.create,
             timeoutMs: options?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-            env: { ...createOptions.env, ...options?.create?.env },
+            env: createOptions.env,
           },
         );
         await setUpOrTerminate(sandbox);
@@ -224,3 +245,4 @@ export const modal = (options?: ModalOptions): IsolatedSandboxProvider =>
       }
     },
   });
+};

@@ -481,12 +481,14 @@ export const createWorktree = async (
 
   const { hostRepoDir, worktreeInfo } = await Effect.gen(function* () {
     const repoDir = yield* resolveCwd(options.cwd);
-    yield* WorktreeManager.pruneStale(repoDir).pipe(
+    const timeoutMs = options.timeouts?.worktreeCreationMs;
+    yield* WorktreeManager.pruneStale(repoDir, { timeoutMs }).pipe(
       Effect.catchAll(() => Effect.void),
     );
     const info = yield* WorktreeManager.create(repoDir, {
       branch,
       baseBranch,
+      timeoutMs,
     });
     if (options.copyToWorktree && options.copyToWorktree.length > 0) {
       yield* copyToWorktree(
@@ -513,11 +515,11 @@ export const createWorktree = async (
     closed = true;
 
     return Effect.gen(function* () {
-      const isDirty = yield* WorktreeManager.hasUncommittedChanges(
+      const changes = yield* WorktreeManager.checkWorktreeChanges(
         worktreeInfo.path,
-      ).pipe(Effect.catchAll(() => Effect.succeed(false)));
+      );
 
-      if (isDirty) {
+      if (changes !== "clean") {
         return { preservedWorktreePath: worktreeInfo.path };
       }
 

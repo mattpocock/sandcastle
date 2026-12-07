@@ -17,83 +17,20 @@ import type {
   IsolatedSandboxHandle,
   IsolatedSandboxProvider,
 } from "../SandboxProvider.js";
-import type { SandboxInstance } from "@vercel/sandbox";
+import type { Sandbox as SandboxInstance } from "@vercel/sandbox";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
-import { resolveVercelAuth } from "./vercelAuth.js";
+import {
+  assertNoRemovedVercelOptions,
+  toCreateParams,
+} from "./vercelOptions.js";
+import type { VercelOptions } from "./vercelOptions.js";
 import { execBuffered, execStreamed, withStdin } from "./vercelExec.js";
 import type { RunCommandParams } from "./vercelExec.js";
 
+export type { VercelCreateOptions, VercelOptions } from "./vercelOptions.js";
+
 /** Worktree path inside the Vercel sandbox. */
 const VERCEL_REPO_PATH = "/vercel/sandbox/workspace";
-
-/**
- * The options of `vercel()`, which include the `@vercel/sandbox` SDK's `Sandbox.create()` options.
- *
- * @see {@link https://www.aihero.dev/sandcastle/sandboxes-vercel#verceloptions}
- */
-export interface VercelOptions {
-  /** The Vercel access token, from `VERCEL_TOKEN` by default. */
-  readonly token?: string;
-
-  // ---- Pass-through @vercel/sandbox Sandbox.create() options ----
-
-  /** What the sandbox starts from, a git repo, a tarball or a snapshot, or nothing by default. */
-  readonly source?:
-    | {
-        type: "git";
-        url: string;
-        depth?: number;
-        revision?: string;
-        username?: string;
-        password?: string;
-      }
-    | {
-        type: "tarball";
-        url: string;
-      }
-    | {
-        type: "snapshot";
-        snapshotId: string;
-      };
-
-  /** Up to 4 ports to expose from the sandbox. */
-  readonly ports?: number[];
-
-  /** How long the sandbox lives, in milliseconds. */
-  readonly timeout?: number;
-
-  /** The vCPUs to allocate, each with 2048 MB of memory. */
-  readonly resources?: {
-    vcpus: number;
-  };
-
-  /** The sandbox image, such as `"node24"`, or by default Vercel's image that ships agent CLIs. */
-  readonly runtime?: string;
-
-  /** The sandbox's network policy, full internet access by default. */
-  readonly networkPolicy?: Record<string, unknown>;
-
-  /** The Vercel project the sandboxes belong to, from `VERCEL_PROJECT_ID` when a token is set. */
-  readonly projectId?: string;
-
-  /** The Vercel team the sandboxes belong to, from `VERCEL_TEAM_ID` when a token is set. */
-  readonly teamId?: string;
-
-  /** Another name for `timeout`. */
-  readonly timeoutMs?: number;
-
-  /** Another name for `runtime`. */
-  readonly template?: string;
-
-  /** Whether Vercel keeps the sandbox's filesystem when it stops, `false` by default. */
-  readonly persistent?: boolean;
-
-  /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
-  readonly env?: Record<string, string>;
-
-  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
-  readonly maxOutputTailChars?: number;
-}
 
 /**
  * Run the setup of a sandbox that `create()` has just made. If it fails, stop
@@ -115,36 +52,6 @@ const setUpOrStop = async (
     }
     throw error;
   }
-};
-
-/** The `Sandbox.create` params: SDK pass-through options, env and auth. */
-const toCreateParams = (
-  options: VercelOptions | undefined,
-  env: Record<string, string>,
-): Record<string, unknown> => {
-  const o = options ?? {};
-  const passThrough: Record<string, unknown> = {
-    source: o.source,
-    ports: o.ports,
-    resources: o.resources,
-    networkPolicy: o.networkPolicy,
-    // runtime takes precedence over the template convenience alias
-    runtime: o.runtime ?? o.template,
-    // prefer explicit timeout, fall back to the timeoutMs alias
-    timeout: o.timeout ?? o.timeoutMs,
-    // Vercel defaults to persistent, which snapshots the sandbox on stop().
-    persistent: o.persistent ?? false,
-  };
-  return {
-    // An unset option (or an empty runtime) is left out for the SDK default.
-    ...Object.fromEntries(
-      Object.entries(passThrough).filter(
-        ([, value]) => value !== undefined && value !== "",
-      ),
-    ),
-    env,
-    ...resolveVercelAuth(options),
-  };
 };
 
 /** Pack `dir` into a gzipped tarball at `archive` on the host. */
@@ -211,8 +118,7 @@ const makeHandle = (
   maxOutputTailChars: number,
 ): IsolatedSandboxHandle => ({
   worktreePath: VERCEL_REPO_PATH,
-  // `@vercel/sandbox` 2 renamed the sandbox's id from `sandboxId` to `name`.
-  sandboxId: sandbox.name ?? sandbox.sandboxId,
+  sandboxId: sandbox.name,
 
   exec: async (command, opts): Promise<ExecResult> => {
     const params: RunCommandParams = {
@@ -258,8 +164,9 @@ const makeHandle = (
  *
  * @see {@link https://www.aihero.dev/sandcastle/sandboxes-vercel#vercel}
  */
-export const vercel = (options?: VercelOptions): IsolatedSandboxProvider =>
-  createIsolatedSandboxProvider({
+export const vercel = (options?: VercelOptions): IsolatedSandboxProvider => {
+  assertNoRemovedVercelOptions(options);
+  return createIsolatedSandboxProvider({
     name: "vercel",
     env: options?.env,
     create: async (createOptions): Promise<IsolatedSandboxHandle> => {
@@ -272,3 +179,4 @@ export const vercel = (options?: VercelOptions): IsolatedSandboxProvider =>
       return makeHandle(sandbox, options?.maxOutputTailChars ?? MAX_TAIL_CHARS);
     },
   });
+};

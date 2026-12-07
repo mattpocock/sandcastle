@@ -22,7 +22,7 @@ import type { MountEntry, SandboxService } from "./sandboxService.js";
 import { syncIn } from "./syncIn.js";
 import { createClosingIfAbandoned } from "./createClosingIfAbandoned.js";
 import { normalizeMounts } from "./mountUtils.js";
-import { protectGitControlFiles } from "./protectGitMounts.js";
+import { gitMountsAtStart } from "./gitMountsAtStart.js";
 
 export interface StartSandboxBindMountOptions {
   provider: BindMountSandboxProvider;
@@ -158,8 +158,8 @@ export const startBindMountSandbox = (
     ...options.gitMounts,
   ];
   // The sandbox may write the repo's objects and refs, but never the git
-  // files that decide what git on the host runs.
-  return protectGitControlFiles(
+  // files that decide what git on the host runs. Other worktrees' may vanish.
+  return gitMountsAtStart(
     normalizeMounts(rawMounts, {
       worktreeHostPath: worktreeOrRepoPath,
       sandboxRepoDir: SANDBOX_REPO_DIR,

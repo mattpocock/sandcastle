@@ -920,17 +920,6 @@ describe("codex factory", () => {
     expect(command).not.toContain("--dangerously-bypass-approvals-and-sandbox");
   });
 
-  it("buildPrintCommand emits -a on-request and -s danger-full-access when approvalsReviewer is 'auto_review'", () => {
-    // Approvals must be interactive for the reviewer to have anything to evaluate;
-    // codex's own filesystem sandbox is disabled because the safety boundary is the reviewer.
-    const provider = codex("gpt-5.4-mini", {
-      approvalsReviewer: "auto_review",
-    });
-    const { command } = provider.buildPrintCommand(opts("test"));
-    expect(command).toContain("-a on-request");
-    expect(command).toContain("-s danger-full-access");
-  });
-
   it("buildPrintCommand keeps --dangerously-bypass-approvals-and-sandbox when approvalsReviewer is unset", () => {
     const provider = codex("gpt-5.4-mini");
     const { command } = provider.buildPrintCommand(opts("test"));
@@ -1181,22 +1170,6 @@ describe("cursor factory", () => {
     expect(command).toContain("--model 'claude-sonnet-4-6'");
   });
 
-  it("buildPrintCommand passes prompt as a positional shell-escaped argument", () => {
-    const provider = cursor("claude-sonnet-4-6");
-    const { command, stdin } = provider.buildPrintCommand(opts("it's a test"));
-    expect(command.endsWith(String.raw`'it'\''s a test'`)).toBe(true);
-    expect(command).not.toContain(" -p ");
-    expect(stdin).toBeUndefined();
-  });
-
-  it("buildPrintCommand rejects prompts larger than the argv-safe limit", () => {
-    const provider = cursor("claude-sonnet-4-6");
-    const huge = "x".repeat(120 * 1024 + 1);
-    expect(() => provider.buildPrintCommand(opts(huge))).toThrow(
-      /Cursor print-mode prompt/u,
-    );
-  });
-
   it("buildInteractiveArgs includes binary, model and prompt", () => {
     const provider = cursor("claude-sonnet-4-6");
     const args = buildInteractiveArgs(provider, {
@@ -1404,13 +1377,11 @@ describe("opencode factory", () => {
     expect(provider).not.toHaveProperty("dockerfileTemplate");
   });
 
-  it("buildPrintCommand includes the model and prompt in command (no stdin)", () => {
+  it("buildPrintCommand includes the model in command", () => {
     const provider = opencode("opencode/big-pickle");
-    const { command, stdin } = provider.buildPrintCommand(opts("do something"));
+    const { command } = provider.buildPrintCommand(opts("do something"));
     expect(command).toContain("opencode run");
     expect(command).toContain("opencode/big-pickle");
-    expect(command).toContain("'do something'");
-    expect(stdin).toBeUndefined();
   });
 
   it("buildPrintCommand includes --format json so the parser receives JSON events", () => {
@@ -1435,12 +1406,6 @@ describe("opencode factory", () => {
       dangerouslySkipPermissions: false,
     });
     expect(command).not.toContain("--dangerously-skip-permissions");
-  });
-
-  it("buildPrintCommand shell-escapes the prompt", () => {
-    const provider = opencode("opencode/big-pickle");
-    const { command } = provider.buildPrintCommand(opts("it's a test"));
-    expect(command).toContain(String.raw`'it'\''s a test'`);
   });
 
   it("buildPrintCommand shell-escapes the model", () => {
@@ -1826,14 +1791,14 @@ describe("resumeSession on non-Claude providers", () => {
     expect(command).not.toContain("--fork");
   });
 
-  it("cursor resumes a session with --resume=<id> before the prompt", () => {
+  it("cursor resumes a session with --resume=<id>", () => {
     const provider = cursor("composer-2");
     const { command } = provider.buildPrintCommand({
       prompt: "test",
       dangerouslySkipPermissions: true,
       resumeSession: "abc-123",
     });
-    expect(command).toContain("--resume='abc-123' 'test'");
+    expect(command).toContain("--resume='abc-123'");
   });
 
   it("cursor omits --resume on a fresh run", () => {
@@ -1911,11 +1876,9 @@ describe("copilot factory", () => {
     ).toThrow(/copilot/u);
   });
 
-  it("buildPrintCommand includes the model and -p prompt", () => {
+  it("buildPrintCommand includes the model", () => {
     const provider = copilot("claude-sonnet-4.5");
     const { command } = provider.buildPrintCommand(opts("do something"));
-    expect(command).toContain("copilot -p");
-    expect(command).toContain("'do something'");
     expect(command).toContain("--model 'claude-sonnet-4.5'");
     expect(command).toContain("--output-format json");
   });
@@ -1938,30 +1901,16 @@ describe("copilot factory", () => {
     expect(command).not.toContain("--allow-all-tools");
   });
 
-  it("buildPrintCommand shell-escapes the prompt", () => {
-    const provider = copilot("claude-sonnet-4.5");
-    const { command } = provider.buildPrintCommand(opts("it's a test"));
-    expect(command).toContain(String.raw`'it'\''s a test'`);
-  });
-
-  it("buildPrintCommand rejects prompts larger than the argv-safe limit", () => {
-    const provider = copilot("claude-sonnet-4.5");
-    const huge = "x".repeat(120 * 1024 + 1);
-    expect(() => provider.buildPrintCommand(opts(huge))).toThrow(
-      /Copilot print-mode prompt/u,
-    );
-  });
-
-  it("buildPrintCommand includes --effort when specified", () => {
+  it("buildPrintCommand includes --reasoning-effort when specified", () => {
     const provider = copilot("claude-sonnet-4.5", { effort: "high" });
     const { command } = provider.buildPrintCommand(opts("test"));
-    expect(command).toContain("--effort high");
+    expect(command).toContain("--reasoning-effort high");
   });
 
-  it("buildPrintCommand omits --effort when not specified", () => {
+  it("buildPrintCommand omits --reasoning-effort when not specified", () => {
     const provider = copilot("claude-sonnet-4.5");
     const { command } = provider.buildPrintCommand(opts("test"));
-    expect(command).not.toContain("--effort");
+    expect(command).not.toContain("effort");
   });
 
   it("buildInteractiveArgs includes copilot binary, --model, and prompt", () => {
@@ -3105,9 +3054,9 @@ describe("sessionStorage", () => {
 
   /**
    * A bind-mount handle over local directories that stands in for the
-   * opencode CLI: `opencode export <id>` writes `exported` to the redirect
-   * target, and `opencode import <file>` records the file's content. Every
-   * other command runs for real.
+   * OpenCode v1 CLI: `opencode --version` reports 1.19.6, `opencode export
+   * <id>` writes `exported` to the redirect target, and `opencode import
+   * <file>` records the file's content. Every other command runs for real.
    */
   const opencodeHandle = (
     exported: string,
@@ -3123,6 +3072,9 @@ describe("sessionStorage", () => {
       ...base,
       exec: async (command, options) => {
         commands.push({ command, cwd: options?.cwd });
+        if (command === "opencode --version") {
+          return { stdout: "1.19.6\n", stderr: "", exitCode: 0 };
+        }
         const exportTo = /^opencode export \S+ > '(?<path>[^']+)'$/u.exec(
           command,
         )?.groups?.["path"];

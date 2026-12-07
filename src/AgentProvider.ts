@@ -28,10 +28,23 @@ import {
   transferCopilotSession,
   transferPiSession,
 } from "./SessionStore.js";
-import type { HostSessionLookup } from "./SessionStore.js";
+import type { HostSessionLookup, SessionInterchange } from "./SessionStore.js";
 import type { BindMountSandboxHandle } from "./SandboxProvider.js";
 import type { ContextWindow } from "./ContextWindow.js";
 import { ForkNotSupportedError } from "./errors.js";
+import type { CodexConfig } from "./codexConfig.js";
+import { assertNoOwnedCodexKeys, codexConfigOverrides } from "./codexConfig.js";
+import type { ClaudeCodeConfig } from "./claudeCodeConfig.js";
+import {
+  assertNoOwnedClaudeCodeKeys,
+  claudeCodeConfigArgs,
+} from "./claudeCodeConfig.js";
+import type { OpenCodeConfig } from "./openCodeConfig.js";
+import {
+  assertNoOwnedOpenCodeKeys,
+  assertOneOpenCodeConfig,
+  openCodeConfigEnv,
+} from "./openCodeConfig.js";
 
 export type ParsedStreamEvent =
   | { type: "text"; text: string }
@@ -54,6 +67,19 @@ export type ParsedStreamEvent =
 /** @internal Single-quote a string for safe use in a POSIX shell command. */
 export const shellEscape = (s: string): string =>
   `'${s.replaceAll("'", String.raw`'\''`)}'`;
+
+/**
+ * Render a provider's `extraArgs` option as a shell fragment: each argument
+ * single-quoted and preceded by a space, ready to append to a print command.
+ * A function is called here, once per command built. `""` when there is
+ * nothing to add.
+ */
+const renderExtraArgs = (
+  extraArgs: readonly string[] | (() => readonly string[]) | undefined,
+): string => {
+  const args = typeof extraArgs === "function" ? extraArgs() : extraArgs;
+  return (args ?? []).map((arg) => ` ${shellEscape(arg)}`).join("");
+};
 
 /**
  * Build a `context_window` event from ONE model call's input-side buckets
@@ -230,22 +256,6 @@ const parseStreamJsonLine = (line: string): ParsedStreamEvent[] => {
     // Not valid JSON — skip
   }
   return [];
-};
-
-/**
- * Cursor Agent CLI print mode passes the prompt as a positional argv argument; stdin is not
- * documented for delivering the prompt. Linux enforces a per-argument limit (~128 KiB, ARG_MAX
- * stack). Stay slightly under so users get a clear error instead of spawn E2BIG.
- */
-const CURSOR_PRINT_PROMPT_MAX_BYTES = 120 * 1024;
-
-const assertCursorPrintPromptFitsArgv = (prompt: string): void => {
-  const n = Buffer.byteLength(prompt, "utf8");
-  if (n > CURSOR_PRINT_PROMPT_MAX_BYTES) {
-    throw new Error(
-      `Cursor print-mode prompt is ${n} bytes (max ${CURSOR_PRINT_PROMPT_MAX_BYTES} bytes). The Cursor CLI accepts the prompt only as a command-line argument; shorten the prompt or split the work. Other Sandcastle providers use stdin for large prompts.`,
-    );
-  }
 };
 
 /** Reads `<kind>ToolCall.args[field]` when it is a string. */
@@ -969,8 +979,30 @@ const parsePiStreamLine = (line: string): ParsedStreamEvent[] => {
  * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#pioptions}
  */
 export interface PiOptions {
-  /** Reasoning effort level, passed as Pi's `--thinking` flag. */
-  readonly thinking?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+  /**
+   * Reasoning effort level. Maps to the CLI's --thinking flag. When omitted,
+   * no flag is passed and pi uses its own default (`medium`), which some
+   * models reject: with pi 0.73.1, `anthropic/claude-haiku-5-5` returns a 400.
+   * Pass `"off"` for those. `"max"` needs pi 1.x: pi 0.73.1 warns that it is
+   * invalid and falls back to its default.
+   */
+  readonly thinking?:
+    | "off"
+    | "minimal"
+    | "low"
+    | "medium"
+    | "high"
+    | "xhigh"
+    | "max";
+  /**
+   * Extra arguments for the `pi -p` command, for flags Sandcastle has no option
+   * for (e.g. `["--approve"]`). Appended after Sandcastle's own flags, each
+   * shell-quoted. Pass a function to compute them per invocation: Sandcastle
+   * calls it each time it builds the command (every iteration, `resume()` and
+   * `fork()`). Not applied to `interactive()`. Don't repeat a flag Sandcastle
+   * already passes.
+   */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
   /** When false, session capture is disabled. Default: true. */
@@ -1014,7 +1046,7 @@ export const pi = (
       ? ` --${forkSession ? "fork" : "session"} ${shellEscape(resumeSession)}`
       : "";
     return {
-      command: `pi -p --mode json --model ${shellEscape(model)}${thinkingFlag}${sessionFlag}`,
+      command: `pi -p --mode json --model ${shellEscape(model)}${thinkingFlag}${sessionFlag}${renderExtraArgs(options?.extraArgs)}`,
       stdin: prompt,
     };
   },
@@ -1167,8 +1199,43 @@ export interface CodexOptions {
     readonly hostSessionsDir?: string;
     readonly sandboxSessionsDir?: string;
   };
-  /** Codex's `approvals_reviewer` config; `"auto_review"` has Codex's reviewer agent judge each approval request. */
+  /**
+   * Maps to Codex's `approvals_reviewer` config key (set via
+   * `-c approvals_reviewer="<value>"`). When set to `"auto_review"`, the
+   * provider swaps the default `--dangerously-bypass-approvals-and-sandbox`
+   * for an interactive approval policy (`approval_policy="on-request"`) and
+   * Codex's most permissive sandbox (`sandbox_mode="danger-full-access"`),
+   * both set with `-c` — auto-review needs something to review, and the
+   * safety boundary is the reviewer agent rather than the filesystem sandbox.
+   */
   readonly approvalsReviewer?: "user" | "auto_review";
+  /**
+   * Codex configuration: any key of Codex's `config.toml`, as a nested object
+   * (`CodexConfig`, generated from the `config-schema.json` of Codex 0.173.0).
+   * Each leaf becomes one `-c dotted.key=<TOML literal>` on every print
+   * command (every iteration, `resume()` and `fork()`), after Sandcastle's own
+   * flags and before `extraArgs`. Codex keeps the last `-c` for a key, so a
+   * `-c` in `extraArgs` wins over the same key here. Keys that aren't bare
+   * TOML keys (`"my.server"`) can't be dotted, so they go in one inline table
+   * at their parent's path, ahead of their siblings; Codex 0.173.0 merges that
+   * table into the same table of the user's `config.toml` rather than
+   * replacing it. Not applied to `interactive()`. Omits the keys Sandcastle
+   * sets from its own options (`model`, `model_reasoning_effort`,
+   * `approval_policy`, `sandbox_mode`, `approvals_reviewer`), and throws if
+   * one is set anyway.
+   */
+  readonly config?: CodexConfig;
+  /**
+   * Extra arguments for the `codex exec` command, for flags Sandcastle has no
+   * option for (e.g. `["-c", 'developer_instructions="..."']`). Appended after
+   * Sandcastle's own flags and before the prompt, each shell-quoted. `codex
+   * exec resume` and `codex exec fork` reject some flags `codex exec` takes
+   * (such as `-s` and `--add-dir`); `-c` works on all three. Pass a function to
+   * compute them per invocation: Sandcastle calls it each time it builds the
+   * command (every iteration, `resume()` and `fork()`). Not applied to
+   * `interactive()`. Don't repeat a flag Sandcastle already passes.
+   */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
 }
 
 /** The `codex exec` command for a print-mode run. */
@@ -1181,12 +1248,21 @@ const buildCodexPrintCommand = (
     ? ` -c ${shellEscape(`model_reasoning_effort="${options.effort}"`)}`
     : "";
   // auto_review only fires on interactive approvals, so the bypass flag is
-  // dropped in favour of `-a on-request`. `-s danger-full-access` disables
-  // Codex's own filesystem sandbox — Sandcastle owns that boundary, and
-  // here the reviewer agent owns the per-action approval boundary.
+  // dropped in favour of the on-request approval policy. The
+  // danger-full-access sandbox disables Codex's own filesystem sandbox —
+  // Sandcastle owns that boundary, and here the reviewer agent owns the
+  // per-action approval boundary. Both go through `-c`, not `-a`/`-s`:
+  // `codex exec` rejects `-a` (a top-level `codex` option), and `exec
+  // resume`/`exec fork` reject `-s` as well (Codex 0.145 to 0.173).
   const approvalsFlags =
     options?.approvalsReviewer === "auto_review"
-      ? ` -a on-request -s danger-full-access -c ${shellEscape(`approvals_reviewer="auto_review"`)}`
+      ? [
+          `approval_policy="on-request"`,
+          `sandbox_mode="danger-full-access"`,
+          `approvals_reviewer="auto_review"`,
+        ]
+          .map((override) => ` -c ${shellEscape(override)}`)
+          .join("")
       : " --dangerously-bypass-approvals-and-sandbox";
   // Codex distinguishes fork from resume at the verb level — `codex exec
   // fork <id>` leaves the parent rollout intact; `codex exec resume <id>`
@@ -1200,20 +1276,18 @@ const buildCodexPrintCommand = (
     base = "codex exec";
   }
   const stdinArg = resumeSession ? " -" : "";
+  const configFlags = codexConfigOverrides(options?.config)
+    .map((override) => ` -c ${shellEscape(override)}`)
+    .join("");
   return {
-    command: `${base} --json${approvalsFlags} -m ${shellEscape(model)}${effortFlag}${stdinArg}`,
+    command: `${base} --json${approvalsFlags} -m ${shellEscape(model)}${effortFlag}${configFlags}${renderExtraArgs(options?.extraArgs)}${stdinArg}`,
     stdin: prompt,
   };
 };
 
-/**
- * The agent provider for Codex, running the given model.
- *
- * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#codex}
- */
-export const codex = (
+const makeCodexProvider = (
   model: string,
-  options?: CodexOptions,
+  options: CodexOptions | undefined,
 ): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => ({
   name: "codex",
   env: options?.env ?? {},
@@ -1239,6 +1313,19 @@ export const codex = (
   },
 });
 
+/**
+ * The agent provider for Codex, running the given model.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#codex}
+ */
+export const codex = (
+  model: string,
+  options?: CodexOptions,
+): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => {
+  assertNoOwnedCodexKeys(options?.config);
+  return makeCodexProvider(model, options);
+};
+
 // ---------------------------------------------------------------------------
 // Cursor agent provider
 // ---------------------------------------------------------------------------
@@ -1249,6 +1336,15 @@ export const codex = (
  * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#cursoroptions}
  */
 export interface CursorOptions {
+  /**
+   * Extra arguments for the `agent --print` command, for flags Sandcastle has
+   * no option for (e.g. `["--approve-mcps"]`). Appended after Sandcastle's own
+   * flags and before the prompt (which follows a `--`), each shell-quoted. Pass
+   * a function to compute them per invocation: Sandcastle calls it each time it
+   * builds the command (every iteration, `resume()` and `fork()`). Not applied
+   * to `interactive()`. Don't repeat a flag Sandcastle already passes.
+   */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
   /** When false, session capture is disabled. Default: true. */
@@ -1317,15 +1413,16 @@ export const cursor = (
         agentProvider: "cursor",
       });
     }
-    assertCursorPrintPromptFitsArgv(prompt);
     const forceFlag = dangerouslySkipPermissions ? " --force" : "";
     // `--resume` takes an optional value, so the id is bound with `=`.
     const resumeFlag =
       resumeSession === undefined
         ? ""
         : ` --resume=${shellEscape(resumeSession)}`;
+    // With no prompt argument, print mode reads the prompt from stdin.
     return {
-      command: `agent --print --output-format stream-json --model ${shellEscape(model)} ${forceFlag}${resumeFlag} ${shellEscape(prompt)}`,
+      command: `agent --print --output-format stream-json --model ${shellEscape(model)}${forceFlag}${resumeFlag}${renderExtraArgs(options?.extraArgs)}`,
+      stdin: prompt,
     };
   },
 
@@ -1425,10 +1522,33 @@ const parseOpenCodeStreamLine = (line: string): ParsedStreamEvent[] => {
  * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#opencodeoptions}
  */
 export interface OpenCodeOptions {
+  /**
+   * Extra arguments for the `opencode run` command, for flags Sandcastle has no
+   * option for (e.g. `["--file", "notes.md"]`). Appended after Sandcastle's own
+   * flags and before the prompt (which follows a `--`), each shell-quoted. Pass
+   * a function to compute them per invocation: Sandcastle calls it each time it
+   * builds the command (every iteration, `resume()` and `fork()`). Not applied
+   * to `interactive()`. Don't repeat a flag Sandcastle already passes.
+   */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
   /** Provider-specific reasoning effort variant (e.g. "high", "max", "low", "minimal"). */
   readonly variant?: string;
   /** The mode OpenCode runs in (OpenCode calls it an agent), passed as OpenCode's `--agent` flag. */
   readonly agent?: string;
+  /**
+   * OpenCode configuration: any key of `opencode.json`, as an object
+   * (`OpenCodeConfig`, generated from `@opencode-ai/sdk` 1.19.6, which matches
+   * `opencode-ai` 1.19.6). Sent as JSON in the `OPENCODE_CONFIG_CONTENT`
+   * environment variable of every print command (every iteration, `resume()`
+   * and `fork()`), which OpenCode deep-merges over the repo's own
+   * `opencode.json`: a key set here wins, keys it doesn't set are kept, and
+   * arrays such as `instructions` are appended. Not applied to
+   * `interactive()`. Throws if `env` also sets `OPENCODE_CONFIG_CONTENT`.
+   * Omits the keys Sandcastle sets from its own options (`model`, set with
+   * `opencode(model)`, and `default_agent`, set with `agent`), and throws if
+   * one is set anyway.
+   */
+  readonly config?: OpenCodeConfig;
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
   /** When false, session capture is disabled. Default: true. */
@@ -1440,10 +1560,58 @@ export interface OpenCodeOptions {
   };
 }
 
+/** OpenCode v1 (`opencode-ai`) moves a session with top-level commands. */
+const OPENCODE_V1_INTERCHANGE: SessionInterchange = {
+  export: (id, path) =>
+    `opencode export ${shellEscape(id)} > ${shellEscape(path)}`,
+  import: (_id, path) => `opencode import ${shellEscape(path)}`,
+};
+
+/**
+ * OpenCode v2 (`@opencode/cli`) moved them under `opencode session` and
+ * rejects the v1 forms. `--standalone` runs them on a private server rather
+ * than the background service, whose port a native sandbox shares with the
+ * host's OpenCode.
+ */
+const OPENCODE_V2_INTERCHANGE: SessionInterchange = {
+  export: (id, path) =>
+    `opencode session export ${shellEscape(id)} --standalone > ${shellEscape(path)}`,
+  import: (_id, path) =>
+    `opencode session import ${shellEscape(path)} --standalone`,
+};
+
+/**
+ * The major version in `opencode --version` output: `1` from v1's `1.19.6`,
+ * `2` from v2's `opencode v2.4.3`. Undefined when there's no version in it.
+ */
+const openCodeMajorVersion = (output: string): number | undefined => {
+  const major = /(?:^|[\sv])(?<major>\d+)\.\d+\.\d+/u.exec(output)?.groups?.[
+    "major"
+  ];
+  return major === undefined ? undefined : Number(major);
+};
+
+/**
+ * The interchange commands for the OpenCode CLI installed in the sandbox,
+ * which may be either major version: a Docker image installs whichever the
+ * Dockerfile names, and a native sandbox runs the host's. Anything not
+ * reporting 2 or later gets the v1 commands, as before v2 existed.
+ */
+const openCodeInterchange = (
+  handle: BindMountSandboxHandle,
+): Promise<SessionInterchange> =>
+  handle
+    .exec("opencode --version")
+    .then((result) =>
+      result.exitCode === 0 && (openCodeMajorVersion(result.stdout) ?? 1) >= 2
+        ? OPENCODE_V2_INTERCHANGE
+        : OPENCODE_V1_INTERCHANGE,
+    );
+
 /**
  * OpenCode's sessions live in its SQLite database, so a session moves as the
- * JSON of `opencode export <id>`, its documented interchange format: exported
- * in the sandbox after a run, and `opencode import`ed from the sandbox repo
+ * JSON of OpenCode's export command, its documented interchange format:
+ * exported in the sandbox after a run, and imported from the sandbox repo
  * before a resume (ADR 0022). The import keeps the session id and re-homes the
  * session to the importing project, so no rewrite is needed.
  */
@@ -1462,10 +1630,53 @@ const makeOpenCodeSessionStorage = (
     hostPathsById: (id) => [hostPath(id), opencodeHostDatabase()],
     sandboxPath: (_cwd, id, dirs) =>
       posix.join(exportDirOverride ?? dirs.tmp, `${id}.json`),
-    sandboxExport: (id, path) =>
-      `opencode export ${shellEscape(id)} > ${shellEscape(path)}`,
-    sandboxImport: (_id, path) => `opencode import ${shellEscape(path)}`,
+    sandboxInterchange: openCodeInterchange,
   });
+};
+
+/**
+ * `export NAME=value; ` statements for env that only the print command gets.
+ * Agent env set this way doesn't reach `interactive()`, and noSandbox on
+ * Windows parses this form back into the spawned process's env (see
+ * `sandboxes/posixSimpleCommand.ts`).
+ */
+const renderPrintEnv = (env: Readonly<Record<string, string>>): string =>
+  Object.entries(env)
+    .map(([key, value]) => `export ${key}=${shellEscape(value)}; `)
+    .join("");
+
+const buildOpenCodePrintCommand = (
+  model: string,
+  options: OpenCodeOptions | undefined,
+  {
+    prompt,
+    dangerouslySkipPermissions,
+    resumeSession,
+    forkSession,
+  }: AgentCommandOptions,
+): PrintCommand => {
+  const printEnv = renderPrintEnv(openCodeConfigEnv(options?.config));
+  const variantFlag = options?.variant
+    ? ` --variant ${shellEscape(options.variant)}`
+    : "";
+  const agentFlag = options?.agent
+    ? ` --agent ${shellEscape(options.agent)}`
+    : "";
+  const permissionsFlag = dangerouslySkipPermissions
+    ? " --dangerously-skip-permissions"
+    : "";
+  // `--fork` copies the session to a new id before continuing, leaving the
+  // parent untouched; it needs `--session`.
+  const sessionFlags =
+    resumeSession === undefined
+      ? ""
+      : ` --session ${shellEscape(resumeSession)}${forkSession === true ? " --fork" : ""}`;
+  // `opencode run` appends a piped stdin to its message; with no message
+  // argument, stdin is the whole prompt.
+  return {
+    command: `${printEnv}opencode run --format json --model ${shellEscape(model)}${variantFlag}${agentFlag}${permissionsFlag}${sessionFlags}${renderExtraArgs(options?.extraArgs)}`,
+    stdin: prompt,
+  };
 };
 
 /**
@@ -1476,74 +1687,38 @@ const makeOpenCodeSessionStorage = (
 export const opencode = (
   model: string,
   options?: OpenCodeOptions,
-): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => ({
-  name: "opencode",
-  env: options?.env ?? {},
-  captureSessions: options?.captureSessions ?? true,
-  sessionStorage: makeOpenCodeSessionStorage(options),
+): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => {
+  assertOneOpenCodeConfig(options?.config, options?.env);
+  assertNoOwnedOpenCodeKeys(options?.config);
+  return {
+    name: "opencode",
+    env: options?.env ?? {},
+    captureSessions: options?.captureSessions ?? true,
+    sessionStorage: makeOpenCodeSessionStorage(options),
 
-  buildPrintCommand({
-    prompt,
-    dangerouslySkipPermissions,
-    resumeSession,
-    forkSession,
-  }: AgentCommandOptions): PrintCommand {
-    const variantFlag = options?.variant
-      ? ` --variant ${shellEscape(options.variant)}`
-      : "";
-    const agentFlag = options?.agent
-      ? ` --agent ${shellEscape(options.agent)}`
-      : "";
-    const permissionsFlag = dangerouslySkipPermissions
-      ? " --dangerously-skip-permissions"
-      : "";
-    // `--fork` copies the session to a new id before continuing, leaving the
-    // parent untouched; it needs `--session`.
-    const sessionFlags =
-      resumeSession === undefined
-        ? ""
-        : ` --session ${shellEscape(resumeSession)}${forkSession === true ? " --fork" : ""}`;
-    return {
-      command: `opencode run --format json --model ${shellEscape(model)}${variantFlag}${agentFlag}${permissionsFlag}${sessionFlags} ${shellEscape(prompt)}`,
-    };
-  },
+    buildPrintCommand(commandOptions: AgentCommandOptions): PrintCommand {
+      return buildOpenCodePrintCommand(model, options, commandOptions);
+    },
 
-  buildInteractiveArgs({ prompt }: AgentCommandOptions): string[] {
-    const args = ["opencode", "--model", model];
-    if (options?.agent) args.push("--agent", options.agent);
-    // The TUI's seed-prompt flag is `--prompt` (long form only); `-p` is the
-    // `opencode run`/`attach` basic-auth password flag, not a prompt seed.
-    // Pre-fills the textbox but does not auto-submit (sst/opencode#3937).
-    if (prompt) args.push("--prompt", prompt);
-    return args;
-  },
+    buildInteractiveArgs({ prompt }: AgentCommandOptions): string[] {
+      const args = ["opencode", "--model", model];
+      if (options?.agent) args.push("--agent", options.agent);
+      // The TUI's seed-prompt flag is `--prompt` (long form only); `-p` is the
+      // `opencode run`/`attach` basic-auth password flag, not a prompt seed.
+      // Pre-fills the textbox but does not auto-submit (sst/opencode#3937).
+      if (prompt) args.push("--prompt", prompt);
+      return args;
+    },
 
-  parseStreamLine(line: string): ParsedStreamEvent[] {
-    return parseOpenCodeStreamLine(line);
-  },
-});
+    parseStreamLine(line: string): ParsedStreamEvent[] {
+      return parseOpenCodeStreamLine(line);
+    },
+  };
+};
 
 // ---------------------------------------------------------------------------
 // GitHub Copilot CLI agent provider
 // ---------------------------------------------------------------------------
-
-/**
- * Copilot CLI print mode passes the prompt as the `-p` argv argument. (The CLI
- * can also read a prompt piped on stdin — `echo "..." | copilot` — but we use
- * the `-p` argv form here for parity with the tested print-command path.) Linux
- * enforces a per-argument limit (~128 KiB, ARG_MAX stack). Stay slightly under
- * so users get a clear error instead of spawn E2BIG. Mirrors the Cursor guard.
- */
-const COPILOT_PRINT_PROMPT_MAX_BYTES = 120 * 1024;
-
-const assertCopilotPrintPromptFitsArgv = (prompt: string): void => {
-  const n = Buffer.byteLength(prompt, "utf8");
-  if (n > COPILOT_PRINT_PROMPT_MAX_BYTES) {
-    throw new Error(
-      `Copilot print-mode prompt is ${n} bytes (max ${COPILOT_PRINT_PROMPT_MAX_BYTES} bytes). This provider passes the prompt as a command-line argument; shorten the prompt or split the work. Other Sandcastle providers use stdin for large prompts.`,
-    );
-  }
-};
 
 /**
  * Parse one line of `copilot --output-format json` JSONL output.
@@ -1641,8 +1816,29 @@ const parseCopilotStreamLine = (line: string): ParsedStreamEvent[] => {
  * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#copilotoptions}
  */
 export interface CopilotOptions {
-  /** Reasoning effort level. Maps to the CLI's --effort flag. */
-  readonly effort?: "low" | "medium" | "high";
+  /**
+   * Extra arguments for the `copilot` print command, for flags Sandcastle has no
+   * option for (e.g. `["--max-ai-credits", "30"]`). Appended after Sandcastle's
+   * own flags, each shell-quoted. Pass a function to compute them per
+   * invocation: Sandcastle calls it each time it builds the command (every
+   * iteration, `resume()` and `fork()`). Not applied to `interactive()`. Don't
+   * repeat a flag Sandcastle already passes.
+   */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
+  /**
+   * Reasoning effort level. Maps to the CLI's `--reasoning-effort` flag.
+   * Which levels a model supports is up to the model. Copilot 1.0.10 to
+   * 1.0.40 accept `low` to `xhigh`; `none` and `max` need 1.0.60, `minimal`
+   * 1.0.80.
+   */
+  readonly effort?:
+    | "none"
+    | "minimal"
+    | "low"
+    | "medium"
+    | "high"
+    | "xhigh"
+    | "max";
   /** Environment variables injected by this agent provider. */
   readonly env?: Record<string, string>;
   /** When false, session capture is disabled. Default: true. */
@@ -1684,6 +1880,13 @@ const makeCopilotSessionStorage = (
 };
 
 /**
+ * `--effort` is now only a hidden alias of `--reasoning-effort`; both
+ * spellings parse on every Copilot that has the flag (1.0.10 onwards).
+ */
+const copilotEffortFlag = (effort: CopilotOptions["effort"]): string =>
+  effort ? ` --reasoning-effort ${effort}` : "";
+
+/**
  * The agent provider for the GitHub Copilot CLI, running the given model.
  *
  * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#copilot}
@@ -1710,16 +1913,16 @@ export const copilot = (
         agentProvider: "copilot",
       });
     }
-    assertCopilotPrintPromptFitsArgv(prompt);
     const allowAll = dangerouslySkipPermissions ? " --allow-all-tools" : "";
-    const effortFlag = options?.effort ? ` --effort ${options.effort}` : "";
     // `--resume` takes an optional value, so the id is bound with `=`.
     const resumeFlag =
       resumeSession === undefined
         ? ""
         : ` --resume=${shellEscape(resumeSession)}`;
+    // A piped prompt runs non-interactively; `-p` would make it ignore stdin.
     return {
-      command: `copilot -p ${shellEscape(prompt)} --output-format json --model ${shellEscape(model)}${allowAll}${effortFlag}${resumeFlag}`,
+      command: `copilot --output-format json --model ${shellEscape(model)}${allowAll}${copilotEffortFlag(options?.effort)}${resumeFlag}${renderExtraArgs(options?.extraArgs)}`,
+      stdin: prompt,
     };
   },
 
@@ -1759,14 +1962,60 @@ export interface ClaudeCodeOptions {
     readonly hostProjectsDir?: string;
     readonly sandboxProjectsDir?: string;
   };
-  /** Passed as Claude Code's `--permission-mode` flag, in place of `--dangerously-skip-permissions`. */
+  /**
+   * Maps directly to Claude's `--permission-mode` flag. When set, replaces the
+   * default `--dangerously-skip-permissions` Sandcastle passes on AFK runs —
+   * the two flags are mutually exclusive on Claude's CLI. Use `"auto"` for
+   * AI-mediated per-tool approve/deny on unsandboxed host runs. `"manual"`
+   * needs a recent Claude Code (2.1.250 has it; 2.1.100 rejects it), and
+   * `"default"` still parses on current Claude Code though it's no longer
+   * listed.
+   */
   readonly permissionMode?:
     | "default"
     | "acceptEdits"
     | "plan"
     | "auto"
     | "dontAsk"
-    | "bypassPermissions";
+    | "bypassPermissions"
+    | "manual";
+  /**
+   * Stop each `claude --print` invocation once its estimated spend reaches
+   * this many US dollars. Maps to Claude Code's `--max-budget-usd`. The cap
+   * applies per invocation (each iteration, `resume()` and `fork()`), not
+   * across a whole run, and spend can pass it slightly. Not applied to
+   * `interactive()`.
+   */
+  readonly maxBudgetUsd?: number;
+  /**
+   * Stop each `claude --print` invocation after this many agentic turns.
+   * Maps to Claude Code's `--max-turns`. Applies per invocation, like
+   * `maxBudgetUsd`. Not applied to `interactive()`.
+   */
+  readonly maxTurns?: number;
+  /**
+   * Claude Code configuration: any key of Claude Code's `settings.json`, such
+   * as `permissions` or `hooks` (`ClaudeCodeConfig`, generated from the Agent
+   * SDK for Claude Code 2.1.334). Passed as Claude Code's
+   * `--settings '<json>'` on every print command (every iteration, `resume()`
+   * and `fork()`), after Sandcastle's own flags and before `extraArgs`. Claude
+   * Code loads it into its "flag settings" layer, merged over the user's and
+   * the project's settings. A `--settings` in `extraArgs` replaces this one
+   * wholesale: Claude Code keeps only the last. Not applied to `interactive()`.
+   * Rejects the keys Sandcastle sets from its own options (`model`,
+   * `effortLevel`, `env`, `permissions.defaultMode`), and throws if one is set
+   * anyway.
+   */
+  readonly config?: ClaudeCodeConfig;
+  /**
+   * Extra arguments for the `claude --print` command, for Claude Code flags
+   * Sandcastle has no option for (e.g. `["--mcp-config", "mcp.json"]`).
+   * Appended after Sandcastle's own flags, each shell-quoted. Pass a function
+   * to compute them per invocation: Sandcastle calls it each time it builds the
+   * command (every iteration, `resume()` and `fork()`). Not applied to
+   * `interactive()`. Don't repeat a flag Sandcastle already passes.
+   */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
 }
 
 /** The `claude --print` command for a print-mode run. */
@@ -1790,6 +2039,12 @@ const buildClaudePrintCommand = (
     ? ` --permission-mode ${options.permissionMode}`
     : skipPermissionsFlag;
   const effortFlag = options?.effort ? ` --effort ${options.effort}` : "";
+  const maxTurnsFlag =
+    options?.maxTurns === undefined ? "" : ` --max-turns ${options.maxTurns}`;
+  const maxBudgetFlag =
+    options?.maxBudgetUsd === undefined
+      ? ""
+      : ` --max-budget-usd ${options.maxBudgetUsd}`;
   const resumeFlag = resumeSession
     ? ` --resume ${shellEscape(resumeSession)}`
     : "";
@@ -1797,8 +2052,9 @@ const buildClaudePrintCommand = (
   // to write the continuation as a new session rather than mutating the
   // resumed one. See ADR 0018.
   const forkFlag = resumeSession && forkSession ? " --fork-session" : "";
+  const configFlag = renderExtraArgs(claudeCodeConfigArgs(options?.config));
   return {
-    command: `claude --print --verbose${permissionFlag} --output-format stream-json --model ${shellEscape(model)}${effortFlag}${resumeFlag}${forkFlag}`,
+    command: `claude --print --verbose${permissionFlag} --output-format stream-json --model ${shellEscape(model)}${effortFlag}${maxTurnsFlag}${maxBudgetFlag}${resumeFlag}${forkFlag}${configFlag}${renderExtraArgs(options?.extraArgs)}`,
     stdin: prompt,
   };
 };
@@ -1836,14 +2092,25 @@ const parseClaudeSessionUsage = (
   return undefined;
 };
 
-/**
- * The agent provider for Claude Code, running the given model.
- *
- * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#claudecode}
- */
-export const claudeCode = (
+/** Throw when `maxBudgetUsd` or `maxTurns` could only fail the agent's first call. */
+const validateClaudeLimits = (options: ClaudeCodeOptions | undefined): void => {
+  const budget = options?.maxBudgetUsd;
+  if (budget !== undefined && !(Number.isFinite(budget) && budget > 0)) {
+    throw new Error(
+      `claudeCode(): maxBudgetUsd must be a positive, finite number of US dollars. Received: ${budget}`,
+    );
+  }
+  const turns = options?.maxTurns;
+  if (turns !== undefined && !(Number.isInteger(turns) && turns > 0)) {
+    throw new Error(
+      `claudeCode(): maxTurns must be a positive integer. Received: ${turns}`,
+    );
+  }
+};
+
+const makeClaudeCodeProvider = (
   model: string,
-  options?: ClaudeCodeOptions,
+  options: ClaudeCodeOptions | undefined,
 ): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => ({
   name: "claude-code",
   env: options?.env ?? {},
@@ -1878,3 +2145,17 @@ export const claudeCode = (
     return parseClaudeSessionUsage(content);
   },
 });
+
+/**
+ * The agent provider for Claude Code, running the given model.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#claudecode}
+ */
+export const claudeCode = (
+  model: string,
+  options?: ClaudeCodeOptions,
+): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => {
+  validateClaudeLimits(options);
+  assertNoOwnedClaudeCodeKeys(options?.config);
+  return makeClaudeCodeProvider(model, options);
+};

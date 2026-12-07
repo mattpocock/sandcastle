@@ -26,6 +26,6 @@
       "@ai-hero/sandcastle/sandboxes/*": ["../src/sandboxes/*.ts"]
     }
   },
-  "include": ["**/*.ts", "../src/vercel-sandbox.d.ts"],
+  "include": ["**/*.ts"],
   "exclude": ["worktrees", "logs"]
 }

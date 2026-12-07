@@ -10,6 +10,7 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import type { StdioOptions } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createBindMountSandboxProvider } from "../SandboxProvider.js";
+import { checkedRunArgs, PODMAN_OWNED_RUN_FLAGS } from "../engineRunArgs.js";
 import {
   collectEngineExec,
   shellArgsReportingExit,
@@ -21,8 +22,7 @@ import type {
   ExecResult,
   InteractiveExecOptions,
 } from "../SandboxProvider.js";
-import type { MountConfig } from "../MountConfig.js";
-import type { SelinuxLabel } from "../mountUtils.js";
+import type { MountConfig, SelinuxLabel } from "../mountUtils.js";
 import type { LinuxCapability } from "../LinuxCapability.js";
 import {
   defaultImageName,
@@ -32,6 +32,7 @@ import {
 } from "../mountUtils.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { registerShutdown } from "../shutdownRegistry.js";
+import { engineEnv } from "../engineEnv.js";
 
 export type { LinuxCapability } from "../LinuxCapability.js";
 
@@ -71,6 +72,20 @@ export interface PodmanOptions {
   readonly memory?: string;
   /** The most processes the container may run, via `--pids-limit`. */
   readonly pidsLimit?: number;
+  /**
+   * Extra `podman run` flags, for the ones Sandcastle has no option for.
+   * They go after Sandcastle's own flags and before the image, as is:
+   *
+   * - `["--security-opt", "no-new-privileges"]` → no process can gain privileges (setuid, file capabilities)
+   * - `["--init"]` → an init process as PID 1, which reaps zombies and forwards signals
+   *
+   * A flag Sandcastle sets itself, or has an option for (`-e`, `-v`,
+   * `--user`, `--userns`, `--network`, `--entrypoint`, `--name`, `-d`…),
+   * throws when `podman()` is called, naming the option to use instead.
+   * Every other flag is passed through unchecked, including ones that weaken
+   * the container, such as `--privileged`.
+   */
+  readonly runArgs?: readonly string[];
 }
 
 /**
@@ -79,6 +94,7 @@ export interface PodmanOptions {
  * @see {@link https://www.aihero.dev/sandcastle/sandboxes-podman#podman}
  */
 export const podman = (options?: PodmanOptions): SandboxProvider => {
+  const runArgs = checkedRunArgs("podman", options, PODMAN_OWNED_RUN_FLAGS);
   const configuredImageName = options?.imageName;
   const selinuxLabel = options?.selinuxLabel ?? "z";
   const userns = options?.userns ?? "keep-id";
@@ -128,11 +144,11 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
       // Pre-flight: verify image exists locally
       await checkImageExists(imageName);
 
-      const env = { ...createOptions.env, HOME: "/home/agent" };
-      const envArgs = Object.entries(env).flatMap(([key, value]) => [
-        "-e",
-        `${key}=${value}`,
-      ]);
+      // Values reach `podman run` through its own env, not its command line.
+      const { flags: envArgs, childEnv } = engineEnv({
+        ...createOptions.env,
+        HOME: "/home/agent",
+      });
       const volumeArgs = volumeMounts.flatMap((v) => ["-v", v]);
       const usernsArgs =
         userns === false
@@ -190,9 +206,11 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
             ...volumeArgs,
             "--entrypoint",
             "sleep",
+            ...runArgs,
             imageName,
             "infinity",
           ],
+          { env: childEnv },
           (error) => {
             if (error) {
               reject(new Error(`podman run failed: ${error.message}`));
@@ -242,14 +260,31 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
       // plain `rm -f` waits out the 10 s StopTimeout before SIGKILL. The 5 s
       // timeout below would kill that `rm` mid-stop and leave the container
       // in `Stopping` indefinitely.
+      // The 5 s wait keeps Ctrl+C from hanging on a wedged engine. Under load
+      // `rm` can take longer (an exec session can take many seconds to shut
+      // down), so when the wait runs out or `rm` fails, a detached `rm` takes
+      // over and finishes the removal after this process exits.
+      const removeArgs = ["rm", "-f", "--time", "0", containerName];
       const removeContainerSync = () => {
         try {
-          execFileSync("podman", ["rm", "-f", "--time", "0", containerName], {
+          execFileSync("podman", removeArgs, {
             stdio: "ignore",
             timeout: 5000,
           });
         } catch {
-          /* best-effort */
+          try {
+            const detachedRemove = spawn("podman", removeArgs, {
+              detached: true,
+              windowsHide: true,
+              stdio: "ignore",
+            });
+            detachedRemove.on("error", () => {
+              /* best-effort */
+            });
+            detachedRemove.unref();
+          } catch {
+            /* best-effort */
+          }
         }
       };
       const unregisterShutdown = registerShutdown(removeContainerSync);

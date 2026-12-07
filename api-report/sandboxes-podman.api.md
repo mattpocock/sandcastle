@@ -31,6 +31,7 @@ export interface PodmanOptions {
     readonly mounts?: readonly MountConfig[];
     readonly network?: string | readonly string[];
     readonly pidsLimit?: number;
+    readonly runArgs?: readonly string[];
     // Warning: (ae-forgotten-export) The symbol "SelinuxLabel" needs to be exported by the entry point podman.d.ts
     readonly selinuxLabel?: SelinuxLabel;
     readonly userns?: "keep-id" | false;

@@ -25,6 +25,7 @@ import {
   getSandboxProvider,
   getNextStepsLines,
   detectPackageManager,
+  getCustomizePrompt,
   addDependencyCommand,
   hostHasDependency,
   getTemplateDependencies,
@@ -36,9 +37,11 @@ import {
 } from "./InitService.js";
 import type {
   AgentEntry,
+  HostBd,
   IssueTrackerEntry,
   PackageManager,
   SandboxProviderEntry,
+  ScaffoldResult,
 } from "./InitService.js";
 import { defaultImageName } from "./sandboxes/docker.js";
 import { ConfigDirError, InitError } from "./errors.js";
@@ -260,15 +263,34 @@ const choiceToTriBool = (
 ): Option.Option<boolean> =>
   opt._tag === "Some" ? Option.some(opt.value === "true") : Option.none();
 
-/** The host's `bd version`, or undefined when bd isn't on the PATH. */
-const detectHostBdVersion = (cwd: string): Effect.Effect<string | undefined> =>
+/**
+ * Runs `bd version` on the host. Only a spawn that can't find bd (ENOENT)
+ * means it isn't on the PATH; any other failure is a bd that failed.
+ */
+const detectHostBd = (cwd: string): Effect.Effect<HostBd> =>
   Effect.async((resume) => {
     execFile(
       "bd",
       ["version"],
       { cwd, encoding: "utf8", timeout: 15_000 },
-      (_error, stdout, stderr) => {
-        resume(Effect.succeed(parseBdVersion(`${stdout}\n${stderr}`)));
+      (error, stdout, stderr) => {
+        if (error?.code === "ENOENT") {
+          resume(Effect.succeed({ _tag: "Missing" }));
+          return;
+        }
+        const version =
+          error === null ? parseBdVersion(`${stdout}\n${stderr}`) : undefined;
+        resume(
+          Effect.succeed(
+            version === undefined
+              ? {
+                  _tag: "Failed",
+                  output:
+                    (stderr.trim() || stdout.trim() || error?.message) ?? "",
+                }
+              : { _tag: "Found", version },
+          ),
+        );
       },
     );
   });
@@ -636,7 +658,7 @@ const warnHostPrerequisites = (
       selection.issueTracker.name === "beads" &&
       sandboxProvider.image !== undefined
     ) {
-      const warning = beadsVersionWarning(yield* detectHostBdVersion(cwd));
+      const warning = beadsVersionWarning(yield* detectHostBd(cwd));
       if (warning !== undefined) {
         yield* d.status(warning, "warn");
       }
@@ -830,7 +852,7 @@ const scaffoldSelection = (
     readonly createLabel: boolean;
     readonly customImageName: string | undefined;
   },
-): Effect.Effect<{ mainFilename: string }, InitError, FileSystem.FileSystem> =>
+): Effect.Effect<ScaffoldResult, InitError, FileSystem.FileSystem> =>
   scaffold(options.cwd, {
     agent: selection.agent,
     model: selection.model,
@@ -862,9 +884,22 @@ const printLines = (
     }
   });
 
+/** Ends init with a prompt for the user's own coding agent to fit the files. */
+const printCustomizePrompt = (
+  mainFilename: string,
+  sandboxProvider: SandboxProviderEntry,
+): Effect.Effect<void, never, Display> =>
+  Effect.gen(function* () {
+    const d = yield* Display;
+    const { intro, prompt } = getCustomizePrompt(mainFilename, sandboxProvider);
+    yield* d.text(intro);
+    yield* d.text(prompt);
+  });
+
 /**
  * After scaffolding: offer the template's host dependencies and the image
- * build, then print the next steps.
+ * build, then print the next steps and the prompt that fits the scaffold to
+ * the project.
  */
 const completeInit = (
   selection: InitSelection,
@@ -873,7 +908,7 @@ const completeInit = (
     readonly cwd: string;
     readonly isInteractive: boolean;
     readonly flags: InitFlags;
-    readonly mainFilename: string;
+    readonly scaffold: ScaffoldResult;
   },
 ): Effect.Effect<
   void,
@@ -901,13 +936,19 @@ const completeInit = (
     yield* printLines(
       getNextStepsLines(
         selection.template,
-        context.mainFilename,
+        context.scaffold.mainFilename,
         selection.issueTracker,
         selection.agent,
         packageManager,
         installedDependencies,
         selection.sandboxProvider,
+        context.scaffold.projectCommands.install !== undefined,
       ),
+    );
+
+    yield* printCustomizePrompt(
+      context.scaffold.mainFilename,
+      selection.sandboxProvider,
     );
   });
 
@@ -959,7 +1000,7 @@ const initCommand = Command.make(
       yield* completeInit(selection, choices, {
         ...context,
         flags,
-        mainFilename: scaffoldResult.mainFilename,
+        scaffold: scaffoldResult,
       });
     }),
 );

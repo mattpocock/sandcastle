@@ -279,15 +279,17 @@ export const interactive = async (
     let worktreeInfo: WorktreeManager.WorktreeInfo | undefined;
 
     if (!isHeadMode) {
+      const timeoutMs = options.timeouts?.worktreeCreationMs;
       worktreeInfo = yield* d.taskLog("Creating worktree", () =>
-        WorktreeManager.pruneStale(hostRepoDir).pipe(
+        WorktreeManager.pruneStale(hostRepoDir, { timeoutMs }).pipe(
           Effect.catchAll(() => Effect.void),
           Effect.andThen(
             branch !== undefined && branch !== ""
-              ? WorktreeManager.create(hostRepoDir, { branch })
+              ? WorktreeManager.create(hostRepoDir, { branch, timeoutMs })
               : WorktreeManager.create(hostRepoDir, {
                   name: options.name,
                   tempBranch: resolvedBranch,
+                  timeoutMs,
                 }),
           ),
         ),
@@ -456,13 +458,13 @@ export const interactive = async (
 
       const exitCode = lifecycleResult.result;
 
-      // Check for uncommitted changes (worktree mode only)
+      // Keep the worktree unless it is known to be clean (worktree mode only)
       let preservedWorktreePath: string | undefined;
       if (worktreeInfo) {
-        const hasUncommitted = yield* WorktreeManager.hasUncommittedChanges(
+        const changes = yield* WorktreeManager.checkWorktreeChanges(
           worktreeInfo.path,
-        ).pipe(Effect.catchAll(() => Effect.succeed(false)));
-        if (hasUncommitted) {
+        );
+        if (changes !== "clean") {
           preservedWorktreePath = worktreeInfo.path;
         }
       }

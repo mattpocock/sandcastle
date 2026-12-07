@@ -10,7 +10,11 @@ import { join, posix } from "node:path";
 import { FileSystem } from "@effect/platform";
 import { Effect, Option } from "effect";
 import type { BindMountCreateOptions } from "./SandboxProvider.js";
-import { hostPathToolchainFromEnv } from "./hostPathToolchain.js";
+import {
+  hostPathToolchainFromEnv,
+  hostPathToolchainRunsFromEnv,
+} from "./hostPathToolchain.js";
+import type { HostPathToolchainRoots } from "./hostPathToolchain.js";
 import { resolveIdentityMounts } from "./identityMounts.js";
 import type { IdentityMount, MountConfig } from "./identityMounts.js";
 import { developerDirReadRoot } from "./seatbeltDeveloperDir.js";
@@ -20,11 +24,14 @@ import {
   checkMachServices,
 } from "./seatbeltProfile.js";
 import type { SeatbeltPolicy, SeatbeltPolicyInput } from "./seatbeltProfile.js";
-import { SeatbeltError } from "./errors.js";
+import type { PrivateDirs } from "./seatbeltPrivateDirs.js";
 
 /** The construction check, from its own module (it runs a process, synchronously). */
 export { SANDBOX_EXEC, assertSeatbeltUsable } from "./seatbeltPreflight.js";
 export type { IdentityMount, MountConfig } from "./identityMounts.js";
+/** A sandbox's private dirs, from their own module. */
+export { makePrivateDirs, removePrivateDirs } from "./seatbeltPrivateDirs.js";
+export type { PrivateDirs } from "./seatbeltPrivateDirs.js";
 /** Output collection and file copies, shared by the native sandbox providers. */
 export { collectOutput, copyCreatingParents } from "./nativeSandboxIo.js";
 
@@ -93,48 +100,6 @@ export const seatbeltMounts = (
   mounts: readonly MountConfig[],
 ): IdentityMount[] => resolveIdentityMounts("seatbelt", mounts, SANDBOX_HOME);
 
-/** The real host dirs behind a sandbox's private home and temp dir. */
-export interface PrivateDirs {
-  readonly root: string;
-  readonly home: string;
-  readonly tmp: string;
-}
-
-/** Creates a sandbox's private dirs under the host temp dir, at their real paths. */
-export const makePrivateDirs: Effect.Effect<
-  PrivateDirs,
-  SeatbeltError,
-  FileSystem.FileSystem
-> = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  // Seatbelt matches real paths (/private/var/…, not /var/…).
-  const root = yield* fs.realPath(
-    yield* fs.makeTempDirectory({ prefix: "sandcastle-seatbelt-" }),
-  );
-  const dirs = { root, home: join(root, "home"), tmp: join(root, "tmp") };
-  yield* fs.makeDirectory(dirs.home);
-  yield* fs.makeDirectory(dirs.tmp);
-  return dirs;
-}).pipe(
-  Effect.mapError(
-    (e) =>
-      new SeatbeltError({
-        message: `Couldn't create the seatbelt() sandbox's private dirs: ${e.message}`,
-      }),
-  ),
-);
-
-/** Removes a sandbox's private dirs. */
-export const removePrivateDirs = (
-  dirs: PrivateDirs,
-): Effect.Effect<void, never, FileSystem.FileSystem> =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    yield* fs
-      .remove(dirs.root, { recursive: true })
-      .pipe(Effect.orElse(() => Effect.void));
-  });
-
 /** What every exec of one sandbox shares: its policy and its env. */
 export interface SandboxSetup {
   readonly policy: SeatbeltPolicy;
@@ -169,10 +134,33 @@ const sandboxEnv = (
   // `xcrun_db` moves the cache file into the private temp dir.
   xcrun_db: join(dirs.tmp, "xcrun_db"),
   ...userEnv,
-  PATH: pathEntries.length > 0 ? pathEntries.join(":") : FALLBACK_PATH,
+  // The private bin dir first, for its mktemp shim.
+  PATH: [
+    dirs.bin,
+    ...(pathEntries.length > 0 ? pathEntries : [FALLBACK_PATH]),
+  ].join(":"),
   HOME: dirs.home,
   TMPDIR: dirs.tmp,
 });
+
+/**
+ * What seatbelt() shows of the host toolchain whatever the host PATH names.
+ * Init checks the agent CLI against these too, so it warns when seatbelt()
+ * won't run it.
+ */
+const SEATBELT_TOOLCHAIN_ROOTS: HostPathToolchainRoots = {
+  coveredRoots: SYSTEM_READ_ROOTS,
+  deniedRoots: [],
+};
+
+/**
+ * True when seatbelt() can run `command` from the host `PATH`: init's agent CLI
+ * check, held to the rules seatbelt() mounts the host toolchain by.
+ */
+export const seatbeltRunsHostCommand = (
+  command: string,
+): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
+  hostPathToolchainRunsFromEnv(SEATBELT_TOOLCHAIN_ROOTS, command);
 
 /** The policy and env shared by every exec of one sandbox. */
 export const sandboxSetup = (
@@ -182,10 +170,7 @@ export const sandboxSetup = (
 ): Effect.Effect<SandboxSetup, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const toolchain = yield* hostPathToolchainFromEnv({
-      coveredRoots: SYSTEM_READ_ROOTS,
-      deniedRoots: [],
-    });
+    const toolchain = yield* hostPathToolchainFromEnv(SEATBELT_TOOLCHAIN_ROOTS);
     const developerDir = yield* developerDirReadRoot(
       fs,
       options.env["DEVELOPER_DIR"],
@@ -196,6 +181,7 @@ export const sandboxSetup = (
     const policy = buildSeatbeltPolicy({
       readableRoots: [
         ...SYSTEM_READ_ROOTS,
+        dirs.bin,
         ...Option.toArray(developerDir),
         ...toolchain.readableDirs,
         ...mounts.filter((m) => m.readonly).map((m) => m.hostPath),
