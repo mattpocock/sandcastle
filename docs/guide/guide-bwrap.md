@@ -70,7 +70,7 @@ import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: bwrap(),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -87,7 +87,7 @@ import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 const cache = "/home/me/.cache/my-tool";
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: bwrap({
     mounts: [{ hostPath: cache, sandboxPath: cache, readonly: true }],
   }),

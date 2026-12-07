@@ -104,7 +104,7 @@ import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: seatbelt(),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -123,7 +123,7 @@ import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 const browsers = "/Users/me/Library/Caches/ms-playwright";
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: seatbelt({
     machServices: {
       register: ["org.chromium.*"],

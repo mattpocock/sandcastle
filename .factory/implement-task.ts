@@ -57,7 +57,7 @@ await using sandbox = await worktree.createSandbox({
 
 const result = await sandbox.run({
   name: `Implementer #${issueNumber}`,
-  agent: sandcastle.claudeCode("claude-opus-4-8"),
+  agent: sandcastle.claudeCode("claude-opus-5-5"),
   promptFile: "./.sandcastle/implement-prompt.md",
   promptArgs: {
     ISSUE_NUMBER: issueNumber,
@@ -69,7 +69,7 @@ const result = await sandbox.run({
 if (result.commits.length > 0) {
   await sandbox.run({
     name: `Reviewer #${issueNumber}`,
-    agent: sandcastle.claudeCode("claude-opus-4-8"),
+    agent: sandcastle.claudeCode("claude-opus-5-5"),
     promptFile: "./.sandcastle/review-prompt.md",
     promptArgs: {
       ISSUE_NUMBER: issueNumber,

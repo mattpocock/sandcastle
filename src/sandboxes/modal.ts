@@ -3,7 +3,7 @@
  *
  * Usage:
  *   import { modal } from "@ai-hero/sandcastle/sandboxes/modal";
- *   await run({ agent: claudeCode("claude-opus-4-8"), sandbox: modal() });
+ *   await run({ agent: claudeCode("claude-opus-5-5"), sandbox: modal() });
  */
 
 import { readdir, stat } from "node:fs/promises";

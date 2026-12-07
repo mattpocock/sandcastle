@@ -38,7 +38,7 @@ const sandbox = noSandbox({
 import { claudeCode } from "@ai-hero/sandcastle";
 // #endregion
 
-const agent = claudeCode("claude-opus-4-8", { permissionMode: "auto" });
+const agent = claudeCode("claude-opus-5-5", { permissionMode: "auto" });
 ```
 
 [`ClaudeCodeOptions`](./agent-provider-api.md#claudecodeoptions) lists every value of `permissionMode`.
@@ -54,7 +54,7 @@ import { noSandbox } from "@ai-hero/sandcastle/sandboxes/no-sandbox";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: noSandbox(),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -69,7 +69,7 @@ import { noSandbox } from "@ai-hero/sandcastle/sandboxes/no-sandbox";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8", { permissionMode: "auto" }),
+  agent: claudeCode("claude-opus-5-5", { permissionMode: "auto" }),
   sandbox: noSandbox({
     env: { GH_TOKEN: process.env.CI_GH_TOKEN ?? "" },
   }),

@@ -3800,7 +3800,7 @@ describe("Session capture integration", () => {
             JSON.stringify({
               type: "assistant",
               message: {
-                model: "claude-opus-4-8",
+                model: "claude-opus-5-5",
                 usage: {
                   input_tokens: 3,
                   cache_creation_input_tokens: 9294,

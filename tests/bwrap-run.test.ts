@@ -150,7 +150,7 @@ describe.skipIf(skipsHere(BWRAP))(
       } = {},
     ) =>
       run({
-        agent: claudeCode("claude-opus-4-8", {
+        agent: claudeCode("claude-opus-5-5", {
           sessionStorage: { hostProjectsDir: path.join(scratch, "projects") },
         }),
         sandbox: bwrap({
@@ -232,7 +232,7 @@ describe.skipIf(skipsHere(BWRAP))(
 
     it("captures an opencode session exported inside the sandbox", async () => {
       const result = await run({
-        agent: opencode("anthropic/claude-opus-4-8", {
+        agent: opencode("anthropic/claude-opus-5-5", {
           sessionStorage: {
             hostSessionsDir: path.join(scratch, "opencode-sessions"),
           },

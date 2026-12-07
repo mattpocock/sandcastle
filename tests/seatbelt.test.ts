@@ -388,7 +388,7 @@ describe.skipIf(skipsHere(SEATBELT))("seatbelt() with createSandbox()", () => {
 
   it("refuses interactive() with a clear Error", async () => {
     const attempt = interactive({
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: seatbelt(),
       cwd: repo,
       prompt: "hi",
@@ -410,7 +410,7 @@ describe.skipIf(skipsHere(SEATBELT))("seatbelt() with createSandbox()", () => {
 
     await expect(
       wt.interactive({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: seatbelt(),
         prompt: "hi",
       }),

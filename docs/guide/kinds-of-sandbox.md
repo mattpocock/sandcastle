@@ -19,7 +19,7 @@ import { podman } from "@ai-hero/sandcastle/sandboxes/podman";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: podman(),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -42,7 +42,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: docker({ imageName: "sandcastle:my-app" }),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -82,7 +82,7 @@ import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: process.platform === "darwin" ? seatbelt() : bwrap(),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -163,7 +163,7 @@ import { vercel } from "@ai-hero/sandcastle/sandboxes/vercel";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: vercel(),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -184,7 +184,7 @@ import { noSandbox } from "@ai-hero/sandcastle/sandboxes/no-sandbox";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: noSandbox(),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -258,7 +258,7 @@ const localProcess = () =>
   });
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: localProcess(),
   promptFile: "./.sandcastle/prompt.md",
 });

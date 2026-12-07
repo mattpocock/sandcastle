@@ -191,7 +191,7 @@ describe.skipIf(isWindows)("host git guard behaviour", () => {
     it("runs none of it while merging an agent's commit back to HEAD", async () => {
       plant();
       const result = await run({
-        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
         sandbox: committingSandbox("a.txt"),
         cwd: repo,
         prompt: "Change a.txt.",

@@ -65,7 +65,7 @@ describe("interactive() prompt arg collection", () => {
       writeFileSync(promptFile, `Hello {{${key}}}`);
 
       await interactive({
-        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
         sandbox: recordingSandbox(received),
         cwd: repo,
         promptFile,

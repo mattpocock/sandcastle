@@ -9,7 +9,7 @@ import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: bwrap(),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -53,7 +53,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: docker(),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -79,7 +79,7 @@ import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: bwrap(),
   prompt:
     "Add a CONTRIBUTING.md that explains how to run the tests. Commit it.",
@@ -103,7 +103,7 @@ import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 // #endregion
 
 const result = await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: bwrap(),
   promptFile: "./.sandcastle/prompt.md",
   maxIterations: 5,
@@ -160,7 +160,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8", {
+  agent: claudeCode("claude-opus-5-5", {
     env: { CLAUDE_CODE_MAX_OUTPUT_TOKENS: "32000" },
   }),
   sandbox: docker({

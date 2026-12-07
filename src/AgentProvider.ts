@@ -455,7 +455,7 @@ export interface AgentProvider {
   parseSessionContextWindow?(content: string): ContextWindow | undefined;
 }
 
-export const DEFAULT_MODEL = "claude-opus-4-8";
+export const DEFAULT_MODEL = "claude-opus-5-5";
 
 // ---------------------------------------------------------------------------
 // Session storage helpers — file I/O lives here so callers (Orchestrator,

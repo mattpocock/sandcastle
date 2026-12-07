@@ -20,7 +20,7 @@ import { modal } from "@ai-hero/sandcastle/sandboxes/modal";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: modal({ timeoutMs: 2 * 60 * 60 * 1000 }),
   promptFile: "./.sandcastle/prompt.md",
 });
