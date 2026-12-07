@@ -668,10 +668,15 @@
   ],
   "redirects": {
     "agent-sessions": "sessions-and-structured-output",
+    "api": "run",
     "branch-strategies": "where-commits-land",
+    "cli-commands": "cli",
+    "configuration": "config-directory",
     "core-concepts": "pieces-of-a-run",
+    "custom-sandbox-providers": "sandbox-provider-api",
     "getting-started": "quick-start",
     "glossary": "why-sandcastle",
+    "how-it-works": "where-commits-land",
     "init": "quick-start",
     "iterations": "loops-tasks-and-timeouts",
     "structured-output": "sessions-and-structured-output"
