@@ -1464,7 +1464,10 @@ describe("InitService scaffold", () => {
       expect(manager.templateArgs.CLOSE_TASK_COMMAND).toContain("bd close");
       expect(manager.templateArgs.CLOSE_TASK_COMMAND).toContain("--reason=");
       expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).toContain("beads");
-      expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).toContain("libicu72");
+      expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).not.toContain("libicu");
+      expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).not.toContain(
+        "dpkg-dev",
+      );
       expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).toContain(
         "corepack enable",
       );
@@ -1472,8 +1475,11 @@ describe("InitService scaffold", () => {
       expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).not.toContain(
         "x86_64-linux-gnu",
       );
+      expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).not.toContain(
+        "dpkg-architecture",
+      );
       expect(manager.templateArgs.ISSUE_TRACKER_TOOLS).toContain(
-        "dpkg-architecture -qDEB_HOST_MULTIARCH",
+        "ARG BEADS_VERSION=1.3.4",
       );
     });
 
@@ -2219,12 +2225,14 @@ describe("InitService scaffold", () => {
         "utf8",
       );
       expect(dockerfile).toContain("beads");
-      expect(dockerfile).toContain("libicu72");
+      expect(dockerfile).not.toContain("libicu");
+      expect(dockerfile).not.toContain("dpkg-dev");
       expect(dockerfile).toContain("corepack enable");
       expect(dockerfile).not.toContain("GitHub CLI");
       expect(dockerfile).not.toContain("{{ISSUE_TRACKER_TOOLS}}");
       expect(dockerfile).not.toContain("x86_64-linux-gnu");
-      expect(dockerfile).toContain("dpkg-architecture -qDEB_HOST_MULTIARCH");
+      expect(dockerfile).not.toContain("dpkg-architecture");
+      expect(dockerfile).toContain("ARG BEADS_VERSION=1.3.4");
     });
 
     it("scaffold with beads + podman produces Containerfile with beads install", async () => {
@@ -2240,11 +2248,13 @@ describe("InitService scaffold", () => {
         "utf8",
       );
       expect(containerfile).toContain("beads");
-      expect(containerfile).toContain("libicu72");
+      expect(containerfile).not.toContain("libicu");
+      expect(containerfile).not.toContain("dpkg-dev");
       expect(containerfile).not.toContain("GitHub CLI");
       expect(containerfile).not.toContain("{{ISSUE_TRACKER_TOOLS}}");
       expect(containerfile).not.toContain("x86_64-linux-gnu");
-      expect(containerfile).toContain("dpkg-architecture -qDEB_HOST_MULTIARCH");
+      expect(containerfile).not.toContain("dpkg-architecture");
+      expect(containerfile).toContain("ARG BEADS_VERSION=1.3.4");
     });
 
     it("scaffold with beads + pi agent produces Dockerfile with beads install and pi agent", async () => {
@@ -2776,7 +2786,7 @@ describe("parseBdVersion", () => {
 describe("beadsVersionWarning", () => {
   it("says nothing when the host runs the image's bd", () => {
     expect(
-      beadsVersionWarning({ _tag: "Found", version: "1.3.2" }),
+      beadsVersionWarning({ _tag: "Found", version: "1.3.4" }),
     ).toBeUndefined();
   });
 
@@ -2784,7 +2794,7 @@ describe("beadsVersionWarning", () => {
     const warning = beadsVersionWarning({ _tag: "Found", version: "1.0.0" });
     expect(warning).toContain("bd 1.0.0");
     expect(warning).toContain("can no longer create issues");
-    expect(warning).toContain("Upgrade the host's bd to 1.3.2");
+    expect(warning).toContain("Upgrade the host's bd to 1.3.4");
   });
 
   it("compares versions numerically, not as strings", () => {
