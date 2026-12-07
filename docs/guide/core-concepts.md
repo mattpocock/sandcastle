@@ -7,7 +7,7 @@ import { run, claudeCode } from "@ai-hero/sandcastle";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 
 const result = await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker(),
   promptFile: ".sandcastle/prompt.md",
 });

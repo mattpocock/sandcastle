@@ -3,7 +3,7 @@
  *
  * Usage:
  *   import { noSandbox } from "sandcastle/sandboxes/no-sandbox";
- *   await run({ agent: claudeCode("claude-opus-5-5"), sandbox: noSandbox(), prompt: "…" });
+ *   await run({ agent: claudeCode("opus"), sandbox: noSandbox(), prompt: "…" });
  *
  * Accepted by `run()` and `createSandbox()`. Skips
  * container isolation entirely — the agent executes on the host. Does not

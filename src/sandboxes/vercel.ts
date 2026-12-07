@@ -3,7 +3,7 @@
  *
  * Usage:
  *   import { vercel } from "sandcastle/sandboxes/vercel";
- *   await run({ agent: claudeCode("claude-opus-5-5"), sandbox: vercel() });
+ *   await run({ agent: claudeCode("opus"), sandbox: vercel() });
  */
 
 import { spawn } from "node:child_process";

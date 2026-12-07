@@ -24,7 +24,7 @@ const AGENT_REGISTRY: readonly AgentEntry[] = [
   {
     name: "claude-code",
     label: "Claude Code",
-    defaultModel: "claude-opus-5-5",
+    defaultModel: "opus",
     factoryImport: "claudeCode",
     envExample: `# Claude Code OAuth token — get one by running \`claude setup-token\` on your host.
 # Lets the agent use your Claude subscription instead of an API key.
@@ -39,7 +39,7 @@ CLAUDE_CODE_OAUTH_TOKEN=
   {
     name: "pi",
     label: "Pi",
-    defaultModel: "claude-sonnet-4-6",
+    defaultModel: "anthropic/sonnet",
     factoryImport: "pi",
     envExample: `# Anthropic API key
 ANTHROPIC_API_KEY=`,
@@ -88,7 +88,7 @@ OPENCODE_API_KEY=`,
   {
     name: "copilot",
     label: "GitHub Copilot CLI",
-    defaultModel: "claude-sonnet-4.5",
+    defaultModel: "claude-sonnet-5.5",
     factoryImport: "copilot",
     envExample: `# GitHub token with the "Copilot Requests" permission
 # (a fine-grained PAT, or any token from \`gh auth login\`).

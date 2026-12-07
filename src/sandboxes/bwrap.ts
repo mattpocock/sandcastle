@@ -3,7 +3,7 @@
  *
  * Usage:
  *   import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
- *   await run({ agent: claudeCode("claude-opus-5-5"), sandbox: bwrap() });
+ *   await run({ agent: claudeCode("opus"), sandbox: bwrap() });
  *
  * Each `exec` runs in a fresh Bubblewrap sandbox: the host's system dirs
  * read-only, the worktree and git dirs at their host paths, a private home at

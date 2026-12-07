@@ -28,7 +28,7 @@ const sandbox = process.platform === "darwin" ? seatbelt() : bwrap();
 
 // Native, Docker, Podman, and Vercel providers are interchangeable in run() and createSandbox():
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox,
   prompt: "...",
 });
@@ -36,7 +36,7 @@ await run({
 // No-sandbox runs the agent directly on the host, accepted by run() and
 // createSandbox(). Skips isolation entirely:
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: noSandbox(),
   prompt: "...",
   cwd: "/path/to/other-repo", // optional: defaults to process.cwd()
@@ -136,7 +136,7 @@ import { run, claudeCode } from "@ai-hero/sandcastle";
 import { e2b } from "@ai-hero/sandcastle/sandboxes/e2b";
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: e2b({ template: "claude" }),
   prompt: "...",
 });
@@ -165,7 +165,7 @@ import { run, claudeCode } from "@ai-hero/sandcastle";
 import { sprites } from "@ai-hero/sandcastle/sandboxes/sprites";
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: sprites({
     env: { MY_VAR: "value" }, // merged at launch, like docker()'s env
   }),
@@ -186,7 +186,7 @@ import { run, claudeCode } from "@ai-hero/sandcastle";
 import { modal } from "@ai-hero/sandcastle/sandboxes/modal";
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: modal(),
   prompt: "...",
 });
@@ -212,7 +212,7 @@ import { run, claudeCode } from "@ai-hero/sandcastle";
 import { vercel } from "@ai-hero/sandcastle/sandboxes/vercel";
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: vercel({ resources: { vcpus: 4 } }),
   prompt: "...",
 });
@@ -232,7 +232,7 @@ import { run, claudeCode } from "@ai-hero/sandcastle";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 
 await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: docker({
     capDrop: ["ALL"],
     // No process can gain privileges through setuid binaries or file
@@ -525,7 +525,7 @@ Pass your custom provider via the `sandbox` option — it works the same as the 
 import { run, claudeCode } from "@ai-hero/sandcastle";
 
 const result = await run({
-  agent: claudeCode("claude-opus-5-5"),
+  agent: claudeCode("opus"),
   sandbox: localProcess(), // your custom provider
   prompt: "Fix issue #42 in this repo.",
 });
