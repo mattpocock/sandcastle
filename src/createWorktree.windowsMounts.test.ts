@@ -131,7 +131,7 @@ describe("createWorktree() Windows mount patching", () => {
 
     try {
       await ws.interactive({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: provider,
         prompt: "test",
       });
@@ -161,7 +161,7 @@ describe("createWorktree() Windows mount patching", () => {
 
     try {
       await ws.run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: provider,
         prompt: "test",
         logging: { type: "stdout" },

@@ -23,7 +23,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: docker(),
   branchStrategy: { type: "branch", branch: "agent/fix-42" },
   promptFile: "./.sandcastle/prompt.md",
@@ -87,7 +87,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 const result = await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: docker(),
   branchStrategy: { type: "merge-to-head" },
   copyToWorktree: [".env", "node_modules"],
@@ -146,7 +146,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 const result = await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: docker(),
   branchStrategy: { type: "merge-to-head" },
   promptFile: "./.sandcastle/prompt.md",

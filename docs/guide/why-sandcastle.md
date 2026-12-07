@@ -50,7 +50,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 const result = await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: docker(),
   prompt: "Fix the failing test in src/parser.test.ts.",
 });

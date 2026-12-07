@@ -42,7 +42,7 @@ const copilotAgent = requireAgent("copilot");
 
 const defaultOptions: ScaffoldOptions = {
   agent: claudeCodeAgent,
-  model: "claude-opus-4-8",
+  model: "claude-opus-5-5",
 };
 
 const runScaffold = async (
@@ -330,7 +330,7 @@ describe("InitService scaffold", () => {
     const mainTs = await readFile(join(dir, ".sandcastle", "main.mts"), "utf8");
     expect(mainTs).toContain('claudeCode("claude-sonnet-4-6")');
     // Should not contain the template's original model
-    expect(mainTs).not.toContain('claudeCode("claude-opus-4-8")');
+    expect(mainTs).not.toContain('claudeCode("claude-opus-5-5")');
   });
 
   it("scaffolds main.mts with default model when using agent default", async () => {
@@ -338,7 +338,7 @@ describe("InitService scaffold", () => {
     await runScaffold(dir);
 
     const mainTs = await readFile(join(dir, ".sandcastle", "main.mts"), "utf8");
-    expect(mainTs).toContain('claudeCode("claude-opus-4-8")');
+    expect(mainTs).toContain('claudeCode("claude-opus-5-5")');
   });
 
   // --- Template-specific tests ---
@@ -370,7 +370,7 @@ describe("InitService scaffold", () => {
     expect(mainTs).toContain("run(");
     expect(mainTs).toContain("maxIterations");
     expect(mainTs).toContain("3");
-    // When scaffolded with default model, simple-loop uses claude-opus-4-8
+    // When scaffolded with default model, simple-loop uses claude-opus-5-5
     // (rewritten from template's claude-sonnet-4-6)
     expect(mainTs).toContain("promptFile");
     // No package.json in the repo, so no install command in the hook.
@@ -1133,8 +1133,8 @@ describe("InitService scaffold", () => {
         join(dir, ".sandcastle", "main.mts"),
         "utf8",
       );
-      // All factory calls should use the specified model (default: claude-opus-4-8)
-      expect(mainTs).toContain("claude-opus-4-8");
+      // All factory calls should use the specified model (default: claude-opus-5-5)
+      expect(mainTs).toContain("claude-opus-5-5");
     });
 
     it("implement-prompt.md contains {{TASK_ID}}, {{ISSUE_TITLE}}, {{BRANCH}} prompt arguments", async () => {
@@ -1386,7 +1386,7 @@ describe("InitService scaffold", () => {
         join(dir, ".sandcastle", "main.mts"),
         "utf8",
       );
-      expect(mainTs).toContain("claude-opus-4-8");
+      expect(mainTs).toContain("claude-opus-5-5");
     });
 
     it("scaffolds CODING_STANDARDS.md with minimal starter content", async () => {
@@ -2453,7 +2453,7 @@ describe("InitService scaffold", () => {
         "utf8",
       );
       expect(mainContent).toContain("@ai-hero/sandcastle");
-      expect(mainContent).toContain('claudeCode("claude-opus-4-8")');
+      expect(mainContent).toContain('claudeCode("claude-opus-5-5")');
     });
 
     it("main.ts scaffolded with type: module rewrites agent factory correctly", async () => {

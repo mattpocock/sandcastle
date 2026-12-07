@@ -38,7 +38,7 @@ import { sprites } from "@ai-hero/sandcastle/sandboxes/sprites";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: sprites(),
   promptFile: "./.sandcastle/prompt.md",
 });
@@ -63,7 +63,7 @@ import { sprites } from "@ai-hero/sandcastle/sandboxes/sprites";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: sprites(),
   promptFile: "./.sandcastle/prompt.md",
 });

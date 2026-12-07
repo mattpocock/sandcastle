@@ -53,7 +53,7 @@ const AGENTS: readonly {
     name: "opencode",
     bin: "opencode",
     make: (env) =>
-      opencode("anthropic/claude-opus-4-8", { env, captureSessions: false }),
+      opencode("anthropic/claude-opus-5-5", { env, captureSessions: false }),
   },
   {
     name: "copilot",

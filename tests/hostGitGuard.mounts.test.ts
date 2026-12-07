@@ -405,7 +405,7 @@ describe("bind-mount sandbox git control files", () => {
       });
       const { provider, mounts } = recordingProvider();
       await run({
-        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
         sandbox: provider,
         cwd: linked,
         prompt: "Finish the task.",
@@ -430,7 +430,7 @@ describe("bind-mount sandbox git control files", () => {
     async () => {
       const { provider, mounts } = recordingProvider();
       await run({
-        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
         sandbox: provider,
         cwd: repo,
         prompt: "Finish the task.",

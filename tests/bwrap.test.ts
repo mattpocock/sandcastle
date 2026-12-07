@@ -229,7 +229,7 @@ describe.skipIf(skipsHere(BWRAP))("bwrap() with createSandbox()", () => {
 
   it("refuses interactive() with a clear Error", async () => {
     const attempt = interactive({
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: bwrap(),
       cwd: repo,
       prompt: "hi",
@@ -253,7 +253,7 @@ describe.skipIf(skipsHere(BWRAP))("bwrap() with createSandbox()", () => {
 
     await expect(
       sandbox.interactive({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         prompt: "hi",
       }),
     ).rejects.toThrow("interactive() is not supported on native providers");
@@ -267,7 +267,7 @@ describe.skipIf(skipsHere(BWRAP))("bwrap() with createSandbox()", () => {
 
     await expect(
       wt.interactive({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: bwrap(),
         prompt: "hi",
       }),

@@ -17,7 +17,7 @@ Run init from the root of your repo:
 npx @ai-hero/sandcastle init --agent claude-code
 ```
 
-Init writes a main file that calls [`claudeCode()`](./agent-provider-api.md#claudecode) with `claude-opus-4-8`. Pass [`--model`](./cli.md#model) for another model. [`sandcastle init`](./cli.md#sandcastle-init) lists its other questions.
+Init writes a main file that calls [`claudeCode()`](./agent-provider-api.md#claudecode) with `claude-opus-5-5`. Pass [`--model`](./cli.md#model) for another model. [`sandcastle init`](./cli.md#sandcastle-init) lists its other questions.
 
 ## 2. Install the Claude Code CLI
 
@@ -60,7 +60,7 @@ Pass options to [`claudeCode()`](./agent-provider-api.md#claudecode) in the main
 import { claudeCode } from "@ai-hero/sandcastle";
 // #endregion
 
-const agent = claudeCode("claude-opus-4-8", {
+const agent = claudeCode("claude-opus-5-5", {
   effort: "high",
   permissionMode: "auto",
 });
@@ -79,7 +79,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 const plan = await run({
-  agent: claudeCode("claude-opus-4-8"),
+  agent: claudeCode("claude-opus-5-5"),
   sandbox: docker(),
   prompt: "Read the codebase, and plan how to add rate limiting.",
 });
@@ -106,7 +106,7 @@ import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 // #endregion
 
 await run({
-  agent: claudeCode("claude-opus-4-8", {
+  agent: claudeCode("claude-opus-5-5", {
     effort: "high",
     permissionMode: "auto",
   }),

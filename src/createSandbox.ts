@@ -126,7 +126,7 @@ export interface ResumeSandboxRunResultOptions {
  * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#sandboxrunoptions}
  */
 export interface SandboxRunOptions extends ResumeSandboxRunResultOptions {
-  /** Agent provider to use (e.g. claudeCode("claude-opus-4-8")). */
+  /** Agent provider to use (e.g. claudeCode("claude-opus-5-5")). */
   readonly agent: AgentProvider;
   /** Inline prompt string (mutually exclusive with promptFile). */
   readonly prompt?: string;
@@ -183,7 +183,7 @@ export interface SandboxRunResult {
  * future minor release.
  */
 export interface SandboxInteractiveOptions {
-  /** Agent provider to use (e.g. claudeCode("claude-opus-4-8")). */
+  /** Agent provider to use (e.g. claudeCode("claude-opus-5-5")). */
   readonly agent: AgentProvider;
   /** Inline prompt string (mutually exclusive with promptFile). */
   readonly prompt?: string;

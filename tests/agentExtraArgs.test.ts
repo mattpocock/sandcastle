@@ -99,7 +99,7 @@ describe.skipIf(process.platform === "win32")(
   () => {
     it("claudeCode: extraArgs come after Sandcastle's flags, prompt still on stdin", () => {
       const printed = printedArgv(
-        claudeCode("claude-opus-4-8", {
+        claudeCode("claude-opus-5-5", {
           extraArgs: ["--max-budget-usd", "5"],
         }),
       );
@@ -147,7 +147,7 @@ describe.skipIf(process.platform === "win32")(
 
     it("opencode: extraArgs come after Sandcastle's flags, prompt on stdin", () => {
       const printed = printedArgv(
-        opencode("anthropic/claude-opus-4-8", {
+        opencode("anthropic/claude-opus-5-5", {
           extraArgs: ["--file", "notes.md"],
         }),
         SESSION,
@@ -169,7 +169,7 @@ describe.skipIf(process.platform === "win32")(
 
     it("pi: extraArgs come after Sandcastle's flags, prompt still on stdin", () => {
       const printed = printedArgv(
-        pi("anthropic/claude-opus-4-8", { extraArgs: ["--approve"] }),
+        pi("anthropic/claude-opus-5-5", { extraArgs: ["--approve"] }),
         SESSION,
       );
       expect(printed.argv.slice(-1)).toStrictEqual(["--approve"]);
