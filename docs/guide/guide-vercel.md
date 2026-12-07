@@ -47,11 +47,11 @@ await run({
 });
 ```
 
-The [`runtime`](./sandboxes-vercel.md#verceloptions) option picks a named image, such as `"node24"`, instead. The named images ship no agent CLI, so install yours in an `onSandboxReady` [sandbox hook](./hooks.md#sandbox-hooks).
+The [`image`](./sandboxes-vercel.md#vercelcreateoptions) option picks another image, such as one your project pushed to the Vercel Container Registry. Other images may ship no agent CLI, so install yours in an `onSandboxReady` [sandbox hook](./hooks.md#sandbox-hooks).
 
 ## 4. Set the sandbox's lifetime
 
-Vercel stops the sandbox when its [`timeout`](./sandboxes-vercel.md#verceloptions) runs out, even mid-run. Set it above your longest run:
+Vercel stops the sandbox when its [`timeout`](./sandboxes-vercel.md#vercelcreateoptions) runs out, even mid-run. Set it above your longest run:
 
 ```typescript
 // #region imports

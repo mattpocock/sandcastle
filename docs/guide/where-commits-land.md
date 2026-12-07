@@ -97,7 +97,7 @@ const result = await run({
 console.log(result.preservedWorktreePath); // undefined, unless changes were left uncommitted
 ```
 
-Your own checkout stays on its branch throughout. When the run ends, Sandcastle removes the worktree. A worktree with uncommitted changes stays on disk instead. After a successful run, its path is in the result's `preservedWorktreePath`. An aborted run keeps its worktree too, with or without changes.
+Your own checkout stays on its branch throughout. When the run ends, Sandcastle removes the worktree. A worktree with uncommitted changes stays on disk instead, and so does one git can't check for changes or can't remove. After a successful run, its path is in the result's `preservedWorktreePath`. An aborted run keeps its worktree too, with or without changes.
 
 <details>
 <summary>What can the agent change in the repo's `.git`?</summary>
@@ -108,7 +108,7 @@ A bind-mount sandbox provider mounts the repo's `.git` too, so the agent can com
 - each worktree's `config.worktree` under `.git/worktrees`, which Sandcastle creates empty when it is missing;
 - the worktree's `.git` file and its `commondir`;
 - the `commondir` and `gitdir` of every other worktree under `.git/worktrees`;
-- `.git/commondir`, which Sandcastle creates holding `.`, since git doesn't create it in the main repo.
+- `.git/commondir`, which Sandcastle creates holding `./`, since git doesn't create it in the main repo. Sandcastle 0.14.2 to 0.15.0 wrote `.`, which libgit2 tools read against their working directory, so Sandcastle rewrites that as `./`.
 
 So `git config` fails inside the sandbox, unless it uses `--global`. That includes `git config --worktree`.
 

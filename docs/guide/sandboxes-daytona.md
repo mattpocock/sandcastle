@@ -34,18 +34,13 @@ See [Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider)
 
 ```ts
 // #region imports
-import type {
-  CreateSandboxFromImageParams,
-  CreateSandboxFromSnapshotParams,
-} from "@daytona/sdk";
+import type { DaytonaCreateOptions } from "@ai-hero/sandcastle/sandboxes/daytona";
 // #endregion
 interface DaytonaOptions {
   readonly apiKey?: string;
   readonly apiUrl?: string;
   readonly target?: string;
-  readonly create?:
-    | CreateSandboxFromImageParams
-    | CreateSandboxFromSnapshotParams;
+  readonly create?: DaytonaCreateOptions;
   readonly env?: Record<string, string>;
   readonly maxOutputTailChars?: number;
 }
@@ -66,8 +61,32 @@ The options of [`daytona()`](#daytona). Every field is optional.
 | `apiKey`             | the [`DAYTONA_API_KEY`](./environment-variables.md#daytona-api-key) env var | The Daytona API key. An empty string counts as unset.                                                                                                                                          |
 | `apiUrl`             | the [`DAYTONA_API_URL`](./environment-variables.md#daytona-api-url) env var | The Daytona API URL. An empty string counts as unset.                                                                                                                                          |
 | `target`             | the [`DAYTONA_TARGET`](./environment-variables.md#daytona-target) env var   | The Daytona target to create sandboxes in. An empty string counts as unset.                                                                                                                    |
-| `create`             | none                                                                        | Options for the Daytona SDK's `create()`, from an image or from a snapshot. Its `envVars` win over the env Sandcastle resolves.                                                                |
+| `create`             | none                                                                        | A [`DaytonaCreateOptions`](#daytonacreateoptions): the Daytona SDK's `create()` params, from an image or from a snapshot.                                                                      |
 | `env`                | none                                                                        | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). |
 | `maxOutputTailChars` | `65536`                                                                     | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.              |
 
 See [Sandbox provider](./pieces-of-a-run.md#sandbox-provider) for what a sandbox provider is.
+
+## `DaytonaCreateOptions`
+
+```ts
+// #region imports
+import type {
+  CreateSandboxFromImageParams,
+  CreateSandboxFromSnapshotParams,
+} from "@daytona/sdk";
+// #endregion
+type DaytonaCreateOptions =
+  | Omit<CreateSandboxFromImageParams, "envVars">
+  | Omit<CreateSandboxFromSnapshotParams, "envVars">;
+// #region checked against the source
+import type { DaytonaCreateOptions as Source } from "@ai-hero/sandcastle/sandboxes/daytona";
+type Same<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+true satisfies Same<DaytonaCreateOptions, Source>;
+// #endregion
+```
+
+The params of the installed `@daytona/sdk`'s `create()`, for a sandbox from an image or from a snapshot, which the `create` option of [`DaytonaOptions`](#daytonaoptions) passes through. It leaves out `envVars`, because the `env` option sets the sandbox's env. [`daytona()`](#daytona) throws when `create` sets `envVars` anyway, and names the option to use. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env) for where the sandbox's env comes from.

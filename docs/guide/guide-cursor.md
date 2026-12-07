@@ -19,8 +19,6 @@ npx @ai-hero/sandcastle init --agent cursor
 
 Init writes a main file that calls [`cursor()`](./agent-provider-api.md#cursor) with `composer-2`. Pass [`--model`](./cli.md#model) for another model. [`sandcastle init`](./cli.md#sandcastle-init) lists its other questions.
 
-The prompt has a [size limit](./agent-provider-api.md#cursor).
-
 ## 2. Install the Cursor CLI
 
 The agent runs Cursor's CLI, `agent`. Where it comes from depends on the sandbox provider:

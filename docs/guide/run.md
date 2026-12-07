@@ -167,7 +167,7 @@ What [`run()`](#run) resolves with.
 | `commits`               | The SHA of each commit the agent made.                                                                                                                              |
 | `branch`                | The branch the commits are on: the named branch under `{ type: "branch" }`, otherwise the [target branch](./where-commits-land.md#source-branch-and-target-branch). |
 | `logFilePath`           | The path of the [run log](./run-logs.md#run-log), in log-to-file mode only.                                                                                         |
-| `preservedWorktreePath` | The host path of the worktree, when the run succeeded but left uncommitted changes in it.                                                                           |
+| `preservedWorktreePath` | The host path of the worktree, when the run succeeded but left uncommitted changes in it, or git couldn't check it for changes or remove it.                        |
 | `resume`                | Runs one more iteration that [resumes](./sessions-and-structured-output.md#session-resume) the last captured agent session.                                         |
 | `fork`                  | Runs one more iteration on a [session fork](./sessions-and-structured-output.md#session-resume) of the last captured agent session.                                 |
 
@@ -275,6 +275,7 @@ Where the figure comes from depends on the [agent provider](./pieces-of-a-run.md
 import type * as sandcastle from "@ai-hero/sandcastle";
 // #endregion
 interface Timeouts {
+  readonly worktreeCreationMs?: number;
   readonly copyToWorktreeMs?: number;
   readonly gitSetupMs?: number;
   readonly commitCollectionMs?: number;
@@ -291,12 +292,13 @@ true satisfies Equal<Timeouts, sandcastle.Timeouts>;
 
 Timeouts in milliseconds for the built-in steps of [`run()`](#run), [`createSandbox()`](./create-sandbox.md#createsandbox) and [`createWorktree()`](./create-worktree.md#createworktree), which set up the [worktree](./where-commits-land.md#worktree). A key left out keeps its default. Each value must be a positive number, or the call rejects before it starts.
 
-| Key                  | Default  | The step it limits                                                                         |
-| -------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `copyToWorktreeMs`   | `60_000` | Copying the `copyToWorktree` paths into the worktree.                                      |
-| `gitSetupMs`         | `10_000` | Each git setup command in the sandbox.                                                     |
-| `commitCollectionMs` | `30_000` | Collecting the commits the agent made.                                                     |
-| `mergeToHostMs`      | `30_000` | Merging the source branch into the target branch, under the merge-to-head branch strategy. |
+| Key                  | Default  | The step it limits                                                                                                                                                        |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `worktreeCreationMs` | `30_000` | Creating the worktree, a full checkout of the source branch, which a slow disk or large files can make slow. It also limits the prune of stale worktrees that runs first. |
+| `copyToWorktreeMs`   | `60_000` | Copying the `copyToWorktree` paths into the worktree.                                                                                                                     |
+| `gitSetupMs`         | `10_000` | Each git setup command in the sandbox.                                                                                                                                    |
+| `commitCollectionMs` | `30_000` | Collecting the commits the agent made.                                                                                                                                    |
+| `mergeToHostMs`      | `30_000` | Merging the source branch into the target branch, under the merge-to-head branch strategy.                                                                                |
 
 ## `LoggingOption`
 

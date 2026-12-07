@@ -100,6 +100,7 @@ interface BindMountCreateOptions {
     hostPath: string;
     sandboxPath: string;
     readonly?: boolean;
+    optional?: boolean;
   }[];
   readonly env: Record<string, string>;
 }
@@ -118,7 +119,7 @@ What Sandcastle passes to a bind-mount provider's `create`.
 
 - `worktreePath`: the host path of the directory to mount as the repo. It is the worktree, or the host repo itself under the `head` strategy.
 - `hostRepoPath`: the host path of the repo root.
-- `mounts`: every host path to mount, with its path inside the sandbox. They are the repo directory and the repo's git dirs, already resolved to absolute paths. The provider must honour `readonly`, and mount parents before children.
+- `mounts`: every host path to mount, with its path inside the sandbox. They are the repo directory and the repo's git dirs, already resolved to absolute paths. The provider must honour `readonly`, and mount parents before children. An `optional` mount covers a path that may be removed while the sandbox runs, such as another worktree's git files: skip it, rather than fail, when its host path is missing.
 - A provider's own `mounts` option is not in `mounts`: the provider adds those mounts itself.
 - `env`: the merged env vars to set inside the sandbox.
 

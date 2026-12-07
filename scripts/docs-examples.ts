@@ -178,7 +178,7 @@ const compileOnce = async (
         ...TSCONFIG,
         // The root config excludes node_modules, where this directory is.
         exclude: [],
-        files: [...files, path.join(root, "src/vercel-sandbox.d.ts")],
+        files,
       }),
     );
     await Promise.all(

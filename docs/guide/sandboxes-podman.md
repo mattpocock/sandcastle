@@ -61,6 +61,7 @@ interface PodmanOptions {
   readonly cpus?: number;
   readonly memory?: string;
   readonly pidsLimit?: number;
+  readonly runArgs?: readonly string[];
 }
 // #region checked against the source
 import type { PodmanOptions as Source } from "@ai-hero/sandcastle/sandboxes/podman";
@@ -91,6 +92,21 @@ The options of [`podman()`](#podman). Every field is optional.
 | `cpus`               | no limit                                  | The CPUs the container may use, as `--cpus`. Fractions such as `1.5` are allowed.                                                                                                                                                                                 |
 | `memory`             | no limit                                  | The container's memory cap, such as `"2g"`, as `--memory`. It also sets `--memory-swap` to the same value, so the container gets no swap.                                                                                                                         |
 | `pidsLimit`          | no limit                                  | The most processes the container may run, as `--pids-limit`.                                                                                                                                                                                                      |
+| `runArgs`            | none                                      | More `podman run` flags, for the ones Sandcastle has no option for. They go after Sandcastle's own flags and before the image, as they are.                                                                                                                       |
+
+A flag in `runArgs` that Sandcastle sets itself, or has an option for, throws when you call [`podman()`](#podman), and the error names the option to use instead. Those flags are `-e`, `--env`, `--env-file`, `-v`, `--volume`, `--mount`, `-u`, `--user`, `--network`, `--net`, `--group-add`, `--cap-drop`, `--device`, `--cpus`, `-m`, `--memory`, `--memory-swap`, `--pids-limit`, `-w`, `--workdir`, `--name`, `-d`, `--detach`, `-i`, `--interactive`, `-t`, `--tty`, `-a`, `--attach`, `--rm`, `--userns` and `--entrypoint`, in any form (`--name=x`, `-it`). Every other flag passes through unchecked, including ones that weaken the container, such as `--privileged` or `--cap-add`:
+
+```ts
+// #region imports
+import { podman } from "@ai-hero/sandcastle/sandboxes/podman";
+// #endregion
+
+const sandbox = podman({
+  // No process can gain privileges through setuid binaries or file
+  // capabilities, and an init process runs as PID 1 to reap zombies.
+  runArgs: ["--security-opt", "no-new-privileges", "--init"],
+});
+```
 
 [Containment](./kinds-of-sandbox.md#containment) compares what a container protects against with the other kinds of sandbox.
 

@@ -13,6 +13,13 @@ sandcastle init [--agent <name>] [--model <model>] [--sandbox <name>]
 
 Scaffolds the [config directory](./config-directory.md) in the current directory, then offers to build the image. The [Quick start](./quick-start.md#2-run-init) walks through it with its default answers.
 
+Init writes your project's own commands into the templates only where your `package.json` backs them:
+
+- The `onSandboxReady` [sandbox hook](./hooks.md#sandbox-hooks) installs dependencies with the package manager init detects: the `packageManager` field, then the lockfile, then npm. Without a `package.json`, the hook is empty.
+- The prompts' verify step runs your `typecheck` and `test` scripts, only the ones that exist. With neither, the prompts have no verify step.
+
+Init ends with its next steps and a prompt to paste into your own coding agent. The prompt names the files init wrote, and asks the agent to fit the install, the verify commands, the Dockerfile and the hooks to your project. With a `package.json`, the next steps add a `sandcastle` script and run it with your package manager. Without one, they run the main file with `npx tsx`.
+
 Each choice comes from its flag, or init asks for it. Without a TTY, init asks nothing. Before it writes anything, it checks for every flag it would ask for, and fails with one error that names each missing flag.
 
 Errors:
@@ -43,7 +50,7 @@ The model the main file passes to the [agent provider](./pieces-of-a-run.md#agen
 --sandbox bwrap|seatbelt|docker|podman
 ```
 
-The [sandbox provider](./pieces-of-a-run.md#sandbox-provider) the main file calls. `docker` writes [`.sandcastle/Dockerfile`](./config-directory.md#sandcastledockerfile), and `podman` writes [`.sandcastle/Containerfile`](./config-directory.md#sandcastlecontainerfile). `bwrap` and `seatbelt` write neither. With `bwrap` or `seatbelt`, init checks your machine. It warns when the sandbox tool doesn't work yet, or when the agent's CLI isn't on your `PATH`. Each warning names the command that fixes it, and init writes the files either way. Init asks when it is omitted, with your OS's native sandbox provider selected on Linux and macOS.
+The [sandbox provider](./pieces-of-a-run.md#sandbox-provider) the main file calls. `docker` writes [`.sandcastle/Dockerfile`](./config-directory.md#sandcastledockerfile), and `podman` writes [`.sandcastle/Containerfile`](./config-directory.md#sandcastlecontainerfile). `bwrap` and `seatbelt` write neither. With `bwrap` or `seatbelt`, init checks your machine. It warns when the sandbox tool doesn't work yet, or when the agent's CLI isn't on your `PATH`. A CLI the sandbox won't run counts as missing: one in your home directory or an ancestor of it, a symlink into one of those, or, for `bwrap` on WSL2, one under `/mnt` or `/run/WSL`. Each warning names the command that fixes it, and init writes the files either way. Init asks when it is omitted, with your OS's native sandbox provider selected on Linux and macOS.
 
 ### `--issue-tracker`
 
@@ -51,7 +58,7 @@ The [sandbox provider](./pieces-of-a-run.md#sandbox-provider) the main file call
 --issue-tracker github-issues|beads|custom
 ```
 
-Where the agent finds its tasks ([Issue tracker](./loops-tasks-and-timeouts.md#issue-tracker)). Init writes the tracker's commands to list, view and close tasks into the prompts. It writes the tracker's variables into `.sandcastle/.env.example`. `custom` writes [`.sandcastle/SETUP_ISSUE_TRACKER.md`](./config-directory.md#sandcastlesetup-issue-trackermd) in place of working commands. `beads` with `bwrap` or `seatbelt` writes a main file that mounts your `.beads/` at its host path, so the agent uses your own `bd`. Init asks when it is omitted, with `github-issues` selected.
+Where the agent finds its tasks ([Issue tracker](./loops-tasks-and-timeouts.md#issue-tracker)). Init writes the tracker's commands to list, view and close tasks into the prompts. It writes the tracker's variables into `.sandcastle/.env.example`. `custom` writes [`.sandcastle/SETUP_ISSUE_TRACKER.md`](./config-directory.md#sandcastlesetup-issue-trackermd) in place of working commands. `beads` with `bwrap` or `seatbelt` writes a main file that mounts your `.beads/` at its host path, so the agent uses your own `bd`. `beads` with `docker` or `podman` writes an image that installs bd 1.3.4, and a main file that mounts your `.beads/` into every sandbox. Every sandbox opens your `.beads/` with that bd, so init warns when your host's bd is a different version, is missing, or fails `bd version`. Use bd 1.3.4 on the host too: once bd 1.3.4 has migrated the database, an older bd can no longer create issues in it. Init asks when it is omitted, with `github-issues` selected.
 
 ### `--template`
 

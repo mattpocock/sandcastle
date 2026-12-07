@@ -129,7 +129,7 @@ export interface ClaudeCodeConfig extends Without<ClaudeCodeSettingsJson, "model
     readonly permissions?: ClaudeCodePermissionsConfig;
 }
 
-// @public (undocumented)
+// @public
 export interface ClaudeCodeOptions {
     readonly captureSessions?: boolean;
     readonly config?: ClaudeCodeConfig;

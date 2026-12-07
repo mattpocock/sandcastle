@@ -10,7 +10,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix, relative } from "node:path";
-import { Config, Effect } from "effect";
 import { createIsolatedSandboxProvider } from "../SandboxProvider.js";
 import type {
   ExecResult,
@@ -21,7 +20,7 @@ import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
 import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { execInSprite } from "./spritesExec.js";
-import { SANDBOX_PROVIDER_HOST_ENV } from "./hostEnv.js";
+import { resolveSpritesToken } from "./spritesToken.js";
 import { registerSpriteDeletion } from "./spritesShutdown.js";
 import type { CreateSpriteOptions, Sprite } from "@fly/sprites";
 
@@ -66,34 +65,6 @@ export interface SpritesOptions {
   /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
 }
-
-/** An option or env var counts as unset when it is missing or empty. */
-const setOrUndefined = (value: string | undefined): string | undefined =>
-  value === "" ? undefined : value;
-
-/** `SPRITES_TOKEN` then `SPRITE_TOKEN` from the environment, "" when unset. */
-const envTokens = Effect.all(
-  SANDBOX_PROVIDER_HOST_ENV.sprites.map((name) =>
-    Config.string(name).pipe(Config.withDefault("")),
-  ),
-);
-
-/** The token: the option, then `SPRITES_TOKEN`, then `SPRITE_TOKEN`. */
-const resolveToken = async (
-  options: SpritesOptions | undefined,
-): Promise<string> => {
-  const [plural, singular] = await Effect.runPromise(envTokens);
-  const token =
-    setOrUndefined(options?.token) ??
-    setOrUndefined(plural) ??
-    setOrUndefined(singular);
-  if (token === undefined) {
-    throw new Error(
-      "sprites(): no Sprites token. Set SPRITES_TOKEN (or SPRITE_TOKEN), or pass the token option.",
-    );
-  }
-  return token;
-};
 
 /** Copy a host file, or every file under a host directory, into the Sprite. */
 const copyIntoSprite = async (
@@ -207,7 +178,7 @@ export const sprites = (options?: SpritesOptions): IsolatedSandboxProvider => {
     name: "sprites",
     env: options?.env,
     create: async ({ env }): Promise<IsolatedSandboxHandle> => {
-      const token = await resolveToken(options);
+      const token = await resolveSpritesToken(options?.token);
       // Dynamic import so the peer dependency is only loaded at runtime
       const { SpritesClient } = await import("@fly/sprites");
       const client = new SpritesClient(token);

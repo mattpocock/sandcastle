@@ -58,8 +58,6 @@ import { copilot } from "@ai-hero/sandcastle";
 const agent = copilot("claude-sonnet-4.5", { effort: "high" });
 ```
 
-The prompt has a [size limit](./agent-provider-api.md#copilot).
-
 ## 5. Resume its sessions
 
 GitHub Copilot CLI supports [session resume](./sessions-and-structured-output.md#session-resume). It can't [fork a session](./sessions-and-structured-output.md#session-resume), as [`copilot()`](./agent-provider-api.md#copilot) notes. Continue the run's last [agent session](./sessions-and-structured-output.md#agent-session) with `resume()` on the [`RunResult`](./run.md#runresult):

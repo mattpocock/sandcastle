@@ -323,13 +323,9 @@ const buildVerboseRawLineSink = (
  * @see {@link https://www.aihero.dev/sandcastle/run#timeouts}
  */
 export interface Timeouts {
-  /**
-   * Timeout (ms) for creating the worktree: a full checkout of the source
-   * branch, which a slow disk or large files can make slow. Also bounds the
-   * prune of stale worktrees that runs first. Default: 30_000.
-   */
+  /** Timeout (ms) for creating the worktree, 30_000 by default. */
   readonly worktreeCreationMs?: number;
-  /** Timeout (ms) for the host-side copy of `copyToWorktree` paths into the worktree. Default: 60_000. */
+  /** Timeout (ms) for copying the `copyToWorktree` paths into the worktree, 60_000 by default. */
   readonly copyToWorktreeMs?: number;
   /** Timeout (ms) for each git setup command in the sandbox, 10_000 by default. */
   readonly gitSetupMs?: number;

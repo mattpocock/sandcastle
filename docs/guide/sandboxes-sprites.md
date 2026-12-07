@@ -37,8 +37,12 @@ See [Run Sandcastle on Fly.io Sprites](./guide-sprites.md) for installing the SD
 ## `SpritesOptions`
 
 ```ts
+// #region imports
+import type { SpritesCreateOptions } from "@ai-hero/sandcastle/sandboxes/sprites";
+// #endregion
 interface SpritesOptions {
   readonly token?: string;
+  readonly create?: SpritesCreateOptions;
   readonly env?: Record<string, string>;
   readonly maxOutputTailChars?: number;
 }
@@ -57,7 +61,27 @@ The options of [`sprites()`](#sprites). Every field is optional.
 | Option               | Default                                                                                                                                         | What it does                                                                                                                                                                                   |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `token`              | the [`SPRITES_TOKEN`](./environment-variables.md#sprites-token) env var, then the [`SPRITE_TOKEN`](./environment-variables.md#sprite-token) one | The Sprites API token.                                                                                                                                                                         |
+| `create`             | none                                                                                                                                            | A [`SpritesCreateOptions`](#spritescreateoptions): the Sprites SDK's `createSprite()` options, such as the Sprite's size and region.                                                           |
 | `env`                | none                                                                                                                                            | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). |
 | `maxOutputTailChars` | `65536`                                                                                                                                         | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.              |
 
 See [Run Sandcastle on Fly.io Sprites](./guide-sprites.md) for where to put the token.
+
+## `SpritesCreateOptions`
+
+```ts
+// #region imports
+import type { CreateSpriteOptions } from "@fly/sprites";
+// #endregion
+type SpritesCreateOptions = Omit<CreateSpriteOptions, "environment">;
+// #region checked against the source
+import type { SpritesCreateOptions as Source } from "@ai-hero/sandcastle/sandboxes/sprites";
+type Same<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+true satisfies Same<SpritesCreateOptions, Source>;
+// #endregion
+```
+
+The options of the installed `@fly/sprites` SDK's `createSprite()`, which the `create` option of [`SpritesOptions`](#spritesoptions) passes through: `config` for the Sprite's size and region (`ramMB`, `cpus`, `region`, `storageGB`), `labels`, `urlSettings`, `waitForCapacity` and the rest. It leaves out `environment`, because the `env` option sets the sandbox's env. [`sprites()`](#sprites) throws when `create` sets `environment` anyway, and names the option to use. Sandcastle names each Sprite itself. See [Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider) for what an isolated sandbox provider is.

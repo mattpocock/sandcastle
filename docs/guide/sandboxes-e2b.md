@@ -50,7 +50,7 @@ true satisfies Same<E2BOptions, Source>;
 // #endregion
 ```
 
-The options of [`e2b()`](#e2b). Every field is optional. They include every option of the E2B SDK's `Sandbox.create()` (`template`, `apiKey`, `metadata`, `network` and so on) except `envs` and `lifecycle`, which the provider sets.
+The options of [`e2b()`](#e2b). Every field is optional. They include every option of the E2B SDK's `Sandbox.create()` (`template`, `apiKey`, `metadata`, `network` and so on) except `envs` and `lifecycle`, which the provider sets. [`e2b()`](#e2b) throws when it gets either anyway, and names the option to use instead.
 
 | Option               | Default                                                             | What it does                                                                                                                                                                                   |
 | -------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

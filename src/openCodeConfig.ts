@@ -20,11 +20,8 @@ const OPENCODE_OWNED: readonly OwnedConfigKey[] = Object.entries(
 
 /**
  * OpenCode configuration: any key of OpenCode's `opencode.json`, as an object.
- * Generated from the `v2` `Config` type of a pinned `@opencode-ai/sdk`, the
- * same schema `opencode.ai/config.json` serves (the CLI version is in the
- * agent providers docs and in `src/generated/openCodeConfig.ts`). Strict at
- * the top level, so an unknown key there is a type error. Omits the keys
- * Sandcastle sets itself: `model` and `default_agent`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#opencodeconfig}
  */
 export type OpenCodeConfig = Omit<OpenCodeConfigJson, OpenCodeOwnedConfigKey>;
 

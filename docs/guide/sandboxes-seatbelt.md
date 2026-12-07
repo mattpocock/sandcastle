@@ -31,6 +31,7 @@ It sets up a few macOS tools for the agent:
 - **Xcode tools.** It makes the active developer directory readable, so `/usr/bin/git` and the other Xcode shims work. That directory is `DEVELOPER_DIR` from the sandbox's env, else the one `xcode-select` points at, else what `xcode-select -p` prints. When it is inside an `Xcode.app`, the app's whole `Contents` directory is readable, because Xcode's shims run its `xcodebuild`.
 - **Claude Code's temp directory.** Claude Code ignores `TMPDIR`, and `/tmp` isn't writable. `seatbelt()` sets `CLAUDE_CODE_TMPDIR` to the private temp directory.
 - **Xcode's lookup cache.** The Xcode shims cache their lookups in your user temp directory. `seatbelt()` sets `xcrun_db` to a file in the private temp directory instead.
+- **`mktemp`.** macOS's `mktemp` ignores `TMPDIR` too. `seatbelt()` puts a small `mktemp` first on `PATH`, which adds `-p "$TMPDIR"` when a call names neither a directory nor a template, so plain `mktemp`, `mktemp -d` and `mktemp -t foo` work. A script that calls `/usr/bin/mktemp` by its full path skips it, so give that call `-p "$TMPDIR"` yourself.
 
 `seatbelt()` throws:
 

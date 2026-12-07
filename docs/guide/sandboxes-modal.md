@@ -34,7 +34,8 @@ Creating a sandbox rejects when Modal can't create one, or when `/workspace` can
 
 ```ts
 // #region imports
-import type { Image, SandboxCreateParams } from "modal";
+import type { Image } from "modal";
+import type { ModalCreateOptions } from "@ai-hero/sandcastle/sandboxes/modal";
 // #endregion
 interface ModalOptions {
   readonly tokenId?: string;
@@ -43,7 +44,7 @@ interface ModalOptions {
   readonly appName?: string;
   readonly image?: string | Image;
   readonly timeoutMs?: number;
-  readonly create?: Omit<SandboxCreateParams, "timeoutMs">;
+  readonly create?: ModalCreateOptions;
   readonly env?: Record<string, string>;
   readonly maxOutputTailChars?: number;
 }
@@ -67,8 +68,27 @@ The options of [`modal()`](#modal). Every field is optional.
 | `appName`            | `"sandcastle"`                                                                                              | The Modal App the sandboxes belong to. It is created if it doesn't exist.                                                                                                                      |
 | `image`              | `node:24-bookworm` with Claude Code installed                                                               | A registry tag, or a Modal `Image` you built. It needs `sh`, `git` and your agent's CLI, or an `onSandboxReady` hook that installs the CLI. Modal builds the default image once and caches it. |
 | `timeoutMs`          | one hour                                                                                                    | The sandbox's lifetime. Modal can't extend it after create. Modal allows up to 24 hours.                                                                                                       |
-| `create`             | none                                                                                                        | Other options for Modal's `sandboxes.create()`, such as `cpu`, `memoryMiB` and `regions`. Its `env` wins over the env Sandcastle resolves.                                                     |
+| `create`             | none                                                                                                        | A [`ModalCreateOptions`](#modalcreateoptions): other params for Modal's `sandboxes.create()`, such as `cpu`, `memoryMiB` and `regions`.                                                        |
 | `env`                | none                                                                                                        | Environment variables for the sandbox, merged at launch with the env from `.sandcastle/.env` and the agent provider's env ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). |
 | `maxOutputTailChars` | `65536`                                                                                                     | How many characters of each streamed output stream an `exec` keeps for its [`ExecResult`](./sandbox-provider-api.md#execresult). The `onLine` callback still receives every line.              |
 
 [Run Sandcastle on Modal](./guide-modal.md#2-log-in-to-modal) shows how to log in to Modal.
+
+## `ModalCreateOptions`
+
+```ts
+// #region imports
+import type { SandboxCreateParams } from "modal";
+// #endregion
+type ModalCreateOptions = Omit<SandboxCreateParams, "timeoutMs" | "env">;
+// #region checked against the source
+import type { ModalCreateOptions as Source } from "@ai-hero/sandcastle/sandboxes/modal";
+type Same<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+true satisfies Same<ModalCreateOptions, Source>;
+// #endregion
+```
+
+The params of the installed `modal` SDK's `sandboxes.create()`, which the `create` option of [`ModalOptions`](#modaloptions) passes through: `cpu`, `memoryMiB`, `regions`, `blockNetwork` and the rest. It leaves out `env`, which the `env` option sets, and `timeoutMs`, which the `timeoutMs` option sets. [`modal()`](#modal) throws when `create` sets either anyway, and names the option to use. See [Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider) for what an isolated sandbox provider is.
