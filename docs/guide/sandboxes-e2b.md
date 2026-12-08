@@ -28,6 +28,8 @@ Each sandbox is a new E2B sandbox, and the repo lands in `$HOME/workspace`. Clos
 
 Creating a sandbox rejects when E2B can't create one, or when `$HOME/workspace` can't be created. In the second case the sandbox is killed first.
 
+Sandcastle names itself in the `User-Agent` of E2B API requests, as `ai-hero-sandcastle/<version>`. The E2B SDK stores this process-wide, so once a sandbox is created, your own E2B calls in the same process carry it too. A `User-Agent` passed in `headers` replaces it.
+
 [Run Sandcastle on E2B](./guide-e2b.md) walks through installing the SDK and choosing a template.
 
 ## `E2BOptions`
