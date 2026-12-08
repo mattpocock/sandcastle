@@ -11,7 +11,7 @@ import {
   SyncError,
   withTimeout,
 } from "./errors.js";
-import type { ExecError } from "./errors.js";
+import type { ExecError, HostGitError } from "./errors.js";
 import { hostGit } from "./hostGit.js";
 import type { SandboxService } from "./SandboxFactory.js";
 import { execOk } from "./sandboxSetup.js";
@@ -45,18 +45,24 @@ export const readHostIdentity = (
   }).pipe(Effect.map(([name, email]) => ({ name, email })));
 };
 
-/** The commits in `range`, oldest first; none when git fails. */
-const collectCommits = (
+/** The commits in `range`, oldest first; fails when git does. */
+const listCommits = (
   range: readonly string[],
   hostRepoDir: string,
-): Effect.Effect<{ sha: string }[]> =>
+): Effect.Effect<{ sha: string }[], HostGitError> =>
   hostGit(["rev-list", ...range, "--reverse"], hostRepoDir).pipe(
     Effect.map((stdout) => {
       const lines = stdout.trim();
       return lines === "" ? [] : lines.split("\n").map((sha) => ({ sha }));
     }),
-    Effect.orElseSucceed(() => []),
   );
+
+/** The commits in `range`, oldest first; none when git fails. */
+const collectCommits = (
+  range: readonly string[],
+  hostRepoDir: string,
+): Effect.Effect<{ sha: string }[]> =>
+  listCommits(range, hostRepoDir).pipe(Effect.orElseSucceed(() => []));
 
 /**
  * Merges `sourceBranch` into the host's checked-out `targetBranch`. On
@@ -125,6 +131,32 @@ export const collectCommitsLogged = (
       ),
     );
   });
+
+/**
+ * The commits in `range` on the host, oldest first, or `undefined` when git
+ * can't list them or doesn't within `timeoutMs`. For a failed run, where an
+ * unknown answer must not read as "the agent made no commits".
+ */
+export const readCommitsOrUndefined = (
+  range: string,
+  hostRepoDir: string,
+  timeoutMs: number,
+): Effect.Effect<{ sha: string }[] | undefined, never, Display> =>
+  Effect.gen(function* () {
+    const display = yield* Display;
+    return yield* display.taskLog("Collecting commits", () =>
+      listCommits([range], hostRepoDir).pipe(
+        withTimeout(
+          timeoutMs,
+          () =>
+            new CommitCollectionTimeoutError({
+              message: `Commit collection timed out after ${timeoutMs}ms`,
+              timeoutMs,
+            }),
+        ),
+      ),
+    );
+  }).pipe(Effect.orElseSucceed(() => undefined));
 
 export interface TempBranchMerge {
   readonly sandbox: SandboxService;
