@@ -17,6 +17,21 @@ export interface AgentCommandOptions {
 }
 
 // @public
+export interface AgentError extends Error {
+    readonly commits?: RunResult["commits"];
+    // (undocumented)
+    readonly message: string;
+    readonly preservedWorktreePath?: string;
+    // (undocumented)
+    readonly _tag: "AgentError";
+}
+
+// Warning: (ae-forgotten-export) The symbol "AgentErrorConstructor" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const AgentError: AgentErrorConstructor;
+
+// @public
 export interface AgentProvider {
     // (undocumented)
     buildInteractiveArgs?(options: AgentCommandOptions): string[];

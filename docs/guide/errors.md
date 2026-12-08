@@ -2,6 +2,32 @@
 
 The error types Sandcastle exports, so your code can tell one failure from another. [`StructuredOutputError`](./structured-output-api.md#structuredoutputerror) sits with the structured output API.
 
+## `AgentError`
+
+```ts
+interface AgentError extends Error {
+  readonly _tag: "AgentError";
+  readonly message: string;
+  readonly preservedWorktreePath?: string;
+  readonly commits?: { sha: string }[];
+}
+
+// #region check
+import type { AgentError as Source } from "@ai-hero/sandcastle";
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+const matches: Equal<AgentError, Source> = true;
+// #endregion
+```
+
+The agent failed: it exited with a non-zero code, or its stream reported an error, such as a dropped connection to its model. `run()`, `sandbox.run()` and `wt.run()` reject with it. `message` holds what the agent reported. `preservedWorktreePath` is the host path of the [worktree](./where-commits-land.md#worktree), when Sandcastle kept it on disk.
+
+`commits` lists the commits the run made before the agent failed, oldest first, each by its SHA, like [`RunResult`](./run.md#runresult)'s `commits`. An agent can commit and then fail, so the work may be on the branch even though the run failed. Merge-to-head skips the merge, so the commits are on the temporary branch and your current branch is unchanged. `commits` is empty when the agent made none, and absent when Sandcastle couldn't read them. It is a class, so `error instanceof AgentError` matches it.
+
+Learn: [Branch strategy](./where-commits-land.md#branch-strategy).
+
 ## `CwdError`
 
 ```ts

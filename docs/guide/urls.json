@@ -109,6 +109,7 @@
     "environment-variables#vercel-team-id",
     "environment-variables#vercel-token",
     "errors",
+    "errors#agenterror",
     "errors#cwderror",
     "errors#forknotsupportederror",
     "errors#nativesandboxunavailableerror",

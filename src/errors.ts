@@ -1,5 +1,6 @@
 import { Data, Duration, Effect } from "effect";
 import type { CwdError } from "./resolveCwd.js";
+import type { RunResult } from "./run.js";
 
 /** Command execution failed in the sandbox */
 export class ExecError extends Data.TaggedError("ExecError")<{
@@ -116,6 +117,8 @@ export class AgentError extends Data.TaggedError("AgentError")<{
   readonly message: string;
   /** Host path to the preserved worktree, set when the worktree was kept after failure. */
   readonly preservedWorktreePath?: string;
+  /** The commits the run made before the agent failed, as `RunResult.commits` lists them; absent when Sandcastle couldn't read them. */
+  readonly commits?: RunResult["commits"];
 }> {}
 
 /** .sandcastle/ config directory missing */

@@ -52,6 +52,7 @@ export type {
   OutputObjectDefinition,
   OutputStringDefinition,
 } from "./Output.js";
+export { AgentError } from "./AgentError.js";
 export { CwdError } from "./CwdError.js";
 export type { ForkNotSupportedError } from "./ForkNotSupportedError.js";
 export { SyncOutPathError } from "./SyncOutPathError.js";

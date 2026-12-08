@@ -11,6 +11,7 @@ import type { SandboxError } from "./errors.js";
 import type { SandboxService } from "./SandboxFactory.js";
 import { SandboxFactory } from "./SandboxFactory.js";
 import { withSandboxLifecycle } from "./SandboxLifecycle.js";
+import { withCommits } from "./lifecycleSync.js";
 import type { SandboxHooks } from "./SandboxLifecycle.js";
 import type { AgentProvider, IterationUsage } from "./AgentProvider.js";
 import type { Timeouts } from "./run.js";
@@ -662,6 +663,15 @@ export const orchestrate = (
             ),
         )
         .pipe(
+          // The error lists the run's commits, as the result would have: the
+          // earlier iterations' commits, then the failed iteration's.
+          Effect.mapError((error) =>
+            error instanceof AgentError &&
+            error.commits !== undefined &&
+            allCommits.length > 0
+              ? withCommits(error, [...allCommits, ...error.commits])
+              : error,
+          ),
           // A failed iteration ends the run before run() prints the context
           // window lines, so print the completed iterations' lines here.
           Effect.tapError(() =>
