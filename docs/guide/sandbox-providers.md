@@ -144,6 +144,8 @@ await run({
 
 `e2b()` accepts the installed SDK's `Sandbox.create()` options (`template`, `timeoutMs`, `apiKey`, `metadata`, `network`, ...) except `envs` and `lifecycle`, which the provider sets: pass either and `e2b()` throws, naming the option to use. The repo lands in `$HOME/workspace`. Each sandbox is killed on `close()`, or when `timeoutMs` (default 30 minutes) runs out, so the timeout must cover setup, the agent run and syncing the commits back. E2B's free Hobby plan caps a sandbox at 1 hour. The handle's `sandboxId` is the E2B sandbox id.
 
+Sandcastle names itself in the `User-Agent` of E2B API requests, as `ai-hero-sandcastle/<version>`. The E2B SDK stores this process-wide, so once a sandbox is created, your own E2B calls in the same process carry it too. A `User-Agent` passed in `headers` replaces it.
+
 ## Fly.io Sprites: `sprites()`
 
 `sprites()` runs each sandbox in a new [Fly.io Sprite](https://fly.io/sprites), a Linux microVM. It's an isolated provider: Sandcastle copies the repo in at `/home/sprite/workspace` and brings the agent's commits back out. Install the SDK alongside Sandcastle:
