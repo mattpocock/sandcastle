@@ -36,6 +36,8 @@ Install the `e2b` package (2.62.0 or later) beside Sandcastle. It's an optional 
 
 The credentials stay on the host. None of them reach the sandbox.
 
+Sandcastle names itself in the `User-Agent` of E2B API requests, as `ai-hero-sandcastle/<version>`. The E2B SDK stores this process-wide, so once `e2b()` has made or found a sandbox, your own E2B calls in the same process carry it too. A `User-Agent` passed in `create.headers` replaces it when the sandbox is made.
+
 ## Env
 
 The `env` you pass to `createSandbox` reaches every command through E2B's own per-command env, on top of any `env` given to that `exec` or session. It's never set on the sandbox and never written into a command line. A reattached handle has only the `env` you pass to `reattachSandbox`.

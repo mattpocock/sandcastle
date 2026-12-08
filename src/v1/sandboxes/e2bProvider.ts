@@ -4,6 +4,7 @@ import type { Sandbox as E2BSandbox } from "e2b";
 import type { SandboxProvider } from "../SandboxProvider.js";
 import { createSandboxProvider } from "../SandboxProvider.js";
 import { assertNoOwnedOptions } from "../../agentConfigOwnedKeys.js";
+import { VERSION } from "../../version.js";
 import type { OwnedConfigKey } from "../../agentConfigOwnedKeys.js";
 import type { E2BConnection, E2BCreateOptions } from "./e2bSandbox.js";
 import {
@@ -37,7 +38,9 @@ const connectionOf = (options: E2BOptions): E2BConnection => {
 
 /** `e2b`'s `Sandbox` class, loaded only when a sandbox is made or found. */
 const sdk = async () => {
-  const { Sandbox } = await import("e2b");
+  const { Sandbox, ConnectionConfig } = await import("e2b");
+  // Name Sandcastle in the User-Agent of E2B API requests.
+  ConnectionConfig.setIntegration(`ai-hero-sandcastle/${VERSION}`);
   return Sandbox;
 };
 

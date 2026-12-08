@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type {
   CommandExitError,
+  ConnectionConfig,
   FileNotFoundError,
   Sandbox,
   SandboxNotFoundError,
@@ -46,6 +47,11 @@ export interface FakeE2BState {
     readonly endAtMovedMs: number;
   }[];
   getInfoCalls: { readonly sandboxId: string; readonly options: unknown }[];
+  /** The User-Agent the real SDK would send for each create, getInfo and connect. */
+  userAgents: {
+    readonly call: "create" | "getInfo" | "connect";
+    readonly userAgent: string | undefined;
+  }[];
   killed: string[];
   commands: FakeE2BCommand[];
   /** Commands whose stream the host disconnected from. */
@@ -64,6 +70,7 @@ export interface FakeE2BState {
 export interface E2BModule {
   readonly Sandbox: typeof Sandbox;
   readonly CommandExitError: typeof CommandExitError;
+  readonly ConnectionConfig: typeof ConnectionConfig;
   readonly FileNotFoundError: typeof FileNotFoundError;
   readonly SandboxNotFoundError: typeof SandboxNotFoundError;
 }
@@ -86,6 +93,7 @@ const fresh = (root: string): FakeE2BState => ({
   createCalls: [],
   connectCalls: [],
   getInfoCalls: [],
+  userAgents: [],
   killed: [],
   commands: [],
   disconnected: [],
@@ -101,6 +109,8 @@ export const fakeE2B: FakeE2BState = fresh("");
 
 /** Forgets everything and makes a fresh temp dir for sandboxes, for `beforeEach`. */
 export const resetFakeE2B = async (): Promise<void> => {
+  // The SDK keeps the integration name process-wide: start each test without it.
+  sdk?.ConnectionConfig.setIntegration(undefined);
   const root = await mkdtemp(path.join(tmpdir(), "sandcastle-v1-e2b-"));
   Object.assign(fakeE2B, fresh(root));
 };
@@ -269,9 +279,21 @@ const sdkSandbox = (sandbox: FakeSdkSandbox) => ({
   },
 });
 
+/** Records the User-Agent a real `ConnectionConfig` builds for a call's options. */
+const recordUserAgent = (
+  call: "create" | "getInfo" | "connect",
+  options: unknown,
+): void => {
+  const config = new (errors().ConnectionConfig)(
+    typeof options === "object" && options !== null ? options : {},
+  );
+  fakeE2B.userAgents.push({ call, userAgent: config.headers?.["User-Agent"] });
+};
+
 /** `Sandbox.create`. */
 export const fakeCreate = async (options: Record<string, unknown> = {}) => {
   fakeE2B.createCalls.push(options);
+  recordUserAgent("create", options);
   if (fakeE2B.createError !== undefined) {
     throw fakeE2B.createError;
   }
@@ -296,6 +318,7 @@ export const fakeConnect = async (
   sandboxId: string,
   options: { readonly apiKey?: string; readonly timeoutMs?: number } = {},
 ) => {
+  recordUserAgent("connect", options);
   const sandbox = live(sandboxId);
   const before = sandbox.endAt;
   const asked = new Date(
@@ -315,6 +338,7 @@ export const fakeConnect = async (
 /** `Sandbox.getInfo`. */
 export const fakeGetInfo = async (sandboxId: string, options?: unknown) => {
   fakeE2B.getInfoCalls.push({ sandboxId, options });
+  recordUserAgent("getInfo", options);
   return infoOf(live(sandboxId));
 };
 
