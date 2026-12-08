@@ -1,5 +1,13 @@
 import { spawn } from "node:child_process";
-import { copyFile, cp, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import {
+  copyFile,
+  cp,
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  stat,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, assert, beforeEach, describe, expect, it } from "vitest";
@@ -207,7 +215,11 @@ describe("an agent that commits, then its stream reports an error", () => {
   let hostDir = "";
 
   beforeEach(async () => {
-    hostDir = await mkdtemp(path.join(tmpdir(), "e2e-agent-error-commits-"));
+    // The real path: on Windows, tmpdir() can be an 8.3 short path, which
+    // Sandcastle's host git guard rejects as leading elsewhere.
+    hostDir = await realpath(
+      await mkdtemp(path.join(tmpdir(), "e2e-agent-error-commits-")),
+    );
     await git("init -q -b main", hostDir);
     await git('config user.email "test@test.com"', hostDir);
     await git('config user.name "Test"', hostDir);
