@@ -15,6 +15,7 @@ import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { makeExec } from "./e2bExec.js";
 import { makeCopyIn, runToEnd } from "./e2bFiles.js";
+import { VERSION } from "../version.js";
 
 /**
  * The options of `e2b()`, which include the E2B SDK's `Sandbox.create()` options except `envs` and `lifecycle`.
@@ -90,9 +91,13 @@ export const e2b = (options?: E2BOptions): IsolatedSandboxProvider => {
     env,
     create: async (createOptions): Promise<IsolatedSandboxHandle> => {
       // Dynamic import so the peer dependency is only loaded at runtime
-      const { Sandbox: E2BSandbox, CommandExitError: ExitError } = await import(
-        "e2b"
-      );
+      const {
+        Sandbox: E2BSandbox,
+        CommandExitError: ExitError,
+        ConnectionConfig,
+      } = await import("e2b");
+      // Name Sandcastle in the User-Agent of E2B API requests.
+      ConnectionConfig.setIntegration(`ai-hero-sandcastle/${VERSION}`);
       const sandbox = await E2BSandbox.create({
         ...sdkOptions,
         // An empty key counts as unset, so the SDK reads E2B_API_KEY
