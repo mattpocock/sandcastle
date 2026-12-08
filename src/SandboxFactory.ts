@@ -261,6 +261,7 @@ const attachPreservedPath = <E>(
       return new AgentError({
         message: e.message,
         preservedWorktreePath: path,
+        ...(e.commits === undefined ? {} : { commits: e.commits }),
       });
     }
   }
