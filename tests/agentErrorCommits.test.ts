@@ -285,24 +285,30 @@ describe("an agent that commits, then its stream reports an error", () => {
     );
   });
 
-  it("run() on an isolated sandbox rejects with the commit synced to the host", async () => {
-    const headBefore = await git("rev-parse HEAD", hostDir);
+  // The isolated sandbox here syncs in through `sh` and git bundles in a temp
+  // directory, which fails on the Windows runner before the agent runs, as in
+  // syncOutPaths.test.ts.
+  it.skipIf(process.platform === "win32")(
+    "run() on an isolated sandbox rejects with the commit synced to the host",
+    async () => {
+      const headBefore = await git("rev-parse HEAD", hostDir);
 
-    const error = await rejection(
-      run({
-        agent,
-        sandbox: isolatedSandbox([{ commit: true, drop: true }]),
-        cwd: hostDir,
-        prompt: "do some work",
-        branchStrategy: { type: "merge-to-head" },
-      }),
-    );
+      const error = await rejection(
+        run({
+          agent,
+          sandbox: isolatedSandbox([{ commit: true, drop: true }]),
+          cwd: hostDir,
+          prompt: "do some work",
+          branchStrategy: { type: "merge-to-head" },
+        }),
+      );
 
-    const shas = commitShas(error);
-    expect(shas).toHaveLength(1);
-    await expectAgentCommits(shas, 1, hostDir);
-    await expect(git("rev-parse HEAD", hostDir)).resolves.toBe(headBefore);
-  });
+      const shas = commitShas(error);
+      expect(shas).toHaveLength(1);
+      await expectAgentCommits(shas, 1, hostDir);
+      await expect(git("rev-parse HEAD", hostDir)).resolves.toBe(headBefore);
+    },
+  );
 
   it("run() over two iterations rejects with the commits of both", async () => {
     const error = await rejection(
