@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { ConnectionConfig } from "e2b";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DetachableSandbox } from "@ai-hero/sandcastle/v1";
 import {
@@ -390,6 +392,28 @@ describe.skipIf(process.platform === "win32")("e2b() (v1)", () => {
     );
     expect(daemons).toHaveLength(2);
   }, 30_000);
+
+  it("names Sandcastle and its version in the User-Agent of every E2B call, on create and on reattach", async () => {
+    const pkg = z
+      .object({ version: z.string() })
+      .parse(JSON.parse(await readFile("package.json", "utf8")));
+    const token = `ai-hero-sandcastle/${pkg.version}`;
+
+    const sandbox = await createSandbox({ provider: e2b(), env: {} });
+    // A reattach in a fresh process: the name was never set there.
+    ConnectionConfig.setIntegration(undefined);
+    await reattachSandbox({ provider: e2b(), sandboxId: sandbox.sandboxId });
+    await sandbox.close();
+
+    expect(fakeE2B.userAgents.map(({ call }) => call)).toStrictEqual([
+      "create",
+      "getInfo",
+      "connect",
+    ]);
+    for (const { userAgent } of fakeE2B.userAgents) {
+      expect(String(userAgent).split(" ")).toContain(token);
+    }
+  });
 
   it("reattaches by id, ignoring `create` and leaving the kill time where it was: status() reads the detached run, exec gets the env passed again, and a gone sandbox is unavailable", async () => {
     const sandbox = await createSandbox({
