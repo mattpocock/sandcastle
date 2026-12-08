@@ -2,13 +2,14 @@ import { spawn } from "node:child_process";
 import { copyFile, cp, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, assert, beforeEach, describe, expect, it } from "vitest";
 import type {
   BindMountSandboxHandle,
   ExecResult,
   IsolatedSandboxHandle,
 } from "@ai-hero/sandcastle";
 import {
+  AgentError,
   createBindMountSandboxProvider,
   createIsolatedSandboxProvider,
   createSandbox,
@@ -364,5 +365,23 @@ describe("an agent that commits, then its stream reports an error", () => {
     } finally {
       await worktree.close();
     }
+  });
+
+  it("run() rejects with the AgentError class, its commits typed", async () => {
+    const error = await rejection(
+      run({
+        agent,
+        sandbox: bindMountSandbox([{ commit: true, drop: true }]),
+        cwd: hostDir,
+        prompt: "do some work",
+        branchStrategy: { type: "branch", branch: "agent/typed" },
+      }),
+    );
+
+    expect(error).toBeInstanceOf(AgentError);
+    assert(error instanceof AgentError);
+    expect(error.commits?.map((commit) => commit.sha)).toStrictEqual(
+      commitShas(error),
+    );
   });
 });

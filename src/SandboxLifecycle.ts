@@ -21,7 +21,7 @@ import {
   runOnSandboxReadyHooks,
   setUpSandboxGit,
 } from "./sandboxSetup.js";
-import { countCommitsToSync } from "./syncOut.js";
+import { keepCommitsOnFailure, syncToHost } from "./lifecycleSync.js";
 
 const GIT_SETUP_TIMEOUT_MS = 10_000;
 const COMMIT_COLLECTION_TIMEOUT_MS = 30_000;
@@ -180,36 +180,6 @@ const setUpSandbox = (
   });
 
 /**
- * Syncs changes from sandbox to host worktree (isolated sandbox only).
- * The count resolves the base from the same sandbox-owned ref `syncOut`
- * uses, so on run 2+ we don't anchor to the host's `am`-rewritten HEAD
- * (which the sandbox has never seen) and silently degrade to 0.
- */
-const syncToHost = (
-  run: LifecycleRun,
-  baseHead: string,
-): Effect.Effect<void, SandboxError, Display> =>
-  Effect.gen(function* () {
-    const { applyToHost, sandboxRepoDir } = run.options;
-    if (!applyToHost) {
-      return;
-    }
-    const display = yield* Display;
-    const commitCount = yield* countCommitsToSync(
-      run.sandbox,
-      sandboxRepoDir,
-      baseHead,
-    );
-
-    yield* display.taskLog(
-      commitCount > 0
-        ? `Syncing ${commitCount} commit${commitCount === 1 ? "" : "s"} to host`
-        : "No commits to sync out",
-      () => applyToHost(),
-    );
-  });
-
-/**
  * Temp branch mode: merges the source branch into the target branch and
  * returns the agent's commits.
  *
@@ -271,8 +241,9 @@ export const withSandboxLifecycle = <A>(
       Effect.orDie,
     );
 
-    // Run the caller's work
-    const result = yield* work({ sandbox, sandboxRepoDir, baseHead });
+    const result = yield* work({ sandbox, sandboxRepoDir, baseHead }).pipe(
+      keepCommitsOnFailure(run, { baseHead, targetBranch }),
+    );
     yield* syncToHost(run, baseHead);
 
     if (hostCurrentBranch === null) {

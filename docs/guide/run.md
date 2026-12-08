@@ -234,6 +234,18 @@ Sources: claudeCode, pi, opencode and copilot read it from the agent's stream, s
 | `cacheReadInputTokens`     | number | Tokens read from prompt cache              |
 | `outputTokens`             | number | Output tokens generated                    |
 
+## `AgentError`
+
+`run()`, `sandbox.run()` and `wt.run()` reject with an `AgentError` when the agent fails: it exits with a non-zero code, or its stream reports an error, such as a dropped connection to its model. It is a class, so `error instanceof AgentError` matches it.
+
+| Field                   | Type         | Description                                                                                                                                                                                                                 |
+| ----------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `message`               | string       | What the agent reported                                                                                                                                                                                                     |
+| `preservedWorktreePath` | string?      | Host path to the worktree, when Sandcastle kept it on disk                                                                                                                                                                  |
+| `commits`               | `{ sha }[]?` | Commits the run made before the agent failed, like `RunResult.commits`. An agent can commit and then fail, so the work may be on the branch. Empty when the agent made none; `undefined` when Sandcastle couldn't read them |
+
+A failed merge-to-head run still skips the merge, so the commits are on the temp branch and HEAD is unchanged. See [Branch strategies](./branch-strategies.md).
+
 ## `createSandbox()` — reusable sandbox
 
 Use `createSandbox()` when you need to run multiple agents (or multiple rounds of the same agent) inside a single sandbox. It creates the sandbox once, and you call `sandbox.run()` as many times as you need. This avoids repeated container startup costs and keeps all runs on the same branch.
