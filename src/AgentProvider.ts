@@ -62,7 +62,22 @@ export type ParsedStreamEvent =
    * failed turn). Some agents exit 0 after one, so the Orchestrator fails the
    * run on it whatever the exit code.
    */
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  /**
+   * The agent stopped at a limit it was given (Claude Code's `--max-turns`
+   * or `--max-budget-usd`). It exits non-zero, but the Orchestrator ends the
+   * iteration as one that output no completion signal, and the run goes on.
+   */
+  | { type: "limit_stop"; reason: LimitStopReason; message: string };
+
+/** A limit an agent stopped at, as reported in `IterationResult.stopReason`. */
+export type LimitStopReason = "max-turns" | "max-budget";
+
+/** Claude Code's `result` subtypes for a session stopped at a limit. */
+const CLAUDE_LIMIT_SUBTYPES: Readonly<Record<string, LimitStopReason>> = {
+  error_max_turns: "max-turns",
+  error_max_budget_usd: "max-budget",
+};
 
 /** @internal Single-quote a string for safe use in a POSIX shell command. */
 export const shellEscape = (s: string): string =>
@@ -230,6 +245,40 @@ const parseClaudeAssistantContent = (
     }),
   );
 
+/**
+ * Claude Code's final `result` line. A session stopped at `--max-turns` or
+ * `--max-budget-usd` has `result: null`, its limit in `subtype` and the
+ * reason in `errors[]`; other failures with `result: null` report their
+ * `errors[]` as the error.
+ */
+const parseClaudeResult = (obj: unknown): ParsedStreamEvent[] => {
+  if (typeof obj !== "object" || obj === null) return [];
+  const subtype: unknown = Reflect.get(obj, "subtype");
+  const result: unknown = Reflect.get(obj, "result");
+  const isError = Reflect.get(obj, "is_error") === true;
+  const errorList: unknown = Reflect.get(obj, "errors");
+  const errors = Array.isArray(errorList)
+    ? errorList.filter((e): e is string => typeof e === "string").join("\n")
+    : "";
+  const limit =
+    typeof subtype === "string" && Object.hasOwn(CLAUDE_LIMIT_SUBTYPES, subtype)
+      ? CLAUDE_LIMIT_SUBTYPES[subtype]
+      : undefined;
+  if (limit !== undefined) {
+    return [{ type: "limit_stop", reason: limit, message: errors }];
+  }
+  if (typeof result === "string") {
+    if (isError) {
+      return [{ type: "error", message: result }];
+    }
+    return [{ type: "result", result }];
+  }
+  if (isError && errors !== "") {
+    return [{ type: "error", message: errors }];
+  }
+  return [];
+};
+
 const parseStreamJsonLine = (line: string): ParsedStreamEvent[] => {
   if (!line.startsWith("{")) return [];
   try {
@@ -239,11 +288,8 @@ const parseStreamJsonLine = (line: string): ParsedStreamEvent[] => {
         obj.message.content as ClaudeContentBlock[],
       );
     }
-    if (obj.type === "result" && typeof obj.result === "string") {
-      if (obj.is_error === true) {
-        return [{ type: "error", message: obj.result }];
-      }
-      return [{ type: "result", result: obj.result }];
+    if (obj.type === "result") {
+      return parseClaudeResult(obj);
     }
     if (
       obj.type === "system" &&
