@@ -16,6 +16,7 @@ import type {
 } from "../SandboxProvider.js";
 import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
 import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
+import { abortableInSandbox } from "./abortableExec.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { collectBuffered, collectStreamed, feedStdin } from "./modalExec.js";
 import type {
@@ -168,6 +169,13 @@ const setUpOrTerminate = async (sandbox: Sandbox): Promise<void> => {
   }
 };
 
+/** How one command runs in the Modal sandbox. */
+interface RunOptions {
+  readonly env?: Readonly<Record<string, string>>;
+  readonly stdin?: string;
+  readonly onLine?: (line: string) => void;
+}
+
 /** The Sandcastle handle over a Modal sandbox whose worktree folder exists. */
 const makeHandle = (
   client: ModalClient,
@@ -179,13 +187,24 @@ const makeHandle = (
 
   // Commands already run as root, so `sudo` needs nothing more.
   exec: async (command, opts): Promise<ExecResult> => {
-    const proc = await sandbox.exec(["sh", "-c", command], {
-      workdir: opts?.cwd ?? MODAL_REPO_PATH,
+    const run = async (
+      line: string,
+      { env, stdin, onLine }: RunOptions,
+    ): Promise<ExecResult> => {
+      const proc = await sandbox.exec(["sh", "-c", line], {
+        workdir: opts?.cwd ?? MODAL_REPO_PATH,
+        ...(env === undefined ? {} : { env: { ...env } }),
+      });
+      await feedStdin(proc, stdin);
+      return onLine
+        ? collectStreamed(proc, onLine, maxOutputTailChars)
+        : collectBuffered(proc);
+    };
+    return abortableInSandbox(command, opts ?? {}, {
+      start: async (marked, env) =>
+        run(marked, { env, stdin: opts?.stdin, onLine: opts?.onLine }),
+      run: async (script) => run(script, {}),
     });
-    await feedStdin(proc, opts?.stdin);
-    return opts?.onLine
-      ? collectStreamed(proc, opts.onLine, maxOutputTailChars)
-      : collectBuffered(proc);
   },
 
   copyIn: async (hostPath, sandboxPath) =>

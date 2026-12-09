@@ -11,24 +11,19 @@
  * and only the env vars Sandcastle passes in. No image, no daemon.
  */
 
-import { spawn } from "node:child_process";
-import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import type { FileSystem } from "@effect/platform";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect } from "effect";
 import {
-  INFO_FD,
   SANDBOX_HOME,
   assertBwrapUsable,
-  collectOutput,
   copyCreatingParents,
   bwrapMounts,
   killSandboxProcess,
   makePrivateDirs,
   removePrivateDirs,
   sandboxArgs,
-  parseChildPid,
   toHostPath,
   watchedCommand,
 } from "../bwrapSandbox.js";
@@ -43,8 +38,8 @@ import type {
   BindMountCreateOptions,
   BindMountSandboxHandle,
   BindMountSandboxProvider,
-  ExecResult,
 } from "../SandboxProvider.js";
+import { runInBwrap } from "./bwrapExec.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { markNativeSandboxProvider } from "../nativeSandboxProvider.js";
 import { registerNativeSandboxShutdown } from "../nativeSandboxShutdown.js";
@@ -62,52 +57,6 @@ export interface BwrapOptions {
   /** Extra host paths to make visible in the sandbox, each at its own host path. */
   readonly mounts?: readonly MountConfig[];
 }
-
-/** Tracks the sandbox PID bwrap reports on the child's {@link INFO_FD} pipe. */
-const trackSandboxProcess = (proc: ChildProcess): SandboxProcess => {
-  const info = proc.stdio[INFO_FD];
-  const tracked: { -readonly [K in keyof SandboxProcess]: SandboxProcess[K] } =
-    { proc, sandboxPid: undefined, reported: Promise.resolve() };
-  if (info !== null && info !== undefined) {
-    let text = "";
-    info.on("data", (chunk: Buffer) => {
-      text += chunk.toString();
-    });
-    const record = async (): Promise<void> => {
-      await once(info, "close").catch(() => undefined);
-      tracked.sandboxPid = parseChildPid(text);
-    };
-    tracked.reported = record();
-  }
-  return tracked;
-};
-
-type ExecOptions = Parameters<BindMountSandboxHandle["exec"]>[1];
-
-/** Runs `sh -c command` in a fresh bwrap and resolves when it exits. */
-const runInBwrap = async (
-  args: readonly string[],
-  opts: ExecOptions,
-  sandbox: { live: Set<SandboxProcess>; maxTailChars: number },
-): Promise<ExecResult> => {
-  const { live, maxTailChars } = sandbox;
-  const proc = spawn("bwrap", ["--info-fd", String(INFO_FD), ...args], {
-    // fd 3 is INFO_FD; fd 4 is the watcher's WATCH_FD, which is never
-    // written and ends only when this process does.
-    stdio: ["pipe", "pipe", "pipe", "pipe", "pipe"],
-  });
-  const tracked = trackSandboxProcess(proc);
-  live.add(tracked);
-  const output = collectOutput(proc, opts?.onLine, maxTailChars);
-  proc.stdin.on("error", () => undefined);
-  proc.stdin.end(opts?.stdin ?? "");
-  try {
-    await once(proc, "close");
-    return { ...output(), exitCode: proc.exitCode ?? 1 };
-  } finally {
-    live.delete(tracked);
-  }
-};
 
 /** Runs a file-system Effect on the host's file system. */
 const runOnHost = async <A, E>(

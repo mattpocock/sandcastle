@@ -4,8 +4,9 @@
  */
 
 import { once } from "node:events";
-import type { ExecResult } from "../SandboxProvider.js";
+import type { ExecResult, IsolatedSandboxHandle } from "../SandboxProvider.js";
 import { BoundedTail } from "../boundedTail.js";
+import { abortableInSandbox, markedCommand } from "./abortableExec.js";
 import type { Sprite } from "@fly/sprites";
 
 /** What one `exec` in a Sprite needs. */
@@ -140,3 +141,32 @@ export const execInSprite = async (
   }
   return { stdout: stdout.toString(), stderr: stderr.toString(), exitCode };
 };
+
+type ExecOptions = Parameters<IsolatedSandboxHandle["exec"]>[1];
+
+/**
+ * The handle's `exec`: {@link execInSprite} in `cwd` unless the options name
+ * another. `sudo` resets the env, so a `signal`'s marker goes in the command,
+ * inside the elevation.
+ */
+export const spriteExec =
+  (
+    sprite: Sprite,
+    context: {
+      readonly cwd: string;
+      readonly env: Record<string, string>;
+      readonly maxOutputTailChars: number;
+    },
+  ) =>
+  async (command: string, opts?: ExecOptions): Promise<ExecResult> =>
+    abortableInSandbox(command, opts ?? {}, {
+      start: async (marked, markerEnv) =>
+        execInSprite(sprite, {
+          ...context,
+          ...opts,
+          command: markedCommand(marked, markerEnv),
+          cwd: opts?.cwd ?? context.cwd,
+        }),
+      run: async (script, { sudo }) =>
+        execInSprite(sprite, { ...context, command: script, sudo }),
+    });

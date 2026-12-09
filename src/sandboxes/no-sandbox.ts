@@ -20,8 +20,11 @@ import type {
   ExecResult,
   InteractiveExecOptions,
 } from "../SandboxProvider.js";
+import { abortable } from "./abortableExec.js";
+import type { StartedCommand } from "./abortableExec.js";
 import { BoundedTail, MAX_TAIL_CHARS } from "../boundedTail.js";
 import { forEachLine } from "../streamLines.js";
+import { watchProcessTree } from "./hostProcessTree.js";
 import { planWindowsExec, planWindowsSpawn } from "./windowsCommand.js";
 import type { SpawnPlan } from "./windowsCommand.js";
 
@@ -47,6 +50,7 @@ interface ExecOptions {
   cwd?: string;
   sudo?: boolean;
   stdin?: string;
+  signal?: AbortSignal;
 }
 
 /** What a handle's `exec` and `interactiveExec` share. */
@@ -88,12 +92,13 @@ const planExec = async (
 const spawnExec = (
   plan: ExecPlan,
   cwd: string,
-  stdin: string | undefined,
+  { stdin, detached }: { stdin: string | undefined; detached: boolean },
 ): ExecProcess => {
   const spawnOptions = {
     cwd,
     env: plan.env,
     windowsVerbatimArguments: plan.windowsVerbatimArguments,
+    detached,
   };
   // Two literal `stdio` tuples, so the types know stdout and stderr
   // are always piped.
@@ -165,19 +170,43 @@ const waitForExec = async (
     });
   });
 
+/**
+ * Spawns the exec. With a signal it gets a process tree to kill: on POSIX
+ * the command leads its own process group, so the kill reaches its
+ * background children too.
+ */
+const startExec = (
+  plan: ExecPlan & { readonly cwd: string },
+  opts: ExecOptions | undefined,
+  collect: OutputCollector,
+): StartedCommand<ExecResult> => {
+  const cancellable = opts?.signal !== undefined;
+  const proc = spawnExec(plan, plan.cwd, {
+    stdin: opts?.stdin,
+    detached: cancellable && process.platform !== "win32",
+  });
+  const tree = cancellable ? watchProcessTree(proc) : undefined;
+  return {
+    result: waitForExec(proc, collect).finally(() => tree?.settled()),
+    kill: async () => tree?.kill(),
+  };
+};
+
 const runExec = async (
   command: string,
   opts: ExecOptions | undefined,
   context: HostContext,
 ): Promise<ExecResult> => {
+  opts?.signal?.throwIfAborted();
   // sudo is a no-op for no-sandbox — the user is already on the host
   const cwd = opts?.cwd ?? context.worktreePath;
   const plan = await planExec(command, context.processEnv, cwd);
-  const proc = spawnExec(plan, cwd, opts?.stdin);
   const collect = opts?.onLine
     ? streamLines(opts.onLine, context.maxOutputTailChars)
     : bufferAll;
-  return waitForExec(proc, collect);
+  return abortable(opts?.signal, () =>
+    startExec({ ...plan, cwd }, opts, collect),
+  );
 };
 
 const runInteractiveExec = async (

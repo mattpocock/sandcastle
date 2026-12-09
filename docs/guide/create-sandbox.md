@@ -241,6 +241,7 @@ interface SandboxExecOptions {
   readonly cwd?: string;
   readonly sudo?: boolean;
   readonly stdin?: string;
+  readonly signal?: AbortSignal;
 }
 // #region check
 type Equal<X, Y> =
@@ -259,6 +260,34 @@ The options of [`Sandbox.exec()`](#sandbox). See [reusable sandbox](./beyond-run
 | `cwd`    | the sandbox's repo directory | The directory the command runs in.                                                                     |
 | `sudo`   | `false`                      | Runs the command as root, when the sandbox provider supports it.                                       |
 | `stdin`  | none                         | Text piped to the command's stdin, which then closes. It avoids the limit on the size of one argument. |
+| `signal` | none                         | Cancels the command. See below.                                                                        |
+
+Aborting `signal` kills the command and every process it started, background ones included, then `exec()` rejects with the signal's reason. A signal that is already aborted rejects at once and starts nothing. Once `exec()` has settled, aborting does nothing.
+
+```ts
+// #region setup
+import { createSandbox } from "@ai-hero/sandcastle";
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+
+await using sandbox = await createSandbox({
+  branch: "agent/fix-42",
+  sandbox: docker(),
+});
+// #endregion
+const controller = new AbortController();
+setTimeout(() => controller.abort(new Error("too slow")), 60_000);
+
+await sandbox.exec("npm test", { signal: controller.signal });
+```
+
+<details>
+<summary>How does each sandbox provider kill the command?</summary>
+
+- `noSandbox()`, `bwrap()` and `seatbelt()` start the command in its own process group, or in `bwrap()`'s case its own PID namespace, and kill all of it. On Windows, `noSandbox()` kills the command's process tree with `taskkill /T`.
+- `docker()`, `podman()`, `daytona()`, `e2b()`, `modal()`, `sprites()` and `vercel()` mark the command and every process it starts with an environment variable, and a second command in the sandbox kills each marked process. A process that clears its own environment escapes the kill.
+- A custom sandbox provider whose `exec` ignores `signal` keeps running the command, and `exec()` waits for it.
+
+</details>
 
 ## `CloseResult`
 

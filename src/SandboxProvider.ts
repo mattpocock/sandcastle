@@ -60,6 +60,8 @@ export interface BindMountSandboxHandle {
       cwd?: string;
       sudo?: boolean;
       stdin?: string;
+      /** Cancels the command: aborting kills it and everything it started, and rejects with the signal's reason. */
+      signal?: AbortSignal;
     },
   ): Promise<ExecResult>;
   /** Launches an interactive process inside the sandbox, with a pseudo-terminal when stdin is a TTY. */
@@ -132,6 +134,8 @@ export interface IsolatedSandboxHandle {
       cwd?: string;
       sudo?: boolean;
       stdin?: string;
+      /** Cancels the command: aborting kills it and everything it started, and rejects with the signal's reason. */
+      signal?: AbortSignal;
     },
   ): Promise<ExecResult>;
   /** Launches an interactive process inside the sandbox, with a pseudo-terminal when stdin is a TTY. */
@@ -227,6 +231,8 @@ export interface NoSandboxHandle {
       cwd?: string;
       sudo?: boolean;
       stdin?: string;
+      /** Cancels the command: aborting kills it and everything it started, and rejects with the signal's reason. */
+      signal?: AbortSignal;
     },
   ): Promise<ExecResult>;
   /** Launches an interactive process on the host with inherited stdio. */

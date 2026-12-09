@@ -99,6 +99,7 @@ export interface BindMountSandboxHandle {
         cwd?: string;
         sudo?: boolean;
         stdin?: string;
+        signal?: AbortSignal;
     }): Promise<ExecResult>;
     interactiveExec?(args: string[], options: InteractiveExecOptions): Promise<{
         exitCode: number;
@@ -384,6 +385,7 @@ export interface IsolatedSandboxHandle {
         cwd?: string;
         sudo?: boolean;
         stdin?: string;
+        signal?: AbortSignal;
     }): Promise<ExecResult>;
     interactiveExec?(args: string[], options: InteractiveExecOptions): Promise<{
         exitCode: number;
@@ -502,6 +504,7 @@ export interface NoSandboxHandle {
         cwd?: string;
         sudo?: boolean;
         stdin?: string;
+        signal?: AbortSignal;
     }): Promise<ExecResult>;
     interactiveExec(args: string[], options: InteractiveExecOptions): Promise<{
         exitCode: number;
@@ -688,6 +691,7 @@ export interface Sandbox {
 export interface SandboxExecOptions {
     readonly cwd?: string;
     readonly onLine?: (line: string) => void;
+    readonly signal?: AbortSignal;
     readonly stdin?: string;
     readonly sudo?: boolean;
 }

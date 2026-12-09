@@ -17,15 +17,11 @@ import {
 } from "../DockerLifecycle.js";
 import type { LinuxCapability } from "../DockerLifecycle.js";
 import { createBindMountSandboxProvider } from "../SandboxProvider.js";
-import {
-  collectEngineExec,
-  shellArgsReportingExit,
-} from "./engineExitStatus.js";
+import { engineExec } from "./engineExec.js";
 import type {
   SandboxProvider,
   BindMountCreateOptions,
   BindMountSandboxHandle,
-  ExecResult,
   InteractiveExecOptions,
 } from "../SandboxProvider.js";
 import type { MountConfig } from "../MountConfig.js";
@@ -217,55 +213,11 @@ export const docker = (options?: DockerOptions): SandboxProvider => {
         worktreePath,
         sandboxId: containerName,
 
-        exec: async (
-          command: string,
-          opts?: {
-            onLine?: (line: string) => void;
-            cwd?: string;
-            sudo?: boolean;
-            stdin?: string;
-          },
-        ): Promise<ExecResult> => {
-          const args = ["exec"];
-          // Elevate by running as root through the engine, not a `sudo`
-          // prefix: the image needs no sudo binary, and the whole command
-          // (`a && b`, not just `a`) runs as root.
-          if (opts?.sudo === true) {
-            args.push("--user", "0:0");
-          }
-          if (opts?.stdin !== undefined) {
-            args.push("-i");
-          }
-          if (opts?.cwd !== undefined && opts.cwd !== "") {
-            args.push("-w", opts.cwd);
-          }
-          args.push(containerName, ...shellArgsReportingExit(command));
-
-          return new Promise((resolve, reject) => {
-            const stdin = opts?.stdin;
-            // Two literal `stdio` tuples, so the types know stdout and stderr
-            // are always piped.
-            const proc =
-              stdin === undefined
-                ? spawn("docker", args, { stdio: ["ignore", "pipe", "pipe"] })
-                : spawn("docker", args, { stdio: ["pipe", "pipe", "pipe"] });
-
-            if (stdin !== undefined) {
-              proc.stdin?.write(stdin);
-              proc.stdin?.end();
-            }
-
-            proc.on("error", (error: Error) => {
-              reject(new Error(`docker exec failed: ${error.message}`));
-            });
-
-            collectEngineExec(
-              proc,
-              { onLine: opts?.onLine, maxOutputTailChars },
-              resolve,
-            );
-          });
-        },
+        exec: engineExec({
+          engine: "docker",
+          containerName,
+          maxOutputTailChars,
+        }),
 
         interactiveExec: async (
           args: string[],
