@@ -11,7 +11,7 @@ import type { ResolvedPrompt } from "./PromptResolver.js";
 import {
   reuseSandboxFactoryLayer,
   makeSandboxFromHandle,
-  resolveGitMounts,
+  resolveNewWorktreeGitMounts,
   SANDBOX_REPO_DIR,
 } from "./SandboxFactory.js";
 import type {
@@ -304,7 +304,7 @@ const resolveWorktreeEnv = (
 
 /** @internal The host repo's git mounts, patched for a Windows worktree (ADR-0006). */
 const resolveWorktreeGitMounts = (hostRepoDir: string, worktreePath: string) =>
-  resolveGitMounts(join(hostRepoDir, ".git")).pipe(
+  resolveNewWorktreeGitMounts(hostRepoDir).pipe(
     Effect.flatMap((rawGitMounts) =>
       patchGitMountsForWindows(rawGitMounts, worktreePath, SANDBOX_REPO_DIR),
     ),
