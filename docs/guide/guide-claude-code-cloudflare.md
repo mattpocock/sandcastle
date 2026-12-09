@@ -9,7 +9,7 @@ By the end of this page, Claude Code runs on Cloudflare Sandboxes, through [`cla
 
 ## Where the agent's CLI comes from
 
-The bridge's image ships the `claude` CLI, as [Run Sandcastle on Cloudflare Sandboxes](./guide-cloudflare.md#4-use-the-bridge-images-agent-cli) shows.
+The bridge's image ships the `claude` CLI, as [Run Sandcastle on Cloudflare Sandboxes](./guide-cloudflare.md#5-use-the-bridge-images-agent-cli) shows.
 
 ## The complete example
 

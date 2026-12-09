@@ -191,7 +191,7 @@ The OIDC token `vercel()` logs in with when there is no access token, read on th
 export CLOUDFLARE_SANDBOX_URL=https://sandcastle-bridge.<subdomain>.workers.dev
 ```
 
-The URL of the Sandcastle bridge Worker that `cloudflare()` creates sandboxes through, read on the host ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Cloudflare Sandboxes](./guide-cloudflare.md)). The `url` option wins over it. With neither, `cloudflare()` throws, naming it.
+The URL of the Sandcastle bridge Worker that `cloudflare()` creates sandboxes through, read on the host ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Cloudflare Sandboxes](./guide-cloudflare.md#4-set-the-bridges-url-and-token)). The `url` option wins over it.
 
 ## `CLOUDFLARE_SANDBOX_TOKEN`
 
@@ -199,4 +199,4 @@ The URL of the Sandcastle bridge Worker that `cloudflare()` creates sandboxes th
 export CLOUDFLARE_SANDBOX_TOKEN=<token>
 ```
 
-The bearer token `cloudflare()` sends the bridge, read on the host: the `SANDCASTLE_BRIDGE_TOKEN` secret the bridge was deployed with ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Cloudflare Sandboxes](./guide-cloudflare.md)). The `token` option wins over it. With neither, `cloudflare()` throws, naming it.
+The bearer token `cloudflare()` sends the bridge, read on the host: the `SANDCASTLE_BRIDGE_TOKEN` secret the bridge was deployed with ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Cloudflare Sandboxes](./guide-cloudflare.md#3-deploy-the-bridge-with-its-token)). The `token` option wins over it.

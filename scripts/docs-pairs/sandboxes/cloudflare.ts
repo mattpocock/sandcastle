@@ -7,7 +7,7 @@ export const cloudflare: SandboxData = {
   factory: "cloudflare",
   cliFrom: "provider-image",
   init: false,
-  cliStep: "4-use-the-bridge-images-agent-cli",
+  cliStep: "5-use-the-bridge-images-agent-cli",
   cliImages: {
     "claude-code": {
       fact: "The bridge's image ships the `claude` CLI",

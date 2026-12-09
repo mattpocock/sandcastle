@@ -1,8 +1,6 @@
 # Run Sandcastle on Cloudflare Sandboxes
 
-By the end of this page, your agent runs in a [Cloudflare Sandbox](https://developers.cloudflare.com/sandbox/), a Container on Cloudflare's network, and its commits land in your repo. [`cloudflare()`](./sandboxes-cloudflare.md#cloudflare) is the sandbox provider that runs it there.
-
-The provider doesn't call Cloudflare's API itself. It talks over HTTP to the Sandcastle bridge, a Worker you deploy once to your own Cloudflare account. The bridge runs each sandbox as a Durable Object with its own Container.
+By the end of this page, your agent runs in a [Cloudflare Sandbox](https://developers.cloudflare.com/sandbox/), a Container on Cloudflare's network, and its commits land in your repo. [`cloudflare()`](./sandboxes-cloudflare.md#cloudflare) is the sandbox provider that runs it there, through the Sandcastle bridge: a Worker you deploy once to your own Cloudflare account.
 
 ## What you need
 
@@ -21,11 +19,13 @@ cd sandcastle-bridge
 npm install
 ```
 
-Deploy the bridge from the same Sandcastle version as the `@ai-hero/sandcastle` you install. When the two speak different protocols, creating a sandbox rejects and asks you to redeploy.
+Deploy the bridge from the same Sandcastle version as the `@ai-hero/sandcastle` you install. [`cloudflare()`](./sandboxes-cloudflare.md#cloudflare) rejects a bridge that speaks another protocol.
 
-## 2. Deploy the bridge
+## 2. Log wrangler in to your account
 
-`wrangler deploy` needs a login. Run `npx wrangler login`, or set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in your shell. An API token must be an account-owned token, made under **Manage Account > Account API Tokens**, with these permissions:
+Run `npx wrangler login`, or set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in your shell.
+
+An API token must be an account-owned token, made under **Manage Account > Account API Tokens**, with these permissions:
 
 - Workers Scripts: Edit
 - Containers: Edit
@@ -33,6 +33,8 @@ Deploy the bridge from the same Sandcastle version as the `@ai-hero/sandcastle` 
 - Account Settings: Read
 
 A user API token gets a 403 when wrangler pushes the image to Cloudflare's registry.
+
+## 3. Deploy the bridge with its token
 
 The bridge only answers requests that carry its bearer token. Make one, and deploy with it as the `SANDCASTLE_BRIDGE_TOKEN` secret:
 
@@ -44,7 +46,7 @@ printf 'SANDCASTLE_BRIDGE_TOKEN=%s\n' "$CLOUDFLARE_SANDBOX_TOKEN" |
 
 The first deploy has to pass the secret with `--secrets-file`. The bridge requires the secret, and `wrangler secret put` can't set one before the Worker exists. Reading it from stdin keeps it out of a file.
 
-The deploy builds the image with Docker and pushes it to Cloudflare's registry, which takes a few minutes the first time. The bridge's Containers can't pull from Docker Hub. The deploy prints the Worker's URL, such as `https://sandcastle-bridge.<subdomain>.workers.dev`. Check it answers:
+The deploy builds the image with Docker and pushes it to Cloudflare's registry, because the bridge's Containers can't pull from Docker Hub. The first push takes a few minutes. The deploy prints the Worker's URL, such as `https://sandcastle-bridge.<subdomain>.workers.dev`. Check it answers:
 
 ```bash
 curl https://sandcastle-bridge.<subdomain>.workers.dev/health
@@ -52,7 +54,9 @@ curl https://sandcastle-bridge.<subdomain>.workers.dev/health
 
 It answers `{"ok":true,"bridge":"sandcastle","protocol":1}`.
 
-## 3. Set the bridge's URL and token
+The bridge has no cap on how many sandboxes run at once. The [`inactivityTimeoutMs`](./sandboxes-cloudflare.md#cloudflareoptions) option bounds what a forgotten sandbox costs.
+
+## 4. Set the bridge's URL and token
 
 Set [`CLOUDFLARE_SANDBOX_URL`](./environment-variables.md#cloudflare-sandbox-url) to the Worker's URL, and [`CLOUDFLARE_SANDBOX_TOKEN`](./environment-variables.md#cloudflare-sandbox-token) to the token you deployed with, in your shell:
 
@@ -63,7 +67,7 @@ export CLOUDFLARE_SANDBOX_TOKEN=<token>
 
 Keep them out of `.sandcastle/.env`. [Environment variables](./environment-variables.md) says why. To pass them in code instead, set the `url` and `token` options of [`CloudflareOptions`](./sandboxes-cloudflare.md#cloudflareoptions).
 
-## 4. Use the bridge image's agent CLI
+## 5. Use the bridge image's agent CLI
 
 The bridge's image is Debian with git, Node 24, ripgrep and the `claude` CLI. [`claudeCode()`](./agent-provider-api.md#claudecode) needs no setup. In your main file, pass [`cloudflare()`](./sandboxes-cloudflare.md#cloudflare) as the `sandbox` option:
 
@@ -82,26 +86,13 @@ await run({
 
 `claude` is the only agent CLI in the image. For another agent, install its CLI in an `onSandboxReady` [sandbox hook](./hooks.md#sandbox-hooks), or add it to the bridge's `Dockerfile` and deploy again.
 
-## 5. Run the main file
+## 6. Run the main file
 
 ```bash
 npx tsx .sandcastle/main.mts
 ```
 
-The first sandbox after a deploy can take a minute or two to start, while Cloudflare pulls the image. Later ones start in seconds.
-
-## How long a sandbox lives
-
-Sandcastle destroys the sandbox when the run ends, and when the run is interrupted. While a command runs in it, the bridge keeps the sandbox awake. Once nothing runs and no request reaches it for the [`inactivityTimeoutMs`](./sandboxes-cloudflare.md#cloudflareoptions), 10 minutes unless you set it, Cloudflare stops it. A process that dies without destroying its sandbox leaves a running command going until it ends, and the sandbox stops that long after it.
-
-The bridge has no cap on how many sandboxes run at once. The inactivity timeout is what bounds what a forgotten sandbox costs.
-
-## Limits
-
-- `inactivityTimeoutMs` can be at most 6 hours, Cloudflare's cap.
-- The [`instance`](./sandboxes-cloudflare.md#cloudflareoptions) option picks the Container's size, `standard-1` unless you set it. [Cloudflare's docs](https://developers.cloudflare.com/containers/platform-details/limits/) give each instance type's vCPUs, memory and disk.
-- A Worker request body can be at most 100 MB, so Sandcastle copies a larger file in 64 MiB parts.
-- A command keeps running through a dropped connection. Sandcastle reconnects and streams the output from where it stopped.
+The first sandbox after a deploy takes a minute or two to start, while Cloudflare pulls the image. Later ones start in seconds.
 
 ## The complete example
 

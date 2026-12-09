@@ -26,7 +26,9 @@ Returns an isolated sandbox provider that runs the agent in a [Cloudflare Sandbo
 
 - `options`: a [`CloudflareOptions`](#cloudflareoptions).
 
-Each sandbox is a new Container, with the id `sandcastle-<uuid>`, and the repo lands in `/home/agent/workspace`. Commands run as the `agent` user. An `exec` with `sudo: true` runs as root. A command keeps running when its connection drops, and the `exec` reconnects and streams its output from where it stopped. Closing the sandbox destroys it. A failed setup destroys it too, and so does an interrupted run.
+Each sandbox is a new Container, with the id `sandcastle-<uuid>`, and the repo lands in `/home/agent/workspace`. Commands run as the `agent` user. An `exec` with `sudo: true` runs as root. A command keeps running when its connection drops, and the `exec` reconnects and streams its output from where it stopped. `copyIn` sends a file over 100 MB, a Worker request's limit, in 64 MiB parts.
+
+Closing the sandbox destroys it. A failed setup destroys it too, and so does an interrupted run. While a command runs, the bridge keeps the sandbox awake. A host process that dies without destroying its sandbox leaves its command running until the command ends. The sandbox then stops once `inactivityTimeoutMs` passes with no command and no request.
 
 [Containment](./kinds-of-sandbox.md#containment) explains what a sandbox in the cloud protects against.
 
