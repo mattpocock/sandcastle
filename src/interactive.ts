@@ -11,6 +11,7 @@ import { resolvePrompt } from "./PromptResolver.js";
 import {
   makeSandboxFromHandle,
   resolveGitMounts,
+  resolveNewWorktreeGitMounts,
   SANDBOX_REPO_DIR,
 } from "./SandboxFactory.js";
 import type { MountEntry } from "./SandboxFactory.js";
@@ -358,8 +359,9 @@ export const interactive = async (
         );
         return startResult.handle;
       }
-      const gitPath = join(hostRepoDir, ".git");
-      const rawGitMounts = yield* resolveGitMounts(gitPath);
+      const rawGitMounts = yield* isHeadMode
+        ? resolveGitMounts(join(hostRepoDir, ".git"))
+        : resolveNewWorktreeGitMounts(hostRepoDir);
       const gitMounts = yield* patchGitMountsForWindows(
         rawGitMounts,
         hostWorkPath,

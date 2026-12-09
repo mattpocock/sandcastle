@@ -11,7 +11,7 @@
  */
 
 import type { Stats } from "node:fs";
-import { access, constants, realpath, stat } from "node:fs";
+import { access, constants, stat } from "node:fs";
 import {
   basename,
   delimiter,
@@ -23,6 +23,7 @@ import {
 } from "node:path";
 import { Effect, Option } from "effect";
 import type { Env } from "./hostGitConfig.js";
+import { hostRealpath } from "./hostRealpath.js";
 
 /**
  * Transports host git may use when the caller's environment doesn't choose:
@@ -50,7 +51,7 @@ const attempt = <A>(
 /** `p` resolved, and its real path when it has one. */
 const formsOf = (p: string): Effect.Effect<string[]> =>
   attempt<string>((done) => {
-    realpath(p, done);
+    hostRealpath(p, done);
   }).pipe(
     Effect.map((real) =>
       Option.isSome(real) ? [resolve(p), real.value] : [resolve(p)],

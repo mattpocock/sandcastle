@@ -34,7 +34,7 @@ import type { SandboxHooks } from "./SandboxLifecycle.js";
 import {
   reuseSandboxFactoryLayer,
   SANDBOX_REPO_DIR,
-  resolveGitMounts,
+  resolveNewWorktreeGitMounts,
 } from "./SandboxFactory.js";
 import type { MountEntry, SandboxService } from "./SandboxFactory.js";
 import type {
@@ -252,6 +252,8 @@ export interface Sandbox {
    *   `delete()`, from `@daytona/sdk`.
    * - `modal()`: the Modal sandbox id: `modal.sandboxes.fromId(<sandboxId>)`,
    *   then `terminate()`, from `modal`.
+   * - `cloudflare()`: the bridge's sandbox id: `DELETE
+   *   /v1/sandboxes/<sandboxId>` on the bridge Worker destroys it.
    * - `sprites()`: the Sprite's name: `client.getSprite(<sandboxId>)`, then
    *   `delete()`, from `@fly/sprites`.
    * - A custom provider: whatever its handle's `sandboxId` is.
@@ -880,7 +882,7 @@ const startBindMountWithGitMounts = (
     mountsToClean,
   }: StartProviderSandboxOptions,
 ) =>
-  resolveGitMounts(join(hostRepoDir, ".git")).pipe(
+  resolveNewWorktreeGitMounts(hostRepoDir).pipe(
     Effect.provide(NodeFileSystem.layer),
     Effect.catchAll(() => Effect.succeed([])),
     // Patch git mounts for Windows worktree compatibility (ADR-0006)

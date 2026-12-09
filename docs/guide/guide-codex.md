@@ -123,3 +123,4 @@ Each page below holds the complete example for Codex with one sandbox provider:
 - [Fly.io Sprites](./guide-codex-sprites.md)
 - [Vercel Sandbox](./guide-codex-vercel.md)
 - [Daytona](./guide-codex-daytona.md)
+- [Cloudflare Sandboxes](./guide-codex-cloudflare.md)

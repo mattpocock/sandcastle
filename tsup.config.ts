@@ -20,6 +20,7 @@ export default defineConfig({
     "sandboxes/bwrap": "src/sandboxes/bwrap.ts",
     "sandboxes/seatbelt": "src/sandboxes/seatbelt.ts",
     "sandboxes/sprites": "src/sandboxes/sprites.ts",
+    "sandboxes/cloudflare": "src/sandboxes/cloudflare.ts",
   },
   format: ["esm"],
   outDir: "dist",

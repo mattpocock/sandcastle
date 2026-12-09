@@ -4,10 +4,11 @@
  */
 
 import type { Stats } from "node:fs";
-import { lstat, readFile, realpath } from "node:fs";
+import { lstat, readFile } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { Effect } from "effect";
 import { HostGitError } from "./errors.js";
+import { hostRealpath } from "./hostRealpath.js";
 
 const refusal = (args: readonly string[], message: string): HostGitError =>
   new HostGitError({
@@ -35,7 +36,7 @@ const fsCall = <A>(
 
 const realPath = (args: readonly string[], p: string) =>
   fsCall<string>(args, `cannot resolve ${p}`, (done) => {
-    realpath(p, done);
+    hostRealpath(p, done);
   });
 
 const readText = (args: readonly string[], p: string) =>

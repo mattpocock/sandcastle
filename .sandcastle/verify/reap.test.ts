@@ -39,7 +39,7 @@ describe("reap", () => {
     const result = await reap([account("e2b", []).fake], parseReapArgs([]));
     expect(result).toStrictEqual({
       code: 0,
-      lines: ["  e2b      0 alive"],
+      lines: ["  e2b        0 alive"],
     });
   });
 
@@ -49,7 +49,7 @@ describe("reap", () => {
       parseReapArgs([]),
     );
     expect(result.lines).toStrictEqual([
-      "  modal    skipped (missing MODAL_TOKEN_ID)",
+      "  modal      skipped (missing MODAL_TOKEN_ID)",
     ]);
     expect(result.code).toBe(0);
   });
@@ -64,7 +64,7 @@ describe("reap", () => {
     expect(result).toStrictEqual({
       code: 1,
       lines: [
-        "  sprites  2 alive",
+        "  sprites    2 alive",
         "    sandcastle-1 (running), Sandcastle's",
         "    mine (running), not known to be Sandcastle's: pass sprites:mine to delete it",
       ],
@@ -104,7 +104,7 @@ describe("reap", () => {
       parseReapArgs(["e2b:gone"]),
     );
     expect(result.lines).toStrictEqual([
-      "  e2b      0 alive",
+      "  e2b        0 alive",
       "    gone: named, but not alive",
     ]);
   });
@@ -121,8 +121,8 @@ describe("reap", () => {
     expect(result).toStrictEqual({
       code: 1,
       lines: [
-        "  vercel   ERROR listing: 401 Unauthorized",
-        "  daytona  1 alive",
+        "  vercel     ERROR listing: 401 Unauthorized",
+        "  daytona    1 alive",
         "    d1 (running), Sandcastle's, FAILED to delete: boom",
       ],
     });
@@ -132,7 +132,7 @@ describe("reap", () => {
 describe("parseReapArgs", () => {
   it("rejects an id without a known provider", () => {
     expect(() => parseReapArgs(["fly:abc"])).toThrow(
-      "reap: name a sandbox as <provider>:<id>, provider one of vercel, daytona, e2b, modal, sprites",
+      "reap: name a sandbox as <provider>:<id>, provider one of vercel, daytona, e2b, modal, sprites, cloudflare",
     );
   });
 });

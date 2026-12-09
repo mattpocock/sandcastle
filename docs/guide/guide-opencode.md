@@ -121,3 +121,4 @@ Each page below holds the complete example for OpenCode with one sandbox provide
 - [Fly.io Sprites](./guide-opencode-sprites.md)
 - [Vercel Sandbox](./guide-opencode-vercel.md)
 - [Daytona](./guide-opencode-daytona.md)
+- [Cloudflare Sandboxes](./guide-opencode-cloudflare.md)

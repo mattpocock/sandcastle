@@ -11,12 +11,12 @@ import {
   mkdir,
   readdir,
   readFile,
-  realpath,
   rename,
   unlink,
   writeFile,
 } from "node:fs";
 import { Effect, Option } from "effect";
+import { hostRealpath } from "./hostRealpath.js";
 
 /** A node fs call as an Effect; any error becomes `None`. */
 const attempt = <A>(
@@ -30,10 +30,10 @@ const attempt = <A>(
     });
   });
 
-/** `realpath`. */
+/** `realpath`, as {@link hostRealpath} resolves it. */
 export const realPath = (p: string) =>
   attempt<string>((done) => {
-    realpath(p, done);
+    hostRealpath(p, done);
   });
 
 /** A UTF-8 file's text. */

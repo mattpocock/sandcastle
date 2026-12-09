@@ -2,13 +2,14 @@
  * The remote providers' accounts, as `reap` sees them: list what is alive,
  * remove one. Keys come from the env (lib.ts loadKeys) and are never printed.
  *
- * Sandcastle's mark: Sprites are named `sandcastle-<uuid>`, and Modal
- * sandboxes go in the `sandcastle` App. Vercel, Daytona and E2B sandboxes
+ * Sandcastle's mark: Sprites and Cloudflare sandboxes are named
+ * `sandcastle-<uuid>`, and Modal sandboxes go in the `sandcastle` App. Vercel, Daytona and E2B sandboxes
  * carry no mark, so `reap` deletes one of those only when named by id.
  */
 import { missingKeys, redact, SANDBOX_NEEDS } from "./lib.ts";
 import { parseReapArgs, reap, REMOTE_PROVIDERS } from "./reap.ts";
 import type { AliveSandbox, RemoteAccount, RemoteProvider } from "./reap.ts";
+import { cloudflareAccount } from "./remoteCloudflare.ts";
 
 const env = (name: string): string => process.env[name] ?? "";
 
@@ -238,6 +239,7 @@ export const REMOTE_ACCOUNTS: Readonly<Record<RemoteProvider, RemoteAccount>> =
     e2b: e2bAccount,
     modal: modalAccount,
     sprites: spritesAccount,
+    cloudflare: cloudflareAccount,
   };
 
 /** `npm run -s verify -- reap [--delete] [<provider>:<id>…]`; returns the exit code. */
