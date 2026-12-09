@@ -87,8 +87,9 @@ describe("run({ resumeSession }) checks the session before starting", () => {
   };
 
   beforeEach(() => {
-    // The real path: Sandcastle resolves the repo dir (macOS tmpdir is a symlink).
-    repo = realpathSync(mkdtempSync(path.join(tmpdir(), "e2e-resume-")));
+    // The real path: Sandcastle resolves the repo dir (macOS tmpdir is a
+    // symlink; the Windows runner's is spelled with 8.3 short names).
+    repo = realpathSync.native(mkdtempSync(path.join(tmpdir(), "e2e-resume-")));
     store = mkdtempSync(path.join(tmpdir(), "e2e-resume-store-"));
     const git = (...args: string[]): void => {
       execFileSync("git", args, { cwd: repo, stdio: "ignore" });
@@ -274,7 +275,7 @@ describe("RunResult.fork()", () => {
   let store = "";
 
   beforeEach(() => {
-    repo = realpathSync(mkdtempSync(path.join(tmpdir(), "e2e-fork-")));
+    repo = realpathSync.native(mkdtempSync(path.join(tmpdir(), "e2e-fork-")));
     store = mkdtempSync(path.join(tmpdir(), "e2e-fork-store-"));
     const git = (...args: string[]): void => {
       execFileSync("git", args, { cwd: repo, stdio: "ignore" });

@@ -1,6 +1,7 @@
 import { FileSystem } from "@effect/platform";
 import { resolve } from "node:path";
 import { Data, Effect } from "effect";
+import { hostRealpath } from "./hostRealpath.js";
 
 /** The provided `cwd` path does not exist or is not a directory. */
 export class CwdError extends Data.TaggedError("CwdError")<{
@@ -24,6 +25,8 @@ export class CwdError extends Data.TaggedError("CwdError")<{
  * `/private/tmp`, for instance) must be named the same way, or session
  * capture and resume look in the wrong place. Resolving here, once, means
  * the worktree and sandbox paths derived from the repo dir are physical too.
+ * On Windows it is also the long name of every folder, never an 8.3 short
+ * alias (see {@link hostRealpath}), so it matches the paths git prints.
  */
 export const resolveCwd = (
   cwd: string | undefined,
@@ -50,13 +53,18 @@ export const resolveCwd = (
       });
     }
 
-    return yield* fs.realPath(resolved).pipe(
-      Effect.mapError(
-        () =>
-          new CwdError({
-            message: `cwd could not be resolved: ${resolved}`,
-            cwd: resolved,
-          }),
-      ),
-    );
+    return yield* Effect.async<string, CwdError>((resume) => {
+      hostRealpath(resolved, (error, real) => {
+        resume(
+          error === null
+            ? Effect.succeed(real)
+            : Effect.fail(
+                new CwdError({
+                  message: `cwd could not be resolved: ${resolved}`,
+                  cwd: resolved,
+                }),
+              ),
+        );
+      });
+    });
   });
