@@ -34,7 +34,7 @@ import type { SandboxHooks } from "./SandboxLifecycle.js";
 import {
   reuseSandboxFactoryLayer,
   SANDBOX_REPO_DIR,
-  resolveGitMounts,
+  resolveNewWorktreeGitMounts,
 } from "./SandboxFactory.js";
 import type { MountEntry, SandboxService } from "./SandboxFactory.js";
 import type {
@@ -876,7 +876,7 @@ const startBindMountWithGitMounts = (
     mountsToClean,
   }: StartProviderSandboxOptions,
 ) =>
-  resolveGitMounts(join(hostRepoDir, ".git")).pipe(
+  resolveNewWorktreeGitMounts(hostRepoDir).pipe(
     Effect.provide(NodeFileSystem.layer),
     Effect.catchAll(() => Effect.succeed([])),
     // Patch git mounts for Windows worktree compatibility (ADR-0006)

@@ -300,6 +300,26 @@ export const resolveGitMounts = (
     ];
   });
 
+/**
+ * The git mounts for a sandbox on a new worktree of the repo at `hostRepoDir`:
+ * the repo's `.git` dir. When `hostRepoDir` is itself a linked worktree, its
+ * own `.git` pointer file is left out. The sandbox never reads it (the new
+ * worktree has its own), and on Windows its mount would keep a drive-letter
+ * sandbox path, which Docker rejects ("too many colons").
+ */
+export const resolveNewWorktreeGitMounts = (
+  hostRepoDir: string,
+): Effect.Effect<MountEntry[], PlatformError, FileSystem.FileSystem> => {
+  const gitPath = join(hostRepoDir, ".git");
+  return resolveGitMounts(gitPath).pipe(
+    Effect.map((mounts) => {
+      const gitDirs = mounts.filter((m) => m.hostPath !== gitPath);
+      // A `.git` file with no `gitdir:` line resolves to itself: keep it.
+      return gitDirs.length > 0 ? gitDirs : mounts;
+    }),
+  );
+};
+
 export const WorktreeDockerSandboxFactory = {
   layer: Layer.effect(
     SandboxFactory,
@@ -395,7 +415,7 @@ export const WorktreeDockerSandboxFactory = {
               : Effect.void,
           ),
           Effect.andThen(
-            resolveGitMounts(join(hostRepoDir, ".git")).pipe(
+            resolveNewWorktreeGitMounts(hostRepoDir).pipe(
               Effect.provideService(FileSystem.FileSystem, fileSystem),
               Effect.mapError(
                 (e) =>
