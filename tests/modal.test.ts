@@ -382,6 +382,17 @@ describe("modal() exec", () => {
     expect(withStdin.stdout).toBe("hello");
     expect(without.stdout).toBe("");
   });
+
+  it("rejects with the reason of an already-aborted signal and runs nothing", async () => {
+    const handle = await modal().create({ env: {} });
+    const before = fake.execCalls.length;
+    const reason = new Error("stopped");
+
+    await expect(
+      handle.exec("echo hi", { signal: AbortSignal.abort(reason) }),
+    ).rejects.toBe(reason);
+    expect(fake.execCalls).toHaveLength(before);
+  });
 });
 
 describe("modal() file copy", () => {
