@@ -113,6 +113,8 @@ console.log(result.iterations.length); // the iterations the run took
 console.log(result.commits); // the commits from every iteration
 ```
 
+An iteration can also end at a limit you give the agent, such as Claude Code's [`maxTurns`](./agent-provider-api.md#claudecodeoptions). Its commits stay, and the next iteration starts in a fresh context. Each entry's `stopReason` says why its iteration ended ([`IterationResult`](./run.md#iterationresult)).
+
 The agent can end the loop before `maxIterations` with the [completion signal](./loops-tasks-and-timeouts.md#completion-signal). [Loops, tasks and timeouts](./loops-tasks-and-timeouts.md) covers the loop.
 
 ## Config directory

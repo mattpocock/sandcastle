@@ -187,6 +187,11 @@ interface IterationResult {
   readonly sessionFilePath?: string;
   readonly usage?: IterationUsage;
   readonly contextWindow?: ContextWindow;
+  readonly stopReason:
+    | "completion-signal"
+    | "max-turns"
+    | "max-budget"
+    | "exited";
 }
 // #region check
 type Equal<X, Y> =
@@ -205,6 +210,14 @@ One [iteration](./pieces-of-a-run.md#iteration) of a run.
 | `sessionFilePath` | The host path of the [captured](./sessions-and-structured-output.md#agent-session) session file, or `undefined` when capture is off.                                           |
 | `usage`           | The token counts of the session's last assistant message, an [`IterationUsage`](#iterationusage). `undefined` when capture is off, or when the agent provider can't read them. |
 | `contextWindow`   | How full the context window got, a [`ContextWindow`](#contextwindow). `undefined` when the agent reports no per-call figure.                                                   |
+| `stopReason`      | Why the iteration ended. See below.                                                                                                                                            |
+
+`stopReason` is one of:
+
+- `"completion-signal"`: the agent's output held the [completion signal](./loops-tasks-and-timeouts.md#completion-signal), so the run stopped after this iteration.
+- `"max-turns"`: Claude Code stopped at its turn limit, [`maxTurns`](./agent-provider-api.md#claudecodeoptions), before outputting the signal. The next iteration starts, if `maxIterations` allows one.
+- `"max-budget"`: Claude Code stopped at its spending limit, [`maxBudgetUsd`](./agent-provider-api.md#claudecodeoptions), before outputting the signal. The next iteration starts, if `maxIterations` allows one.
+- `"exited"`: the agent exited on its own without the signal. The next iteration starts, if `maxIterations` allows one.
 
 ## `IterationUsage`
 
