@@ -25,6 +25,7 @@ import {
 } from "vitest";
 import { z } from "zod";
 import { e2b } from "@ai-hero/sandcastle/sandboxes/e2b";
+import { describeExecAbort } from "./helpers/execAbortSpec.js";
 
 // e2b() runs the real `e2b` SDK against a fake E2B on localhost: one server
 // plays both the E2B API (create and kill) and the sandbox's envd (commands
@@ -443,4 +444,16 @@ describe.skipIf(process.platform === "win32")("e2b()", () => {
       ).rejects.toThrow("EACCES");
     },
   );
+
+  // The fake's envd runs each command as a real local process, so the
+  // in-sandbox process walk that cancels an exec runs for real, on Linux.
+  describe.runIf(process.platform === "linux")("exec with a signal", () => {
+    describeExecAbort(async () => {
+      const handle = await provider().create({ env: {} });
+      return {
+        exec: async (command, options) => handle.exec(command, options),
+        hostDir: handle.worktreePath,
+      };
+    });
+  });
 });

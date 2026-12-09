@@ -426,6 +426,18 @@ describe("sprites() exec", () => {
     expect(empty.stdout).toBe("");
   });
 
+  it("rejects with the reason of an already-aborted signal and runs nothing", async () => {
+    const handle = await create();
+    const before = api.execs.length;
+    const reason = new Error("stopped");
+
+    await expect(
+      handle.exec("echo hi", { signal: AbortSignal.abort(reason) }),
+    ).rejects.toBe(reason);
+    await handle.close();
+    expect(api.execs).toHaveLength(before);
+  });
+
   it("runs in the worktree with the sandbox env, or in the given cwd", async () => {
     const handle = await create({ PROBE: "probe=ok" });
 

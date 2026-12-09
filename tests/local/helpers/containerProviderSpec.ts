@@ -16,6 +16,7 @@ import {
   useSandboxes,
 } from "./sandboxes.js";
 import { spawnContainerHolder } from "./containerHolder.js";
+import { describeExecAbort } from "../../helpers/execAbortSpec.js";
 
 /** The options docker() and podman() share, as these tests use them. */
 export interface SharedOptions {
@@ -352,6 +353,46 @@ export const describeContainerProvider = (target: EngineUnderTest): void => {
         await expect(boxes.open(make({ imageName: missing }))).rejects.toThrow(
           missingImageError(missing),
         );
+      });
+
+      describe("exec with a signal", () => {
+        describeExecAbort(async () => {
+          const boxes = useSandboxes(engine);
+          const hostDir = await boxes.workspace();
+          const handle = await boxes.open(make({ imageName: image }), hostDir);
+          return {
+            exec: async (command, options) => handle.exec(command, options),
+            hostDir,
+          };
+        }, 60_000);
+
+        it("kills a sudo command's background child, owned by root", async () => {
+          const boxes = useSandboxes(engine);
+          const hostDir = await boxes.workspace();
+          const handle = await boxes.open(make({ imageName: image }), hostDir);
+          const controller = new AbortController();
+          const reason = new Error("stopped");
+
+          const running = handle.exec(
+            "(i=0; while [ $i -lt 400 ]; do echo x >> /tmp/grow; sleep 0.05; i=$((i + 1)); done) & echo started; wait",
+            {
+              sudo: true,
+              signal: controller.signal,
+              onLine: (line) => {
+                if (line === "started") {
+                  controller.abort(reason);
+                }
+              },
+            },
+          );
+
+          await expect(running).rejects.toBe(reason);
+          const size = async (): Promise<string> =>
+            sh(handle, "wc -c < /tmp/grow");
+          const atAbort = await size();
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          await expect(size()).resolves.toBe(atAbort);
+        });
       });
 
       it.sequential("shares one SIGINT, SIGTERM and exit listener across concurrent sandboxes", async () => {
