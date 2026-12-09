@@ -242,7 +242,7 @@ describe("buildCompletionMessage", () => {
 describe("RunResult", () => {
   it("includes logFilePath when logging to a file", () => {
     const result: RunResult = {
-      iterations: [{ sessionId: undefined }],
+      iterations: [{ sessionId: undefined, stopReason: "exited" }],
       completionSignal: undefined,
       stdout: "",
       commits: [],
@@ -254,7 +254,7 @@ describe("RunResult", () => {
 
   it("allows logFilePath to be absent when logging to stdout", () => {
     const result: RunResult = {
-      iterations: [{ sessionId: undefined }],
+      iterations: [{ sessionId: undefined, stopReason: "exited" }],
       completionSignal: undefined,
       stdout: "",
       commits: [],
@@ -265,7 +265,10 @@ describe("RunResult", () => {
 
   it("carries sessionId in iterations for Claude Code runs", () => {
     const result: RunResult = {
-      iterations: [{ sessionId: "abc-123" }, { sessionId: "def-456" }],
+      iterations: [
+        { sessionId: "abc-123", stopReason: "exited" },
+        { sessionId: "def-456", stopReason: "exited" },
+      ],
       completionSignal: undefined,
       stdout: "",
       commits: [],
@@ -278,7 +281,7 @@ describe("RunResult", () => {
 
   it("has undefined sessionId for non-Claude agent iterations", () => {
     const result: RunResult = {
-      iterations: [{ sessionId: undefined }],
+      iterations: [{ sessionId: undefined, stopReason: "exited" }],
       completionSignal: undefined,
       stdout: "",
       commits: [],
@@ -294,6 +297,7 @@ describe("RunResult", () => {
       iterations: [
         {
           sessionId: "abc-123",
+          stopReason: "exited",
           sessionFilePath:
             "/home/user/.claude/projects/-home-user-repo/abc-123.jsonl",
         },
@@ -308,7 +312,13 @@ describe("RunResult", () => {
 
   it("has undefined sessionFilePath when capture is disabled", () => {
     const result: RunResult = {
-      iterations: [{ sessionId: "abc-123", sessionFilePath: undefined }],
+      iterations: [
+        {
+          sessionId: "abc-123",
+          sessionFilePath: undefined,
+          stopReason: "exited",
+        },
+      ],
       completionSignal: undefined,
       stdout: "",
       commits: [],
@@ -323,7 +333,7 @@ describe("RunResult", () => {
     // Compile-time shape check: fork takes (prompt, options?) and returns
     // Promise<RunResult>, matching resume. Mirrors ADR 0018.
     const result: RunResult = {
-      iterations: [{ sessionId: "abc-123" }],
+      iterations: [{ sessionId: "abc-123", stopReason: "exited" }],
       completionSignal: undefined,
       stdout: "",
       commits: [],

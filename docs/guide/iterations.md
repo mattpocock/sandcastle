@@ -59,10 +59,16 @@ await run({
 
 This is independent of `idleTimeoutSeconds`. They cover different phases: `idleTimeoutSeconds` runs **before** any signal is seen (genuinely stuck agent → fail); `completionTimeoutSeconds` runs **after** the signal is seen (hanging process → succeed with warning).
 
+## Iterations stopped at a limit
+
+An iteration also ends when Claude Code stops at a limit you gave it, `maxTurns` or `maxBudgetUsd` (see [Agent providers](./agent-providers.md)). Claude Code exits with code 1 there, but the run doesn't fail: the iteration keeps its commits, and the next one starts in a fresh context, up to `maxIterations`. A completion signal printed before the limit still ends the run.
+
+Each entry in `result.iterations` says why its iteration ended, in `stopReason`: `"completion-signal"`, `"max-turns"`, `"max-budget"`, or `"exited"` when the agent exited on its own without the signal.
+
 ## Related terms
 
 - [Prompts](./prompts.md): the prompt each iteration starts with
 - [Init](./init.md): where the work each iteration picks up comes from
 - [Structured output](./structured-output.md): the other way for an agent to report back, independent of the completion signal
 - [Agent sessions](./agent-sessions.md): each iteration's session
-- [`run()` reference](./run.md#iterationresult): `IterationResult`, `IterationUsage` and `ContextWindow`
+- [`run()` reference](./run.md#iterationresult): `IterationResult` (with `stopReason`), `IterationUsage` and `ContextWindow`
