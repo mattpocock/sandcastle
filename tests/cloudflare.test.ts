@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
@@ -59,7 +60,8 @@ const api = {
   protocol: 1,
   createFails: false,
   run: (_exec: Exec): Outcome => ({ exitCode: 0 }),
-  onChunk: (_chunk: string | Buffer): void => undefined,
+  /** Called before each chunk goes out; the next chunk waits for what it returns. */
+  onChunk: (_chunk: string | Buffer): Promise<void> | undefined => undefined,
 };
 
 const ExecBody = z.object({
@@ -104,6 +106,27 @@ interface Stream {
 }
 
 /** Send the chunks past the stream's offset, one per turn; false if dropped. */
+/**
+ * Records each chunk sent and each line received. A chunk that ends a line
+ * holds the next one back until onLine has that line, so the order proves
+ * streaming however slow the machine is.
+ */
+const lineGated = (events: string[]) => {
+  const lines = new EventTarget();
+  return {
+    onChunk: (chunk: string | Buffer): Promise<void> | undefined => {
+      events.push(`chunk ${JSON.stringify(chunk)}`);
+      return String(chunk).includes("\n")
+        ? once(lines, "line").then(() => undefined)
+        : undefined;
+    },
+    onLine: (line: string): void => {
+      events.push(`line ${line}`);
+      lines.dispatchEvent(new Event("line"));
+    },
+  };
+};
+
 const sendChunks = async (
   stream: Stream,
   chunks: readonly (string | Buffer)[],
@@ -118,13 +141,12 @@ const sendChunks = async (
       stream.res.destroy();
       return false;
     }
-    api.onChunk(chunk);
+    const gate = api.onChunk(chunk);
     const data = bytes.toString("base64");
     stream.res.write(
       `${JSON.stringify({ type: "stdout", offset: position, data })}\n`,
     );
-    await nextTurn();
-    await nextTurn();
+    await (gate ?? nextTurn());
   }
   const count = sent.count + (position > stream.offset ? 1 : 0);
   return sendChunks(stream, rest, { position, count });
@@ -366,9 +388,8 @@ describe("cloudflare() exec", () => {
   it("streams stdout lines as they arrive, including a last line with no newline", async () => {
     const handle = await create();
     const events: string[] = [];
-    api.onChunk = (chunk) => {
-      events.push(`chunk ${JSON.stringify(chunk)}`);
-    };
+    const gated = lineGated(events);
+    api.onChunk = gated.onChunk;
     api.run = () => ({
       stdout: ["one\ntw", "o\n", "tail"],
       stderr: "warn",
@@ -376,9 +397,7 @@ describe("cloudflare() exec", () => {
     });
 
     const result = await handle.exec("agent", {
-      onLine: (line) => {
-        events.push(`line ${line}`);
-      },
+      onLine: gated.onLine,
     });
     await handle.close();
 
