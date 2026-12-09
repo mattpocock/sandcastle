@@ -255,6 +255,8 @@ export interface SandboxExecOptions {
   readonly sudo?: boolean;
   /** Stdin payload — piped to the child process and then closed. Avoids the Linux 128 KB per-arg limit. */
   readonly stdin?: string;
+  /** Cancels the command: aborting kills it and everything it started, and rejects with the signal's reason. */
+  readonly signal?: AbortSignal;
 }
 
 /** @internal Context for building Sandbox handle methods. */
@@ -652,6 +654,8 @@ const buildSandboxHandle = (
       command: string,
       options?: SandboxExecOptions,
     ): Promise<ExecResult> => {
+      // An aborted signal starts nothing, whatever the provider does with it.
+      options?.signal?.throwIfAborted();
       const mergedOptions = { cwd: sandboxRepoDir, ...options };
       if (providerHandle) {
         return providerHandle.exec(command, mergedOptions);

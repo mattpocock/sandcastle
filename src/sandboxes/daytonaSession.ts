@@ -4,7 +4,9 @@
  */
 
 import type { Sandbox as DaytonaSandbox } from "@daytona/sdk";
+import type { ExecResult } from "../SandboxProvider.js";
 import { BoundedTail } from "../boundedTail.js";
+import { abortableInSandbox, markedCommand } from "./abortableExec.js";
 
 const shellEscape = (s: string): string =>
   `'${s.replaceAll("'", String.raw`'\''`)}'`;
@@ -15,6 +17,7 @@ export interface DaytonaExecOptions {
   readonly cwd?: string;
   readonly sudo?: boolean;
   readonly stdin?: string;
+  readonly signal?: AbortSignal;
 }
 
 /** The sandbox a handle drives, and the settings its `exec` needs. */
@@ -23,6 +26,24 @@ export interface DaytonaExecContext {
   readonly worktreePath: string;
   readonly maxOutputTailChars: number;
 }
+
+/** Runs one command in the sandbox. */
+type DaytonaRun = (
+  command: string,
+  opts?: DaytonaExecOptions,
+) => Promise<ExecResult>;
+
+/**
+ * `run`, cancelled by the options' `signal`. `sudo` resets the env, so the
+ * signal's marker goes in the command, inside the elevation.
+ */
+export const cancellable =
+  (run: DaytonaRun): DaytonaRun =>
+  async (command, opts) =>
+    abortableInSandbox(command, opts ?? {}, {
+      start: async (marked, env) => run(markedCommand(marked, env), opts),
+      run: async (script, { sudo }) => run(script, { sudo }),
+    });
 
 /**
  * `command` ready to run: wrapped in `sudo sh -c` when asked, and with any

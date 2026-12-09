@@ -5,6 +5,7 @@
 
 import type { CommandExitError, CommandHandle, Sandbox } from "e2b";
 import type { ExecResult, IsolatedSandboxHandle } from "../SandboxProvider.js";
+import { abortableInSandbox } from "./abortableExec.js";
 import { BoundedTail } from "../boundedTail.js";
 
 /** The SDK's non-zero-exit error class, loaded with the SDK at runtime. */
@@ -92,27 +93,40 @@ export interface ExecContext {
   readonly maxTail: number;
 }
 
+/** Runs one command, with `envs` added to its env. */
+const runCommand = async (
+  { ExitError, sandbox, worktreePath, maxTail }: ExecContext,
+  command: string,
+  opts: Omit<NonNullable<ExecOptions>, "signal"> & {
+    readonly envs?: Readonly<Record<string, string>>;
+  },
+): Promise<ExecResult> => {
+  const streams =
+    opts?.onLine === undefined ? undefined : lineStreams(opts.onLine, maxTail);
+  const handle = await sandbox.commands.run(command, {
+    background: true,
+    cwd: opts.cwd ?? worktreePath,
+    ...(opts.sudo === true ? { user: "root" } : {}),
+    ...(opts.envs === undefined ? {} : { envs: { ...opts.envs } }),
+    stdin: opts.stdin !== undefined,
+    timeoutMs: 0,
+    ...(streams === undefined
+      ? {}
+      : { onStdout: streams.onStdout, onStderr: streams.onStderr }),
+  });
+  if (opts.stdin !== undefined) {
+    await deliverStdin(handle, opts.stdin);
+  }
+  const result = await waitForExit(ExitError, handle);
+  return streams === undefined ? result : streams.finish(result.exitCode);
+};
+
 /** The handle's `exec`, bound to one sandbox and its worktree. */
 export const makeExec =
-  ({ ExitError, sandbox, worktreePath, maxTail }: ExecContext) =>
-  async (command: string, opts?: ExecOptions): Promise<ExecResult> => {
-    const streams =
-      opts?.onLine === undefined
-        ? undefined
-        : lineStreams(opts.onLine, maxTail);
-    const handle = await sandbox.commands.run(command, {
-      background: true,
-      cwd: opts?.cwd ?? worktreePath,
-      ...(opts?.sudo === true ? { user: "root" } : {}),
-      stdin: opts?.stdin !== undefined,
-      timeoutMs: 0,
-      ...(streams === undefined
-        ? {}
-        : { onStdout: streams.onStdout, onStderr: streams.onStderr }),
+  (context: ExecContext) =>
+  async (command: string, opts?: ExecOptions): Promise<ExecResult> =>
+    abortableInSandbox(command, opts ?? {}, {
+      start: async (marked, envs) =>
+        runCommand(context, marked, { ...opts, envs }),
+      run: async (script, { sudo }) => runCommand(context, script, { sudo }),
     });
-    if (opts?.stdin !== undefined) {
-      await deliverStdin(handle, opts.stdin);
-    }
-    const result = await waitForExit(ExitError, handle);
-    return streams === undefined ? result : streams.finish(result.exitCode);
-  };

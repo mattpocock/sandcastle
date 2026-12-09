@@ -11,22 +11,16 @@
  * network, and only the env vars Sandcastle passes in. No image, no daemon.
  */
 
-import { spawn } from "node:child_process";
-import type { ChildProcess } from "node:child_process";
-import { once } from "node:events";
 import type { FileSystem } from "@effect/platform";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect } from "effect";
 import {
-  SANDBOX_EXEC,
   SANDBOX_HOME,
   assertSeatbeltUsable,
   checkMachServices,
-  collectOutput,
   copyCreatingParents,
   makePrivateDirs,
   removePrivateDirs,
-  sandboxExecArgs,
   sandboxSetup,
   seatbeltMounts,
   toHostPath,
@@ -42,8 +36,9 @@ import type {
   BindMountCreateOptions,
   BindMountSandboxHandle,
   BindMountSandboxProvider,
-  ExecResult,
 } from "../SandboxProvider.js";
+import { killAll, killAndWait, runInSeatbelt } from "./seatbeltExec.js";
+import type { LiveExecs } from "./seatbeltExec.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { registerNativeSandboxShutdown } from "../nativeSandboxShutdown.js";
 
@@ -79,89 +74,6 @@ export interface SeatbeltOptions {
     readonly lookup?: readonly string[];
   };
 }
-
-type ExecOptions = Parameters<BindMountSandboxHandle["exec"]>[1];
-
-/** SIGKILLs every process in `proc`'s process group. Synchronous, for shutdown. */
-const killGroup = (proc: ChildProcess): void => {
-  if (proc.pid === undefined) {
-    return;
-  }
-  try {
-    process.kill(-proc.pid, "SIGKILL");
-  } catch {
-    // The group is already gone.
-  }
-};
-
-/**
- * A host shell, outside the sandbox, holding the read end of a pipe from
- * this Node process. If the pipe ends without `exit` (this process died,
- * however it died: nothing in it runs on SIGKILL), it SIGKILLs process
- * group `$1`.
- */
-const WATCHDOG = 'read -r reply || kill -9 -- "-$1" 2>/dev/null';
-
-/**
- * Starts the watchdog for one exec's process group. Detached, so it leads
- * its own session: whatever kills this process's group or terminal can't
- * take it too, and the sandbox can't signal it. Returns how to stand it down
- * once the exec has ended and its group is killed.
- */
-const startWatchdog = (pgid: number): (() => void) => {
-  const watchdog = spawn("/bin/sh", ["-c", WATCHDOG, "sh", String(pgid)], {
-    detached: true,
-    stdio: ["pipe", "ignore", "ignore"],
-  });
-  watchdog.on("error", () => undefined);
-  watchdog.stdin.on("error", () => undefined);
-  return () => {
-    watchdog.stdin.end("exit\n");
-  };
-};
-
-/**
- * Runs `sh -c command` under `sandbox-exec` and resolves when it exits. The
- * child leads its own process group: Seatbelt has no PID namespace, so the
- * group is how everything it started gets killed: when it exits, on close,
- * and, through a watchdog, when this Node process is hard-killed.
- */
-const runInSeatbelt = async (
-  command: string,
-  opts: ExecOptions & { readonly cwd: string },
-  sandbox: {
-    setup: SandboxSetup;
-    live: Set<ChildProcess>;
-    maxTailChars: number;
-  },
-): Promise<ExecResult> => {
-  const { setup, live, maxTailChars } = sandbox;
-  const proc = spawn(SANDBOX_EXEC, sandboxExecArgs(setup.policy, command), {
-    cwd: opts.cwd,
-    env: setup.env,
-    detached: true,
-    stdio: ["pipe", "pipe", "pipe"],
-  });
-  // Started in the same tick as the exec, so there's no moment when a hard
-  // kill of this process would leave the group unwatched.
-  const standDown =
-    proc.pid === undefined ? (): void => undefined : startWatchdog(proc.pid);
-  live.add(proc);
-  // Like a fresh bwrap per exec: nothing it started outlives it.
-  proc.on("exit", () => {
-    killGroup(proc);
-    standDown();
-  });
-  const output = collectOutput(proc, opts.onLine, maxTailChars);
-  proc.stdin.on("error", () => undefined);
-  proc.stdin.end(opts.stdin ?? "");
-  try {
-    await once(proc, "close");
-    return { ...output(), exitCode: proc.exitCode ?? 1 };
-  } finally {
-    live.delete(proc);
-  }
-};
 
 /** What every sandbox of one `seatbelt()` provider shares. */
 interface HandleConfig {
@@ -204,13 +116,10 @@ const createHandle = async (
 ): Promise<BindMountSandboxHandle> => {
   const { maxTailChars } = config;
   const { dirs, setup } = await prepare(options, config);
-  const live = new Set<ChildProcess>();
-  const killAll = (): void => {
-    for (const proc of live) {
-      killGroup(proc);
-    }
-  };
-  const unregisterShutdown = registerNativeSandboxShutdown(killAll, dirs);
+  const live: LiveExecs = new Set();
+  const unregisterShutdown = registerNativeSandboxShutdown(() => {
+    killAll(live);
+  }, dirs);
   let closed = false;
   const hostPathOf = (p: string): string => toHostPath(p, dirs, options.mounts);
 
@@ -240,9 +149,7 @@ const createHandle = async (
       copyCreatingParents(hostPathOf(sandboxFile), hostPath).pipe(runOnHost),
     close: async () => {
       closed = true;
-      const exits = [...live].map(async (proc) => once(proc, "close"));
-      killAll();
-      await Promise.allSettled(exits);
+      await killAndWait(live);
       unregisterShutdown();
       await removePrivateDirs(dirs).pipe(runOnHost);
     },
