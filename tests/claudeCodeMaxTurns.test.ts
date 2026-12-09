@@ -309,6 +309,19 @@ describe("claudeCode with maxTurns or maxBudgetUsd, when a session reaches the l
     );
   });
 
+  it("does not fail a session that prints an interrupted turn's error, then exits 0", async () => {
+    const calls = { count: 0 };
+    const result = await runScript(
+      [{ lines: [EXECUTION_ERROR_RESULT, CLEAN_RESULT], exitCode: 0 }],
+      calls,
+      1,
+    );
+
+    expect(result.iterations.map((i) => i.stopReason)).toStrictEqual([
+      "exited",
+    ]);
+  });
+
   it("still fails the run on a non-zero exit with no result line", async () => {
     const calls = { count: 0 };
     const error = await runScript(

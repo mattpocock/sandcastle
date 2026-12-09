@@ -17,6 +17,7 @@ import type {
   AgentProvider,
   IterationUsage,
   LimitStopReason,
+  ParsedStreamEvent,
 } from "./AgentProvider.js";
 import type { Timeouts } from "./run.js";
 import { TextDeltaBuffer } from "./TextDeltaBuffer.js";
@@ -62,6 +63,8 @@ const invokeAgent = (
     let resultText = "";
     // Last error the agent reported in its own stream (see ParsedStreamEvent).
     let streamError: string | undefined;
+    // The agent's words on a failure, used only to explain a non-zero exit.
+    let failureDetail: string | undefined;
     let sessionId: string | undefined;
     let usage: IterationUsage | undefined;
     // The limit the agent reported stopping at, if any (see ParsedStreamEvent).
@@ -179,6 +182,30 @@ const invokeAgent = (
 
     resetTimer();
 
+    // Folds one parsed stream event into the iteration's state.
+    const applyParsed = (parsed: ParsedStreamEvent): void => {
+      if (parsed.type === "text") {
+        onText(parsed.text);
+        accumulatedOutput += parsed.text;
+      } else if (parsed.type === "context_window") {
+        onContextWindow(parsed.contextWindow);
+      } else if (parsed.type === "result") {
+        resultText = parsed.result;
+      } else if (parsed.type === "tool_call") {
+        onToolCall(parsed.name, parsed.args);
+      } else if (parsed.type === "session_id") {
+        sessionId = parsed.sessionId;
+      } else if (parsed.type === "usage") {
+        usage = parsed.usage;
+      } else if (parsed.type === "error") {
+        streamError = parsed.message;
+      } else if (parsed.type === "limit_stop") {
+        limitStop = parsed.reason;
+      } else if (parsed.type === "failure_detail") {
+        failureDetail = parsed.message;
+      }
+    };
+
     const execEffect = Effect.gen(function* () {
       const printCmd = provider.buildPrintCommand({
         prompt,
@@ -202,24 +229,7 @@ const invokeAgent = (
             // Swallow — must not skip parsing/timer logic below.
           }
           for (const parsed of provider.parseStreamLine(line)) {
-            if (parsed.type === "text") {
-              onText(parsed.text);
-              accumulatedOutput += parsed.text;
-            } else if (parsed.type === "context_window") {
-              onContextWindow(parsed.contextWindow);
-            } else if (parsed.type === "result") {
-              resultText = parsed.result;
-            } else if (parsed.type === "tool_call") {
-              onToolCall(parsed.name, parsed.args);
-            } else if (parsed.type === "session_id") {
-              sessionId = parsed.sessionId;
-            } else if (parsed.type === "usage") {
-              usage = parsed.usage;
-            } else if (parsed.type === "error") {
-              streamError = parsed.message;
-            } else if (parsed.type === "limit_stop") {
-              limitStop = parsed.reason;
-            }
+            applyParsed(parsed);
           }
           // Check for the completion signal AFTER parsing this line so the
           // buffers contain everything seen so far. Flip to the
@@ -254,12 +264,12 @@ const invokeAgent = (
       }
 
       if (execResult.exitCode !== 0) {
-        // Prefer stderr; fall back to the stream's own error, then resultText
-        // (from parsed stream events), then to the tail of raw stdout (last
-        // 20 non-empty lines).
+        // Prefer stderr; fall back to the stream's own error or failure
+        // detail, then resultText (from parsed stream events), then to the
+        // tail of raw stdout (last 20 non-empty lines).
         let errorDetail = execResult.stderr;
         if (!errorDetail.trim()) {
-          errorDetail = streamError ?? "";
+          errorDetail = streamError ?? failureDetail ?? "";
         }
         if (!errorDetail.trim()) {
           errorDetail = resultText;

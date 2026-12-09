@@ -68,7 +68,13 @@ export type ParsedStreamEvent =
    * or `--max-budget-usd`). It exits non-zero, but the Orchestrator ends the
    * iteration as one that output no completion signal, and the run goes on.
    */
-  | { type: "limit_stop"; reason: LimitStopReason; message: string };
+  | { type: "limit_stop"; reason: LimitStopReason; message: string }
+  /**
+   * The agent's own words on a failure that is not authoritative on its own
+   * (Claude Code prints one for a turn that is interrupted and carries on).
+   * Used only to explain a non-zero exit.
+   */
+  | { type: "failure_detail"; message: string };
 
 /** A limit an agent stopped at, as reported in `IterationResult.stopReason`. */
 export type LimitStopReason = "max-turns" | "max-budget";
@@ -248,8 +254,9 @@ const parseClaudeAssistantContent = (
 /**
  * Claude Code's final `result` line. A session stopped at `--max-turns` or
  * `--max-budget-usd` has `result: null`, its limit in `subtype` and the
- * reason in `errors[]`; other failures with `result: null` report their
- * `errors[]` as the error.
+ * reason in `errors[]`. Other lines with `result: null` (an interrupted turn
+ * prints `error_during_execution` and carries on) give their `errors[]` as
+ * detail for a non-zero exit, not as a failure.
  */
 const parseClaudeResult = (obj: unknown): ParsedStreamEvent[] => {
   if (typeof obj !== "object" || obj === null) return [];
@@ -274,7 +281,7 @@ const parseClaudeResult = (obj: unknown): ParsedStreamEvent[] => {
     return [{ type: "result", result }];
   }
   if (isError && errors !== "") {
-    return [{ type: "error", message: errors }];
+    return [{ type: "failure_detail", message: errors }];
   }
   return [];
 };
