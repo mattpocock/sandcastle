@@ -99,7 +99,7 @@ describe.skipIf(process.platform === "win32")(
   () => {
     it("claudeCode: extraArgs come after Sandcastle's flags, prompt still on stdin", () => {
       const printed = printedArgv(
-        claudeCode("claude-opus-4-8", {
+        claudeCode("claude-opus-5-5", {
           extraArgs: ["--max-budget-usd", "5"],
         }),
       );
@@ -136,37 +136,25 @@ describe.skipIf(process.platform === "win32")(
       ]);
     });
 
-    // Cursor and OpenCode take the prompt as a positional argument. A `--` ends
-    // option parsing before it, so an extra flag that takes an optional or
-    // variadic value (cursor's `--worktree [name]`, opencode's `--file`) can't
-    // swallow the prompt.
-
-    it("cursor: extraArgs come after Sandcastle's flags, then `--` and the prompt", () => {
+    it("cursor: extraArgs come after Sandcastle's flags, prompt on stdin", () => {
       const printed = printedArgv(
         cursor("composer-2", { extraArgs: ["--approve-mcps"] }),
       );
-      expect(printed.argv.slice(-3)).toStrictEqual([
-        "--approve-mcps",
-        "--",
-        PROMPT,
-      ]);
+      expect(printed.argv.slice(-1)).toStrictEqual(["--approve-mcps"]);
       expect(printed.argv).toContain("--force");
+      expect(printed.stdin).toBe(PROMPT);
     });
 
-    it("opencode: extraArgs come after Sandcastle's flags, then `--` and the prompt", () => {
+    it("opencode: extraArgs come after Sandcastle's flags, prompt on stdin", () => {
       const printed = printedArgv(
-        opencode("anthropic/claude-opus-4-8", {
+        opencode("anthropic/claude-opus-5-5", {
           extraArgs: ["--file", "notes.md"],
         }),
         SESSION,
       );
-      expect(printed.argv.slice(-4)).toStrictEqual([
-        "--file",
-        "notes.md",
-        "--",
-        PROMPT,
-      ]);
+      expect(printed.argv.slice(-2)).toStrictEqual(["--file", "notes.md"]);
       expect(printed.argv).toContain("--session");
+      expect(printed.stdin).toBe(PROMPT);
     });
 
     it("copilot: extraArgs come after Sandcastle's flags", () => {
@@ -176,11 +164,12 @@ describe.skipIf(process.platform === "win32")(
       );
       expect(printed.argv.slice(-2)).toStrictEqual(["--max-ai-credits", "30"]);
       expect(printed.argv).toContain(`--resume=${SESSION}`);
+      expect(printed.stdin).toBe(PROMPT);
     });
 
     it("pi: extraArgs come after Sandcastle's flags, prompt still on stdin", () => {
       const printed = printedArgv(
-        pi("anthropic/claude-opus-4-8", { extraArgs: ["--approve"] }),
+        pi("anthropic/claude-opus-5-5", { extraArgs: ["--approve"] }),
         SESSION,
       );
       expect(printed.argv.slice(-1)).toStrictEqual(["--approve"]);

@@ -1,7 +1,7 @@
 // Generates the typed agent configuration (CodexConfig, ...) from the pinned
 // upstream sources in scripts/agent-config-manifest.json. Each generated file
 // lands in src/generated/, headed with its source, version and CLI version.
-// The docs table of those versions in docs/guide/agent-providers.md is
+// The docs table of those versions in docs/guide/agent-provider-api.md is
 // rewritten from the same run.
 //
 //   npm run agent-config               regenerate from the manifest
@@ -52,7 +52,7 @@ import {
 import type { AgentConfigSource } from "./agent-config-source.ts";
 import { SOURCES } from "./agent-config-sources.ts";
 
-const DOCS_PAGE = "docs/guide/agent-providers.md";
+const DOCS_PAGE = "docs/guide/agent-provider-api.md";
 const CHANGESET = ".changeset/refresh-agent-config-types.md";
 
 /** Generate one source's file. */

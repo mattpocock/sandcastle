@@ -5,8 +5,10 @@
  * Windows argv rules. The "agents" are harmless fakes: an argv printer
  * (`argv.js`) behind npm-style `.cmd` shims named like the agent CLIs, so the
  * command each provider builds runs exactly as it would for a user, and the
- * printer reports the argv it received. No real agent CLI ever runs.
+ * printer reports the argv (and stdin) it received. No real agent CLI ever
+ * runs.
  */
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,10 +22,12 @@ import {
   cursor,
   opencode,
   pi,
+  run as sandcastleRun,
 } from "@ai-hero/sandcastle";
 import { noSandbox } from "@ai-hero/sandcastle/sandboxes/no-sandbox";
 
 const isWindows = process.platform === "win32";
+const HOST_PATH = process.env.PATH ?? "";
 
 /** POSIX single-quoting, the way Sandcastle quotes the commands it builds. */
 const shellEscape = (s: string): string =>
@@ -253,26 +257,82 @@ describe.runIf(isWindows)("noSandbox on Windows (cmd.exe, #940)", () => {
       expect(printed.stdin).toBe(prompt);
     });
 
-    it("cursor: --model and the prompt arrive verbatim", async () => {
-      const printed = await run(cursor(model));
+    it("cursor: --model and --resume arrive verbatim, prompt on stdin", async () => {
+      const printed = await run(cursor(model), session);
       expect(valueAfter(printed.argv, "--model")).toBe(model);
-      expect(printed.argv.at(-1)).toBe(prompt);
+      expect(printed.argv).toContain(`--resume=${session}`);
+      expect(printed.stdin).toBe(prompt);
     });
 
-    it("opencode: --model, --variant, --agent and the prompt arrive verbatim", async () => {
+    it("opencode: --model, --variant, --agent and --session arrive verbatim, prompt on stdin", async () => {
       const printed = await run(
         opencode(model, { variant: "high", agent: "build plan" }),
+        session,
       );
       expect(valueAfter(printed.argv, "--model")).toBe(model);
       expect(valueAfter(printed.argv, "--variant")).toBe("high");
       expect(valueAfter(printed.argv, "--agent")).toBe("build plan");
-      expect(printed.argv.at(-1)).toBe(prompt);
+      expect(valueAfter(printed.argv, "--session")).toBe(session);
+      expect(printed.stdin).toBe(prompt);
     });
 
-    it("copilot: the prompt and --model arrive verbatim", async () => {
-      const printed = await run(copilot(model));
-      expect(valueAfter(printed.argv, "-p")).toBe(prompt);
+    it("copilot: --model and --resume arrive verbatim, prompt on stdin", async () => {
+      const printed = await run(copilot(model), session);
       expect(valueAfter(printed.argv, "--model")).toBe(model);
+      expect(printed.argv).toContain(`--resume=${session}`);
+      expect(printed.argv).not.toContain("-p");
+      expect(printed.stdin).toBe(prompt);
+    });
+  });
+
+  // #1291: a multi-line prompt on the command line can't get through a .cmd
+  // shim, so every agent provider hands the prompt over on stdin.
+  describe("run() with a multi-line prompt", () => {
+    let repo: string;
+
+    beforeAll(() => {
+      repo = mkdtempSync(join(tmpdir(), "no-sandbox-windows-repo-"));
+      const git = (...args: string[]): void => {
+        execFileSync("git", args, { cwd: repo, stdio: "ignore" });
+      };
+      git("init", "-b", "main");
+      writeFileSync(join(repo, "README.md"), "# repo\n");
+      git("add", ".");
+      git("commit", "-m", "init");
+    });
+
+    afterAll(() => {
+      rmSync(repo, { recursive: true, force: true });
+    });
+
+    const multiLinePrompt = `First line.\nFix "the bug" & report 100% | done.\r\n${LONG_PROMPT.slice(0, 600)}`;
+
+    it.each([
+      { name: "claudeCode", make: claudeCode },
+      { name: "codex", make: codex },
+      { name: "pi", make: pi },
+      { name: "cursor", make: cursor },
+      { name: "opencode", make: opencode },
+      { name: "copilot", make: copilot },
+    ])("$name: the prompt reaches the agent intact", async ({ name, make }) => {
+      const out = join(dir, `${name}-run.json`);
+      await sandcastleRun({
+        agent: make("m", {
+          captureSessions: false,
+          env: {
+            PATH: `${dir};${HOST_PATH}`,
+            SANDCASTLE_ARGV_OUT: out,
+            SANDCASTLE_READ_STDIN: "1",
+          },
+        }),
+        sandbox: noSandbox(),
+        cwd: repo,
+        prompt: multiLinePrompt,
+        branchStrategy: { type: "head" },
+        logging: { type: "file", path: join(repo, `${name}.log`) },
+      });
+      const printed = Printed.parse(JSON.parse(readFileSync(out, "utf8")));
+      expect(printed.stdin).toBe(multiLinePrompt);
     });
   });
 });

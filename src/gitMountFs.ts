@@ -1,6 +1,7 @@
 /**
- * The node fs calls `protectGitMounts.ts` makes, as Effects that never fail:
- * any error becomes `None`, as missing git metadata is skipped there.
+ * The node fs calls `protectGitMounts.ts` and `gitMountsAtStart.ts` make, as
+ * Effects that never fail: any error becomes `None`, as missing git metadata
+ * is skipped there.
  */
 
 import type { Stats } from "node:fs";

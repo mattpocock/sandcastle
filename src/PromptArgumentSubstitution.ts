@@ -1,14 +1,23 @@
 import { Effect } from "effect";
+import { shellEscape } from "./AgentProvider.js";
 import { Display } from "./Display.js";
 import { PromptError } from "./errors.js";
 import { SHELL_BLOCK_MARKER } from "./PromptPreprocessor.js";
 
 const SHELL_BLOCK_PATTERN = /!`(?<command>[^`]+)`/gu;
 
+/** How a shell expression written in the raw template opens, once marked. */
+const MARKED_SHELL_BLOCK_OPENING = `!${SHELL_BLOCK_MARKER}\``;
+
+const MARKED_SHELL_BLOCK_PATTERN = new RegExp(
+  `${MARKED_SHELL_BLOCK_OPENING}[^\`]+\``,
+  "gu",
+);
+
 /**
- * A map of named values used for prompt argument substitution.
- * Each key corresponds to a `{{KEY}}` placeholder in the prompt; the value
- * replaces it before the prompt is passed to the agent.
+ * The prompt arguments that replace a prompt template's `{{KEY}}` placeholders.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/option-types#promptargs}
  */
 export type PromptArgs = Record<string, string | number | boolean>;
 
@@ -171,6 +180,86 @@ const warnUnusedArgs = (
     }
   });
 
+/** Where a placeholder sits in a shell expression's command: outside quotes, or inside `'…'` or `"…"`. */
+type QuoteContext = "unquoted" | "single" | "double";
+
+/** The quote context at the end of `command`, read the way a POSIX shell reads it. */
+const quoteContextAfter = (command: string): QuoteContext => {
+  let context: QuoteContext = "unquoted";
+  for (let i = 0; i < command.length; i += 1) {
+    const c = command.charAt(i);
+    if (context === "single") {
+      context = c === "'" ? "unquoted" : "single";
+    } else if (c === "\\") {
+      i += 1;
+    } else if (c === '"') {
+      context = context === "double" ? "unquoted" : "double";
+    } else if (c === "'" && context === "unquoted") {
+      context = "single";
+    }
+  }
+  return context;
+};
+
+/**
+ * A word no shell reads specially, so it can go into a command bare. Leaving
+ * these bare keeps common values (issue numbers, branch names, paths) exactly
+ * as before, including on Windows, where noSandbox hands a command it can't
+ * split into argv to cmd.exe, which doesn't understand POSIX quotes.
+ */
+const PLAIN_WORD = /^[\w@+=:,./-]+$/u;
+
+/**
+ * Quote a prompt argument value so a POSIX shell reads it as exactly one
+ * argument (or one piece of the quoted string it sits in), with no expansion.
+ */
+const quoteForShell = (value: string, context: QuoteContext): string => {
+  if (context === "single") {
+    return value.replaceAll("'", String.raw`'\''`);
+  }
+  if (context === "double") {
+    return value.replaceAll(/["$`\\]/gu, String.raw`\$&`);
+  }
+  return PLAIN_WORD.test(value) ? value : shellEscape(value);
+};
+
+/**
+ * Replace every placeholder in `markedPrompt`. A value that lands inside a
+ * marked shell expression is quoted for the shell, so it reaches the command
+ * as one argument; anywhere else it is inserted as written.
+ */
+const replacePlaceholders = (
+  markedPrompt: string,
+  args: PromptArgs,
+): string => {
+  // Where each marked shell expression's command starts and ends, between
+  // its opening and closing backticks.
+  const commandRanges = [
+    ...markedPrompt.matchAll(MARKED_SHELL_BLOCK_PATTERN),
+  ].map(
+    (m) =>
+      [
+        m.index + MARKED_SHELL_BLOCK_OPENING.length,
+        m.index + m[0].length - 1,
+      ] as const,
+  );
+  return markedPrompt.replaceAll(
+    PLACEHOLDER_PATTERN,
+    (_match, key: string, offset: number) => {
+      const value = String(args[key]);
+      const range = commandRanges.find(
+        ([start, end]) => offset >= start && offset < end,
+      );
+      return range === undefined
+        ? value
+        : quoteForShell(
+            value,
+            quoteContextAfter(markedPrompt.slice(range[0], offset)),
+          );
+    },
+  );
+};
+
 export const substitutePromptArgs = (
   prompt: string,
   args: PromptArgs,
@@ -198,10 +287,7 @@ export const substitutePromptArgs = (
     yield* checkReferencedArgs(referencedKeys, sanitizedArgs);
     yield* warnUnusedArgs(sanitizedArgs, referencedKeys, silentKeys);
 
-    // Replace all placeholders with their values
     // Every key was checked above to have a non-null value.
-    return markedPrompt.replaceAll(PLACEHOLDER_PATTERN, (_match, key: string) =>
-      String(sanitizedArgs[key]),
-    );
+    return replacePlaceholders(markedPrompt, sanitizedArgs);
   });
 };

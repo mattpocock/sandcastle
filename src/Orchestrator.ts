@@ -11,14 +11,32 @@ import type { SandboxError } from "./errors.js";
 import type { SandboxService } from "./SandboxFactory.js";
 import { SandboxFactory } from "./SandboxFactory.js";
 import { withSandboxLifecycle } from "./SandboxLifecycle.js";
+import { withCommits } from "./lifecycleSync.js";
 import type { SandboxHooks } from "./SandboxLifecycle.js";
-import type { AgentProvider, IterationUsage } from "./AgentProvider.js";
+import type {
+  AgentProvider,
+  IterationUsage,
+  LimitStopReason,
+  ParsedStreamEvent,
+} from "./AgentProvider.js";
 import type { Timeouts } from "./run.js";
 import { TextDeltaBuffer } from "./TextDeltaBuffer.js";
 import { buildContextWindowLines } from "./ContextWindow.js";
 import type { ContextWindow } from "./ContextWindow.js";
 
 export type { ParsedStreamEvent, IterationUsage } from "./AgentProvider.js";
+
+/** Why an iteration ended (see IterationResult.stopReason). */
+type IterationStopReason = IterationResult["stopReason"];
+
+/** What one agent invocation returns: its output and how it stopped. */
+interface AgentInvocation {
+  readonly result: string;
+  readonly sessionId?: string;
+  readonly usage?: IterationUsage;
+  /** Set when the agent stopped at a limit it was given (see ParsedStreamEvent). */
+  readonly limitStop?: LimitStopReason;
+}
 
 const IDLE_WARNING_INTERVAL_MS = 60_000;
 
@@ -40,16 +58,17 @@ const invokeAgent = (
   resumeSession?: string,
   forkSession?: boolean,
   signal?: AbortSignal,
-): Effect.Effect<
-  { result: string; sessionId?: string; usage?: IterationUsage },
-  SandboxError
-> =>
+): Effect.Effect<AgentInvocation, SandboxError> =>
   Effect.gen(function* () {
     let resultText = "";
     // Last error the agent reported in its own stream (see ParsedStreamEvent).
     let streamError: string | undefined;
+    // The agent's words on a failure, used only to explain a non-zero exit.
+    let failureDetail: string | undefined;
     let sessionId: string | undefined;
     let usage: IterationUsage | undefined;
+    // The limit the agent reported stopping at, if any (see ParsedStreamEvent).
+    let limitStop: LimitStopReason | undefined;
     // Accumulated assistant text, in order. Scanned (with resultText) for the
     // completion signal so a hanging process can be force-completed once the
     // signal is in the buffer (see ADR 0019). Kept apart from resultText:
@@ -72,11 +91,7 @@ const invokeAgent = (
     // fires (signal seen but process hasn't exited). Resolving lets the race
     // hand control back to the orchestrator with the buffered output, which
     // still contains the signal so the existing completionSignal check works.
-    const completionTimeoutDeferred = yield* Deferred.make<{
-      result: string;
-      sessionId?: string;
-      usage?: IterationUsage;
-    }>();
+    const completionTimeoutDeferred = yield* Deferred.make<AgentInvocation>();
     // Timer and abort callbacks fire outside any fiber; they fork onto the
     // surrounding runtime rather than a fresh default one.
     const runFork = Runtime.runFork(yield* Effect.runtime());
@@ -167,6 +182,30 @@ const invokeAgent = (
 
     resetTimer();
 
+    // Folds one parsed stream event into the iteration's state.
+    const applyParsed = (parsed: ParsedStreamEvent): void => {
+      if (parsed.type === "text") {
+        onText(parsed.text);
+        accumulatedOutput += parsed.text;
+      } else if (parsed.type === "context_window") {
+        onContextWindow(parsed.contextWindow);
+      } else if (parsed.type === "result") {
+        resultText = parsed.result;
+      } else if (parsed.type === "tool_call") {
+        onToolCall(parsed.name, parsed.args);
+      } else if (parsed.type === "session_id") {
+        sessionId = parsed.sessionId;
+      } else if (parsed.type === "usage") {
+        usage = parsed.usage;
+      } else if (parsed.type === "error") {
+        streamError = parsed.message;
+      } else if (parsed.type === "limit_stop") {
+        limitStop = parsed.reason;
+      } else if (parsed.type === "failure_detail") {
+        failureDetail = parsed.message;
+      }
+    };
+
     const execEffect = Effect.gen(function* () {
       const printCmd = provider.buildPrintCommand({
         prompt,
@@ -190,22 +229,7 @@ const invokeAgent = (
             // Swallow — must not skip parsing/timer logic below.
           }
           for (const parsed of provider.parseStreamLine(line)) {
-            if (parsed.type === "text") {
-              onText(parsed.text);
-              accumulatedOutput += parsed.text;
-            } else if (parsed.type === "context_window") {
-              onContextWindow(parsed.contextWindow);
-            } else if (parsed.type === "result") {
-              resultText = parsed.result;
-            } else if (parsed.type === "tool_call") {
-              onToolCall(parsed.name, parsed.args);
-            } else if (parsed.type === "session_id") {
-              sessionId = parsed.sessionId;
-            } else if (parsed.type === "usage") {
-              usage = parsed.usage;
-            } else if (parsed.type === "error") {
-              streamError = parsed.message;
-            }
+            applyParsed(parsed);
           }
           // Check for the completion signal AFTER parsing this line so the
           // buffers contain everything seen so far. Flip to the
@@ -227,13 +251,25 @@ const invokeAgent = (
         stdin: printCmd.stdin,
       });
 
+      // An agent stopped at a limit it was given (maxTurns, maxBudgetUsd)
+      // exits non-zero, but the iteration ends like one that output no
+      // completion signal: the run goes on to the next iteration.
+      if (limitStop !== undefined && streamError === undefined) {
+        return {
+          result: getResult(execResult.stdout),
+          sessionId,
+          usage,
+          limitStop,
+        };
+      }
+
       if (execResult.exitCode !== 0) {
-        // Prefer stderr; fall back to the stream's own error, then resultText
-        // (from parsed stream events), then to the tail of raw stdout (last
-        // 20 non-empty lines).
+        // Prefer stderr; fall back to the stream's own error or failure
+        // detail, then resultText (from parsed stream events), then to the
+        // tail of raw stdout (last 20 non-empty lines).
         let errorDetail = execResult.stderr;
         if (!errorDetail.trim()) {
-          errorDetail = streamError ?? "";
+          errorDetail = streamError ?? failureDetail ?? "";
         }
         if (!errorDetail.trim()) {
           errorDetail = resultText;
@@ -268,7 +304,7 @@ const invokeAgent = (
     );
 
     let raced: Effect.Effect<
-      { result: string; sessionId?: string; usage?: IterationUsage },
+      AgentInvocation,
       AgentIdleTimeoutError | SandboxError
     > = Effect.raceFirst(execEffect, Deferred.await(timeoutSignal));
     raced = Effect.raceFirst(raced, Deferred.await(completionTimeoutDeferred));
@@ -336,16 +372,26 @@ export interface OrchestrateOptions {
   readonly keepSourceBranch?: boolean;
 }
 
-/** Per-iteration result carrying an optional session ID. */
+/**
+ * One iteration of a run: its agent session, token usage and context window.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/run#iterationresult}
+ */
 export interface IterationResult {
-  /** Claude Code session ID extracted from the init line, or undefined for non-Claude agents. */
+  /** The id of the iteration's agent session, or undefined when the agent provider reports none. */
   readonly sessionId?: string;
-  /** Absolute host path to the captured session JSONL, or undefined when capture is disabled or provider is non-Claude. */
+  /** The host path of the captured session file, or undefined when capture is off. */
   readonly sessionFilePath?: string;
-  /** Token usage snapshot from the last assistant message in the session, or undefined when capture is disabled or provider does not support usage parsing. */
+  /** The token counts of the session's last assistant message, or undefined when they can't be read. */
   readonly usage?: IterationUsage;
-  /** Input tokens of the iteration's last model call (cache included), plus the model's limit when the agent reports it. Undefined when the agent reports no per-call figure. */
+  /** How full the context window got, or undefined when the agent reports no per-call figure. */
   readonly contextWindow?: ContextWindow;
+  /** Why the iteration ended: the completion signal, a limit the agent stopped at, or the agent exiting on its own. */
+  readonly stopReason:
+    | "completion-signal"
+    | "max-turns"
+    | "max-budget"
+    | "exited";
 }
 
 export interface OrchestrateResult {
@@ -553,6 +599,7 @@ export const orchestrate = (
                     result: agentOutput,
                     sessionId,
                     usage: streamUsage,
+                    limitStop,
                   } = yield* invokeAgent(
                     ctx.sandbox,
                     ctx.sandboxRepoDir,
@@ -583,6 +630,16 @@ export const orchestrate = (
                   );
 
                   yield* display.status(label("Agent stopped"), "info");
+                  if (limitStop !== undefined) {
+                    yield* display.status(
+                      label(
+                        limitStop === "max-turns"
+                          ? "Agent reached its turn limit (maxTurns)"
+                          : "Agent reached its budget limit (maxBudgetUsd)",
+                      ),
+                      "warn",
+                    );
+                  }
 
                   // Capture session while sandbox is still alive. Usage from the
                   // stream (e.g. Codex's turn.completed) is the baseline; a
@@ -646,8 +703,15 @@ export const orchestrate = (
                   const matchedSignal = completionSignals.find((sig) =>
                     agentOutput.includes(sig),
                   );
+                  let stopReason: IterationStopReason = "exited";
+                  if (matchedSignal !== undefined) {
+                    stopReason = "completion-signal";
+                  } else if (limitStop !== undefined) {
+                    stopReason = limitStop;
+                  }
                   return {
                     completionSignal: matchedSignal,
+                    stopReason,
                     stdout: agentOutput,
                     sessionId,
                     sessionFilePath,
@@ -658,6 +722,15 @@ export const orchestrate = (
             ),
         )
         .pipe(
+          // The error lists the run's commits, as the result would have: the
+          // earlier iterations' commits, then the failed iteration's.
+          Effect.mapError((error) =>
+            error instanceof AgentError &&
+            error.commits !== undefined &&
+            allCommits.length > 0
+              ? withCommits(error, [...allCommits, ...error.commits])
+              : error,
+          ),
           // A failed iteration ends the run before run() prints the context
           // window lines, so print the completed iterations' lines here.
           Effect.tapError(() =>
@@ -679,6 +752,7 @@ export const orchestrate = (
         sessionFilePath: lifecycleResult.result.sessionFilePath,
         usage: lifecycleResult.result.usage,
         contextWindow: lifecycleResult.result.contextWindow,
+        stopReason: lifecycleResult.result.stopReason,
       });
 
       if (lifecycleResult.result.completionSignal !== undefined) {

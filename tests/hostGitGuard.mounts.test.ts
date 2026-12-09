@@ -136,13 +136,53 @@ describe("bind-mount sandbox git control files", () => {
         ),
         contents: [mainConfig, otherConfig].map((p) => readFileSync(p, "utf8")),
       }).toStrictEqual({
-        mounted: [mainConfig, otherConfig].map((p) => ({
-          hostPath: p,
-          sandboxPath: p,
-          readonly: true,
-        })),
+        mounted: [
+          { hostPath: mainConfig, sandboxPath: mainConfig, readonly: true },
+          {
+            hostPath: otherConfig,
+            sandboxPath: otherConfig,
+            readonly: true,
+            optional: true,
+          },
+        ],
         contents: ["[x]\n\ty = 1\n", ""],
       });
+    },
+  );
+
+  // #1849: another worktree can be removed while this sandbox runs, so the
+  // mounts for its git files may be skipped once they are gone. This
+  // worktree's own (under worktrees/w) and the worktrees dir may not.
+  it.skipIf(isWindows)(
+    "marks only other worktrees' git file mounts optional",
+    async () => {
+      const other = path.join(repo, "other");
+      execFileSync("git", ["worktree", "add", "-b", "other", other], {
+        cwd: repo,
+        stdio: "ignore",
+      });
+      const { provider, mounts } = recordingProvider();
+      const sandbox = await createSandbox({
+        branch: "w",
+        cwd: repo,
+        sandbox: provider,
+      });
+      await sandbox.close();
+
+      const worktrees = path.join(repo, ".git", "worktrees");
+      const optional = new Set(
+        mounts()
+          .filter((m) => m.optional === true)
+          .map((m) => m.sandboxPath),
+      );
+      expect(optional).toStrictEqual(
+        new Set([
+          path.join(worktrees, "other"),
+          path.join(worktrees, "other", "commondir"),
+          path.join(worktrees, "other", "config.worktree"),
+          path.join(worktrees, "other", "gitdir"),
+        ]),
+      );
     },
   );
 
@@ -365,7 +405,7 @@ describe("bind-mount sandbox git control files", () => {
       });
       const { provider, mounts } = recordingProvider();
       await run({
-        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
         sandbox: provider,
         cwd: linked,
         prompt: "Finish the task.",
@@ -390,7 +430,7 @@ describe("bind-mount sandbox git control files", () => {
     async () => {
       const { provider, mounts } = recordingProvider();
       await run({
-        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
         sandbox: provider,
         cwd: repo,
         prompt: "Finish the task.",

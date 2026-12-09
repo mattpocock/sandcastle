@@ -45,7 +45,7 @@ describe("run() prompt sources", () => {
     prompt: Pick<RunOptions, "prompt" | "promptFile" | "promptArgs">,
   ) =>
     run({
-      agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+      agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
       sandbox: recordingSandbox(received),
       cwd: repo,
       branchStrategy: { type: "head" },

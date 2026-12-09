@@ -244,7 +244,7 @@ describe("buildCompletionMessage", () => {
 describe("RunResult", () => {
   it("includes logFilePath when logging to a file", () => {
     const result: RunResult = {
-      iterations: [{ sessionId: undefined }],
+      iterations: [{ sessionId: undefined, stopReason: "exited" }],
       completionSignal: undefined,
       stdout: "",
       commits: [],
@@ -256,7 +256,7 @@ describe("RunResult", () => {
 
   it("allows logFilePath to be absent when logging to stdout", () => {
     const result: RunResult = {
-      iterations: [{ sessionId: undefined }],
+      iterations: [{ sessionId: undefined, stopReason: "exited" }],
       completionSignal: undefined,
       stdout: "",
       commits: [],
@@ -267,7 +267,10 @@ describe("RunResult", () => {
 
   it("carries sessionId in iterations for Claude Code runs", () => {
     const result: RunResult = {
-      iterations: [{ sessionId: "abc-123" }, { sessionId: "def-456" }],
+      iterations: [
+        { sessionId: "abc-123", stopReason: "exited" },
+        { sessionId: "def-456", stopReason: "exited" },
+      ],
       completionSignal: undefined,
       stdout: "",
       commits: [],
@@ -280,7 +283,7 @@ describe("RunResult", () => {
 
   it("has undefined sessionId for non-Claude agent iterations", () => {
     const result: RunResult = {
-      iterations: [{ sessionId: undefined }],
+      iterations: [{ sessionId: undefined, stopReason: "exited" }],
       completionSignal: undefined,
       stdout: "",
       commits: [],
@@ -296,6 +299,7 @@ describe("RunResult", () => {
       iterations: [
         {
           sessionId: "abc-123",
+          stopReason: "exited",
           sessionFilePath:
             "/home/user/.claude/projects/-home-user-repo/abc-123.jsonl",
         },
@@ -310,7 +314,13 @@ describe("RunResult", () => {
 
   it("has undefined sessionFilePath when capture is disabled", () => {
     const result: RunResult = {
-      iterations: [{ sessionId: "abc-123", sessionFilePath: undefined }],
+      iterations: [
+        {
+          sessionId: "abc-123",
+          sessionFilePath: undefined,
+          stopReason: "exited",
+        },
+      ],
       completionSignal: undefined,
       stdout: "",
       commits: [],
@@ -325,7 +335,7 @@ describe("RunResult", () => {
     // Compile-time shape check: fork takes (prompt, options?) and returns
     // Promise<RunResult>, matching resume. Mirrors ADR 0018.
     const result: RunResult = {
-      iterations: [{ sessionId: "abc-123" }],
+      iterations: [{ sessionId: "abc-123", stopReason: "exited" }],
       completionSignal: undefined,
       stdout: "",
       commits: [],
@@ -361,7 +371,7 @@ describe("RunOptions", () => {
 
   it("allows idleTimeoutSeconds to be specified", () => {
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "test",
       idleTimeoutSeconds: 120,
@@ -371,7 +381,7 @@ describe("RunOptions", () => {
 
   it("allows idleTimeoutSeconds to be omitted (uses default)", () => {
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "test",
     };
@@ -380,7 +390,7 @@ describe("RunOptions", () => {
 
   it("allows name to be specified", () => {
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "test",
       name: "my-run",
@@ -390,7 +400,7 @@ describe("RunOptions", () => {
 
   it("allows name to be omitted", () => {
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "test",
     };
@@ -399,7 +409,7 @@ describe("RunOptions", () => {
 
   it("does not accept a worktree field", () => {
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "test",
     };
@@ -409,7 +419,7 @@ describe("RunOptions", () => {
 
   it("allows cwd to be specified", () => {
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "test",
       cwd: "/some/repo",
@@ -419,7 +429,7 @@ describe("RunOptions", () => {
 
   it("allows cwd to be omitted (defaults to process.cwd())", () => {
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "test",
     };
@@ -428,7 +438,7 @@ describe("RunOptions", () => {
 
   it("does not accept a top-level branch field", () => {
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "test",
     };
@@ -438,7 +448,7 @@ describe("RunOptions", () => {
 
   it("does not accept a top-level imageName field", () => {
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "test",
     };
@@ -451,7 +461,7 @@ describe("signal (AbortSignal)", () => {
   it("allows signal to be specified on RunOptions", () => {
     const ac = new AbortController();
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "test",
       signal: ac.signal,
@@ -461,7 +471,7 @@ describe("signal (AbortSignal)", () => {
 
   it("allows signal to be omitted", () => {
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "test",
     };
@@ -473,7 +483,7 @@ describe("signal (AbortSignal)", () => {
     ac.abort("cancelled before start");
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "test",
         branchStrategy: { type: "head" },
@@ -488,7 +498,7 @@ describe("signal (AbortSignal)", () => {
     ac.abort(reason);
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "test",
         branchStrategy: { type: "head" },
@@ -502,7 +512,7 @@ describe("resumeSession validation", () => {
   it("throws when resumeSession is set with maxIterations > 1", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "test",
         branchStrategy: { type: "head" },
@@ -517,7 +527,7 @@ describe("resumeSession validation", () => {
   it("throws when resumeSession file does not exist on host", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "test",
         branchStrategy: { type: "head" },
@@ -531,7 +541,7 @@ describe("resumeSession validation", () => {
     // not the maxIterations validation
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "test",
         branchStrategy: { type: "head" },
@@ -545,7 +555,7 @@ describe("forkSession validation", () => {
   it("throws when forkSession is set without resumeSession", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "test",
         branchStrategy: { type: "head" },
@@ -562,7 +572,7 @@ describe("timeout option validation", () => {
   it("rejects idleTimeoutSeconds: 0 before starting anything", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "test",
         branchStrategy: { type: "head" },
@@ -576,7 +586,7 @@ describe("timeout option validation", () => {
   it("rejects a negative completionTimeoutSeconds", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "test",
         branchStrategy: { type: "head" },
@@ -588,7 +598,7 @@ describe("timeout option validation", () => {
   it("rejects timeouts.gitSetupMs: NaN", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "test",
         branchStrategy: { type: "head" },
@@ -602,7 +612,7 @@ describe("copyToWorktree with head branch strategy", () => {
   it("throws a runtime error when copyToWorktree is provided with head strategy", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "test",
         branchStrategy: { type: "head" },
@@ -629,7 +639,7 @@ describe("branchStrategy on RunOptions", () => {
 
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: isolatedSandbox,
         prompt: "test",
         branchStrategy: { type: "head" },
@@ -804,7 +814,7 @@ describe("promptFile resolution with cwd", () => {
 
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         promptFile: relativePromptFile,
         branchStrategy: { type: "head" },
@@ -818,7 +828,7 @@ describe("inline prompt passthrough", () => {
   it("errors when promptArgs is passed alongside an inline prompt", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "do the work",
         branchStrategy: { type: "head" },
@@ -835,7 +845,7 @@ describe("inline prompt passthrough", () => {
     // The fake sandbox runs to completion, so the run resolves; a
     // prompt-substitution error would reject it.
     const promise = run({
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "Issue body mentions {{BRANCH}} in its content.",
       branchStrategy: { type: "head" },
@@ -849,7 +859,7 @@ describe("inline prompt passthrough", () => {
     // pattern. An empty args object is semantically the same as "not provided"
     // and must not trigger the inline-prompt guard.
     const promise = run({
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "do the work",
       branchStrategy: { type: "head" },
@@ -878,7 +888,7 @@ describe("run() error logging to file", () => {
 
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         promptFile,
         branchStrategy: { type: "head" },
@@ -900,7 +910,7 @@ describe("run() error logging to file", () => {
 
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         promptFile,
         branchStrategy: { type: "head" },
@@ -927,7 +937,7 @@ describe("structured output entry-time validation", () => {
   it("throws when output is set with maxIterations !== 1", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "emit <result>...</result>",
         branchStrategy: { type: "head" },
@@ -941,7 +951,7 @@ describe("structured output entry-time validation", () => {
     // Should pass maxIterations check and fail later for a different reason
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "emit <result>...</result>",
         branchStrategy: { type: "head" },
@@ -953,7 +963,7 @@ describe("structured output entry-time validation", () => {
   it("throws when output tag is not in the resolved prompt", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "do some work",
         branchStrategy: { type: "head" },
@@ -967,7 +977,7 @@ describe("structured output entry-time validation", () => {
     // (the mock sandbox produces empty stdout, so extraction fails — but not the prompt check)
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "emit your answer inside <result> tags",
         branchStrategy: { type: "head" },
@@ -979,7 +989,7 @@ describe("structured output entry-time validation", () => {
   it("validates tag presence for Output.string as well", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "do some work",
         branchStrategy: { type: "head" },
@@ -995,7 +1005,7 @@ describe("structured output entry-time validation", () => {
 
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         promptFile,
         branchStrategy: { type: "head" },
@@ -1047,7 +1057,7 @@ describe("structured output error carries the failed session id", () => {
     // captureSessions: false keeps the session id from the stream without
     // attempting to transfer a (nonexistent) session file off the sandbox.
     const promise = run({
-      agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+      agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
       sandbox: sessionEmittingSandbox,
       prompt: "emit your answer inside <result> tags",
       branchStrategy: { type: "head" },
@@ -1064,7 +1074,7 @@ describe("structured output error carries the failed session id", () => {
 describe("RunOptions with output", () => {
   it("allows output field on RunOptions", () => {
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "emit <result>...</result>",
       output: Output.object({ tag: "result", schema: mockSchema() }),
@@ -1074,7 +1084,7 @@ describe("RunOptions with output", () => {
 
   it("allows output to be omitted", () => {
     const opts: RunOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: testSandbox,
       prompt: "test",
     };
@@ -1085,7 +1095,7 @@ describe("RunOptions with output", () => {
 describe("output type-level exclusion", () => {
   it("InteractiveOptions does not accept output", () => {
     const opts: InteractiveOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       prompt: "test",
     };
     // @ts-expect-error output is not a field on InteractiveOptions
@@ -1094,7 +1104,7 @@ describe("output type-level exclusion", () => {
 
   it("WorktreeInteractiveOptions does not accept output", () => {
     const opts: WorktreeInteractiveOptions = {
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       prompt: "test",
     };
     // @ts-expect-error output is not a field on WorktreeInteractiveOptions
@@ -1185,7 +1195,7 @@ describe("output.maxRetries entry-time validation", () => {
   it("throws when maxRetries is negative", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "emit your answer inside <result> tags",
         branchStrategy: { type: "head" },
@@ -1201,7 +1211,7 @@ describe("output.maxRetries entry-time validation", () => {
   it("throws when maxRetries is not an integer", async () => {
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: testSandbox,
         prompt: "emit your answer inside <result> tags",
         branchStrategy: { type: "head" },
@@ -1380,7 +1390,7 @@ describe("output.maxRetries end-to-end", () => {
 
     try {
       const result = await run({
-        agent: claudeCode("claude-opus-4-8", {
+        agent: claudeCode("claude-opus-5-5", {
           captureSessions: false,
           sessionStorage: { hostProjectsDir },
         }),
@@ -1413,7 +1423,7 @@ describe("output.maxRetries end-to-end", () => {
 
     try {
       const promise = run({
-        agent: claudeCode("claude-opus-4-8", {
+        agent: claudeCode("claude-opus-5-5", {
           captureSessions: false,
           sessionStorage: { hostProjectsDir },
         }),
@@ -1451,7 +1461,7 @@ describe("output.maxRetries end-to-end", () => {
 
     await expect(
       run({
-        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
         sandbox,
         prompt: "emit your answer inside <result> tags",
         branchStrategy: { type: "head" },
@@ -1596,7 +1606,7 @@ describe("resume/fork after a promptFile + promptArgs run", () => {
 
     try {
       const first = await run({
-        agent: claudeCode("claude-opus-4-8", {
+        agent: claudeCode("claude-opus-5-5", {
           captureSessions: false,
           sessionStorage: { hostProjectsDir },
         }),
@@ -1679,7 +1689,7 @@ describe("resume/fork after a structured-output run", () => {
 
     const first = async () =>
       run({
-        agent: claudeCode("claude-opus-4-8", {
+        agent: claudeCode("claude-opus-5-5", {
           captureSessions: false,
           sessionStorage: { hostProjectsDir },
         }),

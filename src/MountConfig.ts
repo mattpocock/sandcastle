@@ -4,22 +4,16 @@
  * Each entry describes a host directory to mount into the sandbox container.
  */
 
-/** A single bind-mount descriptor for docker()/podman() providers. */
+/**
+ * A host path to mount into the sandbox.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/option-types#mountconfig}
+ */
 export interface MountConfig {
-  /**
-   * Path on the host. Supports:
-   * - Absolute paths (`/data/cache`)
-   * - Tilde-expanded paths (`~/data` → `<home>/data`)
-   * - Relative paths (`data` or `./data`) — resolved from `process.cwd()`
-   */
+  /** The path on the host: absolute, starting with `~`, or relative to the current directory. */
   readonly hostPath: string;
-  /**
-   * Path inside the sandbox container. Supports:
-   * - Absolute paths (`/mnt/data`)
-   * - Tilde-expanded paths (`~/.npm` → `/home/agent/.npm`) — expanded using the provider's sandbox home directory
-   * - Relative paths (`data` or `./data`) — resolved from the worktree directory (`/home/agent/workspace`)
-   */
+  /** The path inside the sandbox: absolute, starting with `~`, or relative to the sandbox's repo directory. */
   readonly sandboxPath: string;
-  /** Mount as read-only. Defaults to `false`. */
+  /** Mounts the path read-only, `false` by default. */
   readonly readonly?: boolean;
 }

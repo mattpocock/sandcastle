@@ -47,12 +47,14 @@ export const runCli = async (
     readonly cwd: string;
     /** Replaces the inherited `PATH` (whatever its case on Windows). */
     readonly path?: string;
+    /** Set over the inherited environment, before `path` is applied. */
+    readonly env?: Readonly<Record<string, string>>;
   },
 ): Promise<CliResult> =>
   new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [CLI_BIN, ...args], {
       cwd: options.cwd,
-      env: withPath(process.env, options.path),
+      env: withPath({ ...process.env, ...options.env }, options.path),
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";

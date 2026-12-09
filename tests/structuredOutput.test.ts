@@ -145,7 +145,7 @@ describe("run() structured output", () => {
     schema: StandardSchemaV1<unknown, unknown> = passthrough,
   ): Promise<RunResult & { output: unknown }> =>
     run({
-      agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+      agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
       sandbox: replying(reply),
       cwd: repo,
       prompt: "Answer inside <result> tags.",
@@ -156,7 +156,7 @@ describe("run() structured output", () => {
 
   const runString = async (reply: string): Promise<string> => {
     const result = await run({
-      agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+      agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
       sandbox: replying(reply),
       cwd: repo,
       prompt: "Summarise inside <summary> tags.",
@@ -325,7 +325,7 @@ describe("run() structured output", () => {
     it("carries the run's commits and branch", async () => {
       const error = await rejectionOf(
         run({
-          agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+          agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
           sandbox: replying("no tag", (worktree) => {
             writeFileSync(path.join(worktree, "work.txt"), "done\n");
             execFileSync("git", ["add", "."], { cwd: worktree });
@@ -366,7 +366,7 @@ describe("run() structured output", () => {
       const projects = path.join(repo, ".claude-projects");
       const error = await rejectionOf(
         run({
-          agent: claudeCode("claude-opus-4-8", {
+          agent: claudeCode("claude-opus-5-5", {
             sessionStorage: { hostProjectsDir: projects },
           }),
           sandbox: replying("no tag"),
@@ -393,7 +393,7 @@ describe("run() structured output", () => {
     it("carries the preserved worktree when the agent left changes", async () => {
       const error = await rejectionOf(
         run({
-          agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+          agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
           sandbox: replying("no tag", (worktree) => {
             writeFileSync(path.join(worktree, "draft.txt"), "unsaved\n");
           }),

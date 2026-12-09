@@ -17,6 +17,14 @@
     "api-report.ts",
     "agent-config*.ts",
     "ensure-build.ts",
-    "entry-points.ts"
+    "entry-points.ts",
+    "docs-reference-coverage*.ts",
+    "docs-cross-links*.ts",
+    "docs-markdown.ts",
+    "docs-urls*.ts",
+    "docs-links*.ts",
+    "docs-examples*.ts",
+    "docs-pairs*.ts",
+    "docs-pairs/**/*.ts"
   ]
 }

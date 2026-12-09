@@ -204,7 +204,11 @@ const api = async (req: IncomingMessage, res: ServerResponse) => {
     const params = z
       .record(z.string(), z.unknown())
       .parse(JSON.parse(String(body)));
-    world.created.push({ ...params, apiKey: req.headers["x-api-key"] });
+    world.created.push({
+      ...params,
+      apiKey: req.headers["x-api-key"],
+      userAgent: req.headers["user-agent"],
+    });
     nextSandbox += 1;
     const sandboxID = `e2b-sbx-${String(nextSandbox)}`;
     res.writeHead(201, { "content-type": "application/json" });
@@ -312,6 +316,18 @@ describe.skipIf(process.platform === "win32")("e2b()", () => {
     expect(world.created).toStrictEqual([
       expect.objectContaining({ timeout: 60, apiKey: "e2b_from_env" }),
     ]);
+  });
+
+  it("names Sandcastle and its version in the User-Agent", async () => {
+    await provider().create({ env: {} });
+
+    const pkg = z
+      .object({ version: z.string() })
+      .parse(JSON.parse(await readFile("package.json", "utf8")));
+    const [created] = world.created;
+    expect(String(created?.userAgent).split(" ")).toContain(
+      `ai-hero-sandcastle/${pkg.version}`,
+    );
   });
 
   it("kills the sandbox when setting up the worktree fails", async () => {

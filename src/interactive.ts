@@ -55,7 +55,7 @@ const runPromise = unwrapping(Effect.runPromise);
  * minor release.
  */
 export interface InteractiveOptions {
-  /** Agent provider to use (e.g. claudeCode("claude-opus-4-8")) */
+  /** Agent provider to use (e.g. claudeCode("opus")) */
   readonly agent: AgentProvider;
   /** Sandbox provider (e.g. docker(), noSandbox()). */
   readonly sandbox?: SandboxProvider;

@@ -117,7 +117,7 @@ describe("Claude session capture from a repo reached through a symlink", () => {
     const sandboxProjectsDir = path.join(root, "sandbox-projects");
 
     const result = await run({
-      agent: claudeCode("claude-opus-4-8", {
+      agent: claudeCode("claude-opus-5-5", {
         sessionStorage: { hostProjectsDir, sandboxProjectsDir },
       }),
       sandbox: hostFilesystemSandbox(sandboxProjectsDir),
