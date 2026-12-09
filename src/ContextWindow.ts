@@ -1,11 +1,7 @@
 /**
- * How full an iteration's context window was: the input side of its LAST
- * model call, cache reads and cache writes included (see ADR 0023).
+ * How full an iteration's context window got: the input tokens of its last model call.
  *
- * Each model call's input already holds the whole conversation so far, so the
- * last call is the context size. Never sum calls, and never use a total the
- * agent reports for a turn or a session: those grow with every tool
- * round-trip and can exceed the window.
+ * @see {@link https://www.aihero.dev/sandcastle/run#contextwindow}
  */
 export interface ContextWindow {
   /** Input tokens of the last model call, cached and uncached together. */

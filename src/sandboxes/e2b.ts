@@ -15,27 +15,18 @@ import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { makeExec } from "./e2bExec.js";
 import { makeCopyIn, runToEnd } from "./e2bFiles.js";
+import { VERSION } from "../version.js";
 
 /**
- * Options for the E2B sandbox provider.
+ * The options of `e2b()`, which include the E2B SDK's `Sandbox.create()` options except `envs` and `lifecycle`.
  *
- * All `Sandbox.create()` options from the `e2b` SDK pass through (`template`,
- * `timeoutMs`, `apiKey`, `metadata`, `network`, ...), except `envs` and
- * `lifecycle`, which the provider controls.
- *
- * `apiKey` falls back to the `E2B_API_KEY` environment variable. `timeoutMs`
- * defaults to 30 minutes; the sandbox is killed when it expires, so it must
- * cover setup, the agent run and syncing changes back.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-e2b#e2boptions}
  */
 export interface E2BOptions extends Omit<SandboxOpts, "envs" | "lifecycle"> {
-  /** Environment variables injected by this provider. Merged at launch time with env resolver and agent provider env. */
+  /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
   readonly env?: Record<string, string>;
 
-  /**
-   * Maximum characters of streamed `exec` output kept per stream for
-   * `ExecResult` when `onLine` is supplied (default: 64KiB). `onLine` still
-   * gets every line.
-   */
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
 }
 
@@ -83,17 +74,9 @@ const prepareWorktree = async (sandbox: Sandbox): Promise<string> => {
 };
 
 /**
- * Create an E2B isolated sandbox provider.
+ * Returns an isolated sandbox provider that runs the agent in an E2B sandbox.
  *
- * Each sandbox is ephemeral: `create()` starts a new E2B sandbox and
- * `close()` kills it. Pausing is never enabled. Requires `e2b` to be
- * installed as a peer dependency, and `E2B_API_KEY` in the host environment
- * (or the `apiKey` option). E2B's default template has no agent CLI: use a
- * template that ships one (such as `"claude"` or `"codex"`), or install it in
- * an `onSandboxReady` hook.
- *
- * Throws at construction when `envs` or `lifecycle` is set anyway (the types
- * omit them), naming the option to use instead.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-e2b#e2b}
  */
 export const e2b = (options?: E2BOptions): IsolatedSandboxProvider => {
   assertNoOwnedOptions("e2b", options, E2B_OWNED);
@@ -108,9 +91,13 @@ export const e2b = (options?: E2BOptions): IsolatedSandboxProvider => {
     env,
     create: async (createOptions): Promise<IsolatedSandboxHandle> => {
       // Dynamic import so the peer dependency is only loaded at runtime
-      const { Sandbox: E2BSandbox, CommandExitError: ExitError } = await import(
-        "e2b"
-      );
+      const {
+        Sandbox: E2BSandbox,
+        CommandExitError: ExitError,
+        ConnectionConfig,
+      } = await import("e2b");
+      // Name Sandcastle in the User-Agent of E2B API requests.
+      ConnectionConfig.setIntegration(`ai-hero-sandcastle/${VERSION}`);
       const sandbox = await E2BSandbox.create({
         ...sdkOptions,
         // An empty key counts as unset, so the SDK reads E2B_API_KEY

@@ -97,7 +97,7 @@ describe("sandbox.run() with stdout logging", () => {
         return true;
       });
       await sandbox.run({
-        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
         prompt: "do something",
         logging: { type: "stdout" },
       });

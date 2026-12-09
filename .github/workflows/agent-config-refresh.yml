@@ -58,7 +58,7 @@ jobs:
       - name: Did the generated output change?
         id: moved
         run: |
-          if git diff --quiet -- src/generated docs/guide/agent-providers.md; then
+          if git diff --quiet -- src/generated docs/guide/agent-provider-api.md; then
             echo "The generated types are unchanged."
             echo "moved=false" >> "$GITHUB_OUTPUT"
           else
@@ -77,7 +77,7 @@ jobs:
           git config user.name "sandcastle-agent[bot]"
           git config user.email "sandcastle-agent[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add -A -- scripts/agent-config-manifest.json src/generated docs/guide/agent-providers.md api-report .changeset/refresh-agent-config-types.md
+          git add -A -- scripts/agent-config-manifest.json src/generated docs/guide/agent-provider-api.md api-report .changeset/refresh-agent-config-types.md
           git commit -m "$TITLE"
           git push --force origin "$BRANCH"
           existing=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number')

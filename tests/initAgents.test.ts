@@ -51,13 +51,13 @@ const AGENTS = [
   {
     name: "claude-code",
     factory: "claudeCode",
-    model: "claude-opus-4-8",
+    model: "opus",
     installs: "https://claude.ai/install.sh",
   },
   {
     name: "pi",
     factory: "pi",
-    model: "claude-sonnet-4-6",
+    model: "anthropic/sonnet",
     installs: "@earendil-works/pi-coding-agent",
   },
   {
@@ -81,7 +81,7 @@ const AGENTS = [
   {
     name: "copilot",
     factory: "copilot",
-    model: "claude-sonnet-4.5",
+    model: "claude-sonnet-5.5",
     installs: "@github/copilot",
   },
 ] as const;

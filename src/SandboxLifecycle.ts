@@ -21,12 +21,17 @@ import {
   runOnSandboxReadyHooks,
   setUpSandboxGit,
 } from "./sandboxSetup.js";
-import { countCommitsToSync } from "./syncOut.js";
+import { keepCommitsOnFailure, syncToHost } from "./lifecycleSync.js";
 
 const GIT_SETUP_TIMEOUT_MS = 10_000;
 const COMMIT_COLLECTION_TIMEOUT_MS = 30_000;
 const MERGE_TO_HOST_TIMEOUT_MS = 30_000;
 
+/**
+ * The host hooks and sandbox hooks of a run, each a shell command.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/option-types#sandboxhooks}
+ */
 export interface SandboxHooks {
   readonly host?: {
     readonly onWorktreeReady?: readonly {
@@ -47,11 +52,7 @@ export interface SandboxHooks {
   };
 }
 
-/**
- * Runs an array of host-side hook commands sequentially.
- * Each command runs on the host with the given cwd.
- * Fails fast on non-zero exit.
- */
+/** Runs host-side hook commands in order, in `cwd`, failing fast on a non-zero exit. */
 export const runHostHooks = (
   hooks: readonly {
     readonly command: string;
@@ -180,38 +181,12 @@ const setUpSandbox = (
   });
 
 /**
- * Syncs changes from sandbox to host worktree (isolated sandbox only).
- * The count resolves the base from the same sandbox-owned ref `syncOut`
- * uses, so on run 2+ we don't anchor to the host's `am`-rewritten HEAD
- * (which the sandbox has never seen) and silently degrade to 0.
- */
-const syncToHost = (
-  run: LifecycleRun,
-  baseHead: string,
-): Effect.Effect<void, SandboxError, Display> =>
-  Effect.gen(function* () {
-    const { applyToHost, sandboxRepoDir } = run.options;
-    if (!applyToHost) {
-      return;
-    }
-    const display = yield* Display;
-    const commitCount = yield* countCommitsToSync(
-      run.sandbox,
-      sandboxRepoDir,
-      baseHead,
-    );
-
-    yield* display.taskLog(
-      commitCount > 0
-        ? `Syncing ${commitCount} commit${commitCount === 1 ? "" : "s"} to host`
-        : "No commits to sync out",
-      () => applyToHost(),
-    );
-  });
-
-/**
- * Temp branch mode: merges the temp branch into the host's branch and
- * returns the commits now on it.
+ * Temp branch mode: merges the source branch into the target branch and
+ * returns the agent's commits.
+ *
+ * The commits are read from the source branch before the merge: the target
+ * branch may have gained commits while the agent ran, and after a merge
+ * `baseHead..HEAD` on the host would also list those and the merge commit.
  */
 const mergeBack = (
   run: LifecycleRun,
@@ -222,14 +197,10 @@ const mergeBack = (
   },
 ): Effect.Effect<{ sha: string }[], SandboxError, Display> =>
   Effect.gen(function* () {
-    const { baseHead } = branches;
-    // Check if there are any new commits on the temp branch
-    const hasNewCommits = yield* hostGit(
-      ["rev-list", `${baseHead}..HEAD`, "--count"],
+    const commits = yield* collectCommitsLogged(
+      `${branches.baseHead}..HEAD`,
       run.hostSideWorktreePath,
-    ).pipe(
-      Effect.map((stdout) => Number(stdout.trim()) > 0),
-      Effect.orElseSucceed(() => false),
+      run.commitCollectionTimeoutMs,
     );
     yield* mergeTempBranch({
       sandbox: run.sandbox,
@@ -237,16 +208,11 @@ const mergeBack = (
       hostRepoDir: run.options.hostRepoDir,
       keepSourceBranch: run.options.keepSourceBranch === true,
       mergeToHostTimeoutMs: run.mergeToHostTimeoutMs,
-      hasNewCommits,
+      hasNewCommits: commits.length > 0,
       tempBranch: branches.tempBranch,
       hostBranch: branches.hostBranch,
     });
-    // Collect the commits now on the host branch
-    return yield* collectCommitsLogged(
-      `${baseHead}..HEAD`,
-      run.options.hostRepoDir,
-      run.commitCollectionTimeoutMs,
-    );
+    return commits;
   });
 
 export const withSandboxLifecycle = <A>(
@@ -276,8 +242,9 @@ export const withSandboxLifecycle = <A>(
       Effect.orDie,
     );
 
-    // Run the caller's work
-    const result = yield* work({ sandbox, sandboxRepoDir, baseHead });
+    const result = yield* work({ sandbox, sandboxRepoDir, baseHead }).pipe(
+      keepCommitsOnFailure(run, { baseHead, targetBranch }),
+    );
     yield* syncToHost(run, baseHead);
 
     if (hostCurrentBranch === null) {

@@ -83,7 +83,7 @@ describe("interactive() Windows mount patching", () => {
     const provider = makeInteractiveProvider();
 
     await interactive({
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: provider,
       prompt: "test",
       cwd: hostDir,
@@ -106,7 +106,7 @@ describe("interactive() Windows mount patching", () => {
     const provider = makeInteractiveProvider();
 
     await interactive({
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: provider,
       prompt: "test",
       cwd: hostDir,

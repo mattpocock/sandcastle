@@ -172,7 +172,7 @@ describe.skipIf(isWindows || !hasConfigHooks)(
 
     const mergeAgentWorkToHead = async () =>
       run({
-        agent: claudeCode("claude-opus-4-8", { captureSessions: false }),
+        agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
         sandbox: committingSandbox(),
         cwd: repo,
         prompt: "Change a.txt.",

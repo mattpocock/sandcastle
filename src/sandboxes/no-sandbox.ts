@@ -3,7 +3,7 @@
  *
  * Usage:
  *   import { noSandbox } from "sandcastle/sandboxes/no-sandbox";
- *   await interactive({ agent: claudeCode("claude-opus-4-8"), sandbox: noSandbox() });
+ *   await interactive({ agent: claudeCode("opus"), sandbox: noSandbox() });
  *
  * Accepted by `run()`, `interactive()`, and `createSandbox()`. Skips
  * container isolation entirely — the agent executes on the host. Does not
@@ -25,17 +25,15 @@ import { forEachLine } from "../streamLines.js";
 import { planWindowsExec, planWindowsSpawn } from "./windowsCommand.js";
 import type { SpawnPlan } from "./windowsCommand.js";
 
+/**
+ * The options of `noSandbox()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-no-sandbox#nosandboxoptions}
+ */
 export interface NoSandboxOptions {
-  /** Environment variables injected by this provider. Merged at launch time. */
+  /** Environment variables for the agent, merged at launch with the agent provider's env. */
   readonly env?: Record<string, string>;
-  /**
-   * Maximum number of characters of streamed `exec` output retained per stream
-   * (stdout and stderr) when an `onLine` callback is supplied (default: 64KiB).
-   *
-   * Output is delivered live to `onLine` regardless; this only bounds the tail
-   * returned in `ExecResult`, preventing a long-running agent's output from
-   * overflowing V8's max string length and crashing the run.
-   */
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
   readonly maxOutputTailChars?: number;
 }
 
@@ -228,11 +226,9 @@ const runInteractiveExec = async (
 };
 
 /**
- * Create a no-sandbox provider.
+ * Returns a no-sandbox provider, which runs the agent directly on the host.
  *
- * The returned provider runs the agent directly on the host. All three
- * branch strategies are supported (head, merge-to-head, branch),
- * defaulting to head.
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-no-sandbox#nosandbox}
  */
 export const noSandbox = (options?: NoSandboxOptions): NoSandboxProvider => ({
   tag: "none",

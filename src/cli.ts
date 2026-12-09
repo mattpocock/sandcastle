@@ -37,6 +37,7 @@ import {
 } from "./InitService.js";
 import type {
   AgentEntry,
+  HostBd,
   IssueTrackerEntry,
   PackageManager,
   SandboxProviderEntry,
@@ -204,7 +205,7 @@ const agentOption = Options.text("agent").pipe(
 
 const initModelOption = Options.text("model").pipe(
   Options.withDescription(
-    "Model to use for the agent (e.g. claude-sonnet-4-6). Defaults to the agent's default model",
+    "Model to use for the agent (e.g. sonnet). Defaults to the agent's default model",
   ),
   Options.optional,
 );
@@ -262,15 +263,34 @@ const choiceToTriBool = (
 ): Option.Option<boolean> =>
   opt._tag === "Some" ? Option.some(opt.value === "true") : Option.none();
 
-/** The host's `bd version`, or undefined when bd isn't on the PATH. */
-const detectHostBdVersion = (cwd: string): Effect.Effect<string | undefined> =>
+/**
+ * Runs `bd version` on the host. Only a spawn that can't find bd (ENOENT)
+ * means it isn't on the PATH; any other failure is a bd that failed.
+ */
+const detectHostBd = (cwd: string): Effect.Effect<HostBd> =>
   Effect.async((resume) => {
     execFile(
       "bd",
       ["version"],
       { cwd, encoding: "utf8", timeout: 15_000 },
-      (_error, stdout, stderr) => {
-        resume(Effect.succeed(parseBdVersion(`${stdout}\n${stderr}`)));
+      (error, stdout, stderr) => {
+        if (error?.code === "ENOENT") {
+          resume(Effect.succeed({ _tag: "Missing" }));
+          return;
+        }
+        const version =
+          error === null ? parseBdVersion(`${stdout}\n${stderr}`) : undefined;
+        resume(
+          Effect.succeed(
+            version === undefined
+              ? {
+                  _tag: "Failed",
+                  output:
+                    (stderr.trim() || stdout.trim() || error?.message) ?? "",
+                }
+              : { _tag: "Found", version },
+          ),
+        );
       },
     );
   });
@@ -638,7 +658,7 @@ const warnHostPrerequisites = (
       selection.issueTracker.name === "beads" &&
       sandboxProvider.image !== undefined
     ) {
-      const warning = beadsVersionWarning(yield* detectHostBdVersion(cwd));
+      const warning = beadsVersionWarning(yield* detectHostBd(cwd));
       if (warning !== undefined) {
         yield* d.status(warning, "warn");
       }

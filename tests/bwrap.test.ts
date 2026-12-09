@@ -229,7 +229,7 @@ describe.skipIf(skipsHere(BWRAP))("bwrap() with createSandbox()", () => {
 
   it("refuses interactive() with a clear Error", async () => {
     const attempt = interactive({
-      agent: claudeCode("claude-opus-4-8"),
+      agent: claudeCode("claude-opus-5-5"),
       sandbox: bwrap(),
       cwd: repo,
       prompt: "hi",
@@ -253,7 +253,7 @@ describe.skipIf(skipsHere(BWRAP))("bwrap() with createSandbox()", () => {
 
     await expect(
       sandbox.interactive({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         prompt: "hi",
       }),
     ).rejects.toThrow("interactive() is not supported on native providers");
@@ -267,10 +267,62 @@ describe.skipIf(skipsHere(BWRAP))("bwrap() with createSandbox()", () => {
 
     await expect(
       wt.interactive({
-        agent: claudeCode("claude-opus-4-8"),
+        agent: claudeCode("claude-opus-5-5"),
         sandbox: bwrap(),
         prompt: "hi",
       }),
     ).rejects.toThrow("interactive() is not supported on native providers");
+  });
+});
+
+describe.skipIf(skipsHere(BWRAP))("bwrap() beside a sibling worktree", () => {
+  beforeAll(() => {
+    assertUsable(BWRAP);
+  });
+
+  let repo = "";
+
+  beforeEach(() => {
+    repo = mkdtempSync(path.join(tmpdir(), "e2e-bwrap-sibling-"));
+    const git = (...args: string[]): void => {
+      execFileSync("git", args, { cwd: repo, stdio: "ignore" });
+    };
+    git("init", "-b", "main");
+    writeFileSync(path.join(repo, "README.md"), "# repo\n");
+    git("add", ".");
+    git("commit", "-m", "init");
+  });
+
+  afterEach(() => {
+    rmSync(repo, { recursive: true, force: true });
+  });
+
+  // #1849: a sibling worktree removed after this sandbox collected its
+  // mounts must not stop bwrap from starting.
+  it("still runs commands after a sibling worktree is removed", async () => {
+    const sibling = await createWorktree({
+      branchStrategy: { type: "branch", branch: "sibling" },
+      cwd: repo,
+    });
+    const siblingAdminDir = path.join(
+      repo,
+      ".git",
+      "worktrees",
+      path.basename(sibling.worktreePath),
+    );
+    expect(existsSync(siblingAdminDir)).toBe(true);
+
+    await using sandbox = await createSandbox({
+      branch: "work",
+      sandbox: bwrap(),
+      cwd: repo,
+    });
+    await sibling.close();
+    expect(existsSync(siblingAdminDir)).toBe(false);
+
+    const result = await sandbox.exec("git status --short && echo ok");
+
+    expect(result.stderr).not.toMatch(/Can't find source path/u);
+    expect(result).toMatchObject({ exitCode: 0, stdout: "ok\n" });
   });
 });

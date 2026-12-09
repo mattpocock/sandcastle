@@ -15,9 +15,9 @@ const MARKED_SHELL_BLOCK_PATTERN = new RegExp(
 );
 
 /**
- * A map of named values used for prompt argument substitution.
- * Each key corresponds to a `{{KEY}}` placeholder in the prompt; the value
- * replaces it before the prompt is passed to the agent.
+ * The prompt arguments that replace a prompt template's `{{KEY}}` placeholders.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/option-types#promptargs}
  */
 export type PromptArgs = Record<string, string | number | boolean>;
 

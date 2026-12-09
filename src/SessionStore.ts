@@ -26,15 +26,14 @@ export const homeDir = (): string => homedir();
 // ---------------------------------------------------------------------------
 
 /**
- * Result of locating a session on the host by its unique id, independent of any
- * cwd-derived path encoding.
+ * Where a session was found on the host by its id, and the directory searched.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/session-api#hostsessionlookup}
  */
 export interface HostSessionLookup {
-  /** Absolute path to the located session file, or `undefined` when no session
-   *  with this id exists anywhere under the searched root. */
+  /** Absolute path to the located session file, or `undefined` when none was found. */
   readonly path: string | undefined;
-  /** The host directory that was scanned — surfaced in not-found errors so the
-   *  user knows where Sandcastle looked. */
+  /** The host directory that was searched. */
   readonly searchedRoot: string;
 }
 
@@ -77,11 +76,9 @@ const claudePathHash = (value: string): string => {
 };
 
 /**
- * Encode a cwd into the Claude Code `~/.claude/projects/<encoded>/` layout,
- * matching Claude Code's own naming: every character that isn't an ASCII
- * letter or digit becomes a hyphen (so `/`, `\`, `:` and `.` all do), and a
- * name longer than 200 characters is cut to 200 and suffixed with a hash of
- * the full path. A trailing path separator is ignored.
+ * Returns the directory name Claude Code gives the sessions of `cwd`, under `~/.claude/projects/`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/session-api#encodeprojectpath}
  */
 export const encodeProjectPath = (cwd: string): string => {
   const isRoot = cwd === "/" || /^[A-Za-z]:[\\/]?$/u.test(cwd);
@@ -114,7 +111,11 @@ export const sandboxDirsOf = (
   tmp: handle.sandboxTmpdir ?? DEFAULT_SANDBOX_DIRS.tmp,
 });
 
-/** Absolute host path to a Claude session JSONL file. */
+/**
+ * Returns the host path of a Claude Code session file.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/session-api#claudehostsessionpath}
+ */
 export const claudeHostSessionPath = (
   cwd: string,
   id: string,
@@ -124,7 +125,11 @@ export const claudeHostSessionPath = (
   return join(base, encodeProjectPath(cwd), `${id}.jsonl`);
 };
 
-/** Sandbox-side path to a Claude session JSONL file (always POSIX separators). */
+/**
+ * Returns the path of a Claude Code session file inside a sandbox.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/session-api#claudesandboxsessionpath}
+ */
 export const claudeSandboxSessionPath = (
   cwd: string,
   id: string,
@@ -188,9 +193,9 @@ export const listClaudeSubagentSessionsInSandbox = async (
 };
 
 /**
- * Locate a Claude Code session JSONL on the host by its unique id, scanning each
- * `~/.claude/projects/<encoded-cwd>/` directory rather than reconstructing the
- * cwd encoding. The session id is globally unique, so the first match wins.
+ * Finds a Claude Code session on the host by its id, whatever directory it belongs to.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/session-api#findclaudesessiononhost}
  */
 export const findClaudeSessionOnHost = async (
   id: string,
@@ -262,8 +267,9 @@ const rewriteSessionCwd = (
 };
 
 /**
- * Rewrite a Claude Code session JSONL string, replacing `cwd` fields that
- * match `fromCwd` with `toCwd`. Pure function — no file I/O.
+ * Rewrites a Claude Code session so it belongs to another directory.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/session-api#transferclaudesession}
  */
 export const transferClaudeSession = (
   jsonl: string,
@@ -279,8 +285,9 @@ const isCodexSessionFilename = (filename: string, id: string): boolean =>
   filename.startsWith("rollout-") && filename.endsWith(`-${id}.jsonl`);
 
 /**
- * Locate a Codex session rollout file on the host by its id, scanning the
- * date-nested `YYYY/MM/DD/` directories depth-first.
+ * Finds a Codex session on the host by its id.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/session-api#findcodexsessiononhost}
  */
 export const findCodexSessionOnHost = async (
   id: string,
@@ -348,9 +355,9 @@ export const locateSandboxSessionFile = async (
 };
 
 /**
- * Rewrite a Codex session JSONL string, replacing `cwd` fields (both top-level
- * and `session_meta.payload.cwd`) that match `fromCwd` with `toCwd`. Pure
- * function — no file I/O.
+ * Rewrites a Codex session so it belongs to another directory.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/session-api#transfercodexsession}
  */
 export const transferCodexSession = (
   jsonl: string,
