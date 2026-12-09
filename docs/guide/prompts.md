@@ -104,6 +104,8 @@ Each command runs in the repo inside the sandbox, after the [sandbox hooks](./ho
 
 Sandcastle fills in prompt arguments first. So a `{{KEY}}` inside a shell expression, like `{{ISSUE_NUMBER}}` above, is filled in before the command runs.
 
+Inside a shell expression, Sandcastle quotes each value for the shell. So a value always reaches the command as one argument, however many spaces, quotes, `$` signs or newlines it holds. A value the template already wraps in `'…'` or `"…"` is escaped to fit those quotes instead. A plain value (letters, digits and `_ @ + = : , . / -`) goes in bare. Write the whole command in the prompt template: `` !`{{COMMAND}}` `` runs the value as one quoted word, not as a command line. Outside shell expressions, values go in exactly as written.
+
 <details>
 <summary>What happens when a shell expression fails?</summary>
 
