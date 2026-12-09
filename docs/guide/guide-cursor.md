@@ -100,3 +100,4 @@ Each page below holds the complete example for Cursor with one sandbox provider:
 - [Fly.io Sprites](./guide-cursor-sprites.md)
 - [Vercel Sandbox](./guide-cursor-vercel.md)
 - [Daytona](./guide-cursor-daytona.md)
+- [Cloudflare Sandboxes](./guide-cursor-cloudflare.md)

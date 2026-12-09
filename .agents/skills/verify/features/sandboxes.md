@@ -131,6 +131,21 @@ Ledger section (e) checks the result against the world's canary and every undecl
   - As vercel, for the commits and patches.
   - Teardown needs the Sprites listing, not the ledger: `client.listAllSprites("sandcastle-")` from `@fly/sprites` before and after, and the `sandboxId` gone from it. Give an interrupted run a few seconds: the delete runs after the process exits.
 
+## cloudflare (`…/sandboxes/cloudflare`, isolated)
+
+- **Entry:** `cloudflare({ url?, token?, instance?, inactivityTimeoutMs?, env?, maxOutputTailChars? })` (`src/sandboxes/cloudflare.ts`).
+- **No peer dependency.** It talks HTTP to the Sandcastle bridge Worker (`cloudflare-bridge/`), which must already be deployed to the account. The bridge's `/health` returns its `protocol`; a mismatch fails create, asking for a redeploy.
+- **Auth:** `CLOUDFLARE_SANDBOX_URL` and `CLOUDFLARE_SANDBOX_TOKEN` (the bridge's `SANDCASTLE_BRIDGE_TOKEN`); the `url` and `token` options win. Either missing fails before anything is created, naming it. `reap` also needs the account's `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, to list the bridge's sandboxes.
+- **Behaviour:**
+  - The bridge's image has user `agent` (uid 1000), `HOME=/home/agent`, `git`, Node 24, ripgrep and `claude`. No other agent CLI: install it in an `onSandboxReady` hook.
+  - The repo lands at `/home/agent/workspace`. `sandboxId` is `sandcastle-<uuid>`, the bridge's Durable Object name. `sudo: true` runs as root.
+  - Commands run detached in the Container. A dropped stream reconnects from the byte offset it reached, so no line repeats or goes missing.
+  - `close()` destroys the Container, and so does a failed setup. On SIGINT/SIGTERM a detached child process sends the DELETE after Sandcastle exits. Otherwise the Container stops `inactivityTimeoutMs` (default 10 min) after its last command ends.
+  - The first sandbox after a bridge deploy pulls the image, which takes a minute or two.
+- **Proof:**
+  - As vercel, for the commits and patches.
+  - Teardown needs `reap`, not the ledger: the `sandboxId` must not be listed as alive afterwards.
+
 ## noSandbox: never run
 
 `noSandbox()` runs the agent on this host with the host's **whole** env (`src/sandboxes/no-sandbox.ts:51`). That is unsafe here, and no sandbox seam exists to test. Its claims are proved by vitest tests beside `src/sandboxes/no-sandbox.ts` and reported as `VERIFIED (unit test)` or `FAILED (unit test)`, naming the test. `interactive()` and `wt.interactive()` default to it, so always pass a sandbox.

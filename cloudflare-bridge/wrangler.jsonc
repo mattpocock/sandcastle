@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sandcastle-bridge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // @cloudflare/sandbox resolves Linux errno names through node:os.
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "SANDBOX", "class_name": "SandcastleSandbox" }]
+  },
+  "containers": [
+    {
+      "class_name": "SandcastleSandbox",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "sandbox": { "dockerfile": "./Dockerfile" }
+      }
+    }
+  ],
+  "exports": {
+    "SandcastleSandbox": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "secrets": {
+    "required": ["SANDCASTLE_BRIDGE_TOKEN"]
+  },
+  "observability": { "enabled": true }
+}

@@ -5,13 +5,20 @@
  * The accounts themselves (the SDK and REST calls) are in remoteAccounts.ts.
  */
 
-export type RemoteProvider = "vercel" | "daytona" | "e2b" | "modal" | "sprites";
+export type RemoteProvider =
+  | "vercel"
+  | "daytona"
+  | "e2b"
+  | "modal"
+  | "sprites"
+  | "cloudflare";
 export const REMOTE_PROVIDERS: readonly RemoteProvider[] = [
   "vercel",
   "daytona",
   "e2b",
   "modal",
   "sprites",
+  "cloudflare",
 ];
 
 export interface AliveSandbox {
@@ -107,7 +114,7 @@ const reapAccount = async (
   account: RemoteAccount,
   options: ReapOptions,
 ): Promise<AccountReport> => {
-  const label = `  ${account.provider.padEnd(8)} `;
+  const label = `  ${account.provider.padEnd(10)} `;
   const missing = account.missing();
   if (missing.length > 0) {
     return {

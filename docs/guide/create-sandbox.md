@@ -116,6 +116,7 @@ The handle [`createSandbox()`](#createsandbox) and [`Worktree.createSandbox()`](
 
 - `docker()` and `podman()`: the container name, as in `docker rm -f <sandboxId>`.
 - `e2b()`, `vercel()`, `daytona()` and `modal()`: the provider's sandbox id.
+- `cloudflare()`: the bridge's sandbox id, as in `DELETE /v1/sandboxes/<sandboxId>` on the bridge.
 - `sprites()`: the Sprite's name.
 - A custom sandbox provider: its handle's `sandboxId`.
 - `noSandbox()`, `bwrap()` and `seatbelt()`: `undefined`. Their sandbox is a child process of this one.

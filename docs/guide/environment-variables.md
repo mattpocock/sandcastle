@@ -3,7 +3,7 @@
 Sandcastle meets environment variables in two places:
 
 - **In the sandbox.** The [agent providers'](./agent-providers.md) logins and the GitHub Issues variables (`GH_*`) go in [`.sandcastle/.env`](./config-directory.md#sandcastleenv), which passes them to the agent inside the sandbox. [`sandcastle init`](./cli.md#sandcastle-init) lists the ones your agent and issue tracker need in [`.sandcastle/.env.example`](./config-directory.md#sandcastleenvexample).
-- **On the host.** The E2B, Daytona, Modal, Sprites and Vercel sandbox providers read their own variables from your shell's environment, not from `.sandcastle/.env`. Don't put them in `.sandcastle/.env`, because the agent can read every key there.
+- **On the host.** The E2B, Daytona, Modal, Sprites, Vercel and Cloudflare sandbox providers read their own variables from your shell's environment, not from `.sandcastle/.env`. Don't put them in `.sandcastle/.env`, because the agent can read every key there.
 
 ## `ANTHROPIC_API_KEY`
 
@@ -184,3 +184,19 @@ export VERCEL_OIDC_TOKEN=<token>
 ```
 
 The OIDC token `vercel()` logs in with when there is no access token, read on the host by the Vercel SDK ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Vercel Sandbox](./guide-vercel.md)).
+
+## `CLOUDFLARE_SANDBOX_URL`
+
+```bash
+export CLOUDFLARE_SANDBOX_URL=https://sandcastle-bridge.<subdomain>.workers.dev
+```
+
+The URL of the Sandcastle bridge Worker that `cloudflare()` creates sandboxes through, read on the host ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Cloudflare Sandboxes](./guide-cloudflare.md#4-set-the-bridges-url-and-token)). The `url` option wins over it.
+
+## `CLOUDFLARE_SANDBOX_TOKEN`
+
+```bash
+export CLOUDFLARE_SANDBOX_TOKEN=<token>
+```
+
+The bearer token `cloudflare()` sends the bridge, read on the host: the `SANDCASTLE_BRIDGE_TOKEN` secret the bridge was deployed with ([Isolated sandbox provider](./kinds-of-sandbox.md#isolated-sandbox-provider); [Run Sandcastle on Cloudflare Sandboxes](./guide-cloudflare.md#3-deploy-the-bridge-with-its-token)). The `token` option wins over it.

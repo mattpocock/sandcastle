@@ -129,3 +129,4 @@ Each page below holds the complete example for Claude Code with one sandbox prov
 - [Fly.io Sprites](./guide-claude-code-sprites.md)
 - [Vercel Sandbox](./guide-claude-code-vercel.md)
 - [Daytona](./guide-claude-code-daytona.md)
+- [Cloudflare Sandboxes](./guide-claude-code-cloudflare.md)
