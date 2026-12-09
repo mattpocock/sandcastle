@@ -116,3 +116,4 @@ Each page below holds the complete example for GitHub Copilot CLI with one sandb
 - [Fly.io Sprites](./guide-copilot-sprites.md)
 - [Vercel Sandbox](./guide-copilot-vercel.md)
 - [Daytona](./guide-copilot-daytona.md)
+- [Cloudflare Sandboxes](./guide-copilot-cloudflare.md)

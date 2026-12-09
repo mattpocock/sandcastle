@@ -122,3 +122,4 @@ Each page below holds the complete example for Pi with one sandbox provider:
 - [Fly.io Sprites](./guide-pi-sprites.md)
 - [Vercel Sandbox](./guide-pi-vercel.md)
 - [Daytona](./guide-pi-daytona.md)
+- [Cloudflare Sandboxes](./guide-pi-cloudflare.md)

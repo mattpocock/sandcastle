@@ -10,6 +10,7 @@
     "guide-claude-code-sprites",
     "guide-claude-code-vercel",
     "guide-claude-code-daytona",
+    "guide-claude-code-cloudflare",
     "guide-codex-docker",
     "guide-codex-podman",
     "guide-codex-bwrap",
@@ -20,6 +21,7 @@
     "guide-codex-sprites",
     "guide-codex-vercel",
     "guide-codex-daytona",
+    "guide-codex-cloudflare",
     "guide-copilot-docker",
     "guide-copilot-podman",
     "guide-copilot-bwrap",
@@ -30,6 +32,7 @@
     "guide-copilot-sprites",
     "guide-copilot-vercel",
     "guide-copilot-daytona",
+    "guide-copilot-cloudflare",
     "guide-cursor-docker",
     "guide-cursor-podman",
     "guide-cursor-bwrap",
@@ -40,6 +43,7 @@
     "guide-cursor-sprites",
     "guide-cursor-vercel",
     "guide-cursor-daytona",
+    "guide-cursor-cloudflare",
     "guide-opencode-docker",
     "guide-opencode-podman",
     "guide-opencode-bwrap",
@@ -50,6 +54,7 @@
     "guide-opencode-sprites",
     "guide-opencode-vercel",
     "guide-opencode-daytona",
+    "guide-opencode-cloudflare",
     "guide-pi-docker",
     "guide-pi-podman",
     "guide-pi-bwrap",
@@ -59,7 +64,8 @@
     "guide-pi-modal",
     "guide-pi-sprites",
     "guide-pi-vercel",
-    "guide-pi-daytona"
+    "guide-pi-daytona",
+    "guide-pi-cloudflare"
   ],
   "start": "quick-start",
   "groups": [
@@ -93,6 +99,7 @@
         "guide-sprites",
         "guide-vercel",
         "guide-daytona",
+        "guide-cloudflare",
         "guide-claude-code",
         "guide-codex",
         "guide-copilot",
@@ -126,6 +133,7 @@
         "sandboxes-sprites",
         "sandboxes-vercel",
         "sandboxes-daytona",
+        "sandboxes-cloudflare",
         "sandboxes-no-sandbox"
       ]
     }

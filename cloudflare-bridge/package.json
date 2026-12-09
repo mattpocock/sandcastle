@@ -1,0 +1,18 @@
+{
+  "name": "sandcastle-bridge",
+  "private": true,
+  "description": "The bridge Worker the cloudflare() sandbox provider in @ai-hero/sandcastle talks to",
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cloudflare/sandbox": "1.0.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "typescript": "^6.0.3",
+    "wrangler": "^4.172.1"
+  }
+}

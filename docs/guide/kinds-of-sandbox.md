@@ -154,7 +154,7 @@ You want the agent off your machine, on a machine in the cloud. A machine in the
 
 An isolated sandbox provider gives the sandbox its own filesystem. Sandcastle copies your repo in when the sandbox starts. When the agent finishes, Sandcastle copies its commits back out to the host.
 
-[`e2b()`](./sandboxes-e2b.md#e2b), [`modal()`](./sandboxes-modal.md#modal), [`sprites()`](./sandboxes-sprites.md#sprites), [`vercel()`](./sandboxes-vercel.md#vercel) and [`daytona()`](./sandboxes-daytona.md#daytona) are isolated sandbox providers. Each runs the agent on a cloud service. Each needs that service's SDK installed:
+[`e2b()`](./sandboxes-e2b.md#e2b), [`modal()`](./sandboxes-modal.md#modal), [`sprites()`](./sandboxes-sprites.md#sprites), [`vercel()`](./sandboxes-vercel.md#vercel), [`daytona()`](./sandboxes-daytona.md#daytona) and [`cloudflare()`](./sandboxes-cloudflare.md#cloudflare) are isolated sandbox providers. Each runs the agent on a cloud service. Each needs that service's SDK installed, except Cloudflare's, which talks to a Worker you deploy:
 
 ```typescript
 // #region imports
@@ -169,7 +169,7 @@ await run({
 });
 ```
 
-Each service also needs its own login, read on the host. Each provider's Reference entry lists what it reads. Each service brings its own image or template, too. Each of [E2B](./guide-e2b.md), [Modal](./guide-modal.md), [Sprites](./guide-sprites.md), [Vercel](./guide-vercel.md) and [Daytona](./guide-daytona.md) has its own Guide.
+Each service also needs its own login, read on the host. Each provider's Reference entry lists what it reads. Each service brings its own image or template, too. Each of [E2B](./guide-e2b.md), [Modal](./guide-modal.md), [Sprites](./guide-sprites.md), [Vercel](./guide-vercel.md), [Daytona](./guide-daytona.md) and [Cloudflare](./guide-cloudflare.md) has its own Guide.
 
 ## No-sandbox provider
 

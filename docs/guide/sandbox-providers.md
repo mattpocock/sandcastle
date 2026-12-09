@@ -13,4 +13,5 @@ This page lists every sandbox provider Sandcastle ships. Each one's Guide covers
 | [Sprites](./guide-sprites.md)       | `@ai-hero/sandcastle/sandboxes/sprites`    | [Isolated](./kinds-of-sandbox.md#isolated-sandbox-provider)     | [`sandboxes/sprites`](./sandboxes-sprites.md)       |
 | [Vercel](./guide-vercel.md)         | `@ai-hero/sandcastle/sandboxes/vercel`     | [Isolated](./kinds-of-sandbox.md#isolated-sandbox-provider)     | [`sandboxes/vercel`](./sandboxes-vercel.md)         |
 | [Daytona](./guide-daytona.md)       | `@ai-hero/sandcastle/sandboxes/daytona`    | [Isolated](./kinds-of-sandbox.md#isolated-sandbox-provider)     | [`sandboxes/daytona`](./sandboxes-daytona.md)       |
+| [Cloudflare](./guide-cloudflare.md) | `@ai-hero/sandcastle/sandboxes/cloudflare` | [Isolated](./kinds-of-sandbox.md#isolated-sandbox-provider)     | [`sandboxes/cloudflare`](./sandboxes-cloudflare.md) |
 | [No-sandbox](./guide-no-sandbox.md) | `@ai-hero/sandcastle/sandboxes/no-sandbox` | [No-sandbox](./kinds-of-sandbox.md#no-sandbox-provider)         | [`sandboxes/no-sandbox`](./sandboxes-no-sandbox.md) |
