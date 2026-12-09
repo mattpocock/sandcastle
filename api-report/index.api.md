@@ -360,6 +360,7 @@ export interface IterationResult {
     readonly contextWindow?: ContextWindow;
     readonly sessionFilePath?: string;
     readonly sessionId?: string;
+    readonly stopReason: "completion-signal" | "max-turns" | "max-budget" | "exited";
     readonly usage?: IterationUsage;
 }
 

@@ -62,6 +62,14 @@ const applyEvent = (
     case "tool_call": {
       return state;
     }
+    // A session stopped at maxTurns or maxBudgetUsd still exits non-zero,
+    // and the supervisor reports that exit as before; only run()'s
+    // iteration loop goes on to the next iteration. A failure detail is not
+    // a failure: an interrupted turn prints one and the session carries on.
+    case "limit_stop":
+    case "failure_detail": {
+      return state;
+    }
   }
 };
 
