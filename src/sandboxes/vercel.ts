@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createIsolatedSandboxProvider } from "../SandboxProvider.js";
 import type {
-  ExecResult,
   IsolatedSandboxHandle,
   IsolatedSandboxProvider,
 } from "../SandboxProvider.js";
@@ -24,8 +23,7 @@ import {
   toCreateParams,
 } from "./vercelOptions.js";
 import type { VercelOptions } from "./vercelOptions.js";
-import { execBuffered, execStreamed, withStdin } from "./vercelExec.js";
-import type { RunCommandParams } from "./vercelExec.js";
+import { vercelExec } from "./vercelExec.js";
 
 export type { VercelCreateOptions, VercelOptions } from "./vercelOptions.js";
 
@@ -120,20 +118,10 @@ const makeHandle = (
   worktreePath: VERCEL_REPO_PATH,
   sandboxId: sandbox.name,
 
-  exec: async (command, opts): Promise<ExecResult> => {
-    const params: RunCommandParams = {
-      cmd: "sh",
-      args: ["-c", await withStdin(sandbox, command, opts?.stdin)],
-      cwd: opts?.cwd ?? VERCEL_REPO_PATH,
-      ...(opts?.sudo === true ? { sudo: true } : {}),
-    };
-    return opts?.onLine
-      ? execStreamed(sandbox, params, {
-          onLine: opts.onLine,
-          maxOutputTailChars,
-        })
-      : execBuffered(sandbox, params);
-  },
+  exec: vercelExec(sandbox, {
+    cwd: VERCEL_REPO_PATH,
+    maxOutputTailChars,
+  }),
 
   copyIn: async (hostPath, sandboxPath): Promise<void> => {
     const info = await stat(hostPath);

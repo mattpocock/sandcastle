@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SandboxProvider } from "@ai-hero/sandcastle";
 import type { Engine } from "./engines.js";
@@ -16,7 +17,7 @@ import {
   useSandboxes,
 } from "./sandboxes.js";
 import { spawnContainerHolder } from "./containerHolder.js";
-import { describeExecAbort } from "../../helpers/execAbortSpec.js";
+import { abortOn, describeExecAbort } from "../../helpers/execAbortSpec.js";
 
 /** The options docker() and podman() share, as these tests use them. */
 export interface SharedOptions {
@@ -378,11 +379,7 @@ export const describeContainerProvider = (target: EngineUnderTest): void => {
             {
               sudo: true,
               signal: controller.signal,
-              onLine: (line) => {
-                if (line === "started") {
-                  controller.abort(reason);
-                }
-              },
+              onLine: abortOn("started", controller, reason),
             },
           );
 
@@ -390,7 +387,7 @@ export const describeContainerProvider = (target: EngineUnderTest): void => {
           const size = async (): Promise<string> =>
             sh(handle, "wc -c < /tmp/grow");
           const atAbort = await size();
-          await new Promise((resolve) => setTimeout(resolve, 600));
+          await sleep(600);
           await expect(size()).resolves.toBe(atAbort);
         });
       });

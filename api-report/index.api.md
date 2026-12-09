@@ -97,6 +97,7 @@ export interface BindMountSandboxHandle {
         cwd?: string;
         sudo?: boolean;
         stdin?: string;
+        signal?: AbortSignal;
     }): Promise<ExecResult>;
     readonly sandboxHomedir?: string;
     readonly sandboxId?: string;
@@ -337,6 +338,7 @@ export interface IsolatedSandboxHandle {
         cwd?: string;
         sudo?: boolean;
         stdin?: string;
+        signal?: AbortSignal;
     }): Promise<ExecResult>;
     readonly sandboxId?: string;
     readonly worktreePath: string;
@@ -438,6 +440,7 @@ export interface NoSandboxHandle {
         cwd?: string;
         sudo?: boolean;
         stdin?: string;
+        signal?: AbortSignal;
     }): Promise<ExecResult>;
     readonly worktreePath: string;
 }
@@ -619,6 +622,7 @@ export interface Sandbox {
 export interface SandboxExecOptions {
     readonly cwd?: string;
     readonly onLine?: (line: string) => void;
+    readonly signal?: AbortSignal;
     readonly stdin?: string;
     readonly sudo?: boolean;
 }

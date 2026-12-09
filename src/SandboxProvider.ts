@@ -69,6 +69,8 @@ export interface BindMountSandboxHandle {
       cwd?: string;
       sudo?: boolean;
       stdin?: string;
+      /** Cancels the command: aborting kills it and everything it started, and rejects with the signal's reason. */
+      signal?: AbortSignal;
     },
   ): Promise<ExecResult>;
   /** Copy a single file from the host into the sandbox. */
@@ -149,6 +151,8 @@ export interface IsolatedSandboxHandle {
       cwd?: string;
       sudo?: boolean;
       stdin?: string;
+      /** Cancels the command: aborting kills it and everything it started, and rejects with the signal's reason. */
+      signal?: AbortSignal;
     },
   ): Promise<ExecResult>;
   /** Copy a file or directory from the host into the sandbox. */
@@ -231,6 +235,8 @@ export interface NoSandboxHandle {
       cwd?: string;
       sudo?: boolean;
       stdin?: string;
+      /** Cancels the command: aborting kills it and everything it started, and rejects with the signal's reason. */
+      signal?: AbortSignal;
     },
   ): Promise<ExecResult>;
   /** No-op — no container to tear down. */

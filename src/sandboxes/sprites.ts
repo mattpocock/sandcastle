@@ -13,14 +13,13 @@ import { dirname, join, posix, relative } from "node:path";
 import { Config, Effect } from "effect";
 import { createIsolatedSandboxProvider } from "../SandboxProvider.js";
 import type {
-  ExecResult,
   IsolatedSandboxHandle,
   IsolatedSandboxProvider,
 } from "../SandboxProvider.js";
 import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
 import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
-import { execInSprite } from "./spritesExec.js";
+import { execInSprite, spriteExec } from "./spritesExec.js";
 import { registerSpriteDeletion } from "./spritesShutdown.js";
 import type { CreateSpriteOptions, Sprite } from "@fly/sprites";
 
@@ -156,14 +155,11 @@ const makeHandle = (
   // A Sprite is addressed by its name in the Sprites API and CLI.
   sandboxId: sprite.name,
 
-  exec: async (command, opts): Promise<ExecResult> =>
-    execInSprite(sprite, {
-      ...opts,
-      command,
-      cwd: opts?.cwd ?? SPRITES_REPO_PATH,
-      env,
-      maxOutputTailChars,
-    }),
+  exec: spriteExec(sprite, {
+    cwd: SPRITES_REPO_PATH,
+    env,
+    maxOutputTailChars,
+  }),
 
   copyIn: async (hostPath, sandboxPath): Promise<void> =>
     copyIntoSprite(sprite, hostPath, sandboxPath),

@@ -15,6 +15,7 @@ import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { copyInToSandbox, createWorkspaceFolder } from "./daytonaFiles.js";
 import {
+  cancellable,
   prepareCommand,
   probeSessionShell,
   streamSessionLogs,
@@ -280,8 +281,7 @@ export const daytona = (options?: DaytonaOptions): IsolatedSandboxProvider => {
       return {
         worktreePath,
         sandboxId: sandbox.id,
-        exec: async (command: string, opts?: DaytonaExecOptions) =>
-          daytonaExec(context, command, opts),
+        exec: cancellable(async (c, o) => daytonaExec(context, c, o)),
         copyIn: async (hostPath: string, sandboxPath: string) =>
           copyInToSandbox(sandbox, hostPath, sandboxPath),
         copyFileOut: async (

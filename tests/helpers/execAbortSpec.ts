@@ -2,7 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { getEventListeners } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { expect, it } from "vitest";
+import { expect, test } from "vitest";
 import type { ExecResult } from "@ai-hero/sandcastle";
 
 /** A sandbox to cancel commands in: its `exec`, and the host folder its commands start in. */
@@ -17,6 +17,15 @@ export interface AbortTarget {
   /** The host path of the folder an exec runs in by default. */
   readonly hostDir: string;
 }
+
+/** An `onLine` that aborts `controller` with `reason` when `marker` arrives. */
+export const abortOn =
+  (marker: string, controller: AbortController, reason: unknown) =>
+  (line: string): void => {
+    if (line.trim() === marker) {
+      controller.abort(reason);
+    }
+  };
 
 /** The size of a host file, 0 while it doesn't exist. */
 const sizeOf = (file: string): number =>
@@ -38,7 +47,7 @@ export const describeExecAbort = (
   open: () => Promise<AbortTarget>,
   timeoutMs = 30_000,
 ): void => {
-  it(
+  test(
     "rejects with the reason of an already-aborted signal and starts nothing",
     async () => {
       const target = await open();
@@ -56,7 +65,7 @@ export const describeExecAbort = (
     timeoutMs,
   );
 
-  it(
+  test(
     "kills a background child of the command on abort, then rejects with the reason",
     async () => {
       const target = await open();
@@ -66,11 +75,7 @@ export const describeExecAbort = (
 
       const running = target.exec(GROWING, {
         signal: controller.signal,
-        onLine: (line) => {
-          if (line === "started") {
-            controller.abort(reason);
-          }
-        },
+        onLine: abortOn("started", controller, reason),
       });
 
       await expect(running).rejects.toBe(reason);
@@ -82,7 +87,7 @@ export const describeExecAbort = (
     timeoutMs,
   );
 
-  it(
+  test(
     "ignores an abort once the command has settled, and leaves no listener",
     async () => {
       const target = await open();
