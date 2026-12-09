@@ -6,8 +6,9 @@
 import { randomUUID } from "node:crypto";
 import { Writable } from "node:stream";
 import type { Sandbox as SandboxInstance } from "@vercel/sandbox";
-import type { ExecResult } from "../SandboxProvider.js";
+import type { ExecResult, IsolatedSandboxHandle } from "../SandboxProvider.js";
 import { BoundedTail } from "../boundedTail.js";
+import { abortableInSandbox, markedCommand } from "./abortableExec.js";
 
 export type RunCommandParams = Parameters<SandboxInstance["runCommand"]>[0];
 
@@ -115,3 +116,45 @@ export const execBuffered = async (
   const stderr = await result.stderr();
   return { stdout, stderr, exitCode: result.exitCode };
 };
+
+type ExecOptions = Parameters<IsolatedSandboxHandle["exec"]>[1];
+
+/**
+ * The handle's `exec`: `sh -c command` in `cwd` unless the options name
+ * another. `runCommand` can't add env with `sudo`, so a `signal`'s marker
+ * goes in the command, inside the elevation.
+ */
+export const vercelExec =
+  (
+    sandbox: SandboxInstance,
+    {
+      cwd,
+      maxOutputTailChars,
+    }: { readonly cwd: string; readonly maxOutputTailChars: number },
+  ) =>
+  async (command: string, opts?: ExecOptions): Promise<ExecResult> =>
+    abortableInSandbox(command, opts ?? {}, {
+      start: async (marked, env) => {
+        const params: RunCommandParams = {
+          cmd: "sh",
+          args: [
+            "-c",
+            await withStdin(sandbox, markedCommand(marked, env), opts?.stdin),
+          ],
+          cwd: opts?.cwd ?? cwd,
+          ...(opts?.sudo === true ? { sudo: true } : {}),
+        };
+        return opts?.onLine
+          ? execStreamed(sandbox, params, {
+              onLine: opts.onLine,
+              maxOutputTailChars,
+            })
+          : execBuffered(sandbox, params);
+      },
+      run: async (script, { sudo }) =>
+        execBuffered(sandbox, {
+          cmd: "sh",
+          args: ["-c", script],
+          ...(sudo ? { sudo: true } : {}),
+        }),
+    });

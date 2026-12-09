@@ -68,10 +68,11 @@ export const execHostShell = (
   });
 
 /**
- * Kills the child's process group (or only the shell, on Windows) until it
- * is marked exited. Errors are swallowed: the process may already be gone.
+ * Kills the child's process group (or only the child, when it doesn't lead
+ * one) until it is marked exited. Errors are swallowed: the process may
+ * already be gone.
  */
-const treeKiller = (child: ChildProcess, usesProcessGroup: boolean) => {
+export const treeKiller = (child: ChildProcess, usesProcessGroup: boolean) => {
   let exited = false;
   const kill = () => {
     if (exited || child.pid === undefined) {

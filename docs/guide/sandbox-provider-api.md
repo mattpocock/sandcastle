@@ -147,6 +147,7 @@ interface BindMountSandboxHandle {
       cwd?: string;
       sudo?: boolean;
       stdin?: string;
+      signal?: AbortSignal;
     },
   ): Promise<ExecResult>;
   copyFileIn(hostPath: string, sandboxPath: string): Promise<void>;
@@ -172,7 +173,7 @@ The running sandbox a bind-mount provider's `create` resolves to.
 - `sandboxId`: an id that tools outside Sandcastle can address the sandbox by, such as a container name. It surfaces as `Sandbox.sandboxId`. Leave it out when nothing outside the process can address the sandbox.
 - `sandboxHomedir`: the agent's home directory, as commands inside the sandbox see it. Sandcastle places agent session files there. It defaults to `/home/agent`.
 - `sandboxTmpdir`: a writable temp directory, as commands inside the sandbox see it. It defaults to `/tmp`.
-- `exec`: runs a shell command in the sandbox and resolves to its [`ExecResult`](#execresult). It must call `onLine` with each stdout line as it arrives, not after the command exits: Sandcastle shows live output and enforces the idle timeout from those calls. `cwd` sets the working directory. `sudo: true` runs the command as root. `stdin` is a string to pipe to the command's stdin, which is then closed.
+- `exec`: runs a shell command in the sandbox and resolves to its [`ExecResult`](#execresult). It must call `onLine` with each stdout line as it arrives, not after the command exits: Sandcastle shows live output and enforces the idle timeout from those calls. `cwd` sets the working directory. `sudo: true` runs the command as root. `stdin` is a string to pipe to the command's stdin, which is then closed. `signal` cancels the command, as [`SandboxExecOptions`](./create-sandbox.md#sandboxexecoptions) describes: when it aborts, kill the command and every process it started, then reject with `signal.reason`. A handle that ignores `signal` makes `sandbox.exec()` wait for the command to end.
 - `copyFileIn`: copies one file from the host into the sandbox.
 - `copyFileOut`: copies one file from the sandbox to the host.
 - `close`: tears the sandbox down.
@@ -305,6 +306,7 @@ interface IsolatedSandboxHandle {
       cwd?: string;
       sudo?: boolean;
       stdin?: string;
+      signal?: AbortSignal;
     },
   ): Promise<ExecResult>;
   copyIn(hostPath: string, sandboxPath: string): Promise<void>;
@@ -410,6 +412,7 @@ interface NoSandboxHandle {
       cwd?: string;
       sudo?: boolean;
       stdin?: string;
+      signal?: AbortSignal;
     },
   ): Promise<ExecResult>;
   close(): Promise<void>;

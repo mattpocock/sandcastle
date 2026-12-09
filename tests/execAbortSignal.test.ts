@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Sandbox, SandboxProvider } from "@ai-hero/sandcastle";
 import { createSandbox } from "@ai-hero/sandcastle";
 import { noSandbox } from "@ai-hero/sandcastle/sandboxes/no-sandbox";
-import { describeExecAbort } from "./helpers/execAbortSpec.js";
+import { abortOn, describeExecAbort } from "./helpers/execAbortSpec.js";
 import {
   NATIVE_PROVIDERS,
   assertUsable,
@@ -85,11 +85,7 @@ describe.skipIf(!isWindows)("exec signal: noSandbox() on Windows", () => {
       `node -e "console.log('started'); setTimeout(() => {}, 30000)"`,
       {
         signal: controller.signal,
-        onLine: (line) => {
-          if (line.trim() === "started") {
-            controller.abort(reason);
-          }
-        },
+        onLine: abortOn("started", controller, reason),
       },
     );
 

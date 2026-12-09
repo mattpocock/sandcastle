@@ -222,10 +222,13 @@
     "eslint(max-lines)": 1,
     "eslint(no-await-in-loop)": 1,
     "node(no-sync)": 1,
-    "promise(avoid-new)": 6,
+    "promise(avoid-new)": 5,
     "typescript(no-unsafe-type-assertion)": 2,
     "unicorn(prefer-number-coercion)": 1,
     "unicorn(prefer-number-properties)": 1
+  },
+  "src/sandboxes/engineExec.ts": {
+    "promise(avoid-new)": 1
   },
   "src/sandboxes/no-sandbox.ts": {
     "promise(avoid-new)": 2,
@@ -247,7 +250,7 @@
     "eslint(max-statements)": 1,
     "eslint(no-await-in-loop)": 1,
     "node(no-sync)": 1,
-    "promise(avoid-new)": 9,
+    "promise(avoid-new)": 8,
     "typescript(no-unsafe-type-assertion)": 2
   },
   "src/sandboxes/test-shared.ts": {

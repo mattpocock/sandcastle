@@ -38,6 +38,7 @@ const StartRequest = z.object({
     cmd: z.string(),
     args: z.array(z.string()),
     cwd: z.string().optional(),
+    envs: z.record(z.string(), z.string()).optional(),
   }),
   stdin: z.boolean().optional(),
 });
@@ -143,7 +144,7 @@ const startProcess = async (req: IncomingMessage, res: ServerResponse) => {
   const pid = nextPid;
   const child = spawn("bash", ["-c", command], {
     cwd: proc.cwd,
-    env: { ...process.env, HOME: world.home },
+    env: { ...process.env, ...proc.envs, HOME: world.home },
   });
   world.processes.set(pid, child);
   if (stdin !== true) {
