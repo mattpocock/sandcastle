@@ -530,7 +530,11 @@ describe("cloudflare() file copy", () => {
 
     expect(api.files.get("/tmp/run.sh")?.toString()).toBe("echo hi");
     const commands = execList().map((exec) => exec.command);
-    expect(commands[1]).toBe("chmod 755 '/tmp/run.sh'");
+    // The host's mode, which Windows can't set to 755.
+    const { mode } = await stat(join(host, "run.sh"));
+    expect(commands[1]).toBe(
+      `chmod ${(mode % 0o1000).toString(8)} '/tmp/run.sh'`,
+    );
     const tarball = [...api.files.keys()].find((path) =>
       path.endsWith(".tar.gz"),
     );
