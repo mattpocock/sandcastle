@@ -33,7 +33,7 @@ const STREAM = [
   { type: "result", subtype: "success", result: COMPLETE },
 ].map((event) => JSON.stringify(event));
 
-const WAIT_MS = /^wait-ms (\d+)$/u;
+const WAIT_MS = /^wait-ms (?<ms>\d+)$/u;
 
 let holdStarted = false;
 let releaseHold: () => void = () => undefined;
@@ -46,7 +46,7 @@ const sandbox = createBindMountSandboxProvider({
       const wait = WAIT_MS.exec(command);
       if (wait !== null) {
         // Real time, so it runs whether or not the clock is faked.
-        await sleep(Number(wait[1]));
+        await sleep(Number(wait.groups?.["ms"]));
         return { stdout: "waited\n", stderr: "", exitCode: 0 };
       }
       if (command === "hold") {
@@ -195,14 +195,14 @@ describe("timeouts.promptExpansionMs", () => {
   it.each(ENTRY_POINTS)(
     "%s fails a shell expression that runs past it, reporting the configured timeoutMs",
     async (_name, expand) => {
-      const error = await expand(promptFileHolding("wait-ms 3000"), {
+      const rejection = await expand(promptFileHolding("wait-ms 3000"), {
         promptExpansionMs: 100,
       }).then(
         () => undefined,
-        (e: unknown) => e,
+        (error: unknown) => error,
       );
 
-      expect(error).toMatchObject({
+      expect(rejection).toMatchObject({
         _tag: "PromptExpansionTimeoutError",
         timeoutMs: 100,
         expression: "wait-ms 3000",
@@ -261,12 +261,12 @@ describe("timeouts.promptExpansionMs against the 30-second default", () => {
   };
 
   it("still times out at 30 seconds when unset", async () => {
-    const error = await runTaking(DEFAULT_PROMPT_EXPANSION_MS + 1).then(
+    const rejection = await runTaking(DEFAULT_PROMPT_EXPANSION_MS + 1).then(
       () => undefined,
-      (e: unknown) => e,
+      (error: unknown) => error,
     );
 
-    expect(error).toMatchObject({
+    expect(rejection).toMatchObject({
       _tag: "PromptExpansionTimeoutError",
       timeoutMs: DEFAULT_PROMPT_EXPANSION_MS,
     });

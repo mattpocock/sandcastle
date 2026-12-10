@@ -14,6 +14,7 @@ const TIMEOUTS_KEYS = [
   "gitSetupMs",
   "commitCollectionMs",
   "mergeToHostMs",
+  "promptExpansionMs",
 ] as const satisfies readonly (keyof Timeouts)[];
 
 const assertPositive = (

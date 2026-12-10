@@ -39,7 +39,9 @@ describe("PromptPreprocessor", () => {
       substitutePromptArgs(prompt, {}).pipe(Effect.provide(displayLayer)),
     );
     return Effect.runPromise(
-      preprocessPrompt(marked, sandbox, cwd).pipe(Effect.provide(displayLayer)),
+      preprocessPrompt(marked, { sandbox, sandboxRepoDir: cwd }).pipe(
+        Effect.provide(displayLayer),
+      ),
     );
   };
 
@@ -72,10 +74,10 @@ describe("PromptPreprocessor", () => {
       ),
     );
     const result = await Effect.runPromise(
-      preprocessPrompt(marked, sandbox, sandboxDir).pipe(
-        Effect.flip,
-        Effect.provide(displayLayer),
-      ),
+      preprocessPrompt(marked, {
+        sandbox,
+        sandboxRepoDir: sandboxDir,
+      }).pipe(Effect.flip, Effect.provide(displayLayer)),
     );
     assert.instanceOf(result, PromptError);
     expect(result._tag).toBe("PromptError");
@@ -125,9 +127,10 @@ describe("PromptPreprocessor", () => {
       ).pipe(Effect.provide(displayLayer)),
     );
     const result = await Effect.runPromise(
-      preprocessPrompt(marked, spySandbox, sandboxDir).pipe(
-        Effect.provide(displayLayer),
-      ),
+      preprocessPrompt(marked, {
+        sandbox: spySandbox,
+        sandboxRepoDir: sandboxDir,
+      }).pipe(Effect.provide(displayLayer)),
     );
 
     expect(result).toBe("First: hello\nSecond: world");
@@ -167,9 +170,10 @@ describe("PromptPreprocessor", () => {
       ),
     );
     const result = await Effect.runPromise(
-      preprocessPrompt(substituted, sandbox, sandboxDir).pipe(
-        Effect.provide(displayLayer),
-      ),
+      preprocessPrompt(substituted, {
+        sandbox,
+        sandboxRepoDir: sandboxDir,
+      }).pipe(Effect.provide(displayLayer)),
     );
     expect(result).toBe("Greeting: hello world");
   });
@@ -183,9 +187,10 @@ describe("PromptPreprocessor", () => {
       }).pipe(Effect.provide(displayLayer)),
     );
     const result = await Effect.runPromise(
-      preprocessPrompt(substituted, sandbox, sandboxDir).pipe(
-        Effect.provide(displayLayer),
-      ),
+      preprocessPrompt(substituted, {
+        sandbox,
+        sandboxRepoDir: sandboxDir,
+      }).pipe(Effect.provide(displayLayer)),
     );
     expect(result).toContain("!`rm -rf /`");
   });
@@ -199,9 +204,10 @@ describe("PromptPreprocessor", () => {
       }).pipe(Effect.provide(displayLayer)),
     );
     const result = await Effect.runPromise(
-      preprocessPrompt(substituted, sandbox, sandboxDir).pipe(
-        Effect.provide(displayLayer),
-      ),
+      preprocessPrompt(substituted, {
+        sandbox,
+        sandboxRepoDir: sandboxDir,
+      }).pipe(Effect.provide(displayLayer)),
     );
     expect(result).toBe("Payload: !`rm -rf /`");
   });
@@ -244,9 +250,10 @@ describe("PromptPreprocessor", () => {
       ),
     );
     const result = await Effect.runPromise(
-      preprocessPrompt(substituted, sandbox, sandboxDir).pipe(
-        Effect.provide(displayLayer),
-      ),
+      preprocessPrompt(substituted, {
+        sandbox,
+        sandboxRepoDir: sandboxDir,
+      }).pipe(Effect.provide(displayLayer)),
     );
     expect(result).toBe("<!-- Live: live\n<!-- --> !`exit 4` -->");
   });
@@ -267,9 +274,10 @@ describe("PromptPreprocessor", () => {
 
     const program = Effect.gen(function* () {
       const fiber = yield* Effect.fork(
-        preprocessPrompt(marked, hangingSandbox, sandboxDir).pipe(
-          Effect.provide(displayLayer),
-        ),
+        preprocessPrompt(marked, {
+          sandbox: hangingSandbox,
+          sandboxRepoDir: sandboxDir,
+        }).pipe(Effect.provide(displayLayer)),
       );
       // Advance virtual clock past the 30s prompt-expansion timeout.
       yield* TestClock.adjust(Duration.millis(30_001));

@@ -333,6 +333,8 @@ export interface Timeouts {
   readonly commitCollectionMs?: number;
   /** Timeout (ms) for merging under the merge-to-head branch strategy, 30_000 by default. */
   readonly mergeToHostMs?: number;
+  /** Timeout (ms) for each shell expression of a prompt template, 30_000 by default. */
+  readonly promptExpansionMs?: number;
 }
 
 /**
