@@ -7,6 +7,9 @@
 // the sandbox's value in the CLI's env would change what the CLI does (a
 // sandbox `HOME` of /home/agent would hide the user's engine config and
 // contexts, a sandbox `DOCKER_HOST` would point the CLI at another daemon).
+// The same goes for keys the dynamic loader of the CLI process reads: a
+// sandbox `LD_PRELOAD` naming a library in the image would load, or fail to
+// load, on the host.
 
 /** Keys the engine CLIs (or Node, finding the CLI) read from their own env. */
 const CLI_KEYS = new Set([
@@ -44,7 +47,13 @@ const CLI_KEYS = new Set([
   "WINDIR",
 ]);
 
-/** Prefixes of keys the engine CLIs read: Docker's, BuildKit's, Podman's and containers' own, XDG dirs. */
+/**
+ * Prefixes of keys the engine CLIs read: Docker's, BuildKit's, Podman's and
+ * containers' own, XDG dirs. Also the dynamic loader's, which loads the CLI:
+ * `LD_` on Linux (glibc reads a dozen or more, `LD_PRELOAD`,
+ * `LD_LIBRARY_PATH`, `LD_AUDIT` among them), `DYLD_` on macOS. Prefixes,
+ * not names, because the loaders' lists are long and grow.
+ */
 const CLI_KEY_PREFIXES = [
   "BUILDAH_",
   "BUILDKIT_",
@@ -52,6 +61,8 @@ const CLI_KEY_PREFIXES = [
   "CONTAINER_",
   "CONTAINERS_",
   "DOCKER_",
+  "DYLD_",
+  "LD_",
   "PODMAN_",
   "XDG_",
   "_CONTAINERS_",
