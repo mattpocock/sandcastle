@@ -352,6 +352,8 @@ export interface Timeouts {
   readonly commitCollectionMs?: number;
   /** Timeout (ms) for merging the temp branch back to the host branch (merge-to-head strategy). Default: 30_000. */
   readonly mergeToHostMs?: number;
+  /** Timeout (ms) for each shell expression of a prompt template. Default: 30_000. */
+  readonly promptExpansionMs?: number;
 }
 
 export interface RunOptions<A extends AgentProvider = AgentProvider> {

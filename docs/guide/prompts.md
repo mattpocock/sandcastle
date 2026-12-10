@@ -55,7 +55,7 @@ Commands run **inside the sandbox** after `sandbox.onSandboxReady` hooks complet
 !`git log --oneline -10`
 ```
 
-If any command exits with a non-zero code, the run fails immediately with an error.
+If any command exits with a non-zero code, the run fails immediately with an error. So does a command that runs for more than 30 seconds (`PromptExpansionTimeoutError`). A command that needs longer, such as one that waits out a rate limit, can have it: set `timeouts.promptExpansionMs` (see [`run()`](./run.md)).
 
 Shell expressions inside HTML comments (`<!-- … -->`) are not run; they reach the agent as written. Use a comment to keep an example or a disabled command in the prompt.
 

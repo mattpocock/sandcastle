@@ -717,6 +717,7 @@ export interface Timeouts {
     readonly copyToWorktreeMs?: number;
     readonly gitSetupMs?: number;
     readonly mergeToHostMs?: number;
+    readonly promptExpansionMs?: number;
     readonly worktreeCreationMs?: number;
 }
 
