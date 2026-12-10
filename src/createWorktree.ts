@@ -674,8 +674,8 @@ export const createWorktree = async (
                 resolved?.source === "template"
                   ? yield* preprocessPrompt(
                       substitutedPrompt,
-                      ctx.sandbox,
-                      ctx.sandboxRepoDir,
+                      ctx,
+                      options.timeouts?.promptExpansionMs,
                     )
                   : substitutedPrompt;
 

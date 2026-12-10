@@ -515,8 +515,8 @@ export const orchestrate = (
                       ? prompt
                       : yield* preprocessPrompt(
                           prompt,
-                          ctx.sandbox,
-                          ctx.sandboxRepoDir,
+                          ctx,
+                          options.timeouts?.promptExpansionMs,
                         );
 
                   yield* display.status(label("Agent started"), "success");

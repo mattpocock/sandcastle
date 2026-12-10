@@ -430,8 +430,8 @@ export const interactive = async (
                 ? substitutedPrompt
                 : yield* preprocessPrompt(
                     substitutedPrompt,
-                    ctx.sandbox,
-                    ctx.sandboxRepoDir,
+                    ctx,
+                    options.timeouts?.promptExpansionMs,
                   );
 
             // Build interactive args and run the session
