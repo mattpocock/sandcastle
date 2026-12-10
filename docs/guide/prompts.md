@@ -109,7 +109,7 @@ Inside a shell expression, Sandcastle quotes each value for the shell. So a valu
 <details>
 <summary>What happens when a shell expression fails?</summary>
 
-A command that exits with a non-zero code fails the run. So does a command that runs for more than 30 seconds. The run fails before that iteration's agent starts.
+A command that exits with a non-zero code fails the run. So does a command that runs for more than 30 seconds. The run fails before that iteration's agent starts. A command that needs longer, such as one that waits out a rate limit, can have it: set `promptExpansionMs` in [`Timeouts`](./run.md#timeouts).
 
 </details>
 

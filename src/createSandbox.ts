@@ -764,8 +764,8 @@ const buildSandboxHandle = (
                     ? resolvedPrompt.text
                     : yield* preprocessPrompt(
                         resolvedPrompt.text,
-                        sandboxCtx.sandbox,
-                        sandboxCtx.sandboxRepoDir,
+                        sandboxCtx,
+                        timeouts?.promptExpansionMs,
                       );
 
                   const interactiveArgs = buildInteractiveArgs({

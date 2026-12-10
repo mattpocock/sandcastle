@@ -4,6 +4,7 @@ import { PromptError, PromptExpansionTimeoutError } from "./errors.js";
 import type { ExecError } from "./errors.js";
 import type { SandboxService } from "./SandboxFactory.js";
 
+/** How long each shell expression may run unless `timeouts.promptExpansionMs` says otherwise. */
 const PROMPT_EXPANSION_TIMEOUT_MS = 30_000;
 
 /**
@@ -26,11 +27,17 @@ interface ShellBlock {
   readonly index: number;
 }
 
+/** Where shell expressions run: the sandbox, in the repo inside it. */
+interface ExpansionTarget {
+  readonly sandbox: SandboxService;
+  readonly sandboxRepoDir: string;
+}
+
 /** Runs one block's command in the sandbox and returns its trimmed stdout. */
 const expandBlock = (
   block: ShellBlock,
-  sandbox: SandboxService,
-  cwd: string,
+  { sandbox, sandboxRepoDir: cwd }: ExpansionTarget,
+  timeoutMs: number,
 ): Effect.Effect<
   ShellBlock & { readonly output: string },
   ExecError | PromptError | PromptExpansionTimeoutError
@@ -40,12 +47,12 @@ const expandBlock = (
     const start = yield* Clock.currentTimeMillis;
     const maybeResult = yield* sandbox
       .exec(command, { cwd })
-      .pipe(Effect.timeoutOption(Duration.millis(PROMPT_EXPANSION_TIMEOUT_MS)));
+      .pipe(Effect.timeoutOption(Duration.millis(timeoutMs)));
     if (Option.isNone(maybeResult)) {
       const elapsedMs = (yield* Clock.currentTimeMillis) - start;
       return yield* new PromptExpansionTimeoutError({
         message: `Shell expression \`${command}\` timed out after ${elapsedMs}ms`,
-        timeoutMs: PROMPT_EXPANSION_TIMEOUT_MS,
+        timeoutMs,
         expression: command,
         elapsedMs,
       });
@@ -80,8 +87,9 @@ const spliceOutputs = (
 
 export const preprocessPrompt = (
   prompt: string,
-  sandbox: SandboxService,
-  cwd: string,
+  target: ExpansionTarget,
+  /** `timeouts.promptExpansionMs`; unset keeps the 30-second default. */
+  timeoutMs: number = PROMPT_EXPANSION_TIMEOUT_MS,
 ): Effect.Effect<
   string,
   ExecError | PromptError | PromptExpansionTimeoutError,
@@ -106,7 +114,7 @@ export const preprocessPrompt = (
       Effect.gen(function* () {
         // Execute all commands in parallel
         const expanded = yield* Effect.all(
-          blocks.map((block) => expandBlock(block, sandbox, cwd)),
+          blocks.map((block) => expandBlock(block, target, timeoutMs)),
           { concurrency: "unbounded" },
         );
 

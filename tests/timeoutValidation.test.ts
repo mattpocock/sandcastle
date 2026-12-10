@@ -95,6 +95,7 @@ describe("run() timeout validation", () => {
         gitSetupMs: 10_000,
         commitCollectionMs: 30_000,
         mergeToHostMs: 30_000,
+        promptExpansionMs: 30_000,
       },
     });
     expect(result.completionSignal).toBe("<promise>COMPLETE</promise>");
@@ -128,6 +129,7 @@ describe("run() timeout validation", () => {
         "gitSetupMs",
         "commitCollectionMs",
         "mergeToHostMs",
+        "promptExpansionMs",
       ] as const
     ).flatMap((key) =>
       [0, -1, Number.NaN].map((value) => [key, value] as const),

@@ -293,6 +293,7 @@ interface Timeouts {
   readonly gitSetupMs?: number;
   readonly commitCollectionMs?: number;
   readonly mergeToHostMs?: number;
+  readonly promptExpansionMs?: number;
 }
 // #region check
 type Equal<X, Y> =
@@ -305,13 +306,14 @@ true satisfies Equal<Timeouts, sandcastle.Timeouts>;
 
 Timeouts in milliseconds for the built-in steps of [`run()`](#run), [`createSandbox()`](./create-sandbox.md#createsandbox) and [`createWorktree()`](./create-worktree.md#createworktree), which set up the [worktree](./where-commits-land.md#worktree). A key left out keeps its default. Each value must be a positive number, or the call rejects before it starts.
 
-| Key                  | Default  | The step it limits                                                                                                                                                        |
-| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `worktreeCreationMs` | `30_000` | Creating the worktree, a full checkout of the source branch, which a slow disk or large files can make slow. It also limits the prune of stale worktrees that runs first. |
-| `copyToWorktreeMs`   | `60_000` | Copying the `copyToWorktree` paths into the worktree.                                                                                                                     |
-| `gitSetupMs`         | `10_000` | Each git setup command in the sandbox.                                                                                                                                    |
-| `commitCollectionMs` | `30_000` | Collecting the commits the agent made.                                                                                                                                    |
-| `mergeToHostMs`      | `30_000` | Merging the source branch into the target branch, under the merge-to-head branch strategy.                                                                                |
+| Key                  | Default  | The step it limits                                                                                                                                                            |
+| -------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `worktreeCreationMs` | `30_000` | Creating the worktree, a full checkout of the source branch, which a slow disk or large files can make slow. It also limits the prune of stale worktrees that runs first.     |
+| `copyToWorktreeMs`   | `60_000` | Copying the `copyToWorktree` paths into the worktree.                                                                                                                         |
+| `gitSetupMs`         | `10_000` | Each git setup command in the sandbox.                                                                                                                                        |
+| `commitCollectionMs` | `30_000` | Collecting the commits the agent made.                                                                                                                                        |
+| `mergeToHostMs`      | `30_000` | Merging the source branch into the target branch, under the merge-to-head branch strategy.                                                                                    |
+| `promptExpansionMs`  | `30_000` | Each [shell expression](./prompts.md#shell-expressions) of a prompt template. One that runs longer fails with `PromptExpansionTimeoutError`, whose `timeoutMs` is this value. |
 
 ## `LoggingOption`
 
