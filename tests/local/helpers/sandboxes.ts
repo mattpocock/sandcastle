@@ -24,10 +24,15 @@ export const WORKSPACE = "/home/agent/workspace";
 export interface Sandboxes {
   /** A new host directory, mounted at WORKSPACE by `open`. */
   readonly workspace: () => Promise<string>;
-  /** Starts a container from `provider`, with `dir` (default: a new workspace) at WORKSPACE. */
+  /**
+   * Starts a container from `provider`, with `dir` (default: a new workspace)
+   * at WORKSPACE and `env` (the env a run merges from `.sandcastle/.env` and
+   * the providers') in it.
+   */
   readonly open: (
     provider: SandboxProvider,
     dir?: string,
+    env?: Readonly<Record<string, string>>,
   ) => Promise<BindMountSandboxHandle>;
   readonly cleanup: () => Promise<void>;
 }
@@ -44,7 +49,7 @@ const sandboxes = (engine: Engine): Sandboxes => {
   };
   return {
     workspace,
-    open: async (provider, dir) => {
+    open: async (provider, dir, env = {}) => {
       if (provider.tag !== "bind-mount") {
         throw new Error(`expected a bind-mount provider, got ${provider.tag}`);
       }
@@ -53,7 +58,7 @@ const sandboxes = (engine: Engine): Sandboxes => {
         worktreePath: hostDir,
         hostRepoPath: hostDir,
         mounts: [{ hostPath: hostDir, sandboxPath: WORKSPACE }],
-        env: {},
+        env,
       });
       handles.push(handle);
       return handle;

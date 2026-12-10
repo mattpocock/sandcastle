@@ -94,6 +94,27 @@ export const describeContainerProvider = (target: EngineUnderTest): void => {
         ).resolves.toBe(`${defaultUser} /home/agent ${WORKSPACE}`);
       });
 
+      it("gives the container the sandbox's env, dynamic-loader keys included", async () => {
+        const boxes = useSandboxes(engine);
+        // Library paths that exist only in an image: the host CLI's loader
+        // never sees them, but the container does.
+        const handle = await boxes.open(make({ imageName: image }), undefined, {
+          API_TOKEN: "s3cr3t-value-7f9a",
+          LD_LIBRARY_PATH: "/opt/app/lib",
+          LD_PRELOAD: "/opt/app/lib/libshim.so",
+          DYLD_INSERT_LIBRARIES: "/opt/app/lib/libshim.dylib",
+        });
+
+        await expect(
+          sh(
+            handle,
+            'printf "%s|%s|%s|%s" "$API_TOKEN" "$LD_LIBRARY_PATH" "$LD_PRELOAD" "$DYLD_INSERT_LIBRARIES"',
+          ),
+        ).resolves.toBe(
+          "s3cr3t-value-7f9a|/opt/app/lib|/opt/app/lib/libshim.so|/opt/app/lib/libshim.dylib",
+        );
+      });
+
       it("runs a sudo command as root through the engine, with no sudo binary", async () => {
         const boxes = useSandboxes(engine);
         const handle = await boxes.open(make({ imageName: image }));
