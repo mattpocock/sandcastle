@@ -10,3 +10,5 @@ This page lists every agent provider Sandcastle ships. Each one's Guide sets it 
 | [Cursor](./guide-cursor.md)              | `--agent cursor`            | [`CURSOR_API_KEY`](./environment-variables.md#cursor-api-key)                                                                                          | [`cursor()`](./agent-provider-api.md#cursor)         |
 | [OpenCode](./guide-opencode.md)          | `--agent opencode`          | [`OPENCODE_API_KEY`](./environment-variables.md#opencode-api-key)                                                                                      | [`opencode()`](./agent-provider-api.md#opencode)     |
 | [Pi](./guide-pi.md)                      | `--agent pi`                | [`ANTHROPIC_API_KEY`](./environment-variables.md#anthropic-api-key)                                                                                    | [`pi()`](./agent-provider-api.md#pi)                 |
+
+Others publish agent providers as their own packages. [Community providers](./community-providers.md) lists them.
