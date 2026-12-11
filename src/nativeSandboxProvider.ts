@@ -36,7 +36,11 @@ interface NativeInteractiveNotSupportedErrorConstructor {
   readonly prototype: NativeInteractiveNotSupportedError;
 }
 
-/** `interactive()` was called with a native sandbox provider, which runs no interactive sessions. */
+/**
+ * `interactive()` was called with a native sandbox provider, which runs no interactive sessions.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/errors#nativeinteractivenotsupportederror}
+ */
 export const NativeInteractiveNotSupportedError: NativeInteractiveNotSupportedErrorConstructor =
   NativeInteractiveNotSupportedErrorImpl;
 

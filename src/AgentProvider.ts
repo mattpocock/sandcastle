@@ -27,6 +27,8 @@ import {
   transferCodexSession,
   transferCopilotSession,
   transferPiSession,
+  vibeHostSessionDir,
+  vibeHostSessionsDir,
 } from "./SessionStore.js";
 import type { HostSessionLookup, SessionInterchange } from "./SessionStore.js";
 import type { BindMountSandboxHandle } from "./SandboxProvider.js";
@@ -1910,6 +1912,249 @@ export const copilot = (
 
   parseStreamLine(line: string): ParsedStreamEvent[] {
     return parseCopilotStreamLine(line);
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Mistral Vibe agent provider
+// ---------------------------------------------------------------------------
+
+/** `value[key]` when `value` is an object; undefined otherwise. */
+const fieldOf = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null
+    ? Reflect.get(value, key)
+    : undefined;
+
+/** `value[key]` when it is a string; undefined otherwise. */
+const stringFieldOf = (value: unknown, key: string): string | undefined => {
+  const field = fieldOf(value, key);
+  return typeof field === "string" ? field : undefined;
+};
+
+/**
+ * Vibe's tool kinds that map onto the shared display allowlist: the
+ * Sandcastle tool name, and the field of Vibe's tool input to show.
+ */
+const VIBE_TOOL_CALLS: ReadonlyMap<
+  string,
+  { readonly name: string; readonly field: string }
+> = new Map([
+  ["shell", { name: "Bash", field: "command" }],
+  ["web_search", { name: "WebSearch", field: "query" }],
+  ["web_fetch", { name: "WebFetch", field: "url" }],
+  ["subagent", { name: "Agent", field: "task" }],
+  ["skill", { name: "Skill", field: "name" }],
+]);
+
+/** A Vibe `effect` entry (a completed tool call) as a `tool_call` event. */
+const parseVibeEffect = (entry: unknown): ParsedStreamEvent[] => {
+  const detail = fieldOf(entry, "detail");
+  const kind = stringFieldOf(detail, "kind");
+  const tool = kind === undefined ? undefined : VIBE_TOOL_CALLS.get(kind);
+  if (tool === undefined) return [];
+  const args = stringFieldOf(fieldOf(detail, "input"), tool.field);
+  return args === undefined
+    ? []
+    : [{ type: "tool_call", name: tool.name, args }];
+};
+
+/** The text blocks of a Vibe message, joined as Vibe joins them. */
+const vibeMessageText = (entry: unknown): string => {
+  const content = fieldOf(entry, "content");
+  if (!Array.isArray(content)) return "";
+  return content
+    .filter((block: unknown) => stringFieldOf(block, "type") === "text")
+    .map((block: unknown) => stringFieldOf(block, "text") ?? "")
+    .join("\n\n");
+};
+
+/**
+ * A Vibe assistant `message` entry as `text` and `result` events. Vibe
+ * streams whole messages, not deltas; a message it discarded (a draft cut
+ * off at a limit) is not the agent's reply.
+ */
+const parseVibeAssistantMessage = (entry: unknown): ParsedStreamEvent[] => {
+  if (stringFieldOf(fieldOf(entry, "outcome"), "type") === "discarded") {
+    return [];
+  }
+  const text = vibeMessageText(entry);
+  return text.trim() === ""
+    ? []
+    : [
+        { type: "text", text },
+        { type: "result", result: text },
+      ];
+};
+
+/** A Vibe `message` entry: the user's opens the run and names its session. */
+const parseVibeMessage = (entry: unknown): ParsedStreamEvent[] => {
+  const role = stringFieldOf(entry, "role");
+  if (role === "assistant") return parseVibeAssistantMessage(entry);
+  const sessionId = stringFieldOf(entry, "sessionId");
+  return role === "user" && sessionId !== undefined
+    ? [{ type: "session_id", sessionId }]
+    : [];
+};
+
+/**
+ * Parse one line of `vibe -p --output streaming` (mistral-vibe 3.2.3): one
+ * completed history entry per line, each carrying `sessionId` and a `type`.
+ * `message` entries are the user's prompt and the agent's replies; `effect`
+ * entries are tool calls. Reasoning, notices and anything else are skipped.
+ * Vibe puts errors on stderr and reports them by exit code, so the stream
+ * carries none, and it streams no per-call token counts.
+ */
+const parseVibeStreamLine = (line: string): ParsedStreamEvent[] => {
+  if (!line.startsWith("{")) return [];
+  let entry: unknown;
+  try {
+    entry = JSON.parse(line);
+  } catch {
+    return [];
+  }
+  const type = stringFieldOf(entry, "type");
+  if (type === "message") return parseVibeMessage(entry);
+  if (type === "effect") return parseVibeEffect(entry);
+  return [];
+};
+
+/**
+ * Options for `vibe()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#vibeoptions}
+ */
+export interface VibeOptions {
+  /** More arguments for the print command, for flags Sandcastle has no option for. */
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
+  /** Thinking level for a new session, passed as Vibe's `--thinking` flag. */
+  readonly thinking?: "off" | "low" | "medium" | "high" | "xhigh" | "max";
+  /** Environment variables injected by this agent provider. */
+  readonly env?: Record<string, string>;
+  /** When false, session capture is disabled. Default: true. */
+  readonly captureSessions?: boolean;
+  /** Override where sessions live, for tests or non-standard installs. */
+  readonly sessionStorage?: {
+    readonly hostSessionsDir?: string;
+    readonly sandboxSessionsDir?: string;
+  };
+}
+
+/**
+ * Moves a Vibe session as one tar: the session's directory, and the plugin
+ * store a resume rebuilds the session's pinned plugins from.
+ */
+const vibeInterchange = (store: string): SessionInterchange => ({
+  export: (id, path) =>
+    `cd ${shellEscape(store)} && tar -cf ${shellEscape(path)} ${shellEscape(`unified/${id}`)}$(test -d plugins && printf ' plugins')`,
+  import: (_id, path) =>
+    `mkdir -p ${shellEscape(store)} && tar -xf ${shellEscape(path)} -C ${shellEscape(store)}`,
+});
+
+/**
+ * Vibe's session is a hash-chained directory under
+ * `~/.vibe/logs/session/unified/<id>/`, so it moves as a tar, made and
+ * unpacked inside the sandbox. Nothing in it can be rewritten: a resumed
+ * session runs its tools in the directory it started in, which in Docker is
+ * always the same. The CLI resumes but has no fork, so `canFork` is false.
+ */
+const makeVibeSessionStorage = (options?: VibeOptions): AgentSessionStorage => {
+  const hostDir =
+    options?.sessionStorage?.hostSessionsDir ?? vibeHostSessionsDir();
+  const storeOverride = options?.sessionStorage?.sandboxSessionsDir;
+  const hostPath = (id: string): string => join(hostDir, `${id}.tar`);
+  const store = (home: string): string =>
+    storeOverride ?? posix.join(home, ".vibe", "logs", "session");
+  return {
+    ...makeSessionFileStorage({
+      hostRoot: hostDir,
+      hostPath: (_cwd, id) => hostPath(id),
+      // A no-sandbox run resumes from Vibe's own store on the host.
+      hostPathsById: (id) => [hostPath(id), vibeHostSessionDir(id)],
+      sandboxPath: (_cwd, id, dirs) => posix.join(dirs.tmp, `${id}.tar`),
+      sandboxInterchange: (handle) =>
+        Promise.resolve(vibeInterchange(store(sandboxDirsOf(handle).home))),
+    }),
+    canFork: false,
+  };
+};
+
+/** The print command's flags for a new session, or for resuming one. */
+const vibeSessionFlags = (
+  model: string,
+  options: VibeOptions | undefined,
+  resumeSession: string | undefined,
+): string => {
+  // Vibe takes the model and thinking level only for a new session, which
+  // Sandcastle names itself so its id is known before Vibe prints anything.
+  if (resumeSession !== undefined) {
+    return ` --resume ${shellEscape(resumeSession)}`;
+  }
+  const thinking =
+    options?.thinking === undefined ? "" : ` --thinking ${options.thinking}`;
+  return ` --model ${shellEscape(model)}${thinking} --session-id ${crypto.randomUUID()}`;
+};
+
+const buildVibePrintCommand = (
+  model: string,
+  options: VibeOptions | undefined,
+  {
+    prompt,
+    dangerouslySkipPermissions,
+    resumeSession,
+    forkSession,
+  }: AgentCommandOptions,
+): PrintCommand => {
+  if (resumeSession !== undefined && forkSession === true) {
+    throw new ForkNotSupportedError({
+      message:
+        "vibe cannot fork a session: its CLI resumes but has no fork. Use resume() to continue the session in place.",
+      agentProvider: "vibe",
+    });
+  }
+  const autoApprove = dangerouslySkipPermissions ? " --auto-approve" : "";
+  // `-p` with no text reads the prompt from stdin. `--trust` trusts the
+  // working directory for this run only.
+  return {
+    command: `vibe -p --output streaming --trust${autoApprove}${vibeSessionFlags(model, options, resumeSession)}${renderExtraArgs(options?.extraArgs)}`,
+    stdin: prompt,
+  };
+};
+
+/**
+ * The agent provider for Mistral Vibe, running the given model.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/agent-provider-api#vibe}
+ */
+export const vibe = (
+  model: string,
+  options?: VibeOptions,
+): AgentProvider & { readonly sessionStorage: AgentSessionStorage } => ({
+  name: "vibe",
+  env: options?.env ?? {},
+  captureSessions: options?.captureSessions ?? true,
+  sessionStorage: makeVibeSessionStorage(options),
+
+  buildPrintCommand(commandOptions: AgentCommandOptions): PrintCommand {
+    return buildVibePrintCommand(model, options, commandOptions);
+  },
+
+  buildInteractiveArgs({
+    prompt,
+    dangerouslySkipPermissions,
+  }: AgentCommandOptions): string[] {
+    const args = ["vibe", "--model", model];
+    if (options?.thinking !== undefined) {
+      args.push("--thinking", options.thinking);
+    }
+    if (dangerouslySkipPermissions) args.push("--auto-approve");
+    args.push("--trust");
+    // A positional prompt seeds the TUI and submits it.
+    if (prompt) args.push(prompt);
+    return args;
+  },
+
+  parseStreamLine(line: string): ParsedStreamEvent[] {
+    return parseVibeStreamLine(line);
   },
 });
 

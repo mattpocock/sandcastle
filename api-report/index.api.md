@@ -815,6 +815,23 @@ export const transferClaudeSession: (jsonl: string, fromCwd: string, toCwd: stri
 export const transferCodexSession: (jsonl: string, fromCwd: string, toCwd: string) => string;
 
 // @public
+export const vibe: (model: string, options?: VibeOptions) => AgentProvider & {
+    readonly sessionStorage: AgentSessionStorage;
+};
+
+// @public
+export interface VibeOptions {
+    readonly captureSessions?: boolean;
+    readonly env?: Record<string, string>;
+    readonly extraArgs?: readonly string[] | (() => readonly string[]);
+    readonly sessionStorage?: {
+        readonly hostSessionsDir?: string;
+        readonly sandboxSessionsDir?: string;
+    };
+    readonly thinking?: "off" | "low" | "medium" | "high" | "xhigh" | "max";
+}
+
+// @public
 export interface Worktree {
     [Symbol.asyncDispose](): Promise<void>;
     readonly branch: string;

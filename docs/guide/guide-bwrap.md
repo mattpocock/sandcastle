@@ -105,3 +105,4 @@ Each page below holds the complete example for one agent with Bubblewrap on Linu
 - [Cursor](./guide-cursor-bwrap.md)
 - [OpenCode](./guide-opencode-bwrap.md)
 - [Pi](./guide-pi-bwrap.md)
+- [Mistral Vibe](./guide-vibe-bwrap.md)

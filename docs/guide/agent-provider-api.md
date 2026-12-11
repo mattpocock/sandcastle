@@ -29,6 +29,7 @@ const agent = claudeCode("opus", {
 | `cursor()`     | `agent --print`  | Last (the prompt arrives on stdin)                                |
 | `opencode()`   | `opencode run`   | Last (the prompt arrives on stdin)                                |
 | `pi()`         | `pi -p`          | Last (the prompt arrives on stdin)                                |
+| `vibe()`       | `vibe -p`        | Last (the prompt arrives on stdin)                                |
 
 Pass a function instead of an array to work the arguments out each time. Sandcastle calls it every time it starts the agent: once per [iteration](./pieces-of-a-run.md#iteration), and again for `resume()` and `fork()`. For example, a budget your own code keeps up to date between iterations:
 
@@ -423,6 +424,58 @@ The options of [`pi()`](#pi).
 | `captureSessions` | `true`  | Copies the [agent session](./sessions-and-structured-output.md#agent-session) to the host after each iteration in a bind-mount sandbox. A failed copy fails the run.                                                                               |
 | `sessionStorage`  | —       | Overrides the directory that holds Pi's sessions, on the host (`hostSessionsDir`) and in the sandbox (`sandboxSessionsDir`). The host default is `~/.pi/agent/sessions`, where each session is `--<encoded-cwd>--/<timestamp>_<session-id>.jsonl`. |
 | `extraArgs`       | —       | More arguments for `pi -p`, for flags Sandcastle has no option for. See [`extraArgs`](./agent-provider-api.md) at the top of this page.                                                                                                            |
+
+## `vibe()`
+
+```ts
+// #region imports
+import { vibe } from "@ai-hero/sandcastle";
+import type { AgentProvider, VibeOptions } from "@ai-hero/sandcastle";
+// #endregion
+
+vibe satisfies (model: string, options?: VibeOptions) => AgentProvider;
+```
+
+Returns an [`AgentProvider`](#agentprovider) for Mistral Vibe. Each iteration runs `vibe -p --output streaming --trust --auto-approve`. A new session also gets `--model <model>` and a `--session-id` that Sandcastle generates; a resume gets `--resume <session-id>` instead, because Vibe keeps a session's model. The prompt goes in on stdin. [Run Sandcastle with Mistral Vibe](./guide-vibe.md) sets it up. See [Agent provider](./pieces-of-a-run.md#agent-provider).
+
+A [session fork](./sessions-and-structured-output.md#session-resume) throws `ForkNotSupportedError`, because Vibe cannot fork an agent session. Vibe streams no token counts per model call, so an [`IterationResult`](./run.md#iterationresult) from `vibe()` has no `usage` or `contextWindow`.
+
+## `VibeOptions`
+
+```ts
+// #region imports
+import type { VibeOptions as Exported } from "@ai-hero/sandcastle";
+// #endregion
+
+interface VibeOptions {
+  readonly extraArgs?: readonly string[] | (() => readonly string[]);
+  readonly thinking?: "off" | "low" | "medium" | "high" | "xhigh" | "max";
+  readonly env?: Record<string, string>;
+  readonly captureSessions?: boolean;
+  readonly sessionStorage?: {
+    readonly hostSessionsDir?: string;
+    readonly sandboxSessionsDir?: string;
+  };
+}
+
+// #region check
+type Same<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+export const same: Same<VibeOptions, Exported> = true;
+// #endregion
+```
+
+The options of [`vibe()`](#vibe).
+
+| Option            | Default | Description                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `thinking`        | —       | Passed as `--thinking` on a new session. A resumed session keeps its own. Which levels work depends on the model: `mistral-large-4-0` takes `"low"` to `"high"`.                                                                                                                                                                                                                        |
+| `env`             | `{}`    | Environment variables for the agent. See [Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env).                                                                                                                                                                                                                                                                             |
+| `captureSessions` | `true`  | Copies the [agent session](./sessions-and-structured-output.md#agent-session) to the host after each iteration in a bind-mount sandbox. A failed copy fails the run.                                                                                                                                                                                                                    |
+| `sessionStorage`  | —       | Overrides where sessions are kept: the directory of captured sessions on the host (`hostSessionsDir`), and Vibe's session store in the sandbox (`sandboxSessionsDir`). The host default is `~/.vibe/sandcastle-sessions`, where each session is `<session-id>.tar`: its directory in Vibe's store, with the plugin store a resume needs. The sandbox default is `~/.vibe/logs/session`. |
+| `extraArgs`       | —       | More arguments for `vibe -p`, for flags Sandcastle has no option for. See [`extraArgs`](./agent-provider-api.md) at the top of this page.                                                                                                                                                                                                                                               |
 
 ## `ClaudeCodeConfig`
 

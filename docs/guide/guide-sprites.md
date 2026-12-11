@@ -79,3 +79,4 @@ Each page below holds the complete example for one agent on Fly.io Sprites:
 - [Cursor](./guide-cursor-sprites.md)
 - [OpenCode](./guide-opencode-sprites.md)
 - [Pi](./guide-pi-sprites.md)
+- [Mistral Vibe](./guide-vibe-sprites.md)

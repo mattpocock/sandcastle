@@ -83,7 +83,7 @@ const [migration, auth] = await Promise.all([
 ]);
 ```
 
-[`copilot()`](./agent-provider-api.md#copilot) and [`cursor()`](./agent-provider-api.md#cursor) can't fork: `fork()` throws a [`ForkNotSupportedError`](./errors.md#forknotsupportederror).
+[`copilot()`](./agent-provider-api.md#copilot), [`cursor()`](./agent-provider-api.md#cursor) and [`vibe()`](./agent-provider-api.md#vibe) can't fork: `fork()` throws a [`ForkNotSupportedError`](./errors.md#forknotsupportederror).
 
 </details>
 

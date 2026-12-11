@@ -45,6 +45,14 @@ CURSOR_API_KEY=<key>
 
 The API key Cursor logs in with ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). [Run Sandcastle with Cursor](./guide-cursor.md) sets it up.
 
+## `MISTRAL_API_KEY`
+
+```bash
+MISTRAL_API_KEY=<key>
+```
+
+The Mistral API key Mistral Vibe logs in with ([Agent logins and env](./pieces-of-a-run.md#agent-logins-and-env)). [Run Sandcastle with Mistral Vibe](./guide-vibe.md) sets it up.
+
 ## `OPENCODE_API_KEY`
 
 ```bash

@@ -7,5 +7,6 @@ import { copilot } from "./copilot.ts";
 import { cursor } from "./cursor.ts";
 import { opencode } from "./opencode.ts";
 import { pi } from "./pi.ts";
+import { vibe } from "./vibe.ts";
 
-export const agents = [claudeCode, codex, copilot, cursor, opencode, pi];
+export const agents = [claudeCode, codex, copilot, cursor, opencode, pi, vibe];

@@ -16,6 +16,7 @@ Each is a factory `(model, options?) => AgentProvider` exported from `@ai-hero/s
 | `cursor`     | cursor         | `CURSOR_API_KEY`                                                                               | `agent --print --output-format stream-json --model <m>` (stdin)       | yes             |
 | `opencode`   | opencode       | `OPENCODE_API_KEY`                                                                             | `opencode run --format json --model <m>` (stdin)                      | yes             |
 | `copilot`    | copilot        | `COPILOT_GITHUB_TOKEN`, which wins over `GH_TOKEN`/`GITHUB_TOKEN` and needs "Copilot Requests" | `copilot --output-format json --model <m>` (stdin)                    | yes             |
+| `vibe`       | vibe           | `MISTRAL_API_KEY`                                                                              | `vibe -p --output streaming --model <m>` (stdin)                      | yes             |
 
 ## Declare exactly the agent's key
 
@@ -30,6 +31,7 @@ Declare the agent's key empty (`KEY=`) so the value comes from the shell, and de
 - **The model:** the agent really ran the cheap model. Read it from its own record:
   - claudeCode writes a session to `~/.claude/projects/<encoded cwd>/` on the host after each run (`src/SessionStore.ts`). In a world that HOME is the world's, so `grep -o '"model":"[^"]*"' <world>/home/.claude/projects/*/*.jsonl` shows the model.
   - pi and codex keep sessions in their own stores.
+  - vibe's captured session is a tar under `~/.vibe/sandcastle-sessions/`; `tar -xOf <tar> --wildcards '*/meta.json'` shows its `config.active_model`.
   - For the others, quote the stream.
 - **Failure:** a non-zero agent exit fails the run with `<provider> exited with code <n>` (`src/Orchestrator.ts:191-204`). Quote it as the evidence.
 - **The success signal in each stream** (`src/AgentProvider.ts`):
@@ -41,6 +43,7 @@ Declare the agent's key empty (`KEY=`) so the value comes from the shell, and de
   | codex      | `item.completed` agent_message |
   | opencode   | `text`                         |
   | copilot    | `assistant.message`            |
+  | vibe       | assistant `message` entry      |
   | cursor     | claude-style `result`          |
 
   The orchestrator matches `<promise>COMPLETE</promise>` in the output only when the prompt asks for it.
