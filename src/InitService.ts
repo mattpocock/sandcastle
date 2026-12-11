@@ -702,18 +702,23 @@ export type HostBd =
   | { readonly _tag: "Found"; readonly version: string };
 
 export const parseBdVersion = (output: string): string | undefined =>
-  /\bbd version v?(?<version>\d+\.\d+\.\d+)\b/u.exec(output)?.groups?.version;
+  /\bbd version v?(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?)\b/u.exec(
+    output,
+  )?.groups?.version;
 
+/** Compares `x.y.z` versions; a pre-release (`1.3.2-rc.1`) sorts below its release. */
 const compareVersions = (a: string, b: string): number => {
-  const pa = a.split(".").map(Number);
-  const pb = b.split(".").map(Number);
+  const [coreA = "", preA] = a.split("-", 2);
+  const [coreB = "", preB] = b.split("-", 2);
+  const pa = coreA.split(".").map(Number);
+  const pb = coreB.split(".").map(Number);
   for (let i = 0; i < 3; i++) {
     const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
     if (diff !== 0) {
       return diff;
     }
   }
-  return 0;
+  return Number(preA === undefined) - Number(preB === undefined);
 };
 
 /**

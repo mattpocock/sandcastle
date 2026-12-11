@@ -2778,6 +2778,10 @@ describe("parseBdVersion", () => {
     ).toBe("1.3.2");
   });
 
+  it("keeps a pre-release tag, so `1.3.2-rc.1` isn't read as `1.3.2`", () => {
+    expect(parseBdVersion("bd version 1.3.2-rc.1 (abc)\n")).toBe("1.3.2-rc.1");
+  });
+
   it("returns undefined for output with no version", () => {
     expect(parseBdVersion("command not found")).toBeUndefined();
   });
@@ -2801,6 +2805,21 @@ describe("beadsVersionWarning", () => {
     expect(beadsVersionWarning({ _tag: "Found", version: "1.10.0" })).toContain(
       "Set ARG BEADS_VERSION in the Dockerfile to 1.10.0",
     );
+  });
+
+  it("warns about a pre-release of the image's bd, which sorts below it", () => {
+    const warning = beadsVersionWarning({
+      _tag: "Found",
+      version: "1.3.4-rc.1",
+    });
+    expect(warning).toContain("bd 1.3.4-rc.1");
+    expect(warning).toContain("Upgrade the host's bd to 1.3.4");
+  });
+
+  it("warns about a pre-release of a newer bd as newer", () => {
+    expect(
+      beadsVersionWarning({ _tag: "Found", version: "1.3.5-rc.1" }),
+    ).toContain("Set ARG BEADS_VERSION in the Dockerfile to 1.3.5-rc.1");
   });
 
   it("warns when bd isn't on the host", () => {
