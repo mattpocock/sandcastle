@@ -98,7 +98,7 @@ export const seatbeltNetwork = (network: unknown): "host" | "none" => {
 
 export const seatbeltMounts = (
   mounts: readonly MountConfig[],
-): IdentityMount[] => resolveIdentityMounts("seatbelt", mounts, SANDBOX_HOME);
+): IdentityMount[] => resolveIdentityMounts("seatbelt", mounts);
 
 /** What every exec of one sandbox shares: its policy and its env. */
 export interface SandboxSetup {
