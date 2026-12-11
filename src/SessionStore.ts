@@ -559,6 +559,14 @@ export const cursorHostChatsDir = (): string =>
 export const opencodeHostSessionsDir = (): string =>
   join(homeDir(), ".local", "share", "opencode", "sandcastle-sessions");
 
+/** Where `vibe()` keeps captured sessions on the host, one tar per session. */
+export const vibeHostSessionsDir = (): string =>
+  join(homeDir(), ".vibe", "sandcastle-sessions");
+
+/** Mistral Vibe's own directory for a session on the host, where a no-sandbox run keeps it. */
+export const vibeHostSessionDir = (id: string): string =>
+  join(homeDir(), ".vibe", "logs", "session", "unified", id);
+
 /** OpenCode's own database on the host, where a no-sandbox run keeps its sessions. */
 export const opencodeHostDatabase = (): string =>
   join(homeDir(), ".local", "share", "opencode", "opencode.db");

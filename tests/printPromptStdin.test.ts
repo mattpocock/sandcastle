@@ -20,10 +20,11 @@ import {
   cursor,
   opencode,
   run,
+  vibe,
 } from "@ai-hero/sandcastle";
 import { noSandbox } from "@ai-hero/sandcastle/sandboxes/no-sandbox";
 
-// cursor(), opencode() and copilot() hand the prompt to their agent on stdin,
+// cursor(), opencode(), copilot() and vibe() hand the prompt to their agent on stdin,
 // as claudeCode(), codex() and pi() do. A prompt on the command line fails
 // before the agent starts once it passes Linux's per-argument limit (128 KiB,
 // `spawn E2BIG`, #968), and on Windows whenever it has a newline, since npm's
@@ -59,6 +60,11 @@ const AGENTS: readonly {
     name: "copilot",
     bin: "copilot",
     make: (env) => copilot("gpt-5.4", { env, captureSessions: false }),
+  },
+  {
+    name: "vibe",
+    bin: "vibe",
+    make: (env) => vibe("mistral-large-4-0", { env, captureSessions: false }),
   },
 ];
 
