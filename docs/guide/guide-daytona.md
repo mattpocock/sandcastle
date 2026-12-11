@@ -92,3 +92,4 @@ Each page below holds the complete example for one agent on Daytona:
 - [Cursor](./guide-cursor-daytona.md)
 - [OpenCode](./guide-opencode-daytona.md)
 - [Pi](./guide-pi-daytona.md)
+- [Mistral Vibe](./guide-vibe-daytona.md)

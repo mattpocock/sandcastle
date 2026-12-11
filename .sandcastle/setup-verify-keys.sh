@@ -204,7 +204,7 @@ run_wizard() {
 # sandbox per stage. Every stage is skippable: a check whose key is missing
 # reports UNVERIFIABLE and names it.
 ENV_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/.env"
-TOTAL_STAGES=7
+TOTAL_STAGES=8
 
 # offer KEY "Label": true if KEY is unset and the human wants to add it now.
 offer() {
@@ -292,6 +292,15 @@ if offer ANTHROPIC_API_KEY "an Anthropic API key for Pi"; then
   step "Copy the key (starts sk-ant-); it is shown only once."
   ask_secret ANTHROPIC_API_KEY "Paste the Anthropic API key:"
   write_env ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"
+fi
+
+stage "Mistral Vibe: MISTRAL_API_KEY"
+note "Cost: billed per token to your Mistral account (checks run Mistral Large 4)."
+if offer MISTRAL_API_KEY "a Mistral API key for Vibe"; then
+  open_url "https://console.mistral.ai/api-keys"
+  step "Create a new key, name it 'sandcastle-verify', and copy it; it is shown only once."
+  ask_secret MISTRAL_API_KEY "Paste the Mistral API key:"
+  write_env MISTRAL_API_KEY "$MISTRAL_API_KEY"
 fi
 
 stage "Daytona: DAYTONA_API_KEY"

@@ -121,3 +121,4 @@ Each page below holds the complete example for one agent on Modal:
 - [Cursor](./guide-cursor-modal.md)
 - [OpenCode](./guide-opencode-modal.md)
 - [Pi](./guide-pi-modal.md)
+- [Mistral Vibe](./guide-vibe-modal.md)

@@ -16,6 +16,7 @@ import {
   opencode,
   pi,
   run,
+  vibe,
 } from "@ai-hero/sandcastle";
 
 // `extraArgs` on every agent provider: CLI arguments appended to the print
@@ -30,7 +31,15 @@ const stdin = process.env.READ_STDIN === "1" ? fs.readFileSync(0, "utf8") : null
 process.stdout.write(JSON.stringify({ argv: process.argv.slice(2), stdin }));
 `;
 
-const AGENT_BINS = ["claude", "codex", "pi", "agent", "opencode", "copilot"];
+const AGENT_BINS = [
+  "claude",
+  "codex",
+  "pi",
+  "agent",
+  "opencode",
+  "copilot",
+  "vibe",
+];
 
 interface Printed {
   readonly argv: readonly string[];
@@ -164,6 +173,16 @@ describe.skipIf(process.platform === "win32")(
       );
       expect(printed.argv.slice(-2)).toStrictEqual(["--max-ai-credits", "30"]);
       expect(printed.argv).toContain(`--resume=${SESSION}`);
+      expect(printed.stdin).toBe(PROMPT);
+    });
+
+    it("vibe: extraArgs come after Sandcastle's flags", () => {
+      const printed = printedArgv(
+        vibe("mistral-large-4-0", { extraArgs: ["--max-price", "0.5"] }),
+        SESSION,
+      );
+      expect(printed.argv.slice(-2)).toStrictEqual(["--max-price", "0.5"]);
+      expect(printed.argv).toContain("--resume");
       expect(printed.stdin).toBe(PROMPT);
     });
 

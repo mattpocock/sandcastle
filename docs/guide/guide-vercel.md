@@ -98,3 +98,4 @@ Each page below holds the complete example for one agent on Vercel Sandbox:
 - [Cursor](./guide-cursor-vercel.md)
 - [OpenCode](./guide-opencode-vercel.md)
 - [Pi](./guide-pi-vercel.md)
+- [Mistral Vibe](./guide-vibe-vercel.md)

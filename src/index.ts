@@ -65,6 +65,7 @@ export {
   cursor,
   opencode,
   pi,
+  vibe,
 } from "./AgentProvider.js";
 export type {
   AgentProvider,
@@ -76,6 +77,7 @@ export type {
   CursorOptions,
   OpenCodeOptions,
   PiOptions,
+  VibeOptions,
 } from "./AgentProvider.js";
 export type { CodexConfig } from "./codexConfig.js";
 export type { ClaudeCodeConfig } from "./claudeCodeConfig.js";

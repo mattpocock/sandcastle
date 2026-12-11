@@ -70,7 +70,7 @@ const matches: Equal<ForkNotSupportedError, Source> = true;
 // #endregion
 ```
 
-A session fork was asked of an agent provider whose CLI resumes a session but can't fork one: `copilot()` or `cursor()`. `result.fork()` throws it before any sandbox starts. `agentProvider` is the agent provider's name, such as `"copilot"`. It is a type only, so match it on `error._tag === "ForkNotSupportedError"`, or on `name`.
+A session fork was asked of an agent provider whose CLI resumes a session but can't fork one: `copilot()`, `cursor()` or `vibe()`. `result.fork()` throws it before any sandbox starts. `agentProvider` is the agent provider's name, such as `"copilot"`. It is a type only, so match it on `error._tag === "ForkNotSupportedError"`, or on `name`.
 
 Learn: [Session resume](./sessions-and-structured-output.md#session-resume).
 
@@ -94,6 +94,29 @@ const matches: Equal<NativeSandboxUnavailableError, Source> = true;
 ```
 
 A native sandbox provider can't run on this host: the OS is wrong, its tool isn't installed, or the kernel blocks it. `bwrap()` and `seatbelt()` check the host once per process, and throw it when called, before any worktree exists. `message` says why. `fixCommand` is a shell command that fixes the host, such as an install command, when there is one. Nothing wraps it, so `error instanceof NativeSandboxUnavailableError` matches it.
+
+Learn: [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider).
+
+## `NativeInteractiveNotSupportedError`
+
+```ts
+interface NativeInteractiveNotSupportedError extends Error {
+  readonly _tag: "NativeInteractiveNotSupportedError";
+  readonly message: string;
+  readonly provider: string;
+}
+
+// #region check
+import type { NativeInteractiveNotSupportedError as Source } from "@ai-hero/sandcastle";
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+const matches: Equal<NativeInteractiveNotSupportedError, Source> = true;
+// #endregion
+```
+
+`interactive()` was called with a native sandbox provider, which runs no interactive sessions. The top-level `interactive()`, and `interactive()` on a sandbox or a worktree, throw it before the agent starts. `provider` is the sandbox provider's name, such as `"bwrap"`. Nothing wraps it, so `error instanceof NativeInteractiveNotSupportedError` matches it.
 
 Learn: [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider).
 

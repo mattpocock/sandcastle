@@ -119,3 +119,4 @@ Each page below holds the complete example for one agent on Cloudflare Sandboxes
 - [Cursor](./guide-cursor-cloudflare.md)
 - [OpenCode](./guide-opencode-cloudflare.md)
 - [Pi](./guide-pi-cloudflare.md)
+- [Mistral Vibe](./guide-vibe-cloudflare.md)

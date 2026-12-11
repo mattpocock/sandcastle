@@ -31,7 +31,7 @@ Errors:
 ### `--agent`
 
 ```bash
---agent claude-code|codex|copilot|cursor|opencode|pi
+--agent claude-code|codex|copilot|cursor|opencode|pi|vibe
 ```
 
 The [agent provider](./pieces-of-a-run.md#agent-provider) the main file calls. It also picks the agent logins in [`.sandcastle/.env.example`](./config-directory.md#sandcastleenvexample) and the agent CLI the image installs. Init asks when it is omitted, with `claude-code` selected.
