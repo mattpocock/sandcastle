@@ -97,3 +97,4 @@ Each page below holds the complete example for one agent on E2B:
 - [Cursor](./guide-cursor-e2b.md)
 - [OpenCode](./guide-opencode-e2b.md)
 - [Pi](./guide-pi-e2b.md)
+- [Mistral Vibe](./guide-vibe-e2b.md)

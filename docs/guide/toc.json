@@ -65,7 +65,18 @@
     "guide-pi-sprites",
     "guide-pi-vercel",
     "guide-pi-daytona",
-    "guide-pi-cloudflare"
+    "guide-pi-cloudflare",
+    "guide-vibe-docker",
+    "guide-vibe-podman",
+    "guide-vibe-bwrap",
+    "guide-vibe-seatbelt",
+    "guide-vibe-no-sandbox",
+    "guide-vibe-e2b",
+    "guide-vibe-modal",
+    "guide-vibe-sprites",
+    "guide-vibe-vercel",
+    "guide-vibe-daytona",
+    "guide-vibe-cloudflare"
   ],
   "start": "quick-start",
   "groups": [
@@ -105,7 +116,8 @@
         "guide-copilot",
         "guide-cursor",
         "guide-opencode",
-        "guide-pi"
+        "guide-pi",
+        "guide-vibe"
       ]
     },
     {

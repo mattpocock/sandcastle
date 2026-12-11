@@ -280,6 +280,7 @@ Where the figure comes from depends on the [agent provider](./pieces-of-a-run.md
 - `claudeCode()`, `pi()`, `opencode()` and `copilot()` read it from the agent's output, on any sandbox.
 - `codex()` reads it from its captured session, so it needs a bind-mount sandbox provider and `captureSessions` on.
 - `cursor()` reports only a total for a turn, so its `contextWindow` is `undefined`.
+- `vibe()` reports only totals for a run or a session, so its `contextWindow` is `undefined`.
 
 ## `Timeouts`
 

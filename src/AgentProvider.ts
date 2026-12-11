@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, posix, relative } from "node:path";
 import { tmpdir } from "node:os";
@@ -2072,8 +2071,8 @@ const makeVibeSessionStorage = (options?: VibeOptions): AgentSessionStorage => {
       // A no-sandbox run resumes from Vibe's own store on the host.
       hostPathsById: (id) => [hostPath(id), vibeHostSessionDir(id)],
       sandboxPath: (_cwd, id, dirs) => posix.join(dirs.tmp, `${id}.tar`),
-      sandboxInterchange: async (handle) =>
-        vibeInterchange(store(sandboxDirsOf(handle).home)),
+      sandboxInterchange: (handle) =>
+        Promise.resolve(vibeInterchange(store(sandboxDirsOf(handle).home))),
     }),
     canFork: false,
   };
@@ -2085,13 +2084,40 @@ const vibeSessionFlags = (
   options: VibeOptions | undefined,
   resumeSession: string | undefined,
 ): string => {
-  // Vibe takes the model and thinking level only for a new session.
+  // Vibe takes the model and thinking level only for a new session, which
+  // Sandcastle names itself so its id is known before Vibe prints anything.
   if (resumeSession !== undefined) {
     return ` --resume ${shellEscape(resumeSession)}`;
   }
   const thinking =
     options?.thinking === undefined ? "" : ` --thinking ${options.thinking}`;
-  return ` --model ${shellEscape(model)}${thinking} --session-id ${randomUUID()}`;
+  return ` --model ${shellEscape(model)}${thinking} --session-id ${crypto.randomUUID()}`;
+};
+
+const buildVibePrintCommand = (
+  model: string,
+  options: VibeOptions | undefined,
+  {
+    prompt,
+    dangerouslySkipPermissions,
+    resumeSession,
+    forkSession,
+  }: AgentCommandOptions,
+): PrintCommand => {
+  if (resumeSession !== undefined && forkSession === true) {
+    throw new ForkNotSupportedError({
+      message:
+        "vibe cannot fork a session: its CLI resumes but has no fork. Use resume() to continue the session in place.",
+      agentProvider: "vibe",
+    });
+  }
+  const autoApprove = dangerouslySkipPermissions ? " --auto-approve" : "";
+  // `-p` with no text reads the prompt from stdin. `--trust` trusts the
+  // working directory for this run only.
+  return {
+    command: `vibe -p --output streaming --trust${autoApprove}${vibeSessionFlags(model, options, resumeSession)}${renderExtraArgs(options?.extraArgs)}`,
+    stdin: prompt,
+  };
 };
 
 /**
@@ -2108,27 +2134,8 @@ export const vibe = (
   captureSessions: options?.captureSessions ?? true,
   sessionStorage: makeVibeSessionStorage(options),
 
-  buildPrintCommand({
-    prompt,
-    dangerouslySkipPermissions,
-    resumeSession,
-    forkSession,
-  }: AgentCommandOptions): PrintCommand {
-    if (resumeSession !== undefined && forkSession === true) {
-      throw new ForkNotSupportedError({
-        message:
-          "vibe cannot fork a session: its CLI resumes but has no fork. Use resume() to continue the session in place.",
-        agentProvider: "vibe",
-      });
-    }
-    const autoApprove = dangerouslySkipPermissions ? " --auto-approve" : "";
-    // `-p` with no text reads the prompt from stdin. `--trust` trusts the
-    // working directory for this run only. Vibe streams the session id, but
-    // only once the run starts, so a new session is given one up front.
-    return {
-      command: `vibe -p --output streaming --trust${autoApprove}${vibeSessionFlags(model, options, resumeSession)}${renderExtraArgs(options?.extraArgs)}`,
-      stdin: prompt,
-    };
+  buildPrintCommand(commandOptions: AgentCommandOptions): PrintCommand {
+    return buildVibePrintCommand(model, options, commandOptions);
   },
 
   buildInteractiveArgs({

@@ -11,7 +11,7 @@ Every entry gives the **entry point** (what the user calls) and the **proof** (w
 | `run()`, `interactive()`, `createSandbox()`, `createWorktree()`                                                   | [entry-points.md](entry-points.md)                                                    |
 | Branch strategies: `head`, `merge-to-head`, `branch`                                                              | [where-commits-land.md](../../../../docs/guide/where-commits-land.md#branch-strategy) |
 | Sandboxes: bwrap, seatbelt, docker, podman, vercel, daytona, modal, sprites, cloudflare (and why never noSandbox) | [sandboxes.md](sandboxes.md)                                                          |
-| Agents: claudeCode, pi, codex, cursor, opencode, copilot                                                          | [agents.md](agents.md)                                                                |
+| Agents: claudeCode, pi, codex, cursor, opencode, copilot, vibe                                                    | [agents.md](agents.md)                                                                |
 
 ## Driving the JS API in a world
 

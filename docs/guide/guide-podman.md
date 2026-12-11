@@ -156,3 +156,4 @@ Each page below holds the complete example for one agent with Podman:
 - [Cursor](./guide-cursor-podman.md)
 - [OpenCode](./guide-opencode-podman.md)
 - [Pi](./guide-pi-podman.md)
+- [Mistral Vibe](./guide-vibe-podman.md)

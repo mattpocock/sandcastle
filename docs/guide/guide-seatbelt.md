@@ -145,3 +145,4 @@ Each page below holds the complete example for one agent with Seatbelt on macOS:
 - [Cursor](./guide-cursor-seatbelt.md)
 - [OpenCode](./guide-opencode-seatbelt.md)
 - [Pi](./guide-pi-seatbelt.md)
+- [Mistral Vibe](./guide-vibe-seatbelt.md)

@@ -87,3 +87,4 @@ Each page below holds the complete example for one agent without a sandbox:
 - [Cursor](./guide-cursor-no-sandbox.md)
 - [OpenCode](./guide-opencode-no-sandbox.md)
 - [Pi](./guide-pi-no-sandbox.md)
+- [Mistral Vibe](./guide-vibe-no-sandbox.md)
