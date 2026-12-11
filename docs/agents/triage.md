@@ -16,4 +16,4 @@ Edit the right-hand column to match whatever vocabulary you actually use.
 
 ---
 
-When triaging or implementing requests for new agent CLI support (e.g. gemini-cli, cursor), see `docs/agents/adding-an-agent-provider.md` — it lists the CLI/output capabilities a new agent must satisfy and the files to touch.
+When triaging a request for a new agent provider or sandbox provider, decide it with the gates in [`CONTRIBUTING.md`](../../CONTRIBUTING.md#should-a-provider-be-built-in). When building an agent provider that passed them, see `docs/agents/adding-an-agent-provider.md`: it lists the CLI/output capabilities a new agent must satisfy and the files to touch.

@@ -4,9 +4,9 @@ Sandcastle ships a small, chosen set of **built-in** sandbox providers: the loca
 
 ## What gets a remote provider in-tree
 
-A remote provider earns its place by being verified, not by being asked for. Before one ships, and again as its platform changes, it has to pass the repo's verify harness (`npm run verify`, see `.agents/skills/verify/SKILL.md`): a real agent on its cheapest model, in a real sandbox on that platform, inside an isolated world, with a clean ledger afterwards. The test suite mocks every sandbox, so only that run proves the seam works: streamed exec, stdin reaching the agent, file copy in and out, and teardown that leaves nothing behind.
+A remote provider earns its place by passing the three gates in [`CONTRIBUTING.md`](../CONTRIBUTING.md#should-a-provider-be-built-in) (Reach, Verifiable, Headless), not by being asked for. Once it ships, it has to keep passing the repo's verify harness (`npm run verify`, see `.agents/skills/verify/SKILL.md`) as its platform changes. The test suite mocks every sandbox, so only that run proves the seam works: streamed exec, stdin reaching the agent, file copy in and out, and teardown that leaves nothing behind.
 
-Sandcastle picks which platforms to take on by how well they fit the `IsolatedSandboxHandle` contract (`src/SandboxProvider.ts`) and whether it can keep verifying them. A request, a vote count or a ready-made PR doesn't count towards that.
+A request, a vote count or a ready-made PR doesn't count towards the gates.
 
 ## Why requests alone are out of scope
 
