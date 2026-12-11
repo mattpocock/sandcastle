@@ -1,6 +1,6 @@
 # Adding an agent provider
 
-This document is for contributors adding support for a new **agent** (e.g. Claude Code, Codex, gemini-cli) as a built-in **agent provider**. It covers:
+This document is for maintainers adding support for a new **agent** (e.g. Claude Code, Codex) as a built-in **agent provider**, once it has passed the gates in [`CONTRIBUTING.md`](../../CONTRIBUTING.md#should-a-provider-be-built-in). It covers:
 
 1. [Evaluating a new agent](#evaluating-a-new-agent) — the questionnaire used to decide whether an agent's CLI can be supported.
 2. [The `AgentProvider` interface](#the-agentprovider-interface) — what you implement.

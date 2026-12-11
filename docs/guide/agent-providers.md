@@ -11,3 +11,5 @@ This page lists every agent provider Sandcastle ships. Each one's Guide sets it 
 | [OpenCode](./guide-opencode.md)          | `--agent opencode`          | [`OPENCODE_API_KEY`](./environment-variables.md#opencode-api-key)                                                                                      | [`opencode()`](./agent-provider-api.md#opencode)     |
 | [Pi](./guide-pi.md)                      | `--agent pi`                | [`ANTHROPIC_API_KEY`](./environment-variables.md#anthropic-api-key)                                                                                    | [`pi()`](./agent-provider-api.md#pi)                 |
 | [Mistral Vibe](./guide-vibe.md)          | `--agent vibe`              | [`MISTRAL_API_KEY`](./environment-variables.md#mistral-api-key)                                                                                        | [`vibe()`](./agent-provider-api.md#vibe)             |
+
+Others publish agent providers as their own packages. [Community providers](./community-providers.md) lists them.
