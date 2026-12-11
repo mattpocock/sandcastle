@@ -34,6 +34,10 @@
       "import": "./dist/sandboxes/modal.js",
       "types": "./dist/sandboxes/modal.d.ts"
     },
+    "./sandboxes/floo": {
+      "import": "./dist/sandboxes/floo.js",
+      "types": "./dist/sandboxes/floo.d.ts"
+    },
     "./sandboxes/no-sandbox": {
       "import": "./dist/sandboxes/no-sandbox.js",
       "types": "./dist/sandboxes/no-sandbox.d.ts"
