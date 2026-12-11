@@ -13,6 +13,7 @@ import {
   cursor,
   opencode,
   pi,
+  vibe,
 } from "@ai-hero/sandcastle";
 
 // Session capture and resume run commands and copies inside the sandbox. A
@@ -87,6 +88,9 @@ const agents = (hostDir: string) => ({
   copilot: copilot("m", {
     sessionStorage: { hostSessionsDir: path.join(hostDir, "copilot") },
   }),
+  vibe: vibe("m", {
+    sessionStorage: { hostSessionsDir: path.join(hostDir, "vibe") },
+  }),
 });
 
 /** Capture a session out of the sandbox, then resume it back in. */
@@ -127,6 +131,7 @@ describe("session capture and resume inside a sandbox", () => {
     "cursor",
     "opencode",
     "copilot",
+    "vibe",
   ] as const;
 
   it.each(agentNames)(
