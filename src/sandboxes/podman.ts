@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { createBindMountSandboxProvider } from "../SandboxProvider.js";
 import { checkedRunArgs, PODMAN_OWNED_RUN_FLAGS } from "../engineRunArgs.js";
 import { engineExec } from "./engineExec.js";
+import { engineNotInstalled, inspectImage } from "./engineImage.js";
 import type {
   SandboxProvider,
   BindMountCreateOptions,
@@ -24,7 +25,6 @@ import {
   formatVolumeMount,
   processFileMountParents,
 } from "../mountUtils.js";
-import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { registerShutdown } from "../shutdownRegistry.js";
 import { engineEnv } from "../engineEnv.js";
 
@@ -197,7 +197,6 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
   const userns = options?.userns ?? "keep-id";
   const containerUid = options?.containerUid ?? 1000;
   const containerGid = options?.containerGid ?? 1000;
-  const maxOutputTailChars = options?.maxOutputTailChars ?? MAX_TAIL_CHARS;
   const sandboxHomedir = "/home/agent";
   const userMounts = options?.mounts
     ? resolveUserMounts(options.mounts, sandboxHomedir)
@@ -393,7 +392,7 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
         exec: engineExec({
           engine: "podman",
           containerName,
-          maxOutputTailChars,
+          maxOutputTailChars: options?.maxOutputTailChars,
         }),
 
         copyFileIn: async (
@@ -458,20 +457,14 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
 // Re-export for backwards compatibility
 export { defaultImageName } from "../mountUtils.js";
 
-const checkImageExists = async (imageName: string): Promise<void> =>
-  new Promise<void>((resolve, reject) => {
-    execFile("podman", ["image", "inspect", imageName], (error) => {
-      if (error) {
-        reject(
-          new Error(
-            `Image '${imageName}' not found locally. Build it first with 'podman build -t ${imageName} .'`,
-          ),
-        );
-      } else {
-        resolve();
-      }
-    });
+const checkImageExists = async (imageName: string): Promise<void> => {
+  await inspectImage({
+    engine: "podman",
+    imageName,
+    format: "{{.Id}}",
+    notBuilt: `Image '${imageName}' not found locally. Build it first with 'podman build -t ${imageName} .'`,
   });
+};
 
 const podmanMachineError = () =>
   new Error(
@@ -485,7 +478,7 @@ const checkPodmanMachine = async (): Promise<void> =>
       ["machine", "list", "--format", "json"],
       (error, stdout) => {
         if (error) {
-          reject(podmanMachineError());
+          reject(engineNotInstalled("podman", error) ?? podmanMachineError());
           return;
         }
         try {
