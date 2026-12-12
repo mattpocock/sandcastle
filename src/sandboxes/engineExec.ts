@@ -17,7 +17,8 @@ type ExecOptions = Parameters<BindMountSandboxHandle["exec"]>[1];
 interface EngineContainer {
   readonly engine: "docker" | "podman";
   readonly containerName: string;
-  readonly maxOutputTailChars: number;
+  /** `BoundedTail`'s default when undefined. */
+  readonly maxOutputTailChars: number | undefined;
 }
 
 /** Runs one `<engine> exec`, with `env` added to the command's env. */

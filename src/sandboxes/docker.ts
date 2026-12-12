@@ -18,6 +18,7 @@ import {
 import type { LinuxCapability } from "../DockerLifecycle.js";
 import { createBindMountSandboxProvider } from "../SandboxProvider.js";
 import { engineExec } from "./engineExec.js";
+import { inspectImage } from "./engineImage.js";
 import type {
   SandboxProvider,
   BindMountCreateOptions,
@@ -31,7 +32,6 @@ import {
   resolveUserMounts,
   processFileMountParents,
 } from "../mountUtils.js";
-import { MAX_TAIL_CHARS } from "../boundedTail.js";
 import { registerShutdown } from "../shutdownRegistry.js";
 
 /**
@@ -93,7 +93,6 @@ export const docker = (options?: DockerOptions): SandboxProvider => {
   const runArgs = dockerRunArgs(options);
   const configuredImageName = options?.imageName;
   const selinuxLabel = options?.selinuxLabel ?? "z";
-  const maxOutputTailChars = options?.maxOutputTailChars ?? MAX_TAIL_CHARS;
   const sandboxHomedir = "/home/agent";
   const userMounts = options?.mounts
     ? resolveUserMounts(options.mounts, sandboxHomedir)
@@ -216,7 +215,7 @@ export const docker = (options?: DockerOptions): SandboxProvider => {
         exec: engineExec({
           engine: "docker",
           containerName,
-          maxOutputTailChars,
+          maxOutputTailChars: options?.maxOutputTailChars,
         }),
 
         interactiveExec: async (
@@ -306,45 +305,23 @@ export { defaultImageName } from "../mountUtils.js";
 const checkImageUid = async (
   imageName: string,
   expectedUid: number,
-): Promise<void> =>
-  new Promise<void>((resolve, reject) => {
-    execFile(
-      "docker",
-      ["image", "inspect", imageName, "--format", "{{.Config.User}}"],
-      (error, stdout) => {
-        if (error) {
-          reject(
-            new Error(
-              `Image '${imageName}' not found locally. Build it first with 'sandcastle docker build-image'.`,
-            ),
-          );
-          return;
-        }
-        const imageUser = (stdout ?? "").trim();
-        if (!imageUser) {
-          // No USER directive in image — skip check
-          resolve();
-          return;
-        }
-        const uidPart = imageUser.split(":")[0] ?? "";
-        const imageUid = Number.parseInt(uidPart, 10);
-        if (isNaN(imageUid)) {
-          // Non-numeric user (e.g. "agent") — can't compare, skip check
-          resolve();
-          return;
-        }
-        if (imageUid === expectedUid) {
-          resolve();
-        } else {
-          reject(
-            new Error(
-              `UID mismatch: image '${imageName}' was built with UID ${imageUid}, ` +
-                `but the expected UID is ${expectedUid}. ` +
-                `Rebuild the image with 'sandcastle docker build-image', ` +
-                `or pass containerUid: ${imageUid} to docker() to match the image.`,
-            ),
-          );
-        }
-      },
-    );
+): Promise<void> => {
+  const stdout = await inspectImage({
+    engine: "docker",
+    imageName,
+    format: "{{.Config.User}}",
+    notBuilt: `Image '${imageName}' not found locally. Build it first with 'sandcastle docker build-image'.`,
   });
+  const imageUid = Number.parseInt(stdout.trim().split(":")[0] ?? "", 10);
+  // No USER directive in the image, or a non-numeric one (e.g. "agent"):
+  // can't compare, skip the check.
+  if (Number.isNaN(imageUid) || imageUid === expectedUid) {
+    return;
+  }
+  throw new Error(
+    `UID mismatch: image '${imageName}' was built with UID ${imageUid}, ` +
+      `but the expected UID is ${expectedUid}. ` +
+      `Rebuild the image with 'sandcastle docker build-image', ` +
+      `or pass containerUid: ${imageUid} to docker() to match the image.`,
+  );
+};

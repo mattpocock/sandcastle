@@ -78,7 +78,7 @@ export const collectEngineExec = (
     maxOutputTailChars,
   }: {
     readonly onLine: ((line: string) => void) | undefined;
-    readonly maxOutputTailChars: number;
+    readonly maxOutputTailChars: number | undefined;
   },
   done: (result: ExecResult) => void,
 ): void => {
