@@ -29,11 +29,13 @@ import {
   printFileDisplayStartup,
 } from "./run.js";
 import { withSandboxLifecycle, runHostHooks } from "./SandboxLifecycle.js";
+import { WorktreeError } from "./errors.js";
 import type { SyncError, SyncOutPathError } from "./errors.js";
 import type { SandboxHooks } from "./SandboxLifecycle.js";
 import {
   reuseSandboxFactoryLayer,
   SANDBOX_REPO_DIR,
+  resolveGitMounts,
   resolveNewWorktreeGitMounts,
 } from "./SandboxFactory.js";
 import type { MountEntry, SandboxService } from "./SandboxFactory.js";
@@ -42,9 +44,10 @@ import type {
   BindMountSandboxHandle,
   BindMountSandboxProvider,
   IsolatedSandboxHandle,
+  IsolatedSandboxProvider,
   NoSandboxHandle,
-  MergeToHeadBranchStrategy,
-  NamedBranchStrategy,
+  BranchStrategy,
+  HeadBranchStrategy,
   ExecResult,
 } from "./SandboxProvider.js";
 import { execOk } from "./sandboxSetup.js";
@@ -62,12 +65,13 @@ import { registerShutdown } from "./shutdownRegistry.js";
 import { assertInteractiveSupported } from "./nativeSandboxProvider.js";
 import { raceAbortSignal } from "./raceAbortSignal.js";
 import { validateTimeoutOptions } from "./validateTimeouts.js";
+import { assertHeadStrategyUsable } from "./headStrategy.js";
 
 /** Runs an Effect, rejecting with its own error (not a `FiberFailure`). */
 const runPromise = unwrapping(Effect.runPromise);
 
 /**
- * The options of `createSandbox()`.
+ * The options of `createSandbox()` on a worktree of its own.
  *
  * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#createsandboxoptions}
  */
@@ -76,6 +80,8 @@ export interface CreateSandboxOptions {
   readonly branch: string;
   /** The git ref a new `branch` starts from, `HEAD` by default. */
   readonly baseBranch?: string;
+  /** Not set here: `{ type: "head" }` takes `CreateHeadSandboxOptions`. */
+  readonly branchStrategy?: undefined;
   /** The sandbox provider, such as `docker()`. */
   readonly sandbox: SandboxProvider;
   /** The host repo directory, `process.cwd()` by default. */
@@ -96,6 +102,32 @@ export interface CreateSandboxOptions {
      */
     readonly bindMountHandle?: BindMountSandboxHandle;
   };
+}
+
+/**
+ * The options of `createSandbox()` under the head branch strategy.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#createheadsandboxoptions}
+ */
+export interface CreateHeadSandboxOptions<
+  P extends SandboxProvider = SandboxProvider,
+> {
+  /** The head branch strategy: the sandbox works directly in `cwd`. */
+  readonly branchStrategy: HeadBranchStrategy;
+  /** The sandbox provider, bind-mount or no-sandbox. */
+  readonly sandbox: [P] extends [IsolatedSandboxProvider] ? never : P;
+  /** The host repo directory the sandbox works in, `process.cwd()` by default. */
+  readonly cwd?: string;
+  /** Lifecycle hooks grouped by execution location (host or sandbox). */
+  readonly hooks?: SandboxHooks;
+  /** Timeouts for the built-in steps of creating the sandbox. */
+  readonly timeouts?: Timeouts;
+  /** Not allowed: the commits land on the branch `cwd` has checked out. */
+  readonly branch?: undefined;
+  /** Not allowed: no branch is created. */
+  readonly baseBranch?: undefined;
+  /** Not allowed: there is no worktree to copy into. */
+  readonly copyToWorktree?: undefined;
 }
 
 /**
@@ -227,14 +259,14 @@ export interface CloseResult {
 }
 
 /**
- * A reusable sandbox on a worktree, for several runs.
+ * A reusable sandbox, for several runs.
  *
  * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#sandbox}
  */
 export interface Sandbox {
-  /** The branch the worktree is on. */
+  /** The branch the worktree is on; under head, the branch `cwd` had checked out when the sandbox was created. */
   readonly branch: string;
-  /** Host path to the worktree. */
+  /** Host path to the worktree; under head, to `cwd`. */
   readonly worktreePath: string;
   /**
    * The provider's id for this sandbox, for a supervisor outside this process
@@ -276,7 +308,7 @@ export interface Sandbox {
   ): Promise<SandboxInteractiveResult>;
   /** Runs a shell command in the sandbox and resolves with its result, even on a non-zero exit code. */
   exec(command: string, options?: SandboxExecOptions): Promise<ExecResult>;
-  /** Tear down the sandbox and worktree. */
+  /** Tears down the sandbox, and the worktree `createSandbox()` made for it. Never removes `cwd`. */
   close(): Promise<CloseResult>;
   /** Auto teardown via `await using`. */
   [Symbol.asyncDispose](): Promise<void>;
@@ -328,13 +360,31 @@ interface SandboxHandleContext {
   readonly sandboxProviderEnv: Record<string, string>;
   readonly applyToHost: () => Effect.Effect<void, SyncError | SyncOutPathError>;
   readonly timeouts?: Timeouts;
-  /** Worktree branch strategy. Set only when the handle is backed by a
-   *  `createWorktree(...)` handle; absent for top-level `createSandbox()`,
-   *  which is always explicit-branch. When `type === "merge-to-head"`, each
+  /** Set when the handle is backed by a `createWorktree(...)` handle or is
+   *  `createSandbox()`'s under head; absent for `createSandbox({ branch })`,
+   *  which is explicit-branch. When `type === "merge-to-head"`, each
    *  run()/interactive() routes through the lifecycle's merge step and the
-   *  worktree's source branch is preserved across calls. */
-  readonly branchStrategy?: MergeToHeadBranchStrategy | NamedBranchStrategy;
+   *  worktree's source branch is preserved across calls. When `type ===
+   *  "head"`, each one works on the branch checked out as it starts. */
+  readonly branchStrategy?: BranchStrategy;
 }
+
+/**
+ * @internal `ctx` for one run()/interactive(). Under head, `cwd` is the user's
+ * checkout and may have switched branches since the sandbox was created, so
+ * its branch is read again, as each head-mode run() does.
+ */
+const refreshHeadBranch = async (
+  ctx: SandboxHandleContext,
+): Promise<SandboxHandleContext> =>
+  ctx.branchStrategy?.type === "head"
+    ? {
+        ...ctx,
+        branch: await runPromise(
+          WorktreeManager.getCurrentBranch(ctx.hostRepoDir),
+        ),
+      }
+    : ctx;
 
 /**
  * @internal Applies an agent provider's `env` to its print command.
@@ -620,7 +670,7 @@ const orchestrateOnSandbox = (
  * the result's `.resume()` / `.fork()`.
  */
 const runOnSandbox = async (
-  ctx: SandboxHandleContext,
+  handleCtx: SandboxHandleContext,
   runOptions: SandboxRunOptions,
   rerun: (options: SandboxRunOptions) => Promise<SandboxRunResult>,
 ): Promise<SandboxRunResult> => {
@@ -629,10 +679,11 @@ const runOnSandbox = async (
 
   // The container was started before this agent was chosen, so the
   // agent's env is applied to its own process instead (see withAgentEnv).
-  const provider = withAgentEnv(runOptions.agent, ctx.sandboxProviderEnv);
+  const provider = withAgentEnv(runOptions.agent, handleCtx.sandboxProviderEnv);
 
-  await assertRunOptionsValid(runOptions, provider, ctx);
+  await assertRunOptionsValid(runOptions, provider, handleCtx);
 
+  const ctx = await refreshHeadBranch(handleCtx);
   const resolvedPrompt = await resolveRunPrompt(ctx, runOptions);
   const resolvedLogging = resolveRunLogging(
     runOptions,
@@ -670,9 +721,9 @@ const runOnSandbox = async (
 
 /**
  * @internal Builds a Sandbox handle with run() and interactive() methods.
- * The close callback controls teardown behavior — top-level createSandbox()
- * cleans up both container and worktree, while worktree-backed sandboxes
- * only tear down the container.
+ * The close callback controls teardown behavior — createSandbox({ branch })
+ * cleans up both container and worktree, while worktree-backed and head
+ * sandboxes only tear down the container.
  */
 const buildSandboxHandle = (
   ctx: SandboxHandleContext,
@@ -734,6 +785,7 @@ const buildSandboxHandle = (
       }
       const interactiveExecFn =
         providerHandle.interactiveExec.bind(providerHandle);
+      const { branch: sessionBranch } = await refreshHeadBranch(ctx);
 
       let lifecycleResult;
       try {
@@ -743,7 +795,7 @@ const buildSandboxHandle = (
               prompt,
               promptFile,
               promptArgs: interactiveOptions.promptArgs,
-              branch,
+              branch: sessionBranch,
               hostRepoDir,
             });
 
@@ -751,7 +803,7 @@ const buildSandboxHandle = (
               {
                 hostRepoDir,
                 sandboxRepoDir,
-                branch: mergeToHead ? undefined : branch,
+                branch: mergeToHead ? undefined : sessionBranch,
                 hostWorktreePath: worktreePath,
                 applyToHost,
                 timeouts,
@@ -829,7 +881,7 @@ const buildSandboxHandle = (
   return sandboxHandle;
 };
 
-/** @internal Options for createSandboxFromWorktree — used by worktree.createSandbox(). */
+/** @internal Options for createSandboxFromWorktree — used by worktree.createSandbox() and head mode. */
 export interface CreateSandboxFromWorktreeOptions {
   readonly branch: string;
   readonly worktreePath: string;
@@ -838,12 +890,13 @@ export interface CreateSandboxFromWorktreeOptions {
   readonly hooks?: SandboxHooks;
   readonly copyToWorktree?: string[];
   readonly timeouts?: Timeouts;
-  /** Forwarded to the Sandbox handle. Set by `createWorktree` so the handle
-   *  can route run()/interactive() correctly: for `merge-to-head`, each call
-   *  merges back to the host's current branch and the worktree's source
-   *  branch is preserved; for `branch`, the lifecycle is driven as
-   *  explicit-branch mode. Absent for top-level `createSandbox()`. */
-  readonly branchStrategy?: MergeToHeadBranchStrategy | NamedBranchStrategy;
+  /** Forwarded to the Sandbox handle, so it can route run()/interactive()
+   *  correctly: for `merge-to-head`, each call merges back to the host's
+   *  current branch and the worktree's source branch is preserved; for
+   *  `branch`, the lifecycle is driven as explicit-branch mode; for `head`,
+   *  `worktreePath` is `hostRepoDir` itself and the branch is whichever one
+   *  it has checked out. */
+  readonly branchStrategy?: BranchStrategy;
   readonly _test?: {
     readonly buildSandbox?: (sandboxDir: string) => SandboxService;
     /**
@@ -865,9 +918,33 @@ interface StartProviderSandboxOptions {
   readonly worktreePath: string;
   readonly env: Record<string, string>;
   readonly copyToWorktree: string[] | undefined;
+  readonly branchStrategy: BranchStrategy | undefined;
   /** Temp dirs behind the git mounts get pushed here, for the caller to remove. */
   readonly mountsToClean: MountEntry[];
 }
+
+/**
+ * The git mounts for a sandbox on `worktreePath`. Under head that is the host
+ * repo itself, so its own `.git` is mounted, as `run()` does; a repo whose
+ * `.git` can't be read fails, since the agent could commit nothing.
+ */
+const resolveSandboxGitMounts = ({
+  hostRepoDir,
+  worktreePath,
+  branchStrategy,
+}: StartProviderSandboxOptions) =>
+  branchStrategy?.type === "head"
+    ? resolveGitMounts(join(worktreePath, ".git")).pipe(
+        Effect.mapError(
+          (e) =>
+            new WorktreeError({
+              message: `Failed to resolve git mounts: ${String(e)}`,
+            }),
+        ),
+      )
+    : resolveNewWorktreeGitMounts(hostRepoDir).pipe(
+        Effect.catchAll(() => Effect.succeed<MountEntry[]>([])),
+      );
 
 /**
  * Starts a bind-mount provider's sandbox on `worktreePath`, after resolving
@@ -875,16 +952,11 @@ interface StartProviderSandboxOptions {
  */
 const startBindMountWithGitMounts = (
   provider: BindMountSandboxProvider,
-  {
-    hostRepoDir,
-    worktreePath,
-    env,
-    mountsToClean,
-  }: StartProviderSandboxOptions,
-) =>
-  resolveNewWorktreeGitMounts(hostRepoDir).pipe(
+  options: StartProviderSandboxOptions,
+) => {
+  const { hostRepoDir, worktreePath, env, mountsToClean } = options;
+  return resolveSandboxGitMounts(options).pipe(
     Effect.provide(NodeFileSystem.layer),
-    Effect.catchAll(() => Effect.succeed([])),
     // Patch git mounts for Windows worktree compatibility (ADR-0006)
     Effect.flatMap((gitMounts) =>
       patchGitMountsForWindows(gitMounts, worktreePath, SANDBOX_REPO_DIR),
@@ -903,6 +975,7 @@ const startBindMountWithGitMounts = (
       }),
     ),
   );
+};
 
 /** Starts `provider`'s sandbox on `worktreePath`, whatever its tag. */
 const startProviderSandbox = (options: StartProviderSandboxOptions) => {
@@ -988,7 +1061,7 @@ const startSandboxOnWorktree = ({
   readonly options: Pick<
     CreateSandboxOptions,
     "sandbox" | "_test" | "copyToWorktree"
-  >;
+  > & { readonly branchStrategy?: BranchStrategy | undefined };
   readonly hostRepoDir: string;
   readonly worktreePath: string;
   readonly mountsToClean: MountEntry[];
@@ -1013,6 +1086,7 @@ const startSandboxOnWorktree = ({
       worktreePath,
       env,
       copyToWorktree: options.copyToWorktree,
+      branchStrategy: options.branchStrategy,
       mountsToClean,
     });
     return {
@@ -1132,7 +1206,8 @@ const startSandboxWithReadyHooks = (
 /**
  * @internal Creates a sandbox backed by an existing worktree.
  * Split ownership: close() tears down the container only, leaving the worktree intact.
- * Used by Worktree.createSandbox().
+ * Used by Worktree.createSandbox(), and by createSandbox() under head, where
+ * the "worktree" is the user's own checkout.
  */
 export const createSandboxFromWorktree = async (
   options: CreateSandboxFromWorktreeOptions,
@@ -1292,11 +1367,48 @@ const closeSandboxAndWorktree = (target: {
   });
 
 /**
- * Creates a worktree on a branch and starts a sandbox on it that several runs can reuse.
- *
- * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#createsandbox}
+ * @internal `createSandbox()` under the head branch strategy: the sandbox works
+ * on `cwd` itself. Nothing here, on success, failure or shutdown, removes or
+ * resets `cwd`: the sandbox goes through `createSandboxFromWorktree`, whose
+ * teardown is the provider and the git mounts' temp dirs only. There is no
+ * shutdown message either, since it would suggest `git worktree remove` on the
+ * user's checkout; each provider stops its own sandbox on SIGINT/SIGTERM.
  */
-export const createSandbox = async (
+const createHeadSandbox = async (
+  options: CreateHeadSandboxOptions,
+): Promise<Sandbox> => {
+  const { branchStrategy, sandbox, hooks, timeouts } = options;
+  validateTimeoutOptions(options);
+  assertHeadStrategyUsable(options);
+  if (options.branch !== undefined || options.baseBranch !== undefined) {
+    throw new Error(
+      "branch and baseBranch are not supported with head branch strategy. " +
+        "In head mode the commits land on the branch cwd has checked out.",
+    );
+  }
+
+  const { hostRepoDir, branch } = await runPromise(
+    Effect.gen(function* () {
+      const dir = yield* resolveCwd(options.cwd);
+      const currentBranch = yield* WorktreeManager.getCurrentBranch(dir);
+      yield* runHostHooks(hooks?.host?.onWorktreeReady ?? [], dir);
+      return { hostRepoDir: dir, branch: currentBranch };
+    }).pipe(Effect.provide(NodeContext.layer)),
+  );
+
+  return createSandboxFromWorktree({
+    branch,
+    worktreePath: hostRepoDir,
+    hostRepoDir,
+    sandbox,
+    hooks,
+    timeouts,
+    branchStrategy,
+  });
+};
+
+/** @internal `createSandbox({ branch })`: the sandbox works on a worktree made for it. */
+const createWorktreeSandbox = async (
   options: CreateSandboxOptions,
 ): Promise<Sandbox> => {
   const { branch } = options;
@@ -1346,3 +1458,20 @@ export const createSandbox = async (
     },
   );
 };
+
+const isHeadOptions = <P extends SandboxProvider>(
+  options: CreateSandboxOptions | CreateHeadSandboxOptions<P>,
+): options is CreateHeadSandboxOptions<P> =>
+  options.branchStrategy?.type === "head";
+
+/**
+ * Starts a sandbox that several runs can reuse, on a worktree it creates or, under head, on `cwd` itself.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/create-sandbox#createsandbox}
+ */
+export const createSandbox = async <P extends SandboxProvider>(
+  options: CreateSandboxOptions | CreateHeadSandboxOptions<P>,
+): Promise<Sandbox> =>
+  isHeadOptions(options)
+    ? createHeadSandbox(options)
+    : createWorktreeSandbox(options);

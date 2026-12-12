@@ -27,10 +27,19 @@ export const spawnSandboxHolder = async (
   providerName: string,
   repo: string,
   seconds: string,
-): Promise<ChildProcess> => {
+): Promise<ChildProcess> => spawnHolder([providerName, repo, seconds]);
+
+/** `spawnSandboxHolder`, with the sandbox on `repo` itself (head) rather than a worktree of it. */
+export const spawnHeadSandboxHolder = async (
+  providerName: string,
+  repo: string,
+  seconds: string,
+): Promise<ChildProcess> => spawnHolder([providerName, repo, seconds, "head"]);
+
+const spawnHolder = async (args: readonly string[]): Promise<ChildProcess> => {
   const holder = spawn(
     process.execPath,
-    ["--import", TSX_LOADER, HOLDER, providerName, repo, seconds],
+    ["--import", TSX_LOADER, HOLDER, ...args],
     {
       env: { ...process.env, TSX_TSCONFIG_PATH: TESTS_TSCONFIG },
       stdio: ["ignore", "pipe", "pipe"],

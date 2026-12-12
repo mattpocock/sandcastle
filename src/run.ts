@@ -50,6 +50,7 @@ import { StructuredOutputError } from "./Output.js";
 import type { PromptError } from "./errors.js";
 import { extractStructuredOutput } from "./extractStructuredOutput.js";
 import { validateTimeoutOptions } from "./validateTimeouts.js";
+import { assertHeadStrategyUsable } from "./headStrategy.js";
 import { buildContextWindowLines } from "./ContextWindow.js";
 
 /** Runs an Effect, rejecting with its own error (not a `FiberFailure`). */
@@ -437,31 +438,6 @@ export interface RunResult {
     options?: ResumeRunResultOptions,
   ) => Promise<RunResult>;
 }
-
-/** Fails when the branch strategy can't be used with the other options. */
-const validateBranchOptions = (
-  options: RunOptions,
-  branchType: BranchStrategy["type"],
-): void => {
-  // Validate: head strategy is not supported with isolated providers
-  if (branchType === "head" && options.sandbox.tag === "isolated") {
-    throw new Error(
-      "head branch strategy is not supported with isolated providers",
-    );
-  }
-
-  // Validate: copyToWorktree is incompatible with head strategy
-  if (
-    branchType === "head" &&
-    options.copyToWorktree &&
-    options.copyToWorktree.length > 0
-  ) {
-    throw new Error(
-      "copyToWorktree is not supported with head branch strategy. " +
-        "In head mode the host working directory is bind-mounted directly.",
-    );
-  }
-};
 
 /** Fails on an impossible resume/fork combination; whether this run resumes. */
 const validateSessionOptions = (
@@ -990,7 +966,9 @@ export async function run(
 
   // Validate: timeouts must be positive (0 would fire before the agent's first output)
   validateTimeoutOptions(options);
-  validateBranchOptions(options, branchStrategy.type);
+  if (branchStrategy.type === "head") {
+    assertHeadStrategyUsable(options);
+  }
   const isResuming = validateSessionOptions(options, maxIterations);
   const outputMaxRetries = validateOutputOptions(options, maxIterations);
 

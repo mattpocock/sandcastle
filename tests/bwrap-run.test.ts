@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { BranchStrategy } from "@ai-hero/sandcastle";
-import { claudeCode, opencode, run } from "@ai-hero/sandcastle";
+import { claudeCode, createSandbox, opencode, run } from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import {
   NATIVE_PROVIDERS,
@@ -271,6 +271,45 @@ describe.skipIf(skipsHere(BWRAP))(
         "fake-session-marker",
       );
       expect(git("branch", "--list", "sandcastle/*")).toBe("");
+    }, 30_000);
+
+    it("reuses one head sandbox on a linked worktree, sessions included", async () => {
+      const linked = path.join(scratch, "linked");
+      git("worktree", "add", "-q", "-b", "linked", linked);
+      const base = git("rev-parse", "linked");
+      const sandbox = await createSandbox({
+        branchStrategy: { type: "head" },
+        sandbox: bwrap({
+          mounts: [{ hostPath: fakeBin, sandboxPath: fakeBin, readonly: true }],
+        }),
+        cwd: linked,
+      });
+
+      const first = await sandbox.run({
+        agent: claudeCode("claude-opus-5-5", {
+          sessionStorage: { hostProjectsDir: path.join(scratch, "projects") },
+        }),
+        prompt: "First turn.",
+        logging: { type: "file", path: path.join(scratch, "run.log") },
+      });
+      const second = await first.resume?.("Second turn.");
+      await sandbox.close();
+
+      expect(first.commits).toStrictEqual([
+        { sha: git("rev-parse", "linked~1") },
+      ]);
+      expect(second?.commits).toStrictEqual([
+        { sha: git("rev-parse", "linked") },
+      ]);
+      expect(git("rev-parse", "linked~2")).toBe(base);
+      expect(
+        readFileSync(String(first.iterations[0]?.sessionFilePath), "utf8"),
+      ).toContain("fake-session-marker");
+      expect(git("show", "linked:agent.txt")).toContain("Second turn.");
+      expect(readFileSync(path.join(linked, "agent.txt"), "utf8")).toContain(
+        "Second turn.",
+      );
+      expect(git("rev-parse", "main")).toBe(base);
     }, 30_000);
 
     it("keeps a slow but streaming agent alive past the idle timeout", async () => {

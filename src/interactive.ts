@@ -45,6 +45,7 @@ import { raceAbortSignal } from "./raceAbortSignal.js";
 import { resolveCwd } from "./resolveCwd.js";
 import type { Timeouts } from "./run.js";
 import { validateTimeoutOptions } from "./validateTimeouts.js";
+import { assertHeadStrategyUsable } from "./headStrategy.js";
 
 /** Runs an Effect, rejecting with its own error (not a `FiberFailure`). */
 const runPromise = unwrapping(Effect.runPromise);
@@ -151,23 +152,11 @@ export const interactive = async (
       ? { type: "merge-to-head" }
       : { type: "head" }); // "bind-mount" and "none" both default to head
 
-  // Validate: head strategy is not supported with isolated providers
-  if (branchStrategy.type === "head" && resolvedSandbox.tag === "isolated") {
-    throw new Error(
-      "head branch strategy is not supported with isolated providers",
-    );
-  }
-
-  // Validate: copyToWorktree is incompatible with head strategy
-  if (
-    branchStrategy.type === "head" &&
-    options.copyToWorktree &&
-    options.copyToWorktree.length > 0
-  ) {
-    throw new Error(
-      "copyToWorktree is not supported with head branch strategy. " +
-        "In head mode the host working directory is bind-mounted directly.",
-    );
+  if (branchStrategy.type === "head") {
+    assertHeadStrategyUsable({
+      sandbox: resolvedSandbox,
+      copyToWorktree: options.copyToWorktree,
+    });
   }
 
   // Validate buildInteractiveArgs is available

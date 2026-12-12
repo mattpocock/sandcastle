@@ -7,9 +7,16 @@
 ```ts
 // #region check
 import type * as sandcastle from "@ai-hero/sandcastle";
-import type { CreateSandboxOptions, Sandbox } from "@ai-hero/sandcastle";
+import type {
+  CreateHeadSandboxOptions,
+  CreateSandboxOptions,
+  Sandbox,
+  SandboxProvider,
+} from "@ai-hero/sandcastle";
 // #endregion
-declare function createSandbox(options: CreateSandboxOptions): Promise<Sandbox>;
+declare function createSandbox<P extends SandboxProvider>(
+  options: CreateSandboxOptions | CreateHeadSandboxOptions<P>,
+): Promise<Sandbox>;
 // #region check
 type Equal<X, Y> =
   (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2
@@ -19,11 +26,11 @@ true satisfies Equal<typeof createSandbox, typeof sandcastle.createSandbox>;
 // #endregion
 ```
 
-Creates a [worktree](./where-commits-land.md#worktree) on `branch`, starts a sandbox on it, and runs its [hooks](./hooks.md) once. The sandbox stays up until you close it. See [reusable sandbox](./beyond-run.md#reusable-sandbox).
+Creates a [worktree](./where-commits-land.md#worktree) on `branch`, starts a sandbox on it, and runs its [hooks](./hooks.md) once. Under the head [branch strategy](./where-commits-land.md#branch-strategy), it starts the sandbox on `cwd` itself, and creates no worktree or branch. The sandbox stays up until you close it. See [reusable sandbox](./beyond-run.md#reusable-sandbox).
 
-- **Parameters**: `options`, a [`CreateSandboxOptions`](#createsandboxoptions).
+- **Parameters**: `options`, a [`CreateSandboxOptions`](#createsandboxoptions), or a [`CreateHeadSandboxOptions`](#createheadsandboxoptions) for head.
 - **Returns**: a [`Sandbox`](#sandbox).
-- **Errors**: rejects when `cwd` does not exist or is not a directory ([`CwdError`](./errors.md#cwderror)), or when a timeout is zero, negative or `NaN`. It also rejects when creating the worktree, copying `copyToWorktree`, starting the sandbox or a hook fails.
+- **Errors**: rejects when `cwd` does not exist or is not a directory ([`CwdError`](./errors.md#cwderror)), or when a timeout is zero, negative or `NaN`. It also rejects when creating the worktree, copying `copyToWorktree`, starting the sandbox or a hook fails. Under head, it rejects an isolated sandbox provider, `branch`, `baseBranch` and `copyToWorktree` before it starts anything.
 
 ## `CreateSandboxOptions`
 
@@ -39,6 +46,7 @@ import type {
 interface CreateSandboxOptions {
   readonly branch: string;
   readonly baseBranch?: string;
+  readonly branchStrategy?: undefined;
   readonly sandbox: SandboxProvider;
   readonly cwd?: string;
   readonly hooks?: SandboxHooks;
@@ -57,7 +65,7 @@ true satisfies Equal<
 // #endregion
 ```
 
-The options of [`createSandbox()`](#createsandbox).
+The options of [`createSandbox()`](#createsandbox) on a worktree of its own. `branchStrategy` is never set here: pass a [`CreateHeadSandboxOptions`](#createheadsandboxoptions) for head.
 
 | Option           | Default                             | What it does                                                                                                                                                                           |
 | ---------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -68,6 +76,52 @@ The options of [`createSandbox()`](#createsandbox).
 | `hooks`          | none                                | The [host hooks](./hooks.md#host-hooks) and [sandbox hooks](./hooks.md#sandbox-hooks). Each runs once: `host.onWorktreeReady` before the sandbox starts, the rest once it has started. |
 | `copyToWorktree` | none                                | Host paths, relative to the repo, to copy into the worktree before the sandbox starts.                                                                                                 |
 | `timeouts`       | see [`Timeouts`](./run.md#timeouts) | Timeouts for the built-in steps.                                                                                                                                                       |
+
+## `CreateHeadSandboxOptions`
+
+```ts
+// #region check
+import type * as sandcastle from "@ai-hero/sandcastle";
+import type {
+  HeadBranchStrategy,
+  IsolatedSandboxProvider,
+  SandboxHooks,
+  SandboxProvider,
+  Timeouts,
+} from "@ai-hero/sandcastle";
+// #endregion
+interface CreateHeadSandboxOptions<
+  P extends SandboxProvider = SandboxProvider,
+> {
+  readonly branchStrategy: HeadBranchStrategy;
+  readonly sandbox: [P] extends [IsolatedSandboxProvider] ? never : P;
+  readonly cwd?: string;
+  readonly hooks?: SandboxHooks;
+  readonly timeouts?: Timeouts;
+  readonly branch?: undefined;
+  readonly baseBranch?: undefined;
+  readonly copyToWorktree?: undefined;
+}
+// #region check
+type Equal<X, Y> =
+  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2
+    ? true
+    : false;
+true satisfies Equal<
+  CreateHeadSandboxOptions,
+  sandcastle.CreateHeadSandboxOptions
+>;
+// #endregion
+```
+
+The options of [`createSandbox()`](#createsandbox) under the head [branch strategy](./where-commits-land.md#branch-strategy). `hooks` and `timeouts` work as in [`CreateSandboxOptions`](#createsandboxoptions), and these differ:
+
+- `branchStrategy`: `{ type: "head" }`.
+- `sandbox`: a [bind-mount](./kinds-of-sandbox.md#bind-mount-sandbox-provider) or [no-sandbox](./kinds-of-sandbox.md#no-sandbox-provider) provider. An isolated one is a type error, unless its type is the wider [`SandboxProvider`](./sandbox-provider-api.md#sandboxprovider).
+- `cwd`: the git checkout the sandbox works in, `process.cwd()` by default. It can be a linked git worktree you created. [Host hooks](./hooks.md#host-hooks) run there too.
+- `branch`, `baseBranch` and `copyToWorktree`: not allowed. Commits land on the branch `cwd` has checked out, and there is no worktree to copy into.
+
+Sandcastle doesn't lock `cwd`. Two sandboxes or runs on one checkout edit the same files.
 
 ## `Sandbox`
 
@@ -102,15 +156,17 @@ true satisfies Equal<Sandbox, Omit<sandcastle.Sandbox, "interactive">>;
 
 The handle [`createSandbox()`](#createsandbox) and [`Worktree.createSandbox()`](./create-worktree.md#worktree) return. See [reusable sandbox](./beyond-run.md#reusable-sandbox).
 
-| Member                    | What it does                                                                                                                                                                                                                                                                                                      |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `branch`                  | The branch the worktree is on.                                                                                                                                                                                                                                                                                    |
-| `worktreePath`            | The host path of the worktree.                                                                                                                                                                                                                                                                                    |
-| `sandboxId`               | The sandbox provider's id for the sandbox, so a process outside this one can address it. See below.                                                                                                                                                                                                               |
-| `run(options)`            | Runs an agent in the sandbox, with a [`SandboxRunOptions`](#sandboxrunoptions), and resolves with a [`SandboxRunResult`](#sandboxrunresult).                                                                                                                                                                      |
-| `exec(command, options?)` | Runs a shell command in the sandbox, with a [`SandboxExecOptions`](#sandboxexecoptions), and resolves with its [`ExecResult`](./sandbox-provider-api.md#execresult). A non-zero `exitCode` resolves; it does not reject.                                                                                          |
-| `close()`                 | Tears the sandbox down and resolves with a [`CloseResult`](#closeresult). From `createSandbox()`, it also removes the worktree, unless it has uncommitted changes or git can't check it for them. From `Worktree.createSandbox()`, it leaves the worktree to [`Worktree.close()`](./create-worktree.md#worktree). |
-| `[Symbol.asyncDispose]`   | Calls `close()`, so `await using` closes the sandbox when its block exits.                                                                                                                                                                                                                                        |
+| Member                    | What it does                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branch`                  | The branch the worktree is on. Under head, the branch `cwd` had checked out when the sandbox was created. See below.                                                                                                                                                                                                                                            |
+| `worktreePath`            | The host path of the worktree. Under head, the host path of `cwd`, with symlinks resolved.                                                                                                                                                                                                                                                                      |
+| `sandboxId`               | The sandbox provider's id for the sandbox, so a process outside this one can address it. See below.                                                                                                                                                                                                                                                             |
+| `run(options)`            | Runs an agent in the sandbox, with a [`SandboxRunOptions`](#sandboxrunoptions), and resolves with a [`SandboxRunResult`](#sandboxrunresult).                                                                                                                                                                                                                    |
+| `exec(command, options?)` | Runs a shell command in the sandbox, with a [`SandboxExecOptions`](#sandboxexecoptions), and resolves with its [`ExecResult`](./sandbox-provider-api.md#execresult). A non-zero `exitCode` resolves; it does not reject.                                                                                                                                        |
+| `close()`                 | Tears the sandbox down and resolves with a [`CloseResult`](#closeresult). From `createSandbox()`, it also removes the worktree, unless it has uncommitted changes or git can't check it for them. From `Worktree.createSandbox()`, it leaves the worktree to [`Worktree.close()`](./create-worktree.md#worktree). Under head, it never removes or resets `cwd`. |
+| `[Symbol.asyncDispose]`   | Calls `close()`, so `await using` closes the sandbox when its block exits.                                                                                                                                                                                                                                                                                      |
+
+Under head, each `run()` works on the branch `cwd` has checked out when that run starts. Switch branches between two runs, and the second run's commits are on the new branch, while `branch` keeps its first value.
 
 `sandboxId` by sandbox provider:
 
@@ -307,4 +363,4 @@ true satisfies Equal<CloseResult, sandcastle.CloseResult>;
 // #endregion
 ```
 
-What [`Sandbox.close()`](#sandbox) and [`Worktree.close()`](./create-worktree.md#worktree) resolve with. `preservedWorktreePath` is the host path of the [worktree](./where-commits-land.md#worktree) when it had uncommitted changes, or git couldn't check it for them, and stayed on disk, and `undefined` otherwise. A sandbox from `Worktree.createSandbox()` always resolves with `undefined`, since it leaves the worktree in place.
+What [`Sandbox.close()`](#sandbox) and [`Worktree.close()`](./create-worktree.md#worktree) resolve with. `preservedWorktreePath` is the host path of the [worktree](./where-commits-land.md#worktree) when it had uncommitted changes, or git couldn't check it for them, and stayed on disk, and `undefined` otherwise. A sandbox from `Worktree.createSandbox()`, or one under head, always resolves with `undefined`, since it leaves the worktree or `cwd` in place.
