@@ -46,22 +46,21 @@ interface FakeFailure {
   readonly exitCode: number;
   /** Whether the engine answers: if not, every command fails like `image inspect`. */
   readonly reachable: boolean;
+  /** What `podman machine list` prints: one running machine by default. */
+  readonly machines?: string;
 }
 
-/**
- * Puts a fake `engine` first on PATH whose `image inspect` fails. `podman
- * machine list` (checked on macOS) always reports a running machine.
- */
+/** Puts a fake `engine` first on PATH whose `image inspect` fails. */
 const fakeEngine = (
   engine: "docker" | "podman",
-  { stderr, exitCode, reachable }: FakeFailure,
+  { stderr, exitCode, reachable, machines = '[{"Running":true}]' }: FakeFailure,
 ): void => {
   writeFileSync(path.join(dir, "stderr"), `${stderr}\n`);
   writeFileSync(
     path.join(dir, engine),
     [
       "#!/bin/sh",
-      `if [ "$1" = machine ]; then echo '[{"Running":true}]'; exit 0; fi`,
+      `if [ "$1" = machine ]; then echo '${machines}'; exit 0; fi`,
       `if [ "$1" != image ] && ${String(reachable)}; then exit 0; fi`,
       `cat '${path.join(dir, "stderr")}' >&2`,
       `exit ${String(exitCode)}`,
@@ -186,6 +185,25 @@ describe.skipIf(process.platform === "win32")(
         );
       },
     );
+
+    it("podman() says no Podman Machine is running, on macOS", async () => {
+      fakeEngine("podman", {
+        stderr: "",
+        exitCode: 125,
+        reachable: false,
+        machines: "[]",
+      });
+      const { platform } = process;
+      Object.defineProperty(process, "platform", { value: "darwin" });
+
+      try {
+        await expect(startOn(podman({ imageName: IMAGE }))).rejects.toThrow(
+          "Podman Machine is not running. Run 'podman machine init && podman machine start' first.",
+        );
+      } finally {
+        Object.defineProperty(process, "platform", { value: platform });
+      }
+    });
   },
 );
 
