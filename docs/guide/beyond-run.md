@@ -40,6 +40,31 @@ await sandbox.run({
 The sandbox hooks run once, when the sandbox starts. The second run finds the dependencies already installed. `await using` closes the sandbox when its block exits.
 
 <details>
+<summary>How do I run a reusable sandbox on my own checkout?</summary>
+
+Pass the head [branch strategy](./where-commits-land.md#branch-strategy) instead of `branch`. This suits a checkout that is already set aside for the agent, such as a git worktree you created. Git won't check its branch out a second time, so a sandbox on `branch` can't use it:
+
+```ts
+// #region imports
+import { claudeCode, createSandbox } from "@ai-hero/sandcastle";
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+// #endregion
+
+await using sandbox = await createSandbox({
+  branchStrategy: { type: "head" },
+  cwd: "../my-app-fix-42",
+  sandbox: docker(),
+});
+
+await sandbox.run({ agent: claudeCode("opus"), prompt: "Fix issue #42." });
+await sandbox.exec("npm test");
+```
+
+The agent commits to the branch that checkout is on. Closing the sandbox leaves the checkout as it is. [`CreateHeadSandboxOptions`](./create-sandbox.md#createheadsandboxoptions) lists the options head takes.
+
+</details>
+
+<details>
 <summary>How do I keep a worktree after its sandbox closes?</summary>
 
 Create the [worktree](./where-commits-land.md#worktree) yourself. Closing a reusable sandbox removes its worktree, unless the worktree has uncommitted changes ([`Sandbox`](./create-sandbox.md#sandbox)). A workflow that hands one worktree to several sandboxes in turn, or keeps it after the agents finish, needs a worktree that outlives each sandbox.

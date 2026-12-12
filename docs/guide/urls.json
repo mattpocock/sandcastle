@@ -75,6 +75,7 @@
     "config-directory#sandcastleworktrees",
     "create-sandbox",
     "create-sandbox#closeresult",
+    "create-sandbox#createheadsandboxoptions",
     "create-sandbox#createsandbox",
     "create-sandbox#createsandboxoptions",
     "create-sandbox#resumesandboxrunresultoptions",

@@ -48,7 +48,7 @@ const r = await sb.run({ agent: claudeCode("claude-haiku-5-5"), prompt: "…" })
 ```
 
 - **Setup:**
-  - It always uses an explicit branch, with `baseBranch` defaulting to HEAD.
+  - It uses an explicit branch, with `baseBranch` defaulting to HEAD. With `branchStrategy: { type: "head" }` instead, the sandbox works on `cwd` itself.
   - The worktree and container start eagerly.
   - `sb.run()` reuses them across iterations and returns no `branch` and no `preservedWorktreePath`.
   - `sb.exec(cmd)` returns `{exitCode, stdout, stderr}` and never throws on a non-zero exit.
@@ -56,9 +56,11 @@ const r = await sb.run({ agent: claudeCode("claude-haiku-5-5"), prompt: "…" })
   - Removes the container.
   - Removes the worktree when clean. When dirty, it keeps the worktree and returns `{ preservedWorktreePath }`.
   - Never deletes the branch.
+  - Under head, stops only the sandbox: `cwd` stays, clean or dirty, even when it is a linked worktree.
 - **Proof:**
   - The commits are on `verify/x`, and the host's checked-out branch didn't move.
   - After `close()`, the ledger shows no container and no worktree, and `verify/x` remains (expected).
+  - Under head, the commits are on the branch `cwd` has checked out, and `git worktree list` reads the same before and after.
 
 ## `createWorktree(options)` (`src/createWorktree.ts:215`)
 

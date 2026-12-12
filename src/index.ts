@@ -13,6 +13,7 @@ export type { InteractiveOptions, InteractiveResult } from "./interactive.js";
 export { createSandbox } from "./createSandbox.js";
 export type {
   CreateSandboxOptions,
+  CreateHeadSandboxOptions,
   Sandbox,
   SandboxRunOptions,
   SandboxRunResult,
