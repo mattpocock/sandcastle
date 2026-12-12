@@ -10,6 +10,7 @@ import {
   collectEngineExec,
   shellArgsReportingExit,
 } from "./engineExitStatus.js";
+import { endStdin } from "./stdinPipe.js";
 
 type ExecOptions = Parameters<BindMountSandboxHandle["exec"]>[1];
 
@@ -56,14 +57,13 @@ const runEngineExec = async (
         ? spawn(engine, args, { stdio: ["ignore", "pipe", "pipe"] })
         : spawn(engine, args, { stdio: ["pipe", "pipe", "pipe"] });
 
-    if (stdin !== undefined) {
-      proc.stdin?.write(stdin);
-      proc.stdin?.end();
-    }
-
-    proc.on("error", (error: Error) => {
+    const fail = (error: Error): void => {
       reject(new Error(`${engine} exec failed: ${error.message}`));
-    });
+    };
+    proc.on("error", fail);
+    if (stdin !== undefined && proc.stdin !== null) {
+      endStdin(proc.stdin, stdin, fail);
+    }
 
     collectEngineExec(
       proc,
