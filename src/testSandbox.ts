@@ -46,9 +46,13 @@ export const makeLocalSandbox = (sandboxDir: string): SandboxService => {
                 stdio: ["pipe", "pipe", "pipe"],
               });
 
-        if (stdin !== undefined) {
-          proc.stdin?.write(stdin);
-          proc.stdin?.end();
+        if (stdin !== undefined && proc.stdin !== null) {
+          // The command may exit without reading stdin; only that EPIPE is harmless.
+          proc.stdin.on("error", (error: NodeJS.ErrnoException) => {
+            if (error.code !== "EPIPE") throw error;
+          });
+          proc.stdin.write(stdin);
+          proc.stdin.end();
         }
 
         proc.on("error", (error: Error) => {
