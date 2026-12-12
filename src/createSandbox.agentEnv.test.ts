@@ -78,6 +78,10 @@ const shellProvider = (
           });
           if (execOpts?.stdin !== undefined) {
             assert(proc.stdin, "stdin is piped");
+            // The command may exit without reading stdin; only that EPIPE is harmless.
+            proc.stdin.on("error", (error: NodeJS.ErrnoException) => {
+              if (error.code !== "EPIPE") throw error;
+            });
             proc.stdin.end(execOpts.stdin);
           }
           let stdout = "";

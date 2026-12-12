@@ -2351,7 +2351,12 @@ describe("sessionStorage", () => {
             exitCode: err && typeof err.code === "number" ? err.code : 0,
           });
         });
-        child.stdin?.end(options?.stdin);
+        assert(child.stdin, "stdin is piped");
+        // The command may exit without reading stdin; only that EPIPE is harmless.
+        child.stdin.on("error", (error: NodeJS.ErrnoException) => {
+          if (error.code !== "EPIPE") throw error;
+        });
+        child.stdin.end(options?.stdin);
       });
     },
     copyFileIn: async (hostPath, sandboxPath) => {

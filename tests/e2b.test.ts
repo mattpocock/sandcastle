@@ -146,6 +146,10 @@ const startProcess = async (req: IncomingMessage, res: ServerResponse) => {
     cwd: proc.cwd,
     env: { ...process.env, ...proc.envs, HOME: world.home },
   });
+  // The command may exit without reading stdin; only that EPIPE is harmless.
+  child.stdin.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code !== "EPIPE") throw error;
+  });
   world.processes.set(pid, child);
   if (stdin !== true) {
     child.stdin.end();
