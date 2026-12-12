@@ -375,6 +375,10 @@ const sh = async (
       if (partial !== "") options.onLine?.(partial);
       resolve({ stdout, stderr, exitCode: code ?? 1 });
     });
+    // The command may exit without reading stdin; only that EPIPE is harmless.
+    proc.stdin.on("error", (error: NodeJS.ErrnoException) => {
+      if (error.code !== "EPIPE") throw error;
+    });
     proc.stdin.end(options.stdin ?? "");
   });
 
