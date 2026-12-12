@@ -6,7 +6,7 @@
  * starts `sleep <seconds>` in it, prints `ready`, and waits to be killed. Nothing here closes the sandbox, so only the provider's own
  * defences can stop the sleep outliving this process.
  *
- *   node --import tsx tests/helpers/holdNativeSandbox.ts <provider> <repo> <seconds>
+ *   node --import tsx tests/helpers/holdNativeSandbox.ts <provider> <repo> <seconds> [head]
  */
 
 import { createSandbox } from "@ai-hero/sandcastle";
@@ -20,16 +20,18 @@ const PROVIDERS = [
   { name: "podman()", make: () => podman() },
 ];
 
-const [providerName, repo, seconds] = process.argv.slice(2);
+const [providerName, repo, seconds, strategy] = process.argv.slice(2);
 const provider = PROVIDERS.find((p) => p.name === providerName);
 if (provider === undefined || repo === undefined || seconds === undefined) {
   throw new Error(
-    "usage: holdNativeSandbox.ts <provider name> <repo> <sleep seconds>",
+    "usage: holdNativeSandbox.ts <provider name> <repo> <sleep seconds> [head]",
   );
 }
 
 const sandbox = await createSandbox({
-  branch: "work",
+  ...(strategy === "head"
+    ? { branchStrategy: { type: "head" } }
+    : { branch: "work" }),
   sandbox: provider.make(),
   cwd: repo,
 });

@@ -226,15 +226,28 @@ export interface CopilotOptions {
 export const createBindMountSandboxProvider: (config: BindMountSandboxProviderConfig) => BindMountSandboxProvider;
 
 // @public
+export interface CreateHeadSandboxOptions<P extends SandboxProvider = SandboxProvider> {
+    readonly baseBranch?: undefined;
+    readonly branch?: undefined;
+    readonly branchStrategy: HeadBranchStrategy;
+    readonly copyToWorktree?: undefined;
+    readonly cwd?: string;
+    readonly hooks?: SandboxHooks;
+    readonly sandbox: [P] extends [IsolatedSandboxProvider] ? never : P;
+    readonly timeouts?: Timeouts;
+}
+
+// @public
 export const createIsolatedSandboxProvider: (config: IsolatedSandboxProviderConfig) => IsolatedSandboxProvider;
 
 // @public
-export const createSandbox: (options: CreateSandboxOptions) => Promise<Sandbox>;
+export const createSandbox: <P extends SandboxProvider>(options: CreateSandboxOptions | CreateHeadSandboxOptions<P>) => Promise<Sandbox>;
 
 // @public
 export interface CreateSandboxOptions {
     readonly baseBranch?: string;
     readonly branch: string;
+    readonly branchStrategy?: undefined;
     readonly copyToWorktree?: string[];
     readonly cwd?: string;
     readonly hooks?: SandboxHooks;

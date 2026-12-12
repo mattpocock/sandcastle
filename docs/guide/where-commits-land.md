@@ -38,7 +38,7 @@ Leave `branchStrategy` out, and the sandbox provider's kind picks it. Not every 
 | [Isolated](./kinds-of-sandbox.md#isolated-sandbox-provider)     | Refused | Default       | Accepted |
 | [No-sandbox](./kinds-of-sandbox.md#no-sandbox-provider)         | Default | Accepted      | Accepted |
 
-An isolated sandbox has its own filesystem, so the agent can't write to your working directory. Given head with an isolated sandbox provider, [`run()`](./run.md#run) rejects.
+An isolated sandbox has its own filesystem, so the agent can't write to your working directory. Given head with an isolated sandbox provider, [`run()`](./run.md#run) rejects. The [reusable sandbox](./beyond-run.md#reusable-sandbox) takes head too, with the same limit.
 
 Pick a strategy by what you do while the agent works:
 
