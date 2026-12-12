@@ -25,6 +25,7 @@ import type { StartedCommand } from "./abortableExec.js";
 import { BoundedTail, MAX_TAIL_CHARS } from "../boundedTail.js";
 import { forEachLine } from "../streamLines.js";
 import { watchProcessTree } from "./hostProcessTree.js";
+import { endStdin } from "./stdinPipe.js";
 import { planWindowsExec, planWindowsSpawn } from "./windowsCommand.js";
 import type { SpawnPlan } from "./windowsCommand.js";
 
@@ -92,7 +93,7 @@ const planExec = async (
 const spawnExec = (
   plan: ExecPlan,
   cwd: string,
-  { stdin, detached }: { stdin: string | undefined; detached: boolean },
+  { pipeStdin, detached }: { pipeStdin: boolean; detached: boolean },
 ): ExecProcess => {
   const spawnOptions = {
     cwd,
@@ -102,19 +103,15 @@ const spawnExec = (
   };
   // Two literal `stdio` tuples, so the types know stdout and stderr
   // are always piped.
-  if (stdin === undefined) {
-    return spawn(plan.file, plan.args, {
-      ...spawnOptions,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-  }
-  const proc = spawn(plan.file, plan.args, {
-    ...spawnOptions,
-    stdio: ["pipe", "pipe", "pipe"],
-  });
-  proc.stdin.write(stdin);
-  proc.stdin.end();
-  return proc;
+  return pipeStdin
+    ? spawn(plan.file, plan.args, {
+        ...spawnOptions,
+        stdio: ["pipe", "pipe", "pipe"],
+      })
+    : spawn(plan.file, plan.args, {
+        ...spawnOptions,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
 };
 
 /** Streams stdout to `onLine` line by line, keeping only a bounded tail. */
@@ -154,12 +151,17 @@ const bufferAll: OutputCollector = (proc) => {
 
 const waitForExec = async (
   proc: ExecProcess,
+  stdin: string | undefined,
   collect: OutputCollector,
 ): Promise<ExecResult> =>
   new Promise((resolve, reject) => {
-    proc.on("error", (error: Error) => {
+    const fail = (error: Error): void => {
       reject(new Error(`exec failed: ${error.message}`));
-    });
+    };
+    proc.on("error", fail);
+    if (stdin !== undefined && proc.stdin !== null) {
+      endStdin(proc.stdin, stdin, fail);
+    }
     // Decode as UTF-8 streams, so a multi-byte character split across two
     // chunks is joined back up instead of becoming replacement characters.
     proc.stdout.setEncoding("utf8");
@@ -182,12 +184,14 @@ const startExec = (
 ): StartedCommand<ExecResult> => {
   const cancellable = opts?.signal !== undefined;
   const proc = spawnExec(plan, plan.cwd, {
-    stdin: opts?.stdin,
+    pipeStdin: opts?.stdin !== undefined,
     detached: cancellable && process.platform !== "win32",
   });
   const tree = cancellable ? watchProcessTree(proc) : undefined;
   return {
-    result: waitForExec(proc, collect).finally(() => tree?.settled()),
+    result: waitForExec(proc, opts?.stdin, collect).finally(() =>
+      tree?.settled(),
+    ),
     kill: async () => tree?.kill(),
   };
 };
