@@ -58,6 +58,11 @@ export type ParsedStreamEvent =
   | { type: "result"; result: string }
   | { type: "tool_call"; name: string; args: string }
   | { type: "session_id"; sessionId: string }
+  /**
+   * A session id that isn't a plain file name. Sandcastle won't name host
+   * files after it, so a run that captures sessions fails on it.
+   */
+  | { type: "unusable_session_id"; sessionId: string }
   | { type: "usage"; usage: IterationUsage }
   /**
    * The agent reported a failure in its own stream (an API rejection, a
@@ -77,6 +82,26 @@ export type ParsedStreamEvent =
    * Used only to explain a non-zero exit.
    */
   | { type: "failure_detail"; message: string };
+
+const PLAIN_NAME = /^[A-Za-z0-9._-]+$/u;
+
+/**
+ * Sandcastle names host files after a session id, and the id comes from the
+ * agent's own output, so only a plain file name is taken as one.
+ */
+const isPlainSessionId = (id: string): boolean =>
+  PLAIN_NAME.test(id) && id !== "." && id !== "..";
+
+/**
+ * The events for a session id an agent reported (see ParsedStreamEvent). An
+ * empty id names no file, and the Orchestrator captures nothing for it.
+ */
+const sessionIdEvent = (id: unknown): ParsedStreamEvent[] => {
+  if (typeof id !== "string") return [];
+  return id === "" || isPlainSessionId(id)
+    ? [{ type: "session_id", sessionId: id }]
+    : [{ type: "unusable_session_id", sessionId: id }];
+};
 
 /** A limit an agent stopped at, as reported in `IterationResult.stopReason`. */
 export type LimitStopReason = "max-turns" | "max-budget";
@@ -305,7 +330,7 @@ const parseStreamJsonLine = (line: string): ParsedStreamEvent[] => {
       obj.subtype === "init" &&
       typeof obj.session_id === "string"
     ) {
-      return [{ type: "session_id", sessionId: obj.session_id }];
+      return sessionIdEvent(obj.session_id);
     }
   } catch {
     // Not valid JSON — skip
@@ -973,7 +998,7 @@ const parsePiStreamLine = (line: string): ParsedStreamEvent[] => {
     // thinking_level_change, message, ...) do not. Verified against
     // @mariozechner/pi-coding-agent 0.73.1 and @earendil-works/pi-coding-agent 1.5.0.
     if (obj.type === "session" && typeof obj.id === "string") {
-      return [{ type: "session_id", sessionId: obj.id }];
+      return sessionIdEvent(obj.id);
     }
     // Each assistant message_end is one model call with its own usage. Not
     // agent_end, whose messages[] repeat every call's usage. The Orchestrator
@@ -1175,7 +1200,7 @@ const parseCodexStreamLine = (line: string): ParsedStreamEvent[] => {
     const obj = JSON.parse(line);
 
     if (obj.type === "thread.started" && typeof obj.thread_id === "string") {
-      return [{ type: "session_id", sessionId: obj.thread_id }];
+      return sessionIdEvent(obj.thread_id);
     }
 
     // item.completed with agent_message → text + result
@@ -1466,7 +1491,7 @@ const parseOpenCodeStreamLine = (line: string): ParsedStreamEvent[] => {
 
     // step_start carries the session ID for the run.
     if (obj.type === "step_start" && typeof obj.sessionID === "string") {
-      return [{ type: "session_id", sessionId: obj.sessionID }];
+      return sessionIdEvent(obj.sessionID);
     }
 
     // step_finish is one model call; part.tokens is that call's usage.
@@ -1781,7 +1806,7 @@ const parseCopilotStreamLine = (line: string): ParsedStreamEvent[] => {
 
     // Terminal result event carries the session id
     if (obj.type === "result" && typeof obj.sessionId === "string") {
-      return [{ type: "session_id", sessionId: obj.sessionId }];
+      return sessionIdEvent(obj.sessionId);
     }
 
     // Defensive: surface error events as error events (matches Pi/OpenCode)
@@ -1992,7 +2017,7 @@ const parseVibeMessage = (entry: unknown): ParsedStreamEvent[] => {
   if (role === "assistant") return parseVibeAssistantMessage(entry);
   const sessionId = stringFieldOf(entry, "sessionId");
   return role === "user" && sessionId !== undefined
-    ? [{ type: "session_id", sessionId }]
+    ? sessionIdEvent(sessionId)
     : [];
 };
 
