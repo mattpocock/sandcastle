@@ -4,7 +4,7 @@ import { podman } from "@ai-hero/sandcastle/sandboxes/podman";
 const { commits, branch } = await sandcastle.run({
   sandbox: podman(),
   name: "Test",
-  agent: sandcastle.claudeCode("claude-sonnet-4-6"),
+  agent: sandcastle.claudeCode("sonnet"),
   prompt: "Add /foobar to the .gitignore, then commit.",
   hooks: {
     sandbox: {
