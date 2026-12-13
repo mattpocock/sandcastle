@@ -19,6 +19,7 @@ import {
   writeGitOverride,
 } from "./gitMountOverride.js";
 import { resolveHostPath, resolveSandboxPath } from "./mountPaths.js";
+import { windowsPathKey } from "./windowsPathKey.js";
 
 export {
   PARENT_GIT_SANDBOX_DIR,
@@ -97,7 +98,7 @@ export const resolveUserMounts = (
  * - Replaces backslashes with forward slashes in all `hostPath` values
  * - Remaps `sandboxPath` values that look like Windows paths to valid POSIX
  *   paths relative to `sandboxRepoDir` when the host path is under the
- *   worktree host path
+ *   worktree host path, compared case-insensitively
  *
  * On non-Windows platforms, returns mounts unchanged (preserving
  * `sandboxPath === hostPath` for git mounts so that `gitdir:` references
@@ -118,7 +119,7 @@ export const normalizeMounts = <
   }
   const { worktreeHostPath, sandboxRepoDir } = repo;
 
-  const normalizedWorktree = worktreeHostPath.replaceAll("\\", "/");
+  const worktreeKey = windowsPathKey(worktreeHostPath);
 
   return mounts.map((m) => {
     const hostPath = m.hostPath.replaceAll("\\", "/");
@@ -131,14 +132,13 @@ export const normalizeMounts = <
     if (/^[A-Za-z]:[/\\]/u.test(sandboxPath) || sandboxPath.includes("\\")) {
       // This is a Windows-style path — remap it
       const normalizedSandboxPath = sandboxPath.replaceAll("\\", "/");
+      const sandboxPathKey = windowsPathKey(normalizedSandboxPath);
 
-      if (normalizedSandboxPath.startsWith(`${normalizedWorktree}/`)) {
+      if (sandboxPathKey.startsWith(`${worktreeKey}/`)) {
         // Under the worktree: derive sandbox path relative to sandboxRepoDir
-        const relativeSuffix = normalizedSandboxPath.slice(
-          normalizedWorktree.length,
-        );
+        const relativeSuffix = normalizedSandboxPath.slice(worktreeKey.length);
         sandboxPath = sandboxRepoDir + relativeSuffix;
-      } else if (normalizedSandboxPath === normalizedWorktree) {
+      } else if (sandboxPathKey === worktreeKey) {
         sandboxPath = sandboxRepoDir;
       } else {
         // Not under the worktree — just normalize slashes
