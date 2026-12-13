@@ -37,8 +37,9 @@ export interface SeatbeltPolicyInput {
   readonly writableRoots: readonly string[];
   /**
    * Files and dirs that stay read-only even inside a writable root (the
-   * #1261 git control files). Their ancestors inside a writable root can't
-   * be renamed or removed either, so they can't be moved aside.
+   * #1261 git control files, and where the private dirs go to be deleted).
+   * Their ancestors inside a writable root can't be renamed or removed
+   * either, so they can't be moved aside.
    */
   readonly protectedPaths: readonly string[];
   /** The host home dir, for the container-engine socket denies. */

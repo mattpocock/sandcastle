@@ -7,7 +7,7 @@
 
 /* oxlint-disable node/no-sync -- a shutdown teardown is synchronous (allowlisted in scripts/lint-ratchet-config.ts). */
 
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, renameSync, rmSync } from "node:fs";
 import type { SandboxProcess } from "./bwrapProcess.js";
 import {
   isGone,
@@ -17,6 +17,7 @@ import {
   procStatFile,
   startTimeOf,
 } from "./bwrapProcess.js";
+import { movedRoot } from "./seatbeltPrivateDirs.js";
 import { registerShutdown } from "./shutdownRegistry.js";
 
 /** How long a shutdown waits for a killed sandbox's processes to go. */
@@ -32,20 +33,24 @@ const bestEffort = (step: () => void): void => {
 };
 
 /**
- * Registers the teardown that runs if the process is interrupted or exits
- * before the sandbox is closed: `killAll`, then removing the private dirs
- * under `dirs.root`, best-effort.
+ * Registers `seatbelt()`'s teardown, for when the process is interrupted or
+ * exits before the sandbox is closed: `killAll`, then, as `close()` does,
+ * moving the private dirs under `dirs.root` to `dirs.closing` and deleting
+ * them there, best-effort. If they can't be moved, they stay.
  *
  * @returns An idempotent function that unregisters the teardown.
  */
 export const registerNativeSandboxShutdown = (
   killAll: () => void,
-  dirs: { readonly root: string },
+  dirs: { readonly root: string; readonly closing: string },
 ): (() => void) =>
   registerShutdown(() => {
     killAll();
     bestEffort(() => {
-      rmSync(dirs.root, { recursive: true, force: true });
+      renameSync(dirs.root, movedRoot(dirs));
+    });
+    bestEffort(() => {
+      rmSync(dirs.closing, { recursive: true, force: true });
     });
   });
 
