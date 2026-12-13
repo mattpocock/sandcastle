@@ -1,7 +1,7 @@
 import { FileSystem } from "@effect/platform";
 import { resolve } from "node:path";
 import { Data, Effect } from "effect";
-import { realpath } from "node:fs";
+import { hostRealpath } from "./hostRealpath.js";
 
 /** The provided `cwd` path does not exist or is not a directory. */
 export class CwdError extends Data.TaggedError("CwdError")<{
@@ -54,9 +54,7 @@ export const resolveCwd = (
     }
 
     return yield* Effect.async<string, CwdError>((resume) => {
-      // PROBE (#1897, reverted next commit): the JS realpath of 0.19.0, which
-      // keeps the cwd's spelling, to show the new test catches the bug.
-      realpath(resolved, (error, real) => {
+      hostRealpath(resolved, (error, real) => {
         resume(
           error === null
             ? Effect.succeed(real)
