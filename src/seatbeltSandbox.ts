@@ -127,7 +127,11 @@ export const sandboxSetup = (
         dirs.home,
         dirs.tmp,
       ],
-      protectedPaths: mounts.filter((m) => m.readonly).map((m) => m.hostPath),
+      protectedPaths: [
+        ...mounts.filter((m) => m.readonly).map((m) => m.hostPath),
+        // Even when a writable mount covers the temp dir: see PrivateDirs.
+        dirs.closing,
+      ],
       hostHome: homedir(),
       machServices: provider.machServices,
     });
