@@ -98,8 +98,7 @@ export const resolveUserMounts = (
  * - Replaces backslashes with forward slashes in all `hostPath` values
  * - Remaps `sandboxPath` values that look like Windows paths to valid POSIX
  *   paths relative to `sandboxRepoDir` when the host path is under the
- *   worktree host path, whatever the case of either (Windows paths are
- *   case-insensitive)
+ *   worktree host path, compared case-insensitively
  *
  * On non-Windows platforms, returns mounts unchanged (preserving
  * `sandboxPath === hostPath` for git mounts so that `gitdir:` references
