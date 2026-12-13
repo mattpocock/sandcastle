@@ -6,7 +6,7 @@ const { commits, branch } = await sandcastle.interactive({
     type: "merge-to-head",
   },
   name: "Test",
-  agent: sandcastle.claudeCode("claude-sonnet-4-6"),
+  agent: sandcastle.claudeCode("sonnet"),
   prompt: "Add /foobar to the .gitignore, then commit.",
   copyToWorktree: ["node_modules"],
 });
