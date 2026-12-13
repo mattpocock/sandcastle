@@ -438,7 +438,7 @@ export const createWorktree = async (
       }
 
       return { preservedWorktreePath: undefined };
-    }).pipe(runPromise);
+    }).pipe(Effect.provide(NodeContext.layer), runPromise);
   };
 
   const worktreeRun = async (
