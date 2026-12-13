@@ -12,6 +12,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { Effect } from "effect";
 import type { MountEntry } from "./sandboxService.js";
 import { WorktreeError } from "./errors.js";
+import { windowsPathKey } from "./windowsPathKey.js";
 
 /**
  * Deterministic mount point inside the sandbox for the parent repo's .git
@@ -114,7 +115,8 @@ export const writeGitOverride = (
 /**
  * Remaps the parent `.git` dir mount to `PARENT_GIT_SANDBOX_DIR` and puts
  * `overrideMount` in place of the worktree's `.git` file mount, or adds it
- * when there is none (a Sandcastle-created worktree).
+ * when there is none (a Sandcastle-created worktree). Windows only, so paths
+ * match whatever their case (see {@link windowsPathKey}).
  */
 export const overlayGitMounts = (
   gitMounts: MountEntry[],
@@ -124,18 +126,18 @@ export const overlayGitMounts = (
     readonly overrideMount: MountEntry;
   },
 ): MountEntry[] => {
-  const normalizedParentGitDir = paths.parentGitDir.replaceAll("\\", "/");
-  const gitFileHostPath = paths.gitEntryPath.replaceAll("\\", "/");
+  const parentGitDirKey = windowsPathKey(paths.parentGitDir);
+  const gitFileKey = windowsPathKey(paths.gitEntryPath);
 
   const correctedMounts: MountEntry[] = [];
   let replacedGitFile = false;
 
   for (const m of gitMounts) {
-    const normalizedHostPath = m.hostPath.replaceAll("\\", "/");
-    if (normalizedHostPath === normalizedParentGitDir) {
+    const hostPathKey = windowsPathKey(m.hostPath);
+    if (hostPathKey === parentGitDirKey) {
       // Remap parent .git dir to deterministic sandbox path
       correctedMounts.push({ ...m, sandboxPath: PARENT_GIT_SANDBOX_DIR });
-    } else if (normalizedHostPath === gitFileHostPath) {
+    } else if (hostPathKey === gitFileKey) {
       // Replace .git file mount with corrected version (host repo is a worktree)
       correctedMounts.push({ ...m, ...paths.overrideMount });
       replacedGitFile = true;
