@@ -215,7 +215,10 @@ export const makePrivateDirs: Effect.Effect<
   ),
 );
 
-/** Removes a sandbox's private dirs. */
+/**
+ * Removes a sandbox's private dirs, which must wait for its processes to go:
+ * they're deleted where the sandbox could write.
+ */
 export const removePrivateDirs = (
   dirs: PrivateDirs,
 ): Effect.Effect<void, never, FileSystem.FileSystem> =>
