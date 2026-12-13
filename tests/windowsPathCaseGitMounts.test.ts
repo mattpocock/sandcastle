@@ -92,8 +92,9 @@ describe.runIf(process.platform === "win32")(
           path.join(repo, ".git").replaceAll("\\", "/").toLowerCase(),
       )?.sandboxPath;
 
-    for (const [name, spell] of Object.entries(spellings)) {
-      it(`createSandbox() mounts the parent .git from ${name}`, async () => {
+    it.each(Object.entries(spellings))(
+      "createSandbox() mounts the parent .git from %s",
+      async (_name, spell) => {
         const { provider, recorded } = recordingProvider();
         const sandbox = await createSandbox({
           branch: "w",
@@ -103,9 +104,12 @@ describe.runIf(process.platform === "win32")(
         await sandbox.close();
         expect(windowsTargets(recorded)).toStrictEqual([]);
         expect(parentGitTarget(recorded)).toBe("/.sandcastle-parent-git");
-      });
+      },
+    );
 
-      it(`run() mounts the parent .git from ${name}`, async () => {
+    it.each(Object.entries(spellings))(
+      "run() mounts the parent .git from %s",
+      async (_name, spell) => {
         const { provider, recorded } = recordingProvider();
         await run({
           agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
@@ -117,7 +121,7 @@ describe.runIf(process.platform === "win32")(
         });
         expect(windowsTargets(recorded)).toStrictEqual([]);
         expect(parentGitTarget(recorded)).toBe("/.sandcastle-parent-git");
-      });
-    }
+      },
+    );
   },
 );
