@@ -106,6 +106,18 @@ const sandbox = docker({
 });
 ```
 
+`-p` passes through the same way, so `runArgs` can publish a container port. Bind it to `127.0.0.1` to keep it off other machines on your network:
+
+```ts
+// #region imports
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+// #endregion
+
+const sandbox = docker({
+  runArgs: ["-p", "127.0.0.1:3000:3000"],
+});
+```
+
 [Containment](./kinds-of-sandbox.md#containment) compares what a container protects against with the other kinds of sandbox.
 
 ## `defaultImageName()`
