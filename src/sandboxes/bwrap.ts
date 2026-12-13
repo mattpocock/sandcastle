@@ -17,12 +17,11 @@ import { Effect } from "effect";
 import {
   SANDBOX_HOME,
   assertBwrapUsable,
-  copyCreatingParents,
+  sandboxCopies,
   bwrapMounts,
   makePrivateDirs,
   removePrivateDirs,
   sandboxArgs,
-  toHostPath,
   watchedCommand,
 } from "../bwrapSandbox.js";
 import type {
@@ -89,28 +88,28 @@ const createHandle = async (
   const live = new Set<SandboxProcess>();
   const unregisterShutdown = registerBwrapShutdown(live, dirs.root);
   let closed = false;
-  const hostPathOf = (p: string): string => toHostPath(p, dirs, options.mounts);
+
+  const exec: BindMountSandboxHandle["exec"] = async (command, opts) => {
+    if (opts?.sudo === true) {
+      throw new Error(
+        "bwrap() has no root: exec with sudo: true isn't supported in a native sandbox. " +
+          "Use docker() for setup that needs root.",
+      );
+    }
+    if (closed) {
+      throw new Error("bwrap() sandbox is closed");
+    }
+    const cwd = opts?.cwd ?? options.worktreePath;
+    const args = [...baseArgs, "--chdir", cwd, ...watchedCommand(command)];
+    return runInBwrap(args, opts, { live, maxTailChars });
+  };
+  // Copies run inside the sandbox, so they reach only what it can.
+  const copies = sandboxCopies(exec, (p) => p, runOnHost);
 
   return {
     worktreePath: options.worktreePath,
-    exec: async (command, opts) => {
-      if (opts?.sudo === true) {
-        throw new Error(
-          "bwrap() has no root: exec with sudo: true isn't supported in a native sandbox. " +
-            "Use docker() for setup that needs root.",
-        );
-      }
-      if (closed) {
-        throw new Error("bwrap() sandbox is closed");
-      }
-      const cwd = opts?.cwd ?? options.worktreePath;
-      const args = [...baseArgs, "--chdir", cwd, ...watchedCommand(command)];
-      return runInBwrap(args, opts, { live, maxTailChars });
-    },
-    copyFileIn: async (hostPath, sandboxFile) =>
-      copyCreatingParents(hostPath, hostPathOf(sandboxFile)).pipe(runOnHost),
-    copyFileOut: async (sandboxFile, hostPath) =>
-      copyCreatingParents(hostPathOf(sandboxFile), hostPath).pipe(runOnHost),
+    exec,
+    ...copies,
     close: async () => {
       closed = true;
       const gone = await killAndWait(live);

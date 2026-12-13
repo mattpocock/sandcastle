@@ -27,7 +27,7 @@ export type { IdentityMount, MountConfig } from "./identityMounts.js";
 export { makePrivateDirs, removePrivateDirs } from "./seatbeltPrivateDirs.js";
 export type { PrivateDirs } from "./seatbeltPrivateDirs.js";
 /** Output collection and file copies, shared by the native sandbox providers. */
-export { collectOutput, copyCreatingParents } from "./nativeSandboxIo.js";
+export { collectOutput, sandboxCopies } from "./nativeSandboxIo.js";
 
 /**
  * The private home's logical path. Seatbelt can't remap paths, so `HOME` in
