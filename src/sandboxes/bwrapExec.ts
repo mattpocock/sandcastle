@@ -6,6 +6,8 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   INFO_FD,
   collectOutput,
@@ -13,15 +15,39 @@ import {
   parseChildPid,
 } from "../bwrapSandbox.js";
 import type { SandboxProcess } from "../bwrapSandbox.js";
+import {
+  isGone,
+  nextPollMs,
+  procStatFile,
+  startTimeOf,
+} from "../bwrapProcess.js";
 import type { BindMountSandboxHandle, ExecResult } from "../SandboxProvider.js";
 import { abortable } from "./abortableExec.js";
 import type { StartedCommand } from "./abortableExec.js";
+
+/** What process `pid`'s {@link procStatFile} reads now, if there is one. */
+const readStat = async (
+  pid: number | undefined,
+): Promise<string | undefined> =>
+  pid === undefined
+    ? undefined
+    : readFile(procStatFile(pid), "utf8").catch(() => undefined);
+
+/** SIGKILLs a sandbox, sparing a later process given its PID 1's PID. */
+const kill = async (sandbox: SandboxProcess): Promise<void> => {
+  killSandboxProcess(sandbox, await readStat(sandbox.sandboxPid));
+};
 
 /** Tracks the sandbox PID bwrap reports on the child's {@link INFO_FD} pipe. */
 const trackSandboxProcess = (proc: ChildProcess): SandboxProcess => {
   const info = proc.stdio[INFO_FD];
   const tracked: { -readonly [K in keyof SandboxProcess]: SandboxProcess[K] } =
-    { proc, sandboxPid: undefined, reported: Promise.resolve() };
+    {
+      proc,
+      sandboxPid: undefined,
+      sandboxStart: undefined,
+      reported: Promise.resolve(),
+    };
   if (info !== null && info !== undefined) {
     let text = "";
     info.on("data", (chunk: Buffer) => {
@@ -29,11 +55,61 @@ const trackSandboxProcess = (proc: ChildProcess): SandboxProcess => {
     });
     const record = async (): Promise<void> => {
       await once(info, "close").catch(() => undefined);
-      tracked.sandboxPid = parseChildPid(text);
+      const pid = parseChildPid(text);
+      tracked.sandboxPid = pid;
+      tracked.sandboxStart = startTimeOf(await readStat(pid));
     };
     tracked.reported = record();
   }
   return tracked;
+};
+
+/** How long an exec or a close waits for a sandbox's processes to go. */
+const GONE_WAIT_MS = 5000;
+
+/**
+ * Waits until every process of an ended or killed sandbox has gone, which
+ * can be a little after the outer bwrap has exited.
+ *
+ * @returns Whether they have gone: false if one still runs after a while.
+ */
+const waitUntilGone = async (sandbox: SandboxProcess): Promise<boolean> => {
+  await sandbox.reported;
+  const deadline = performance.now() + GONE_WAIT_MS;
+  const poll = async (wait: number | undefined): Promise<boolean> => {
+    if (isGone(sandbox, await readStat(sandbox.sandboxPid))) {
+      return true;
+    }
+    if (performance.now() >= deadline) {
+      return false;
+    }
+    const next = nextPollMs(wait);
+    await sleep(next);
+    return poll(next);
+  };
+  return poll(undefined);
+};
+
+/**
+ * SIGKILLs every sandbox in `live` and waits for their processes to go.
+ *
+ * @returns Whether they all have.
+ */
+export const killAndWait = async (
+  live: ReadonlySet<SandboxProcess>,
+): Promise<boolean> => {
+  const running = [...live];
+  const exits = running
+    .filter(({ proc }) => proc.exitCode === null && proc.signalCode === null)
+    .map(async ({ proc }) => once(proc, "close"));
+  // Wait for each sandbox's PID 1, so a just-started exec is killed too.
+  await Promise.all(running.map(async ({ reported }) => reported));
+  await Promise.all(running.map(async (sandbox) => kill(sandbox)));
+  await Promise.allSettled(exits);
+  const gone = await Promise.all(
+    running.map(async (sandbox) => waitUntilGone(sandbox)),
+  );
+  return gone.every(Boolean);
 };
 
 type ExecOptions = Parameters<BindMountSandboxHandle["exec"]>[1];
@@ -64,14 +140,17 @@ const startInBwrap = (
       await once(proc, "close");
       return { ...output(), exitCode: proc.exitCode ?? 1 };
     } finally {
-      live.delete(tracked);
+      // Nothing it started outlives it; if something does, close() tries again.
+      if (await waitUntilGone(tracked)) {
+        live.delete(tracked);
+      }
     }
   };
   return {
     result: wait(),
     kill: async () => {
       await tracked.reported;
-      killSandboxProcess(tracked);
+      await kill(tracked);
     },
   };
 };

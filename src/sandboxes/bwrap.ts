@@ -11,7 +11,6 @@
  * and only the env vars Sandcastle passes in. No image, no daemon.
  */
 
-import { once } from "node:events";
 import type { FileSystem } from "@effect/platform";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect } from "effect";
@@ -20,7 +19,6 @@ import {
   assertBwrapUsable,
   copyCreatingParents,
   bwrapMounts,
-  killSandboxProcess,
   makePrivateDirs,
   removePrivateDirs,
   sandboxArgs,
@@ -39,9 +37,9 @@ import type {
   BindMountSandboxHandle,
   BindMountSandboxProvider,
 } from "../SandboxProvider.js";
-import { runInBwrap } from "./bwrapExec.js";
+import { killAndWait, runInBwrap } from "./bwrapExec.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
-import { registerNativeSandboxShutdown } from "../nativeSandboxShutdown.js";
+import { registerBwrapShutdown } from "../nativeSandboxShutdown.js";
 
 /** Options for {@link bwrap}. */
 export interface BwrapOptions {
@@ -89,12 +87,7 @@ const createHandle = async (
   const { maxTailChars, userMounts } = config;
   const { dirs, baseArgs } = await prepare(options, userMounts);
   const live = new Set<SandboxProcess>();
-  const killAll = (): void => {
-    for (const sandbox of live) {
-      killSandboxProcess(sandbox);
-    }
-  };
-  const unregisterShutdown = registerNativeSandboxShutdown(killAll, dirs);
+  const unregisterShutdown = registerBwrapShutdown(live, dirs.root);
   let closed = false;
   const hostPathOf = (p: string): string => toHostPath(p, dirs, options.mounts);
 
@@ -120,14 +113,12 @@ const createHandle = async (
       copyCreatingParents(hostPathOf(sandboxFile), hostPath).pipe(runOnHost),
     close: async () => {
       closed = true;
-      const running = [...live];
-      const exits = running.map(async ({ proc }) => once(proc, "close"));
-      // Wait for each sandbox's PID 1, so a just-started exec is killed too.
-      await Promise.all(running.map(async ({ reported }) => reported));
-      killAll();
-      await Promise.allSettled(exits);
+      const gone = await killAndWait(live);
       unregisterShutdown();
-      await removePrivateDirs(dirs).pipe(runOnHost);
+      // Never delete dirs a process could still write: leave them instead.
+      if (gone) {
+        await removePrivateDirs(dirs).pipe(runOnHost);
+      }
     },
   };
 };
