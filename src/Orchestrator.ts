@@ -33,6 +33,8 @@ type IterationStopReason = IterationResult["stopReason"];
 interface AgentInvocation {
   readonly result: string;
   readonly sessionId?: string;
+  /** The agent's session id when it isn't a plain file name (see ParsedStreamEvent). */
+  readonly unusableSessionId?: string;
   readonly usage?: IterationUsage;
   /** Set when the agent stopped at a limit it was given (see ParsedStreamEvent). */
   readonly limitStop?: LimitStopReason;
@@ -66,6 +68,7 @@ const invokeAgent = (
     // The agent's words on a failure, used only to explain a non-zero exit.
     let failureDetail: string | undefined;
     let sessionId: string | undefined;
+    let unusableSessionId: string | undefined;
     let usage: IterationUsage | undefined;
     // The limit the agent reported stopping at, if any (see ParsedStreamEvent).
     let limitStop: LimitStopReason | undefined;
@@ -140,6 +143,7 @@ const invokeAgent = (
             yield* Deferred.succeed(completionTimeoutDeferred, {
               result: getResult(accumulatedOutput),
               sessionId,
+              unusableSessionId,
               usage,
             });
           }),
@@ -195,6 +199,10 @@ const invokeAgent = (
         onToolCall(parsed.name, parsed.args);
       } else if (parsed.type === "session_id") {
         sessionId = parsed.sessionId;
+        unusableSessionId = undefined;
+      } else if (parsed.type === "unusable_session_id") {
+        sessionId = undefined;
+        unusableSessionId = parsed.sessionId;
       } else if (parsed.type === "usage") {
         usage = parsed.usage;
       } else if (parsed.type === "error") {
@@ -258,6 +266,7 @@ const invokeAgent = (
         return {
           result: getResult(execResult.stdout),
           sessionId,
+          unusableSessionId,
           usage,
           limitStop,
         };
@@ -291,7 +300,12 @@ const invokeAgent = (
         });
       }
 
-      return { result: getResult(execResult.stdout), sessionId, usage };
+      return {
+        result: getResult(execResult.stdout),
+        sessionId,
+        unusableSessionId,
+        usage,
+      };
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -594,6 +608,7 @@ export const orchestrate = (
                   const {
                     result: agentOutput,
                     sessionId,
+                    unusableSessionId,
                     usage: streamUsage,
                     limitStop,
                   } = yield* invokeAgent(
@@ -642,6 +657,18 @@ export const orchestrate = (
                   // session-parsed value below overrides it when available.
                   let sessionFilePath: string | undefined;
                   let usage: IterationUsage | undefined = streamUsage;
+                  if (
+                    unusableSessionId !== undefined &&
+                    provider.captureSessions &&
+                    sessionStorage &&
+                    bindMountHandle
+                  ) {
+                    return yield* new SessionCaptureError({
+                      message:
+                        "Session capture failed: the agent's session id isn't a plain file name, so Sandcastle captured nothing.",
+                      sessionId: unusableSessionId,
+                    });
+                  }
                   if (
                     provider.captureSessions &&
                     sessionStorage &&
