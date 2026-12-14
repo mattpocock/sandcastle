@@ -29,19 +29,35 @@ export interface ContainerHolder {
   readonly containerName: string;
 }
 
+/** The sandbox a holder opens. */
+export interface HeldSandbox {
+  readonly image: string;
+  /** The host workspace it mounts. */
+  readonly dir: string;
+  /** When given, the holder starts `sleep <sleepSeconds>` in the sandbox. */
+  readonly sleepSeconds?: string;
+}
+
 /**
- * Starts a separate Node process (holdContainerSandbox.ts) that opens a
- * sandbox from `image` on `dir`, and resolves with its container's name once
- * the container is up. Nothing in that process closes the sandbox.
+ * Starts a separate Node process (holdContainerSandbox.ts) that opens the
+ * sandbox, and resolves with its container's name once the container is up.
+ * Nothing in that process closes the sandbox.
  */
 export const spawnContainerHolder = async (
   engine: Engine,
-  image: string,
-  dir: string,
+  { image, dir, sleepSeconds }: HeldSandbox,
 ): Promise<ContainerHolder> => {
   const holder = spawn(
     process.execPath,
-    ["--import", TSX_LOADER, HOLDER, engine, image, dir],
+    [
+      "--import",
+      TSX_LOADER,
+      HOLDER,
+      engine,
+      image,
+      dir,
+      ...(sleepSeconds === undefined ? [] : [sleepSeconds]),
+    ],
     {
       env: { ...process.env, TSX_TSCONFIG_PATH: TESTS_TSCONFIG },
       stdio: ["ignore", "pipe", "pipe"],
