@@ -84,9 +84,11 @@ export const setUpNodeFakeEngine = (
     symlinkSync(process.execPath, path.join(binDir, engine));
   }
   vi.stubEnv("PATH", `${binDir}${path.delimiter}${process.env["PATH"] ?? ""}`);
+  // NODE_OPTIONS reads a backslash as an escape, and Windows takes `/` too.
+  const preloadArg = preload.replaceAll("\\", "/");
   vi.stubEnv(
     "NODE_OPTIONS",
-    `${process.env["NODE_OPTIONS"] ?? ""} --require "${preload}"`.trim(),
+    `${process.env["NODE_OPTIONS"] ?? ""} --require "${preloadArg}"`.trim(),
   );
   vi.stubEnv("SANDCASTLE_FAKE_ENGINE", engine);
   vi.stubEnv("SANDCASTLE_FAKE_ENGINE_LOG", log);
