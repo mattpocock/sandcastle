@@ -1,8 +1,10 @@
 /**
  * @internal The host-side watcher that removes a `docker()` or `podman()`
- * container when the Node process that started it dies, however it dies:
- * SIGKILL and the OOM killer included, when none of the process's own
- * cleanup runs.
+ * container when the Node process that started it dies, even when none of
+ * its own cleanup runs: SIGKILL, the OOM killer, a crash, a closed terminal.
+ * A kill of the process's whole cgroup or job (a service stopped with
+ * SIGKILL, a killed CI job) takes the watcher with it, so it can't cover
+ * that.
  *
  * It is a tiny process of its own, started before `<engine> run`, detached
  * in its own session (so a Ctrl+C or a process-group kill aimed at Node
@@ -18,6 +20,9 @@
  *   container created after Node died is removed too.
  * - `ran`: that CLI has exited.
  * - `released`: the sandbox closed; exit without removing anything.
+ *
+ * The removal is given 30 s, then killed, so a wedged daemon can't keep the
+ * watcher alive.
  */
 
 import { spawn } from "node:child_process";
@@ -40,13 +45,25 @@ const SH_WATCHER = [
   "  i=0",
   '  while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 300 ]; do sleep 0.2; i=$((i + 1)); done',
   "fi",
-  'exec "$@" >/dev/null 2>&1',
+  '"$@" >/dev/null 2>&1 &',
+  "rm=$!",
+  "i=0",
+  'while kill -0 "$rm" 2>/dev/null && [ "$i" -lt 150 ]; do sleep 0.2; i=$((i + 1)); done',
+  'kill -9 "$rm" 2>/dev/null',
+  "exit 0",
 ].join("\n");
+
+/** The env var the Node watcher hands the removal its host's NODE_OPTIONS back in. */
+const SAVED_NODE_OPTIONS = "SANDCASTLE_WATCHER_NODE_OPTIONS";
 
 /** The same watcher for Node (`node -e`); `process.argv.slice(1)` is the removal command. */
 const NODE_WATCHER = `
 const { spawnSync } = require("node:child_process");
 const [command, ...args] = process.argv.slice(1);
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+delete env.${SAVED_NODE_OPTIONS};
+if (process.env.${SAVED_NODE_OPTIONS}) env.NODE_OPTIONS = process.env.${SAVED_NODE_OPTIONS};
 let pid = 0;
 let rest = "";
 const alive = (p) => { try { process.kill(p, 0); return true; } catch { return false; } };
@@ -54,7 +71,7 @@ const remove = () => {
   const until = Date.now() + 60000;
   const go = () => {
     if (pid !== 0 && alive(pid) && Date.now() < until) { setTimeout(go, 200); return; }
-    spawnSync(command, args, { stdio: "ignore", windowsHide: true });
+    spawnSync(command, args, { env, stdio: "ignore", windowsHide: true, timeout: 30000, killSignal: "SIGKILL" });
     process.exit(0);
   };
   go();
@@ -74,14 +91,57 @@ process.stdin.on("end", remove);
 process.stdin.on("error", remove);
 `;
 
+/**
+ * The env of the Node watcher: no inherited NODE_OPTIONS (an `--inspect` or
+ * `--require` could break it silently; the removal gets them back), and
+ * ELECTRON_RUN_AS_NODE, so an Electron host such as VS Code runs it as Node.
+ */
+const nodeWatcherEnv = (): NodeJS.ProcessEnv => {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.toUpperCase() === "NODE_OPTIONS") {
+      env[SAVED_NODE_OPTIONS] = value;
+    } else {
+      env[key] = value;
+    }
+  }
+  env["ELECTRON_RUN_AS_NODE"] = "1";
+  return env;
+};
+
+/**
+ * Throws if `process.execPath` can't run the Node watcher: on Windows it is
+ * the watcher, and a runtime that isn't Node or Electron (Deno, Bun) would
+ * leave the container unwatched without a word.
+ */
+const assertNodeRuntime = (): void => {
+  const { versions } = process;
+  if ("deno" in versions || "bun" in versions) {
+    throw new Error(
+      "docker() and podman() need Node on Windows: they run a watcher with process.execPath that removes the container if this process dies.",
+    );
+  }
+};
+
 /** How the watcher runs on `platform`: `sh` on POSIX, Node on Windows. */
 export const watcherCommand = (
   platform: NodeJS.Platform,
   removal: readonly string[],
-): { readonly file: string; readonly args: readonly string[] } =>
-  platform === "win32"
-    ? { file: process.execPath, args: ["-e", NODE_WATCHER, ...removal] }
-    : { file: "sh", args: ["-c", SH_WATCHER, "sh", ...removal] };
+): {
+  readonly file: string;
+  readonly args: readonly string[];
+  readonly env?: NodeJS.ProcessEnv;
+} => {
+  if (platform !== "win32") {
+    return { file: "sh", args: ["-c", SH_WATCHER, "sh", ...removal] };
+  }
+  assertNodeRuntime();
+  return {
+    file: process.execPath,
+    args: ["-e", NODE_WATCHER, ...removal],
+    env: nodeWatcherEnv(),
+  };
+};
 
 /** A running watcher, from {@link startContainerWatcher}. */
 export interface ContainerWatcher {
@@ -118,21 +178,31 @@ const tell = (watcher: ChildProcess, line: string, end = false): void => {
 /**
  * Starts the watcher for one container, which runs `removal` (such as
  * `docker rm -f <name>`) once this process dies, unless told it was
- * released first. It never keeps this process's event loop alive.
+ * released first. It never keeps this process's event loop alive. Throws
+ * if the watcher can't start.
  */
-export const startContainerWatcher = (
+export const startContainerWatcher = async (
   removal: readonly string[],
   platform: NodeJS.Platform = process.platform,
-): ContainerWatcher => {
-  const { file, args } = watcherCommand(platform, removal);
+): Promise<ContainerWatcher> => {
+  const { file, args, env } = watcherCommand(platform, removal);
   const watcher = spawn(file, args, {
     stdio: ["pipe", "ignore", "ignore"],
     detached: true,
     windowsHide: true,
+    ...(env === undefined ? {} : { env }),
   });
-  // A watcher that failed to start, or has gone, can't be told anything.
-  watcher.on("error", () => undefined);
   watcher.stdin.on("error", () => undefined);
+  try {
+    await once(watcher, "spawn");
+  } catch (error) {
+    throw new Error(
+      `Couldn't start the watcher that removes the container if this process dies (${file}): ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
+  // A watcher that has gone can't be told anything.
+  watcher.on("error", () => undefined);
   watcher.unref();
   unrefPipe(watcher.stdin);
   return {
@@ -180,13 +250,13 @@ const removalOf = ({ engine, name }: WatchedRun): readonly string[] =>
 
 /**
  * Runs `<engine> run -d --name <name> ...` with a watcher started first, so
- * no container outlives this process, whenever it dies. If `run` fails, the
+ * no container outlives this process, even if it alone is killed. If `run` fails, the
  * watcher removes whatever it made and this throws `<engine> run failed: ...`.
  */
 export const runWatchedContainer = async (
   run: WatchedRun,
 ): Promise<WatchedContainer> => {
-  const watcher = startContainerWatcher(removalOf(run));
+  const watcher = await startContainerWatcher(removalOf(run));
   const { flags, childEnv } = engineEnv(run.env);
   const cli = spawn(
     run.engine,

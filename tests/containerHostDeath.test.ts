@@ -1,6 +1,11 @@
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, it } from "vitest";
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+import { podman } from "@ai-hero/sandcastle/sandboxes/podman";
 import { setUpNodeFakeEngine } from "./helpers/nodeFakeEngine.js";
 import type { NodeFakeEngine } from "./helpers/nodeFakeEngine.js";
 import { startContainerHolder } from "./local/helpers/containerHolder.js";
@@ -8,7 +13,7 @@ import type { Holder, HeldSandbox } from "./local/helpers/containerHolder.js";
 
 // docker() and podman() start a watcher on the host before `<engine> run`,
 // which removes the container when the process that started it dies, even
-// by SIGKILL: `sh` on POSIX, Node on Windows. No real engine runs here
+// if it alone is killed: `sh` on POSIX, Node on Windows. No real engine runs here
 // (tests/local/ has the real-engine check): a fake `docker`/`podman` on PATH
 // that runs everywhere (tests/helpers/nodeFakeEngine.ts). The sandbox lives
 // in a separate holder process (tests/local/helpers/holdContainerSandbox.ts),
@@ -16,22 +21,36 @@ import type { Holder, HeldSandbox } from "./local/helpers/containerHolder.js";
 
 const IMAGE = "sandcastle-host-death-test";
 
+/** Creates a sandbox from a bind-mount `provider` straight, as run() would. */
+const createBindMount = async (
+  provider: ReturnType<typeof docker>,
+  repo: string,
+): Promise<unknown> => {
+  if (provider.tag !== "bind-mount") {
+    throw new Error(`expected a bind-mount provider, got ${provider.tag}`);
+  }
+  return provider.create({
+    worktreePath: repo,
+    hostRepoPath: repo,
+    mounts: [{ hostPath: repo, sandboxPath: "/home/agent/workspace" }],
+    env: {},
+  });
+};
+
 /** Long enough that a removal the watcher still had to run would show. */
 const SETTLE_MS = 1500;
 
 describe.each([
-  { engine: "docker", removal: "rm -f" },
-  { engine: "podman", removal: "rm -f --time 0" },
-] as const)("$engine()", ({ engine, removal }) => {
+  { engine: "docker", provider: docker, removal: "rm -f" },
+  { engine: "podman", provider: podman, removal: "rm -f --time 0" },
+] as const)("$engine()", ({ engine, provider, removal }) => {
   /** A fake engine and a holder on it, both gone when the test ends. */
   const hold = (
     onTestFinished: (fn: () => void) => void,
     afterReady: HeldSandbox["afterReady"],
-    slowRunMs?: number,
+    fake?: Parameters<typeof setUpNodeFakeEngine>[2],
   ): { world: NodeFakeEngine; holder: Holder } => {
-    const world = setUpNodeFakeEngine(engine, "e2e-host-death-", {
-      slowRunMs,
-    });
+    const world = setUpNodeFakeEngine(engine, "e2e-host-death-", fake);
     const holder = startContainerHolder(engine, {
       image: IMAGE,
       dir: world.repo,
@@ -64,7 +83,7 @@ describe.each([
     expect,
     onTestFinished,
   }) => {
-    const { world, holder } = hold(onTestFinished, "hold", 2000);
+    const { world, holder } = hold(onTestFinished, "hold", { slowRunMs: 2000 });
     await expect.poll(world.log, { timeout: 10_000 }).toHaveLength(1);
     const started = String(world.log()[0]);
 
@@ -104,11 +123,57 @@ describe.each([
     const name = await holder.ready;
 
     expect(await exited).toStrictEqual([0, null]);
-    // The exit hook's removal, then the watcher's.
+    await expect
+      .poll(world.log, { timeout: 10_000 })
+      .toContain(`${removal} ${name}`);
+  }, 30_000);
+
+  it("removes the container when close()'s own removal fails", async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const { world, holder } = hold(onTestFinished, "close", {
+      failFirstRm: true,
+    });
+    const name = await holder.ready;
+
+    // close()'s, which fails, then the watcher's.
     await expect
       .poll(() => world.log().filter((line) => line.startsWith("rm ")), {
         timeout: 10_000,
       })
       .toStrictEqual([`${removal} ${name}`, `${removal} ${name}`]);
+  }, 30_000);
+
+  it("removes the container when create() fails after `run`", async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const world = setUpNodeFakeEngine(engine, "e2e-host-death-", {
+      failExec: true,
+    });
+    // A file mounted below a dir the image lacks: create() makes the dir
+    // with an `exec` once the container is up, and the fake fails it.
+    const files = mkdtempSync(path.join(tmpdir(), "e2e-host-death-file-"));
+    const file = path.join(files, "config.json");
+    writeFileSync(file, "{}");
+    onTestFinished(() => {
+      world.cleanup();
+      rmSync(files, { recursive: true, force: true });
+    });
+    const sandbox = provider({
+      imageName: IMAGE,
+      mounts: [
+        { hostPath: file, sandboxPath: "/home/agent/.config/x/config.json" },
+      ],
+    });
+    await expect(createBindMount(sandbox, world.repo)).rejects.toThrow(
+      /parent directory/u,
+    );
+
+    const name = String(world.log()[0]).slice("run ".length);
+    await expect
+      .poll(world.log, { timeout: 10_000 })
+      .toContain(`${removal} ${name}`);
   }, 30_000);
 });
