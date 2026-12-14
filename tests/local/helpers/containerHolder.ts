@@ -60,7 +60,8 @@ export const spawnContainerHolder = async (
     ],
     {
       env: { ...process.env, TSX_TSCONFIG_PATH: TESTS_TSCONFIG },
-      stdio: ["ignore", "pipe", "pipe"],
+      // The holder exits when its stdin closes, so it can't outlive this process.
+      stdio: ["pipe", "pipe", "pipe"],
     },
   );
   let output = "";

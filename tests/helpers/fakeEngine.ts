@@ -48,7 +48,15 @@ export interface FakeEngineWorld {
 export const setUpFakeEngine = (
   engine: "docker" | "podman",
   repoPrefix: string,
-  options?: { readonly slowFirstRmSeconds?: number },
+  options?: {
+    readonly slowFirstRmSeconds?: number;
+    /**
+     * The image's `CMD`, from `image inspect`. With it, `run` runs the
+     * container's init script itself, on the host, with this command under
+     * it, instead of standing in for it.
+     */
+    readonly imageCmd?: readonly string[];
+  },
 ): FakeEngineWorld => {
   const repo = realpathSync(mkdtempSync(path.join(tmpdir(), repoPrefix)));
   const git = (...args: string[]): void => {
@@ -85,10 +93,23 @@ export const setUpFakeEngine = (
       `    fi`,
       `  done`,
       `  env > '${cliEnvLog}'`,
-      // Like the real container's PID 1: ready, then held until stdin closes.
-      `  echo sandcastle-container-ready >&2`,
-      `  exec cat > /dev/null`,
+      ...(options?.imageCmd === undefined
+        ? [
+            // Like the real container's PID 1: ready, then held until stdin closes.
+            `  echo sandcastle-container-ready >&2`,
+            `  exec cat > /dev/null`,
+          ]
+        : [
+            // Everything after `-c` is PID 1's script and its arguments.
+            `  while [ "$#" -gt 0 ] && [ "$1" != -c ]; do shift; done; shift`,
+            `  exec sh -c "$@"`,
+          ]),
       `fi`,
+      ...(options?.imageCmd === undefined
+        ? []
+        : [
+            `if [ "$1" = image ]; then printf '%s\\n' '${JSON.stringify({ User: "", Entrypoint: null, Cmd: options.imageCmd })}'; exit 0; fi`,
+          ]),
       `if [ "$1" = rm ]; then`,
       ...(options?.slowFirstRmSeconds === undefined
         ? []

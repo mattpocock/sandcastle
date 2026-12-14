@@ -208,17 +208,13 @@ export const startContainer = (
   });
 
 /**
- * Stop and remove a container without removing the image.
+ * Kill and remove a container without removing the image. Ignores errors,
+ * such as the container being gone already.
  */
 export const removeContainer = (
   containerName: string,
 ): Effect.Effect<void, DockerError> =>
-  Effect.gen(function* () {
-    // Stop container (ignore errors if already stopped)
-    yield* Effect.ignore(dockerExec(["stop", containerName]));
-    // Remove container (ignore errors if not found)
-    yield* Effect.ignore(dockerExec(["rm", containerName]));
-  });
+  Effect.ignore(dockerExec(["rm", "-f", containerName]));
 
 /**
  * Remove a Docker image.

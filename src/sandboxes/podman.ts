@@ -415,16 +415,17 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
 
         close: async (): Promise<void> => {
           unregisterShutdown();
-          // The CLI exits once Podman has removed the container.
-          if (await container.release(10_000)) {
-            return;
-          }
+          // The CLI exits once Podman has removed the container, but it may
+          // have exited on its own with the container still there, so `rm -f`
+          // it either way. Once the CLI has exited, a failed `rm` is most
+          // likely the container being gone already.
+          const released = await container.release(10_000);
           await new Promise<void>((resolve, reject) => {
             execFile(
               "podman",
               ["rm", "-f", "--time", "0", containerName],
               (error) => {
-                if (error) {
+                if (error && !released) {
                   reject(new Error(`podman rm failed: ${error.message}`));
                 } else {
                   resolve();
