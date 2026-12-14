@@ -6,10 +6,36 @@ import {
   agentCliWarning,
   getAgent,
   getSandboxProvider,
+  listSandboxProviderChoices,
   listSandboxProviders,
 } from "./InitService.js";
 
 describe("Sandbox provider registry", () => {
+  it.each([
+    {
+      platform: "linux",
+      names: ["bwrap", "docker", "podman"],
+      recommended: ["bwrap"],
+    },
+    {
+      platform: "darwin",
+      names: ["seatbelt", "docker", "podman"],
+      recommended: ["seatbelt"],
+    },
+    { platform: "win32", names: ["docker", "podman"], recommended: [] },
+  ] as const)(
+    "orders the init choices and marks the recommendation on $platform",
+    ({ platform, names, recommended }) => {
+      const choices = listSandboxProviderChoices(platform);
+      expect(choices.map(({ entry }) => entry.name)).toStrictEqual(names);
+      expect(
+        choices
+          .filter((choice) => choice.recommended)
+          .map(({ entry }) => entry.name),
+      ).toStrictEqual(recommended);
+    },
+  );
+
   it("listSandboxProviders returns docker and podman", () => {
     const providers = listSandboxProviders();
     expect(providers.some((p) => p.name === "docker")).toBe(true);
