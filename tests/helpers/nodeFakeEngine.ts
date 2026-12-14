@@ -101,7 +101,13 @@ export const setUpNodeFakeEngine = (
     cleanup: () => {
       vi.unstubAllEnvs();
       rmSync(repo, { recursive: true, force: true });
-      rmSync(binDir, { recursive: true, force: true });
+      // On Windows a fake still exiting holds its .exe open for a moment.
+      rmSync(binDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 20,
+        retryDelay: 100,
+      });
     },
   };
 };
