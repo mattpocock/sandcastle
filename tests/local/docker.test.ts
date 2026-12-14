@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import type { BindMountSandboxHandle } from "@ai-hero/sandcastle";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
 import { describeContainerProvider } from "./helpers/containerProviderSpec.js";
@@ -117,6 +119,52 @@ describe.skipIf(images === undefined)(
       const recorded = await binds(handle);
       expect(recorded.get(WORKSPACE)).toBe(`${dir}:${WORKSPACE}`);
       expect(recorded.get("/home/agent/ro")).toBe(`${extra}:/home/agent/ro:ro`);
+    });
+  },
+);
+
+// PID 1 is Sandcastle's, so the container can go with the host process; what
+// the image (or runArgs) would have run as PID 1 still runs, under it.
+describe.skipIf(images === undefined)(
+  "docker() image entrypoint",
+  { concurrent: true },
+  () => {
+    const base = images?.base ?? "";
+
+    it("still runs the image's own command", async () => {
+      const boxes = useSandboxes("docker");
+      const handle = await boxes.open(docker({ imageName: base }));
+
+      await expect(sh(handle, "ps -o args")).resolves.toContain(
+        "sleep infinity",
+      );
+    });
+
+    it("runs an --entrypoint from runArgs instead of the image's command", async () => {
+      const boxes = useSandboxes("docker");
+      const dir = await boxes.workspace();
+      await writeFile(
+        path.join(dir, "start.sh"),
+        "#!/bin/sh\necho started > /tmp/started\nexec sleep 3600\n",
+        { mode: 0o755 },
+      );
+      const handle = await boxes.open(
+        docker({
+          imageName: base,
+          runArgs: ["--entrypoint", `${WORKSPACE}/start.sh`],
+        }),
+        dir,
+      );
+
+      await vi.waitFor(
+        async () => {
+          await expect(sh(handle, "cat /tmp/started")).resolves.toBe("started");
+        },
+        { timeout: 5000, interval: 100 },
+      );
+      await expect(sh(handle, "ps -o args")).resolves.not.toContain(
+        "sleep infinity",
+      );
     });
   },
 );

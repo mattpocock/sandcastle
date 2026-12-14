@@ -43,9 +43,9 @@ Ledger section (e) checks the result against the world's canary and every undecl
 
 - **Entry:** `docker({ imageName?, mounts?, env?, network?, … })` (`src/sandboxes/docker.ts:132`).
 - **What it creates** (`src/DockerLifecycle.ts:156-170`):
-  - A container named `sandcastle-<uuid>`, started with `docker run -d`, `-e` for each key, `HOME=/home/agent`, `--user <host uid>:<gid>`, workdir `/home/agent/workspace`.
-  - No `--rm` and no labels.
-- **Cleanup:** `docker stop` and `rm` on close; `docker rm -f` on SIGINT/SIGTERM.
+  - A container named `sandcastle-<uuid>`, started attached with `docker run -i --rm` and Sandcastle's `sh` as PID 1 (the image's entrypoint runs under it), `-e` for each key, `HOME=/home/agent`, `--user <host uid>:<gid>`, workdir `/home/agent/workspace`.
+  - `--rm`, and no labels.
+- **Cleanup:** closing the container's stdin on close, so PID 1 exits and `--rm` removes it (`docker stop` and `rm` if that takes over 10 s); `docker rm -f` on SIGINT/SIGTERM. A SIGKILLed host closes the pipe too, so the container goes with it.
 - **Proof:**
   - The run's result, per its entry point.
   - Ledger (c) shows no container and (e) shows only declared keys.
@@ -56,9 +56,9 @@ Ledger section (e) checks the result against the world's canary and every undecl
 
 - **Entry:** `podman({ …docker's options, userns? })` (`src/sandboxes/podman.ts:145`).
 - **What it creates:**
-  - A container `sandcastle-<uuid>`, started with `--userns=keep-id:uid=N,gid=N` and `--entrypoint sleep … infinity`.
+  - A container `sandcastle-<uuid>`, started with `--userns=keep-id:uid=N,gid=N`, attached (`run -i --rm`), with Sandcastle's `sh` as PID 1, which exits when the host process's stdin pipe closes.
   - The uid defaults to 1000, not the host's.
-- **Cleanup:** `podman rm -f` on close and on signals.
+- **Cleanup:** as docker; `podman rm -f` on signals, and on close if the stdin close takes over 10 s.
 - **Proof:** as docker. The harness observes podman containers too.
 - **Ready when** `podman info` works. Init builds a `Containerfile` with no UID args.
 

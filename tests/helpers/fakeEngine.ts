@@ -19,7 +19,8 @@ import { vi } from "vitest";
  * The fake records the arguments of each `<engine> run`, one per line, the
  * env each of its `-e` flags gives the container (`-e KEY=value` as written,
  * `-e KEY` from the CLI's own env, as the real CLIs read it), and the CLI's
- * own env; it answers `podman machine list` (checked on macOS) with a running machine;
+ * own env, then says the container is ready and holds the `run` until its
+ * stdin closes, as the real container's PID 1 does; it answers `podman machine list` (checked on macOS) with a running machine;
  * an `<engine> exec` runs its command (from `sh` on) on the host, as the
  * container would, except that one whose command contains
  * `fake-engine-sigterm` prints `partial` and then gets SIGTERM before the
@@ -84,6 +85,9 @@ export const setUpFakeEngine = (
       `    fi`,
       `  done`,
       `  env > '${cliEnvLog}'`,
+      // Like the real container's PID 1: ready, then held until stdin closes.
+      `  echo sandcastle-container-ready >&2`,
+      `  exec cat > /dev/null`,
       `fi`,
       `if [ "$1" = rm ]; then`,
       ...(options?.slowFirstRmSeconds === undefined

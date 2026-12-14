@@ -24,7 +24,7 @@ Returns a bind-mount sandbox provider that runs the agent in a Podman container.
 
 - `options`: a [`PodmanOptions`](#podmanoptions).
 
-Each sandbox is a new container started from the image that `imageName` names, with `HOME` set to `/home/agent`. The repo, or its worktree, is mounted at `/home/agent/workspace`. An `exec` with `sudo: true` runs as the container's root user, so the image needs no `sudo` binary. Closing the sandbox removes the container. The process exiting, or receiving `SIGINT` or `SIGTERM`, removes it too.
+Each sandbox is a new container started from the image that `imageName` names, with `HOME` set to `/home/agent`. The repo, or its worktree, is mounted at `/home/agent/workspace`. An `exec` with `sudo: true` runs as the container's root user, so the image needs no `sudo` binary. Closing the sandbox removes the container. The process exiting, or receiving `SIGINT` or `SIGTERM`, removes it too. So does the process dying any other way, `SIGKILL` and the OOM killer included: the container's first process holds a pipe from your Node process and exits when it closes, and the engine then removes the container, with nothing left to run on the host. So a container never outlives the process that started it.
 
 `podman()` throws:
 

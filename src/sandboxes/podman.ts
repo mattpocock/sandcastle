@@ -28,7 +28,7 @@ import {
   processFileMountParents,
 } from "../mountUtils.js";
 import { registerShutdown } from "../shutdownRegistry.js";
-import { engineEnv } from "../engineEnv.js";
+import { runHostTiedContainer } from "./hostTiedContainer.js";
 
 export type { LinuxCapability } from "../LinuxCapability.js";
 
@@ -139,11 +139,6 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
       // Pre-flight: verify image exists locally
       await checkImageExists(imageName);
 
-      // Values reach `podman run` through its own env, not its command line.
-      const { flags: envArgs, childEnv } = engineEnv({
-        ...createOptions.env,
-        HOME: "/home/agent",
-      });
       const volumeArgs = volumeMounts.flatMap((v) => ["-v", v]);
       const usernsArgs =
         userns === false
@@ -177,43 +172,31 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
           ? []
           : ["--pids-limit", String(options.pidsLimit)];
 
-      // Start container via podman run
-      await new Promise<void>((resolve, reject) => {
-        execFile(
-          "podman",
-          [
-            "run",
-            "-d",
-            "--name",
-            containerName,
-            ...userArgs,
-            ...usernsArgs,
-            ...networkArgs,
-            ...groupArgs,
-            ...capDropArgs,
-            ...deviceArgs,
-            ...cpusArgs,
-            ...memoryArgs,
-            ...pidsLimitArgs,
-            "-w",
-            worktreePath,
-            ...envArgs,
-            ...volumeArgs,
-            "--entrypoint",
-            "sleep",
-            ...runArgs,
-            imageName,
-            "infinity",
-          ],
-          { env: childEnv },
-          (error) => {
-            if (error) {
-              reject(new Error(`podman run failed: ${error.message}`));
-            } else {
-              resolve();
-            }
-          },
-        );
+      // Start the container, tied to this process: it goes when the process
+      // does, even on SIGKILL (see hostTiedContainer.ts). Its PID 1 is
+      // Sandcastle's, not the image's entrypoint.
+      const container = await runHostTiedContainer({
+        engine: "podman",
+        containerName,
+        // Values reach `podman run` through its own env, not its command line.
+        env: { ...createOptions.env, HOME: "/home/agent" },
+        flags: [
+          ...userArgs,
+          ...usernsArgs,
+          ...networkArgs,
+          ...groupArgs,
+          ...capDropArgs,
+          ...deviceArgs,
+          ...cpusArgs,
+          ...memoryArgs,
+          ...pidsLimitArgs,
+          "-w",
+          worktreePath,
+          ...volumeArgs,
+        ],
+        runArgs,
+        imageName,
+        command: [],
       });
 
       // Create parent directories for file mounts and chown to the container user
@@ -251,10 +234,9 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
       // Register synchronous container cleanup via the shared shutdown registry
       // so concurrent sandboxes share a single exit/SIGINT/SIGTERM listener
       // instead of tripping Node's MaxListenersExceededWarning.
-      // `--time 0`: PID 1 is `sleep infinity`, which ignores SIGTERM, so a
-      // plain `rm -f` waits out the 10 s StopTimeout before SIGKILL. The 5 s
-      // timeout below would kill that `rm` mid-stop and leave the container
-      // in `Stopping` indefinitely.
+      // `--time 0`: a plain `rm -f` would wait for PID 1 to stop, up to the
+      // 10 s StopTimeout, and the 5 s timeout below would kill that `rm`
+      // mid-stop and leave the container in `Stopping` indefinitely.
       // The 5 s wait keeps Ctrl+C from hanging on a wedged engine. Under load
       // `rm` can take longer (an exec session can take many seconds to shut
       // down), so when the wait runs out or `rm` fails, a detached `rm` takes
@@ -364,6 +346,10 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
 
         close: async (): Promise<void> => {
           unregisterShutdown();
+          // The CLI exits once Podman has removed the container.
+          if (await container.release(10_000)) {
+            return;
+          }
           await new Promise<void>((resolve, reject) => {
             execFile(
               "podman",
