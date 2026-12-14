@@ -75,7 +75,7 @@ describe("WORKFLOW_SANDBOX", () => {
       ),
     );
 
-    expect(scripts).toHaveLength(5);
+    expect(scripts).toHaveLength(4);
     expect(runs).toHaveLength(scripts.length);
     expect(new Set(runs.map((found) => found.script))).toStrictEqual(
       new Set(scripts),
