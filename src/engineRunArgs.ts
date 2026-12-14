@@ -117,10 +117,9 @@ export const DOCKER_OWNED_RUN_FLAGS: readonly OwnedRunFlag[] = [
       "-a",
       "--attach",
       "--rm",
-      "--restart",
     ],
     instead:
-      "leave starting and removing the container to Sandcastle (it runs attached, with `--rm`, and goes when your process does)",
+      "leave starting and removing the container to Sandcastle (it runs detached)",
   },
 ];
 
@@ -134,33 +133,3 @@ export const PODMAN_OWNED_RUN_FLAGS: readonly OwnedRunFlag[] = [
       "leave the entrypoint to Sandcastle (it keeps the container running)",
   },
 ];
-
-/** `runArgs` without any `--entrypoint`, and the value of the last one. */
-export interface EntrypointOverride {
-  readonly runArgs: readonly string[];
-  /** Undefined when `runArgs` sets none; `""` resets it, as in the CLI. */
-  readonly entrypoint: string | undefined;
-}
-
-/**
- * Takes `--entrypoint X` and `--entrypoint=X` out of `docker()`'s `runArgs`.
- * PID 1 is Sandcastle's, so the entrypoint asked for runs under it instead.
- */
-export const takeEntrypoint = (
-  runArgs: readonly string[],
-): EntrypointOverride => {
-  const rest: string[] = [];
-  let entrypoint: string | undefined;
-  for (let i = 0; i < runArgs.length; i++) {
-    const arg = runArgs[i] ?? "";
-    if (arg === "--entrypoint") {
-      entrypoint = runArgs[i + 1] ?? "";
-      i++;
-    } else if (arg.startsWith("--entrypoint=")) {
-      entrypoint = arg.slice("--entrypoint=".length);
-    } else {
-      rest.push(arg);
-    }
-  }
-  return { runArgs: rest, entrypoint };
-};

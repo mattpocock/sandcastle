@@ -55,8 +55,6 @@ const SHARED_OWNED: readonly (readonly [readonly string[], string])[] = [
   [["-a", "stdout"], "`-a`"],
   [["--attach=stdout"], "`--attach`"],
   [["--rm"], "`--rm`"],
-  [["--restart", "always"], "`--restart`"],
-  [["--restart=on-failure"], "`--restart`"],
   [["-it"], "`-i`"],
   [["-Pd"], "`-d`"],
   [["--init", "-e", "A=1"], "`-e`"],
@@ -104,7 +102,7 @@ describe("podman-only owned flags", () => {
 
 describe.skipIf(process.platform === "win32").each([
   // The last flag each provider sets before the image, with no options.
-  { engine: "docker", provider: docker, lastOwnFlag: "--entrypoint" },
+  { engine: "docker", provider: docker, lastOwnFlag: "--user" },
   { engine: "podman", provider: podman, lastOwnFlag: "--entrypoint" },
 ] as const)("$engine({ runArgs })", ({ engine, provider, lastOwnFlag }) => {
   let world: FakeEngineWorld;
@@ -154,47 +152,3 @@ describe.skipIf(process.platform === "win32").each([
     expect(args[args.indexOf(IMAGE) - 2]).toBe(lastOwnFlag);
   }, 30_000);
 });
-
-// PID 1 is Sandcastle's, so the container goes with the host process: an
-// `--entrypoint` in docker()'s runArgs runs under it, after the image.
-describe.skipIf(process.platform === "win32")(
-  "docker({ runArgs }) with --entrypoint",
-  () => {
-    let world: FakeEngineWorld;
-
-    beforeEach(() => {
-      world = setUpFakeEngine("docker", "e2e-runargs-entrypoint-");
-    });
-
-    afterEach(() => {
-      world.cleanup();
-    });
-
-    it.each([
-      [["--entrypoint", "/start.sh"]],
-      [["--entrypoint=/start.sh"]],
-      [["--entrypoint=/ignored.sh", "--init", "--entrypoint", "/start.sh"]],
-    ])(
-      "runs the last one from %j as PID 1's child",
-      async (runArgs) => {
-        const handle = await createSandbox({
-          branch: "w",
-          cwd: world.repo,
-          sandbox: docker({ imageName: IMAGE, runArgs }),
-        });
-        await handle.close();
-
-        const args = world.runArgs();
-        const image = args.indexOf(IMAGE);
-        expect(
-          args.filter((arg) => arg.startsWith("--entrypoint")),
-        ).toStrictEqual(["--entrypoint"]);
-        expect(args[args.indexOf("--entrypoint") + 1]).toBe("sh");
-        expect(args[image + 1]).toBe("-c");
-        // The fake logs one argument per line, and the script has several.
-        expect(args.slice(-2)).toStrictEqual(["sh", "/start.sh"]);
-      },
-      30_000,
-    );
-  },
-);

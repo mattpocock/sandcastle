@@ -28,7 +28,7 @@ import {
   processFileMountParents,
 } from "../mountUtils.js";
 import { registerShutdown } from "../shutdownRegistry.js";
-import { runHostTiedContainer } from "./hostTiedContainer.js";
+import { runWatchedContainer } from "./containerWatcher.js";
 
 export type { LinuxCapability } from "../LinuxCapability.js";
 
@@ -172,15 +172,14 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
           ? []
           : ["--pids-limit", String(options.pidsLimit)];
 
-      // Start the container, tied to this process: it goes when the process
-      // does, even on SIGKILL (see hostTiedContainer.ts). Its PID 1 is
-      // Sandcastle's, not the image's entrypoint.
-      const container = await runHostTiedContainer({
+      // Start container, with a host-side watcher that removes it if this
+      // process dies before close() does, SIGKILL included. Env values reach
+      // `podman run` through its own env, not its command line.
+      const watcher = await runWatchedContainer({
         engine: "podman",
-        containerName,
-        // Values reach `podman run` through its own env, not its command line.
+        name: containerName,
         env: { ...createOptions.env, HOME: "/home/agent" },
-        flags: [
+        args: (envArgs) => [
           ...userArgs,
           ...usernsArgs,
           ...networkArgs,
@@ -192,11 +191,14 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
           ...pidsLimitArgs,
           "-w",
           worktreePath,
+          ...envArgs,
           ...volumeArgs,
+          "--entrypoint",
+          "sleep",
+          ...runArgs,
+          imageName,
+          "infinity",
         ],
-        runArgs,
-        imageName,
-        command: [],
       });
 
       // Create parent directories for file mounts and chown to the container user
@@ -234,9 +236,10 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
       // Register synchronous container cleanup via the shared shutdown registry
       // so concurrent sandboxes share a single exit/SIGINT/SIGTERM listener
       // instead of tripping Node's MaxListenersExceededWarning.
-      // `--time 0`: a plain `rm -f` would wait for PID 1 to stop, up to the
-      // 10 s StopTimeout, and the 5 s timeout below would kill that `rm`
-      // mid-stop and leave the container in `Stopping` indefinitely.
+      // `--time 0`: PID 1 is `sleep infinity`, which ignores SIGTERM, so a
+      // plain `rm -f` waits out the 10 s StopTimeout before SIGKILL. The 5 s
+      // timeout below would kill that `rm` mid-stop and leave the container
+      // in `Stopping` indefinitely.
       // The 5 s wait keeps Ctrl+C from hanging on a wedged engine. Under load
       // `rm` can take longer (an exec session can take many seconds to shut
       // down), so when the wait runs out or `rm` fails, a detached `rm` takes
@@ -346,19 +349,17 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
 
         close: async (): Promise<void> => {
           unregisterShutdown();
-          // The CLI exits once Podman has removed the container, but it may
-          // have exited on its own with the container still there, so `rm -f`
-          // it either way. Once the CLI has exited, a failed `rm` is most
-          // likely the container being gone already.
-          const released = await container.release(10_000);
           await new Promise<void>((resolve, reject) => {
             execFile(
               "podman",
               ["rm", "-f", "--time", "0", containerName],
               (error) => {
-                if (error && !released) {
+                if (error) {
+                  // The watcher tries the removal once more, then exits.
+                  watcher.removeNow();
                   reject(new Error(`podman rm failed: ${error.message}`));
                 } else {
+                  watcher.release();
                   resolve();
                 }
               },

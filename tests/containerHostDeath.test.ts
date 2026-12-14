@@ -1,90 +1,111 @@
-import { execFileSync } from "node:child_process";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { createSandbox } from "@ai-hero/sandcastle";
-import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
-import { podman } from "@ai-hero/sandcastle/sandboxes/podman";
-import { setUpFakeEngine } from "./helpers/fakeEngine.js";
-import type { FakeEngineWorld } from "./helpers/fakeEngine.js";
-import { spawnContainerHolder } from "./local/helpers/containerHolder.js";
+import { once } from "node:events";
+import { setTimeout as sleep } from "node:timers/promises";
+import { describe, it } from "vitest";
+import { setUpNodeFakeEngine } from "./helpers/nodeFakeEngine.js";
+import type { NodeFakeEngine } from "./helpers/nodeFakeEngine.js";
+import { startContainerHolder } from "./local/helpers/containerHolder.js";
+import type { Holder, HeldSandbox } from "./local/helpers/containerHolder.js";
 
-// docker() and podman() tie a container to the host process that started it:
-// its PID 1 is an init script that exits when the host's stdin pipe closes.
-// No real engine runs here (tests/local/ has the real-engine checks): a fake
-// `docker`/`podman` on PATH (tests/helpers/fakeEngine.ts). The fake is a
-// POSIX shell script, so these don't run on Windows.
+// docker() and podman() start a watcher on the host before `<engine> run`,
+// which removes the container when the process that started it dies, even
+// by SIGKILL: `sh` on POSIX, Node on Windows. No real engine runs here
+// (tests/local/ has the real-engine check): a fake `docker`/`podman` on PATH
+// that runs everywhere (tests/helpers/nodeFakeEngine.ts). The sandbox lives
+// in a separate holder process (tests/local/helpers/holdContainerSandbox.ts),
+// so it can be killed.
 
 const IMAGE = "sandcastle-host-death-test";
 
-let world: FakeEngineWorld | undefined;
+/** Long enough that a removal the watcher still had to run would show. */
+const SETTLE_MS = 1500;
 
-afterEach(() => {
-  world?.cleanup();
-  world = undefined;
-});
-
-describe.skipIf(process.platform === "win32").each([
-  { engine: "docker", provider: docker },
-  { engine: "podman", provider: podman },
-] as const)("$engine() close()", ({ engine, provider }) => {
-  // The CLI exiting doesn't prove the container is gone: it may have died on
-  // its own, with the container still there.
-  it("removes the container with `rm -f` even once its CLI has exited", async () => {
-    world = setUpFakeEngine(engine, "e2e-host-death-close-");
-    const sandbox = await createSandbox({
-      branch: "w",
-      cwd: world.repo,
-      sandbox: provider({ imageName: IMAGE }),
+describe.each([
+  { engine: "docker", removal: "rm -f" },
+  { engine: "podman", removal: "rm -f --time 0" },
+] as const)("$engine()", ({ engine, removal }) => {
+  /** A fake engine and a holder on it, both gone when the test ends. */
+  const hold = (
+    onTestFinished: (fn: () => void) => void,
+    afterReady: HeldSandbox["afterReady"],
+    slowRunMs?: number,
+  ): { world: NodeFakeEngine; holder: Holder } => {
+    const world = setUpNodeFakeEngine(engine, "e2e-host-death-", {
+      slowRunMs,
     });
+    const holder = startContainerHolder(engine, {
+      image: IMAGE,
+      dir: world.repo,
+      afterReady,
+    });
+    onTestFinished(() => {
+      holder.process.kill("SIGKILL");
+      world.cleanup();
+    });
+    return { world, holder };
+  };
 
-    await sandbox.close();
+  it("removes the container when the host process is SIGKILLed", async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const { world, holder } = hold(onTestFinished, "hold");
+    const name = await holder.ready;
 
-    expect(world.finishedRms()).toContainEqual(
-      expect.stringMatching(
-        new RegExp(`^rm -f (--time 0 )?${String(sandbox.sandboxId)}$`, "u"),
-      ),
-    );
+    holder.process.kill("SIGKILL");
+
+    await expect
+      .poll(world.log, { timeout: 10_000 })
+      .toStrictEqual([`run ${name}`, "run finished", `${removal} ${name}`]);
+  }, 30_000);
+
+  // The container can appear after the host has died, as `run` outlives
+  // it: the watcher waits for `run` to end, then removes.
+  it("removes the container when the host is SIGKILLed while `run` is still going", async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const { world, holder } = hold(onTestFinished, "hold", 2000);
+    await expect.poll(world.log, { timeout: 10_000 }).toHaveLength(1);
+    const started = String(world.log()[0]);
+
+    holder.process.kill("SIGKILL");
+
+    await expect
+      .poll(world.log, { timeout: 10_000 })
+      .toStrictEqual([
+        started,
+        "run finished",
+        `${removal} ${started.slice("run ".length)}`,
+      ]);
+  }, 30_000);
+
+  it("leaves nothing to remove after close()", async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const { world, holder } = hold(onTestFinished, "close");
+    const exited = once(holder.process, "exit");
+    const name = await holder.ready;
+    await exited;
+    await sleep(SETTLE_MS);
+
+    // close()'s own removal, and no second one from the watcher.
+    expect(world.log().filter((line) => line.startsWith("rm "))).toStrictEqual([
+      `${removal} ${name}`,
+    ]);
+  }, 30_000);
+
+  it("doesn't keep the host process alive", async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const { world, holder } = hold(onTestFinished, "exit");
+    const exited = once(holder.process, "exit");
+    const name = await holder.ready;
+
+    expect(await exited).toStrictEqual([0, null]);
+    await expect
+      .poll(world.log, { timeout: 10_000 })
+      .toContain(`${removal} ${name}`);
   }, 30_000);
 });
-
-/** Host processes whose command line has `marker`. */
-const processesWith = (marker: string): string[] =>
-  execFileSync("ps", ["-eo", "args="], { encoding: "utf8" })
-    .split("\n")
-    .filter((line) => line.includes(marker));
-
-describe.skipIf(process.platform === "win32")(
-  "docker()'s container init, run on the host",
-  () => {
-    // The fake runs PID 1's script itself, with the image's CMD under it, so
-    // this needs only `sh`. On the host there's no PID namespace to kill the
-    // CMD, so the script must take its process group down itself.
-    it("exits, and takes the image's command with it, when the host process is SIGKILLed", async () => {
-      const marker = `sleep 999.${String(process.pid)}`;
-      world = setUpFakeEngine("docker", "e2e-host-death-init-", {
-        imageCmd: marker.split(" "),
-      });
-      const holder = await spawnContainerHolder("docker", {
-        image: IMAGE,
-        dir: world.repo,
-      });
-      try {
-        await vi.waitFor(
-          () => {
-            // The init script's own `sh`, and the image's sleep under it.
-            expect(processesWith(marker).length).toBeGreaterThanOrEqual(2);
-          },
-          { timeout: 5000, interval: 50 },
-        );
-      } finally {
-        holder.process.kill("SIGKILL");
-      }
-
-      await vi.waitFor(
-        () => {
-          expect(processesWith(marker)).toStrictEqual([]);
-        },
-        { timeout: 5000, interval: 100 },
-      );
-    }, 30_000);
-  },
-);

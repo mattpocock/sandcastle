@@ -36,31 +36,31 @@ export interface HeldSandbox {
   readonly dir: string;
   /** When given, the holder starts `sleep <sleepSeconds>` in the sandbox. */
   readonly sleepSeconds?: string;
+  /** What the holder does once ready, `hold` by default: see holdContainerSandbox.ts. */
+  readonly afterReady?: "hold" | "close" | "exit";
+}
+
+/** A holder process, and what it prints after `ready ` once it is. */
+export interface Holder {
+  readonly process: ChildProcess;
+  readonly ready: Promise<string>;
 }
 
 /**
- * Starts a separate Node process (holdContainerSandbox.ts) that opens the
- * sandbox, and resolves with its container's name once the container is up.
- * Nothing in that process closes the sandbox.
+ * Starts `script` (a .ts file) in a separate Node process that loads
+ * Sandcastle the way these tests do. It is ready when it prints
+ * `ready <word>`; it exits when its stdin closes, so it can't outlive this
+ * process.
  */
-export const spawnContainerHolder = async (
-  engine: Engine,
-  { image, dir, sleepSeconds }: HeldSandbox,
-): Promise<ContainerHolder> => {
+export const spawnHolder = (
+  script: string,
+  args: readonly string[],
+): Holder => {
   const holder = spawn(
     process.execPath,
-    [
-      "--import",
-      TSX_LOADER,
-      HOLDER,
-      engine,
-      image,
-      dir,
-      ...(sleepSeconds === undefined ? [] : [sleepSeconds]),
-    ],
+    ["--import", TSX_LOADER, script, ...args],
     {
       env: { ...process.env, TSX_TSCONFIG_PATH: TESTS_TSCONFIG },
-      // The holder exits when its stdin closes, so it can't outlive this process.
       stdio: ["pipe", "pipe", "pipe"],
     },
   );
@@ -71,18 +71,43 @@ export const spawnContainerHolder = async (
     output += chunk;
   });
   const exited = once(holder, "exit").then((): never => {
-    throw new Error(`The container holder exited early:\n${output}`);
+    throw new Error(`The holder exited early:\n${output}`);
   });
   const ready = (async (): Promise<string> => {
     for await (const chunk of holder.stdout) {
       output += String(chunk);
-      const name = /ready (?<name>\S+)/u.exec(output)?.groups?.["name"];
-      if (name !== undefined) {
-        return name;
+      const word = /ready (?<word>\S+)/u.exec(output)?.groups?.["word"];
+      if (word !== undefined) {
+        return word;
       }
     }
-    throw new Error(`The container holder never got ready:\n${output}`);
+    throw new Error(`The holder never got ready:\n${output}`);
   })();
-  const containerName = await Promise.race([ready, exited]);
-  return { process: holder, containerName };
+  const settled = Promise.race([ready, exited]);
+  // A holder killed before it's ready is a test's business, not a crash.
+  settled.catch(() => undefined);
+  return { process: holder, ready: settled };
+};
+
+/**
+ * Starts a separate Node process (holdContainerSandbox.ts) that opens the
+ * sandbox. Its `ready` resolves with the container's name once it is up.
+ */
+export const startContainerHolder = (
+  engine: Engine,
+  { image, dir, sleepSeconds = "-", afterReady = "hold" }: HeldSandbox,
+): Holder =>
+  spawnHolder(HOLDER, [engine, image, dir, sleepSeconds, afterReady]);
+
+/**
+ * Starts a separate Node process (holdContainerSandbox.ts) that opens the
+ * sandbox, and resolves with its container's name once the container is up.
+ * Nothing in that process closes the sandbox.
+ */
+export const spawnContainerHolder = async (
+  engine: Engine,
+  sandbox: HeldSandbox,
+): Promise<ContainerHolder> => {
+  const holder = startContainerHolder(engine, sandbox);
+  return { process: holder.process, containerName: await holder.ready };
 };
