@@ -33,8 +33,12 @@ Each sandbox is a new container named `sandcastle-<uuid>`, started from the imag
 
 Creating a sandbox rejects:
 
+- when the `docker` CLI isn't installed or isn't on `PATH`;
+- when the CLI can't reach the Docker engine, such as when it isn't running;
 - when the image isn't built: build it with [`sandcastle docker build-image`](./cli.md#sandcastle-docker-build-image);
 - when the image's `USER` is a numeric UID other than `containerUid`.
+
+Each error names its cause. Any other failure of `docker image inspect` rejects with the engine's own message.
 
 See [Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image) for the image's lifecycle.
 
