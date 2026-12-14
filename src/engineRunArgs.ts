@@ -117,9 +117,10 @@ export const DOCKER_OWNED_RUN_FLAGS: readonly OwnedRunFlag[] = [
       "-a",
       "--attach",
       "--rm",
+      "--restart",
     ],
     instead:
-      "leave starting and removing the container to Sandcastle (it runs detached)",
+      "leave starting and removing the container to Sandcastle (it runs attached, with `--rm`, and goes when your process does)",
   },
 ];
 

@@ -293,10 +293,11 @@ export const docker = (options?: DockerOptions): SandboxProvider => {
 
         close: async (): Promise<void> => {
           unregisterShutdown();
-          // The CLI exits once the engine has removed the container.
-          if (!(await container.release(10_000))) {
-            await Effect.runPromise(removeContainer(containerName));
-          }
+          // The CLI exits once the engine has removed the container, but it
+          // may have exited on its own with the container still there, so
+          // `rm -f` it either way (a no-op when it's gone).
+          await container.release(10_000);
+          await Effect.runPromise(removeContainer(containerName));
         },
       };
 

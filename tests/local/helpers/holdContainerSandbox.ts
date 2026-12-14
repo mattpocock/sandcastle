@@ -38,5 +38,10 @@ if (seconds !== undefined) {
   void handle.exec(`sleep ${seconds}`);
 }
 process.stdout.write(`ready ${handle.sandboxId ?? ""}\n`);
+// Exit, as a SIGKILLed host would, if the test that started this goes away
+// without killing it.
+process.stdin.on("end", () => process.exit(0));
+process.stdin.resume();
+process.stdout.on("error", () => process.exit(0));
 // Keep the event loop alive until the test signals this process.
 setInterval(() => undefined, 60_000);

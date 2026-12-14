@@ -27,28 +27,36 @@ type Engine = "docker" | "podman";
 const READY = "sandcastle-container-ready";
 
 /**
- * PID 1. It starts its arguments (the image's own entrypoint and command, if
- * any) in the background, then waits for EOF on the stdin the host holds.
- * A background job's stdin is /dev/null, so the watcher reads a copy (fd 3).
- * `docker stop`'s SIGTERM ends it too, rather than waiting out the grace
- * period.
+ * PID 1. It watches for EOF on the stdin the host holds, says it is ready
+ * (before anything of the image's can write to stderr), then starts its
+ * arguments (the image's own entrypoint and command, if any) in the
+ * background, and waits. A background job's stdin is /dev/null, so the
+ * watcher reads a copy (fd 3). `docker stop`'s SIGTERM ends it too, rather
+ * than waiting out the grace period. On the way out it kills its process
+ * group, so nothing it started outlives it even where it isn't a PID
+ * namespace's init (in a container, the kernel would kill them anyway).
  */
-const INIT_SCRIPT = [
+export const INIT_SCRIPT = [
   "exec 3<&0",
-  'if [ "$#" -gt 0 ]; then "$@" 3<&- & fi',
   "while read -r _; do :; done <&3 3<&- &",
   "watcher=$!",
   "trap 'exit 0' TERM",
+  "trap 'kill -KILL 0' EXIT",
   `echo ${READY} >&2`,
+  'if [ "$#" -gt 0 ]; then "$@" 3<&- & fi',
   'wait "$watcher"',
 ].join("\n");
+
+/** How long PID 1 may take to say it is ready, image pull excluded (the image is local). */
+const STARTUP_TIMEOUT_MS = 120_000;
 
 /** A container started by {@link runHostTiedContainer}. */
 export interface HostTiedContainer {
   /**
    * Closes the container's stdin, so PID 1 exits and the engine removes the
-   * container. Resolves true once the CLI has exited (it waits for the
-   * removal), or false if it hasn't after `timeoutMs`.
+   * container. Resolves true once the CLI has exited, or false if it hasn't
+   * after `timeoutMs`. An exited CLI doesn't prove the container is gone (it
+   * may have died on its own), so callers still `rm -f` it.
    */
   readonly release: (timeoutMs: number) => Promise<boolean>;
 }
@@ -95,21 +103,40 @@ const unrefPipe = (stream: unknown): void => {
   }
 };
 
+/** How the CLI's startup went, from its stderr. */
+interface Startup {
+  readonly ready: boolean;
+  readonly timedOut: boolean;
+  readonly text: string;
+}
+
 /**
- * Reads the CLI's stderr until PID 1 says it is ready, or the stream ends.
- * Returns what it read, and whether PID 1 got there.
+ * Reads the CLI's stderr until PID 1 says it is ready, the stream ends, or
+ * `timeoutMs` passes. Returns what it read, and how it ended.
  */
 const readStartup = async (
   stderr: Readable,
-): Promise<{ readonly ready: boolean; readonly text: string }> => {
+  timeoutMs: number,
+): Promise<Startup> => {
   let text = "";
-  for await (const [chunk] of on(stderr, "data", { close: ["end", "close"] })) {
-    text += String(chunk);
-    if (text.split("\n").includes(READY)) {
-      return { ready: true, text };
+  const signal = AbortSignal.timeout(timeoutMs);
+  try {
+    for await (const [chunk] of on(stderr, "data", {
+      close: ["end", "close"],
+      signal,
+    })) {
+      text += String(chunk);
+      if (text.includes(READY)) {
+        return { ready: true, timedOut: false, text };
+      }
     }
+  } catch (error) {
+    if (!signal.aborted) {
+      throw error;
+    }
+    return { ready: false, timedOut: true, text };
   }
-  return { ready: false, text };
+  return { ready: false, timedOut: false, text };
 };
 
 /** Why the CLI exited before PID 1 was ready. */
@@ -164,7 +191,14 @@ export const runHostTiedContainer = async (
   const closed = once(cli, "close");
   closed.catch(() => undefined);
 
-  const startup = await readStartup(cli.stderr);
+  const startup = await readStartup(cli.stderr, STARTUP_TIMEOUT_MS);
+  if (startup.timedOut) {
+    // Ending the CLI ends the container's hold, so the container goes too.
+    cli.kill("SIGKILL");
+    throw new Error(
+      `${run.engine} run failed: the container didn't start within ${String(STARTUP_TIMEOUT_MS / 1000)} s. ${startup.text.trim()}`.trim(),
+    );
+  }
   if (!startup.ready) {
     const reason = await startupFailure(cli, closed, startup.text);
     throw new Error(`${run.engine} run failed: ${reason}`);

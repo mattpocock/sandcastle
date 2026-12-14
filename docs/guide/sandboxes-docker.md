@@ -90,9 +90,9 @@ The options of [`docker()`](#docker). Every field is optional.
 | `cpus`               | no limit                                  | The CPUs the container may use, as `--cpus`. Fractions such as `1.5` are allowed.                                                                                                                                                                                 |
 | `memory`             | no limit                                  | The container's memory cap, such as `"2g"`, as `--memory`. It also sets `--memory-swap` to the same value, so the container gets no swap.                                                                                                                         |
 | `pidsLimit`          | no limit                                  | The most processes the container may run, as `--pids-limit`.                                                                                                                                                                                                      |
-| `runArgs`            | none                                      | More `docker run` flags, for the ones Sandcastle has no option for. They go after Sandcastle's own flags and before the image, as they are.                                                                                                                       |
+| `runArgs`            | none                                      | More `docker run` flags, for the ones Sandcastle has no option for. They go after Sandcastle's own flags and before the image, as they are, except `--entrypoint` (see below).                                                                                    |
 
-A flag in `runArgs` that Sandcastle sets itself, or has an option for, throws when you call [`docker()`](#docker), and the error names the option to use instead. Those flags are `-e`, `--env`, `--env-file`, `-v`, `--volume`, `--mount`, `-u`, `--user`, `--network`, `--net`, `--group-add`, `--cap-drop`, `--device`, `--cpus`, `-m`, `--memory`, `--memory-swap`, `--pids-limit`, `-w`, `--workdir`, `--name`, `-d`, `--detach`, `-i`, `--interactive`, `-t`, `--tty`, `-a`, `--attach` and `--rm`, in any form (`--name=x`, `-it`). Every other flag passes through unchecked, including ones that weaken the container, such as `--privileged` or `--cap-add`:
+A flag in `runArgs` that Sandcastle sets itself, or has an option for, throws when you call [`docker()`](#docker), and the error names the option to use instead. Those flags are `-e`, `--env`, `--env-file`, `-v`, `--volume`, `--mount`, `-u`, `--user`, `--network`, `--net`, `--group-add`, `--cap-drop`, `--device`, `--cpus`, `-m`, `--memory`, `--memory-swap`, `--pids-limit`, `-w`, `--workdir`, `--name`, `-d`, `--detach`, `-i`, `--interactive`, `-t`, `--tty`, `-a`, `--attach`, `--rm` and `--restart`, in any form (`--name=x`, `-it`). Every other flag passes through unchecked, including ones that weaken the container, such as `--privileged` or `--cap-add`:
 
 ```ts
 // #region imports
@@ -117,6 +117,8 @@ const sandbox = docker({
   runArgs: ["-p", "127.0.0.1:3000:3000"],
 });
 ```
+
+`--entrypoint` (as `--entrypoint X` or `--entrypoint=X`) doesn't replace the container's first process, which is Sandcastle's. It replaces the image's `ENTRYPOINT` and `CMD`, the way `docker run` does, and the command it names runs under Sandcastle's first process. With more than one, the last wins. `--entrypoint=""` runs nothing in their place.
 
 [Containment](./kinds-of-sandbox.md#containment) compares what a container protects against with the other kinds of sandbox.
 

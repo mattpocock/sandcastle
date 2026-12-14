@@ -55,6 +55,8 @@ const SHARED_OWNED: readonly (readonly [readonly string[], string])[] = [
   [["-a", "stdout"], "`-a`"],
   [["--attach=stdout"], "`--attach`"],
   [["--rm"], "`--rm`"],
+  [["--restart", "always"], "`--restart`"],
+  [["--restart=on-failure"], "`--restart`"],
   [["-it"], "`-i`"],
   [["-Pd"], "`-d`"],
   [["--init", "-e", "A=1"], "`-e`"],
