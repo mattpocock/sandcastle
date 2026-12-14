@@ -12,6 +12,7 @@ import { Effect } from "effect";
 import {
   dockerRunArgs,
   startContainer,
+  takeEntrypoint,
   removeContainer,
 } from "../DockerLifecycle.js";
 import type { LinuxCapability } from "../DockerLifecycle.js";
@@ -178,7 +179,9 @@ export interface DockerOptions {
  * for the worktree and git directories.
  */
 export const docker = (options?: DockerOptions): SandboxProvider => {
-  const runArgs = dockerRunArgs(options);
+  // PID 1 is Sandcastle's (see hostTiedContainer.ts), so an `--entrypoint`
+  // in runArgs runs under it, like the image's own.
+  const { runArgs, entrypoint } = takeEntrypoint(dockerRunArgs(options));
   const configuredImageName = options?.imageName;
   const selinuxLabel = options?.selinuxLabel ?? "z";
   const sandboxHomedir = "/home/agent";
@@ -222,10 +225,11 @@ export const docker = (options?: DockerOptions): SandboxProvider => {
       const containerGid = options?.containerGid ?? process.getgid?.() ?? 1000;
 
       // Pre-flight: verify image exists and UID matches
-      await checkImageUid(imageName, containerUid);
+      const image = await inspectRunImage(imageName);
+      checkImageUid(imageName, image.user, containerUid);
 
       // Start container
-      await Effect.runPromise(
+      const container = await Effect.runPromise(
         startContainer(
           containerName,
           imageName,
@@ -246,6 +250,7 @@ export const docker = (options?: DockerOptions): SandboxProvider => {
             pidsLimit: options?.pidsLimit,
             selinuxLabel,
             runArgs,
+            command: imageCommand(image, entrypoint),
           },
         ),
       );
@@ -344,7 +349,10 @@ export const docker = (options?: DockerOptions): SandboxProvider => {
 
         close: async (): Promise<void> => {
           unregisterShutdown();
-          await Effect.runPromise(removeContainer(containerName));
+          // The CLI exits once the engine has removed the container.
+          if (!(await container.release(10_000))) {
+            await Effect.runPromise(removeContainer(containerName));
+          }
         },
       };
 
@@ -358,17 +366,67 @@ export type { LinuxCapability } from "../DockerLifecycle.js";
 // Re-export for backwards compatibility
 export { defaultImageName } from "../mountUtils.js";
 
-const checkImageUid = async (
+/** What `docker()` reads from the image before it starts a container. */
+interface RunImage {
+  /** Its `USER`, or `""`. */
+  readonly user: string;
+  readonly entrypoint: readonly string[];
+  readonly cmd: readonly string[];
+}
+
+/** A list of strings from the image's config, or none for anything else. */
+const stringList = (value: unknown): string[] =>
+  Array.isArray(value) ? value.map(String) : [];
+
+/** The image's config, as `docker image inspect` prints it in JSON. */
+const parseConfig = (json: string): Record<string, unknown> => {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return typeof parsed === "object" && parsed !== null
+      ? Object.fromEntries(Object.entries(parsed))
+      : {};
+  } catch {
+    return {};
+  }
+};
+
+const inspectRunImage = async (imageName: string): Promise<RunImage> => {
+  const config = parseConfig(
+    await inspectImage({
+      engine: "docker",
+      imageName,
+      format: "{{json .Config}}",
+      notBuilt: `Image '${imageName}' not found locally. Build it first with 'sandcastle docker build-image'.`,
+    }),
+  );
+  return {
+    user: typeof config["User"] === "string" ? config["User"].trim() : "",
+    entrypoint: stringList(config["Entrypoint"]),
+    cmd: stringList(config["Cmd"]),
+  };
+};
+
+/**
+ * What the container would have run as PID 1: the image's entrypoint and
+ * command, or the `--entrypoint` from runArgs, which drops the image's
+ * command, as `docker run` does.
+ */
+const imageCommand = (
+  image: RunImage,
+  entrypoint: string | undefined,
+): readonly string[] => {
+  if (entrypoint === undefined) {
+    return [...image.entrypoint, ...image.cmd];
+  }
+  return entrypoint === "" ? [] : [entrypoint];
+};
+
+const checkImageUid = (
   imageName: string,
+  user: string,
   expectedUid: number,
-): Promise<void> => {
-  const stdout = await inspectImage({
-    engine: "docker",
-    imageName,
-    format: "{{.Config.User}}",
-    notBuilt: `Image '${imageName}' not found locally. Build it first with 'sandcastle docker build-image'.`,
-  });
-  const imageUid = Number.parseInt(stdout.trim().split(":")[0] ?? "", 10);
+): void => {
+  const imageUid = Number.parseInt(user.split(":")[0] ?? "", 10);
   // No USER directive in the image, or a non-numeric one (e.g. "agent"):
   // can't compare, skip the check.
   if (Number.isNaN(imageUid) || imageUid === expectedUid) {
