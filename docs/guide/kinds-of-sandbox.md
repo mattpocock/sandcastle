@@ -4,6 +4,8 @@
 
 Sandcastle sorts its sandbox providers into kinds. This page covers each kind, and what it lets the agent reach.
 
+Each example below passes the sandbox provider to [`run()`](./run.md#run). [`createSandbox()`](./create-sandbox.md#createsandbox) takes the same provider, as `sandbox`, to make a [reusable sandbox](./beyond-run.md#reusable-sandbox). Some [init templates](./loops-tasks-and-timeouts.md#init-templates) start that way.
+
 ## Bind-mount sandbox provider
 
 The agent must edit your code, and its commits must reach your repo. Copying the repo into a sandbox and back again costs time on every run.
