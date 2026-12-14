@@ -104,8 +104,11 @@ describe.each([
     const name = await holder.ready;
 
     expect(await exited).toStrictEqual([0, null]);
+    // The exit hook's removal, then the watcher's.
     await expect
-      .poll(world.log, { timeout: 10_000 })
-      .toContain(`${removal} ${name}`);
+      .poll(() => world.log().filter((line) => line.startsWith("rm ")), {
+        timeout: 10_000,
+      })
+      .toStrictEqual([`${removal} ${name}`, `${removal} ${name}`]);
   }, 30_000);
 });
