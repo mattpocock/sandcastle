@@ -24,8 +24,9 @@ import { vi } from "vitest";
  *
  * The fake logs `run <name>` when a `run` starts and `run finished` when it
  * ends, `slowRunMs` later, and `rm <args>` for each `rm`. It answers
- * `podman machine list` with a running machine. Every other call succeeds
- * silently.
+ * `podman machine list` with a running machine. With `failFirstRm`, the
+ * first `rm` fails (after logging); with `failExec`, every `exec` fails.
+ * Every other call succeeds silently.
  */
 export interface NodeFakeEngine {
   /** Host path to the repo. */
@@ -47,7 +48,15 @@ if (path.parse(process.argv0).name === process.env.SANDCASTLE_FAKE_ENGINE) {
   const log = (line) =>
     fs.appendFileSync(process.env.SANDCASTLE_FAKE_ENGINE_LOG, line + "\n");
   if (command === "machine") process.stdout.write('[{"Running":true}]\n');
-  if (command === "rm") log("rm " + args.join(" "));
+  if (command === "rm") {
+    log("rm " + args.join(" "));
+    const first = path.join(path.dirname(process.env.SANDCASTLE_FAKE_ENGINE_LOG), "rm-failed");
+    if (process.env.SANDCASTLE_FAKE_FAIL_FIRST_RM === "1" && !fs.existsSync(first)) {
+      fs.writeFileSync(first, "");
+      process.exit(1);
+    }
+  }
+  if (command === "exec" && process.env.SANDCASTLE_FAKE_FAIL_EXEC === "1") process.exit(1);
   if (command === "run") {
     log("run " + args[args.indexOf("--name") + 1]);
     const ms = Number(process.env.SANDCASTLE_FAKE_RUN_MS);
@@ -61,7 +70,11 @@ if (path.parse(process.argv0).name === process.env.SANDCASTLE_FAKE_ENGINE) {
 export const setUpNodeFakeEngine = (
   engine: "docker" | "podman",
   repoPrefix: string,
-  options?: { readonly slowRunMs?: number },
+  options?: {
+    readonly slowRunMs?: number;
+    readonly failFirstRm?: boolean;
+    readonly failExec?: boolean;
+  },
 ): NodeFakeEngine => {
   const repo = realpathSync(mkdtempSync(path.join(tmpdir(), repoPrefix)));
   const git = (...args: string[]): void => {
@@ -93,6 +106,14 @@ export const setUpNodeFakeEngine = (
   vi.stubEnv("SANDCASTLE_FAKE_ENGINE", engine);
   vi.stubEnv("SANDCASTLE_FAKE_ENGINE_LOG", log);
   vi.stubEnv("SANDCASTLE_FAKE_RUN_MS", String(options?.slowRunMs ?? 0));
+  vi.stubEnv(
+    "SANDCASTLE_FAKE_FAIL_FIRST_RM",
+    options?.failFirstRm === true ? "1" : "",
+  );
+  vi.stubEnv(
+    "SANDCASTLE_FAKE_FAIL_EXEC",
+    options?.failExec === true ? "1" : "",
+  );
 
   return {
     repo,

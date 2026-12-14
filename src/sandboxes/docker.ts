@@ -251,36 +251,42 @@ export const docker = (options?: DockerOptions): SandboxProvider => {
         ),
       );
 
-      // Create parent directories for file mounts and chown to the container user
-      for (const dir of parentDirsToCreate) {
-        await new Promise<void>((resolve, reject) => {
-          execFile(
-            "docker",
-            [
-              "exec",
-              "--user",
-              "0:0",
-              containerName,
-              "sh",
-              "-c",
-              `mkdir -p "$1" && chown "$2" "$1"`,
-              "sh",
-              dir,
-              `${containerUid}:${containerGid}`,
-            ],
-            (error) => {
-              if (error) {
-                reject(
-                  new Error(
-                    `Failed to create parent directory '${dir}' in container: ${error.message}`,
-                  ),
-                );
-              } else {
-                resolve();
-              }
-            },
-          );
-        });
+      try {
+        // Create parent directories for file mounts and chown to the container user
+        for (const dir of parentDirsToCreate) {
+          await new Promise<void>((resolve, reject) => {
+            execFile(
+              "docker",
+              [
+                "exec",
+                "--user",
+                "0:0",
+                containerName,
+                "sh",
+                "-c",
+                `mkdir -p "$1" && chown "$2" "$1"`,
+                "sh",
+                dir,
+                `${containerUid}:${containerGid}`,
+              ],
+              (error) => {
+                if (error) {
+                  reject(
+                    new Error(
+                      `Failed to create parent directory '${dir}' in container: ${error.message}`,
+                    ),
+                  );
+                } else {
+                  resolve();
+                }
+              },
+            );
+          });
+        }
+      } catch (error) {
+        // The container is up, but create() won't return it: remove it now.
+        watcher.removeNow();
+        throw error;
       }
 
       // Register synchronous container cleanup via the shared shutdown registry
@@ -345,8 +351,14 @@ export const docker = (options?: DockerOptions): SandboxProvider => {
 
         close: async (): Promise<void> => {
           unregisterShutdown();
-          await Effect.runPromise(removeContainer(containerName));
-          watcher.release();
+          try {
+            await Effect.runPromise(removeContainer(containerName));
+            watcher.release();
+          } catch {
+            // Best-effort, as before: the watcher tries the removal once
+            // more, then exits.
+            watcher.removeNow();
+          }
         },
       };
 

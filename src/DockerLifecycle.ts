@@ -204,7 +204,8 @@ export const startContainer = (
   });
 
 /**
- * Stop and remove a container without removing the image.
+ * Stop and remove a container without removing the image. Fails if `rm -f`
+ * does (it succeeds for a container that is already gone).
  */
 export const removeContainer = (
   containerName: string,
@@ -212,8 +213,7 @@ export const removeContainer = (
   Effect.gen(function* () {
     // Stop container (ignore errors if already stopped)
     yield* Effect.ignore(dockerExec(["stop", containerName]));
-    // Remove container (ignore errors if not found)
-    yield* Effect.ignore(dockerExec(["rm", "-f", containerName]));
+    yield* dockerExec(["rm", "-f", containerName]);
   });
 
 /**

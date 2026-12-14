@@ -249,7 +249,7 @@ A flag Sandcastle sets itself, or has an option for, throws when you call `docke
 
 ## Docker and Podman: when the container goes
 
-Closing a `docker()` or `podman()` sandbox removes its container. The process exiting, or receiving `SIGINT` or `SIGTERM`, removes it too. So does the process being killed with `SIGKILL`, or dying any other way: before it starts the container, the provider starts a small watcher process on the host (`sh`, or `node` on Windows), which removes the container once your process is gone. It exits when the sandbox closes.
+Closing a `docker()` or `podman()` sandbox removes its container. The process exiting, or receiving `SIGINT` or `SIGTERM`, removes it too, and so does the process alone being killed (`SIGKILL`, the OOM killer, a crash, a closed terminal): before it starts the container, the provider starts a small watcher process on the host (`sh`, or `node` on Windows), which removes the container once your process is gone, and exits when the sandbox closes. If the whole service or job is killed (a systemd unit stopped with `SIGKILL`, a killed CI job), the watcher goes with it and the container can be left behind: list leftovers with `docker ps -a --filter name=sandcastle-` (or `podman ps -a …`) and remove them with `rm -f`.
 
 ## Containment
 

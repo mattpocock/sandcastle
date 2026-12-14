@@ -46,7 +46,8 @@ if (seconds !== "-") {
 }
 process.stdout.write(`ready ${handle.sandboxId ?? ""}\n`);
 if (then === "close") {
-  await handle.close();
+  // A close() that fails is the test's to judge, from what it left behind.
+  await handle.close().catch(() => undefined);
 } else if (then === "hold") {
   // Exit, as a SIGKILLed host would, if the test that started this goes
   // away without killing it.
