@@ -19,8 +19,7 @@ import { vi } from "vitest";
  * The fake records the arguments of each `<engine> run`, one per line, the
  * env each of its `-e` flags gives the container (`-e KEY=value` as written,
  * `-e KEY` from the CLI's own env, as the real CLIs read it), and the CLI's
- * own env, then says the container is ready and holds the `run` until its
- * stdin closes, as the real container's PID 1 does; it answers `podman machine list` (checked on macOS) with a running machine;
+ * own env; it answers `podman machine list` (checked on macOS) with a running machine;
  * an `<engine> exec` runs its command (from `sh` on) on the host, as the
  * container would, except that one whose command contains
  * `fake-engine-sigterm` prints `partial` and then gets SIGTERM before the
@@ -48,15 +47,7 @@ export interface FakeEngineWorld {
 export const setUpFakeEngine = (
   engine: "docker" | "podman",
   repoPrefix: string,
-  options?: {
-    readonly slowFirstRmSeconds?: number;
-    /**
-     * The image's `CMD`, from `image inspect`. With it, `run` runs the
-     * container's init script itself, on the host, with this command under
-     * it, instead of standing in for it.
-     */
-    readonly imageCmd?: readonly string[];
-  },
+  options?: { readonly slowFirstRmSeconds?: number },
 ): FakeEngineWorld => {
   const repo = realpathSync(mkdtempSync(path.join(tmpdir(), repoPrefix)));
   const git = (...args: string[]): void => {
@@ -93,23 +84,7 @@ export const setUpFakeEngine = (
       `    fi`,
       `  done`,
       `  env > '${cliEnvLog}'`,
-      ...(options?.imageCmd === undefined
-        ? [
-            // Like the real container's PID 1: ready, then held until stdin closes.
-            `  echo sandcastle-container-ready >&2`,
-            `  exec cat > /dev/null`,
-          ]
-        : [
-            // Everything after `-c` is PID 1's script and its arguments.
-            `  while [ "$#" -gt 0 ] && [ "$1" != -c ]; do shift; done; shift`,
-            `  exec sh -c "$@"`,
-          ]),
       `fi`,
-      ...(options?.imageCmd === undefined
-        ? []
-        : [
-            `if [ "$1" = image ]; then printf '%s\\n' '${JSON.stringify({ User: "", Entrypoint: null, Cmd: options.imageCmd })}'; exit 0; fi`,
-          ]),
       `if [ "$1" = rm ]; then`,
       ...(options?.slowFirstRmSeconds === undefined
         ? []

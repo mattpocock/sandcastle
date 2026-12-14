@@ -6,12 +6,11 @@ import { checkedRunArgs, DOCKER_OWNED_RUN_FLAGS } from "./engineRunArgs.js";
 import { formatVolumeMount } from "./mountUtils.js";
 import type { SelinuxLabel } from "./mountUtils.js";
 import type { LinuxCapability } from "./LinuxCapability.js";
-import { runHostTiedContainer } from "./sandboxes/hostTiedContainer.js";
-import type { HostTiedContainer } from "./sandboxes/hostTiedContainer.js";
+import { runWatchedContainer } from "./sandboxes/containerWatcher.js";
+import type { WatchedContainer } from "./sandboxes/containerWatcher.js";
 
-// Re-exported so docker.ts gets them with the lifecycle it already imports.
+// Re-exported so docker.ts gets it with the lifecycle it already imports.
 export type { LinuxCapability } from "./LinuxCapability.js";
-export { takeEntrypoint } from "./engineRunArgs.js";
 
 const dockerExec = (
   args: string[],
@@ -109,8 +108,6 @@ export interface StartContainerOptions {
   readonly selinuxLabel?: SelinuxLabel;
   /** Extra `docker run` flags, passed as is after every flag above. */
   readonly runArgs?: readonly string[];
-  /** What PID 1 starts alongside its watch on the host: the image's entrypoint and command. */
-  readonly command?: readonly string[];
 }
 
 /**
@@ -132,7 +129,7 @@ const repeatFlag = (
 const optionalFlag = (flag: string, value: string | undefined): string[] =>
   value !== undefined && value !== "" ? [flag, value] : [];
 
-/** Sandcastle's `docker run` flags after the env's `-e` flags, in the order docker gets them. */
+/** The `docker run` flags after the env's `-e` flags, in the order docker gets them. */
 const runFlags = (options: StartContainerOptions | undefined): string[] => {
   const selinuxLabel = options?.selinuxLabel ?? "z";
   const network = options?.network;
@@ -158,20 +155,22 @@ const runFlags = (options: StartContainerOptions | undefined): string[] => {
     ...(options?.pidsLimit === undefined
       ? []
       : ["--pids-limit", String(options.pidsLimit)]),
+    ...(options?.runArgs ?? []),
   ];
 };
 
 /**
- * Start a new container with environment variables injected, tied to this
- * process: it goes when the process does (see `hostTiedContainer.ts`). Their
- * values reach `docker run` through its own env, not its command line.
+ * Start a new container with environment variables injected. Their values
+ * reach `docker run` through its own env, not its command line. A watcher
+ * on the host removes the container if this process dies before it can:
+ * call `release()` on what this returns once the container is removed.
  */
 export const startContainer = (
   containerName: string,
   imageName: string,
   env: Record<string, string>,
   options?: StartContainerOptions,
-): Effect.Effect<HostTiedContainer, DockerError> =>
+): Effect.Effect<WatchedContainer, DockerError> =>
   Effect.gen(function* () {
     // Check if container already exists
     const existing = yield* dockerExec([
@@ -191,14 +190,11 @@ export const startContainer = (
 
     return yield* Effect.tryPromise({
       try: () =>
-        runHostTiedContainer({
+        runWatchedContainer({
           engine: "docker",
-          containerName,
+          name: containerName,
           env,
-          flags: runFlags(options),
-          runArgs: options?.runArgs ?? [],
-          imageName,
-          command: options?.command ?? [],
+          args: (envFlags) => [...envFlags, ...runFlags(options), imageName],
         }),
       catch: (error) =>
         new DockerError({
@@ -208,13 +204,17 @@ export const startContainer = (
   });
 
 /**
- * Kill and remove a container without removing the image. Ignores errors,
- * such as the container being gone already.
+ * Stop and remove a container without removing the image.
  */
 export const removeContainer = (
   containerName: string,
 ): Effect.Effect<void, DockerError> =>
-  Effect.ignore(dockerExec(["rm", "-f", containerName]));
+  Effect.gen(function* () {
+    // Stop container (ignore errors if already stopped)
+    yield* Effect.ignore(dockerExec(["stop", containerName]));
+    // Remove container (ignore errors if not found)
+    yield* Effect.ignore(dockerExec(["rm", "-f", containerName]));
+  });
 
 /**
  * Remove a Docker image.

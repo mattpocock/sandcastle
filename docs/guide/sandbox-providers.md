@@ -227,7 +227,7 @@ await run({
 
 ## Docker and Podman: extra `run` flags
 
-`docker()` and `podman()` have an option for the common `docker run` and `podman run` settings: `env`, `mounts`, `network`, `groups`, `capDrop`, `devices`, `cpus`, `memory` and `pidsLimit` (see the [`run()` reference](./run.md)). For any other flag, pass `runArgs`. Its flags go on `run` as is, after Sandcastle's own and before the image, except `--entrypoint` on `docker()` (see below):
+`docker()` and `podman()` have an option for the common `docker run` and `podman run` settings: `env`, `mounts`, `network`, `groups`, `capDrop`, `devices`, `cpus`, `memory` and `pidsLimit` (see the [`run()` reference](./run.md)). For any other flag, pass `runArgs`. Its flags go on `run` as is, after Sandcastle's own and before the image:
 
 ```typescript
 import { run, claudeCode } from "@ai-hero/sandcastle";
@@ -245,9 +245,11 @@ await run({
 });
 ```
 
-A flag Sandcastle sets itself, or has an option for, throws when you call `docker()` or `podman()`, and the error names the option to use instead. Those are `-e`, `--env`, `--env-file`, `-v`, `--volume`, `--mount`, `-u`, `--user`, `--network`, `--group-add`, `--cap-drop`, `--device`, `--cpus`, `-m`, `--memory`, `--memory-swap`, `--pids-limit`, `-w`, `--workdir`, `--name`, `-d`, `-i`, `-t`, `-a`, `--rm` and `--restart`, plus `--userns` and `--entrypoint` for `podman()`, in any form (`--name=x`, `-it`). Every other flag passes through unchecked, including ones that weaken the container, such as `--privileged` or `--cap-add`.
+A flag Sandcastle sets itself, or has an option for, throws when you call `docker()` or `podman()`, and the error names the option to use instead. Those are `-e`, `--env`, `--env-file`, `-v`, `--volume`, `--mount`, `-u`, `--user`, `--network`, `--group-add`, `--cap-drop`, `--device`, `--cpus`, `-m`, `--memory`, `--memory-swap`, `--pids-limit`, `-w`, `--workdir`, `--name`, `-d`, `-i`, `-t`, `-a` and `--rm`, plus `--userns` and `--entrypoint` for `podman()`, in any form (`--name=x`, `-it`). Every other flag passes through unchecked, including ones that weaken the container, such as `--privileged` or `--cap-add`.
 
-On `docker()`, `--entrypoint` (as `--entrypoint X` or `--entrypoint=X`) doesn't replace the container's first process, which is Sandcastle's: it is what ends the container when your Node process goes. It replaces the image's `ENTRYPOINT` and `CMD`, the way `docker run` does, and the command it names runs under Sandcastle's first process. With more than one, the last wins.
+## Docker and Podman: when the container goes
+
+Closing a `docker()` or `podman()` sandbox removes its container. The process exiting, or receiving `SIGINT` or `SIGTERM`, removes it too. So does the process being killed with `SIGKILL`, or dying any other way: before it starts the container, the provider starts a small watcher process on the host (`sh`, or `node` on Windows), which removes the container once your process is gone. It exits when the sandbox closes.
 
 ## Containment
 
