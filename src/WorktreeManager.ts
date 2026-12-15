@@ -1,9 +1,10 @@
-import { Console, Effect, Option } from "effect";
+import { Clock, Console, Effect, Option } from "effect";
 import type { Either } from "effect";
 import { FileSystem } from "@effect/platform";
 import { randomBytes } from "node:crypto";
 import { join, normalize } from "node:path";
 import { WorktreeError, WorktreeTimeoutError, withTimeout } from "./errors.js";
+import type { HostGitOptions } from "./hostGit.js";
 import { hostGit } from "./hostGit.js";
 import { hostRealpath } from "./hostRealpath.js";
 
@@ -51,8 +52,9 @@ export const sanitizeName = (name: string): string =>
 const execGit = (
   args: string[],
   cwd: string,
+  options?: HostGitOptions,
 ): Effect.Effect<string, WorktreeError> =>
-  hostGit(args, cwd).pipe(
+  hostGit(args, cwd, options).pipe(
     Effect.mapError((e) => new WorktreeError({ message: e.message })),
   );
 
@@ -214,13 +216,6 @@ const headSha = (worktreePath: string): Effect.Effect<string> =>
     Effect.orElseSucceed(() => ""),
   );
 
-/** Runs a git command without taking the config lock, capturing failure. */
-const tryUnlockedGit = (
-  args: readonly string[],
-  worktreePath: string,
-): Effect.Effect<Either.Either<string, WorktreeError>> =>
-  Effect.either(execGit([...NO_CONFIG_LOCK_FLAGS, ...args], worktreePath));
-
 /**
  * git's error from a failed command, without its `hint:` advice lines (how
  * to resolve a divergence, say), which are noise in a one-line report. Git
@@ -269,6 +264,35 @@ const reportFailedFetch = (
     }
   });
 
+const fetchFromOrigin = (
+  worktreePath: string,
+  branch: string,
+  deadline: number,
+): Effect.Effect<Either.Either<string, WorktreeError>> =>
+  Effect.gen(function* () {
+    // Fetch is best effort. Leave half the remaining creation budget for
+    // reuse, even if the worktree checks have already taken some time.
+    const remaining = deadline - (yield* Clock.currentTimeMillis);
+    const fetchMs = Math.max(
+      0,
+      Math.floor(Math.min(remaining, DEFAULT_WORKTREE_CREATION_MS) / 2),
+    );
+    return yield* execGit(
+      [...NO_CONFIG_LOCK_FLAGS, "fetch", "origin", branch],
+      worktreePath,
+      { interruptible: true },
+    ).pipe(
+      withTimeout(
+        fetchMs,
+        () =>
+          new WorktreeError({
+            message: `git fetch timed out after ${fetchMs}ms`,
+          }),
+      ),
+      Effect.either,
+    );
+  });
+
 /**
  * On the clean-reuse path, fetches `origin/<branch>` into the worktree and
  * fast-forwards local HEAD. Skipped silently (with an explanatory log) when:
@@ -295,6 +319,7 @@ const reportFailedFetch = (
 const fastForwardFromOrigin = (
   worktreePath: string,
   branch: string,
+  deadline: number,
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
     // `symbolic-ref --quiet HEAD` exits non-zero when HEAD is detached;
@@ -313,19 +338,16 @@ const fastForwardFromOrigin = (
       );
       return;
     }
-    const fetchResult = yield* tryUnlockedGit(
-      ["fetch", "origin", branch],
-      worktreePath,
-    );
+    const fetchResult = yield* fetchFromOrigin(worktreePath, branch, deadline);
     if (fetchResult._tag === "Left") {
       yield* reportFailedFetch(worktreePath, branch, fetchResult.left);
       return;
     }
     const before = yield* headSha(worktreePath);
-    const mergeResult = yield* tryUnlockedGit(
-      ["merge", "--ff-only", `origin/${branch}`],
+    const mergeResult = yield* execGit(
+      [...NO_CONFIG_LOCK_FLAGS, "merge", "--ff-only", `origin/${branch}`],
       worktreePath,
-    );
+    ).pipe(Effect.either);
     if (mergeResult._tag === "Left") {
       yield* Console.warn(
         `Branch '${branch}' has diverged from origin, so the worktree at ${worktreePath} is reused as-is, without origin/${branch}'s new commits: ${gitReason(mergeResult.left)}`,
@@ -340,6 +362,13 @@ const fastForwardFromOrigin = (
     );
   });
 
+interface BranchWorktree {
+  readonly branch: string;
+  readonly baseBranch: string | undefined;
+  readonly worktreesDir: string;
+  readonly deadline: number;
+}
+
 /**
  * Reuses a worktree that already has `branch` checked out, when Sandcastle
  * manages it (under `.sandcastle/worktrees/`): a clean one is fast-forwarded
@@ -348,8 +377,7 @@ const fastForwardFromOrigin = (
  */
 const reuseCollidingWorktree = (
   collision: { readonly path: string },
-  branch: string,
-  worktreesDir: string,
+  { branch, worktreesDir, deadline }: BranchWorktree,
 ): Effect.Effect<WorktreeInfo, WorktreeError> =>
   Effect.gen(function* () {
     // Only reuse worktrees managed by sandcastle (under .sandcastle/worktrees/)
@@ -359,7 +387,7 @@ const reuseCollidingWorktree = (
         ? Console.warn(
             `Reusing worktree at ${collision.path} (branch '${branch}') — worktree has uncommitted changes`,
           )
-        : fastForwardFromOrigin(collision.path, branch);
+        : fastForwardFromOrigin(collision.path, branch, deadline);
       // git reports forward slashes even on Windows; return a
       // platform-native path so downstream join/fs calls stay consistent.
       return { path: normalize(collision.path), branch };
@@ -430,14 +458,10 @@ const folderTakenError = (
 const addOrReuseBranchWorktree = (
   repoDir: string,
   worktreePath: string,
-  target: {
-    readonly branch: string;
-    readonly baseBranch: string | undefined;
-    readonly worktreesDir: string;
-  },
+  target: BranchWorktree,
 ): Effect.Effect<WorktreeInfo, WorktreeError> =>
   Effect.gen(function* () {
-    const { branch, worktreesDir } = target;
+    const { branch } = target;
     // Proactively detect collision before git produces a confusing error.
     // Match by branch first; fall back to target path (covers mid-rebase
     // detached-HEAD state where the branch field is null). A path match on
@@ -449,7 +473,7 @@ const addOrReuseBranchWorktree = (
       if (holder !== null && holder !== branch) {
         return yield* folderTakenError(branch, collision.path, holder);
       }
-      return yield* reuseCollidingWorktree(collision, branch, worktreesDir);
+      return yield* reuseCollidingWorktree(collision, target);
     }
     yield* addBranchWorktree(repoDir, worktreePath, target);
     return { path: worktreePath, branch };
@@ -525,6 +549,9 @@ export const create = (
   FileSystem.FileSystem
 > =>
   Effect.gen(function* () {
+    const deadline =
+      (yield* Clock.currentTimeMillis) +
+      (opts?.timeoutMs ?? DEFAULT_WORKTREE_CREATION_MS);
     const fs = yield* FileSystem.FileSystem;
     const worktreesDir = join(repoDir, ".sandcastle", "worktrees");
     yield* fs
@@ -544,6 +571,7 @@ export const create = (
         branch,
         baseBranch: opts?.baseBranch,
         worktreesDir,
+        deadline,
       });
     }
     yield* addTempBranchWorktree(repoDir, worktreePath, branch);

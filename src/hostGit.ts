@@ -51,6 +51,8 @@ export interface HostGitOptions {
   readonly env?: Readonly<Record<string, string>>;
   /** Written to git's stdin, which is otherwise closed straight away. */
   readonly input?: string;
+  /** Stop git if the caller is interrupted. Only safe for operations such as fetch. */
+  readonly interruptible?: boolean;
 }
 
 /** What a successful host git call printed. */
@@ -66,6 +68,7 @@ interface SpawnOptions {
   readonly cwd: string;
   readonly env: Env;
   readonly input?: string;
+  readonly interruptible?: boolean;
 }
 
 const ignoreStdinError = (): undefined => undefined;
@@ -73,13 +76,20 @@ const ignoreStdinError = (): undefined => undefined;
 /** Runs git with exactly `env`. */
 const spawnGit = (
   args: readonly string[],
-  { git, cwd, env, input = "" }: SpawnOptions,
+  { git, cwd, env, input = "", interruptible }: SpawnOptions,
 ): Effect.Effect<HostGitOutput, HostGitError> =>
-  Effect.async((resume) => {
+  Effect.async((resume, signal) => {
     const child = execFile(
       git,
       [...args],
-      { cwd, env, maxBuffer: MAX_BUFFER, encoding: "utf8" },
+      {
+        cwd,
+        env,
+        maxBuffer: MAX_BUFFER,
+        encoding: "utf8",
+        // Interrupting a merge or `git am` could leave the repo half-updated.
+        signal: interruptible === true ? signal : undefined,
+      },
       (error, stdout, stderr) => {
         if (error) {
           resume(
@@ -97,8 +107,6 @@ const spawnGit = (
         resume(Effect.succeed({ stdout, stderr }));
       },
     );
-    // Not killed on interruption: a git command stopped half-way (a merge,
-    // `git am`) could leave the host repo locked or half-updated.
     // Git may exit without reading stdin; the EPIPE that follows is harmless,
     // but unhandled it would crash the process.
     child.stdin?.on("error", ignoreStdinError);
@@ -156,10 +164,10 @@ export const hostGitOutput = (
     });
     const overrides = hardeningOverrides([...listed, ...included]);
     return yield* spawnGit(args, {
+      ...options,
       git,
       cwd,
       env: withConfigOverrides(env, overrides),
-      input: options?.input,
     });
   });
 

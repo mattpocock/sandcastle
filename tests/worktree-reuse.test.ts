@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -7,6 +8,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import type { Server, Socket } from "node:net";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +24,14 @@ import { createWorktree } from "@ai-hero/sandcastle";
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+
+const portOf = (server: Server): number => {
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("Expected a TCP listener");
+  }
+  return address.port;
+};
 
 describe("createWorktree() and existing worktrees", () => {
   let repo = "";
@@ -180,6 +191,55 @@ describe("createWorktree() refreshing a reused worktree from origin", () => {
       ),
     ]);
     expect([...warnings, ...printed(log)].join("\n")).not.toContain("SECRET");
+  }, 30_000);
+
+  it("stops a stalled fetch and reuses the worktree before creation times out", async () => {
+    const worktreePath = await reuse();
+    const head = git(worktreePath, "rev-parse", "HEAD");
+    // Accept git's connection but never answer. A timeout that just stops
+    // waiting for git would leave the socket open.
+    const connections: Socket[] = [];
+    const server = createServer((socket) => {
+      connections.push(socket);
+      // A terminated git client can reset its connection instead of sending FIN.
+      socket.on("error", () => {
+        socket.destroy();
+      });
+      socket.resume();
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      git(
+        repo,
+        "remote",
+        "set-url",
+        "origin",
+        `git://127.0.0.1:${portOf(server)}/repo.git`,
+      );
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      const second = await createWorktree({
+        branchStrategy: { type: "branch", branch: "feature-x" },
+        cwd: repo,
+        timeouts: { worktreeCreationMs: 5000 },
+      });
+
+      expect(second.worktreePath).toBe(worktreePath);
+      expect(git(worktreePath, "rev-parse", "HEAD")).toBe(head);
+      expect(printed(warn)).toStrictEqual([
+        expect.stringMatching(
+          /^Could not fetch 'feature-x' from origin, .*may be behind origin\/feature-x: .*timed out/u,
+        ),
+      ]);
+      expect(connections).toHaveLength(1);
+      await vi.waitFor(() => {
+        expect(connections[0]?.destroyed).toBe(true);
+      });
+    } finally {
+      for (const socket of connections) socket.destroy();
+      server.close();
+    }
   }, 30_000);
 
   it("logs, without a warning, that a branch never pushed is not on origin yet", async () => {
