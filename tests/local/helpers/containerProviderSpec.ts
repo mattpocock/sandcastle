@@ -1,13 +1,15 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SandboxProvider } from "@ai-hero/sandcastle";
 import type { Engine } from "./engines.js";
 import {
   WORKSPACE,
   defaultNetworkMode,
   containerExists,
+  containerProcesses,
+  forceRemove,
   createNetwork,
   idOf,
   imagesFor,
@@ -353,7 +355,7 @@ export const describeContainerProvider = (target: EngineUnderTest): void => {
       it("removes the container when the host process is signalled", async () => {
         const boxes = useSandboxes(engine);
         const dir = await boxes.workspace();
-        const holder = await spawnContainerHolder(engine, image, dir);
+        const holder = await spawnContainerHolder(engine, { image, dir });
         await expect(
           containerExists(engine, holder.containerName),
         ).resolves.toBe(true);
@@ -368,6 +370,47 @@ export const describeContainerProvider = (target: EngineUnderTest): void => {
           containerExists(engine, holder.containerName),
         ).resolves.toBe(false);
       });
+
+      // Nothing runs in a SIGKILLed process, so neither close() nor the
+      // shutdown hook can help: the container itself must go with it.
+      it("removes the container, and the exec running in it, when the host process is SIGKILLed", async (context) => {
+        const boxes = useSandboxes(engine);
+        const dir = await boxes.workspace();
+        const seconds = `654.${String(process.pid)}`;
+        const holder = await spawnContainerHolder(engine, {
+          image,
+          dir,
+          sleepSeconds: seconds,
+        });
+        const name = holder.containerName;
+        context.onTestFinished(async () => {
+          holder.process.kill("SIGKILL");
+          await forceRemove(engine, name);
+        });
+        // Precondition: the exec's sleep is running in the container.
+        await vi.waitFor(
+          async () => {
+            await expect(containerProcesses(engine, name)).resolves.toContain(
+              `sleep ${seconds}`,
+            );
+          },
+          { timeout: 10_000, interval: 200 },
+        );
+
+        const exited = new Promise((resolve) => {
+          holder.process.once("exit", resolve);
+        });
+        holder.process.kill("SIGKILL");
+        await exited;
+
+        // The test's own expect: these tests run concurrently.
+        await context.expect
+          .poll(async () => containerExists(engine, name), {
+            timeout: 10_000,
+            interval: 250,
+          })
+          .toBe(false);
+      }, 40_000);
 
       it("refuses an image that isn't built, saying how to build it", async () => {
         const boxes = useSandboxes(engine);
