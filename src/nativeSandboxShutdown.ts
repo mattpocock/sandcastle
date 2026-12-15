@@ -148,11 +148,13 @@ const stoppedChildren = (
  * The PID 1 of every sandbox this exec's bwrap may have started, so a
  * shutdown can kill them and know when they've gone.
  *
- * - bwrap reported it (with its start time): that one.
- * - Otherwise, while the outer bwrap runs: its children, read while it is
- *   stopped. The outer bwrap forks the sandbox before it reports it, and
+ * - While the outer bwrap runs: its children, read while it is stopped.
+ *   The outer bwrap forks the sandbox before it reports it, and
  *   `--die-with-parent` holds in the sandbox only once its setup is done, so
- *   killing the outer bwrap alone can leave the sandbox running.
+ *   killing the outer bwrap alone can leave the sandbox running. A stopped
+ *   outer bwrap can't reap PID 1 either, so its PID stays PID 1's until
+ *   it's killed, even where bwrap has reported it.
+ * - Otherwise, the PID 1 bwrap reported, with its start time.
  * - Otherwise (the outer bwrap has exited unreported, so its children are no
  *   longer its own): none, if a reported PID 1 no longer exists.
  *
@@ -164,12 +166,15 @@ const sandboxPids = (
   deadline: number,
 ): SandboxPid[] | undefined => {
   const { sandboxPid, sandboxStart, proc } = sandbox;
-  if (sandboxPid !== undefined && sandboxStart !== undefined) {
-    return [{ pid: sandboxPid, start: sandboxStart }];
-  }
   const outerEnded = proc.exitCode !== null || proc.signalCode !== null;
   if (proc.pid !== undefined && !outerEnded) {
-    return stoppedChildren(proc.pid, deadline);
+    const children = stoppedChildren(proc.pid, deadline);
+    if (children !== undefined) {
+      return children;
+    }
+  }
+  if (sandboxPid !== undefined && sandboxStart !== undefined) {
+    return [{ pid: sandboxPid, start: sandboxStart }];
   }
   if (sandboxPid !== undefined && readStat(sandboxPid) === undefined) {
     return [];
@@ -195,6 +200,8 @@ export const registerBwrapShutdown = (
   root: string,
 ): (() => void) =>
   registerShutdown(() => {
+    // One deadline for every sandbox: a later one may run out of time and keep
+    // its dirs, which is safe.
     const deadline = performance.now() + SHUTDOWN_WAIT_MS;
     const found = [...live].map((sandbox) => {
       const pids = sandboxPids(sandbox, deadline);
