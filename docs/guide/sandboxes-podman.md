@@ -34,7 +34,11 @@ Each sandbox is a new container started from the image that `imageName` names, w
 Creating a sandbox rejects:
 
 - on macOS and Windows, when Podman Machine isn't running;
+- when the `podman` CLI isn't installed or isn't on `PATH`;
+- when the CLI can't reach the Podman engine, such as when it isn't running;
 - when the image isn't built: build it with [`sandcastle podman build-image`](./cli.md#sandcastle-podman-build-image).
+
+Each error names its cause. Any other failure of `podman image inspect` rejects with the engine's own message.
 
 See [Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image) for the image's lifecycle.
 

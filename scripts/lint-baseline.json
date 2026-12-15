@@ -2,12 +2,6 @@
   ".factory/implement-task.ts": {
     "typescript(no-non-null-assertion)": 1
   },
-  ".sandcastle/agent-workflows/explore/apply.ts": {
-    "unicorn(no-array-sort)": 1
-  },
-  ".sandcastle/agent-workflows/explore/batch.ts": {
-    "unicorn(no-array-sort)": 3
-  },
   ".sandcastle/run.ts": {
     "eslint(no-await-in-loop)": 3,
     "promise(avoid-new)": 1
