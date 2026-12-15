@@ -28,9 +28,10 @@ import { spawnSandboxHolder } from "./helpers/sandboxHolder.js";
 
 // A SIGTERM can reach the host before bwrap has reported the sandbox's PID 1
 // on its info fd, even before bwrap has forked it. A fake bwrap first on PATH
-// holds the holder's exec in that window: for its `sleep` only, it waits
-// (forking a child first, in one test) and then execs the real bwrap,
-// keeping its PID. The wait itself starts no process.
+// holds the holder's exec in that window: for its `sleep` only, it forks
+// children (none, one, or one every few ms) and waits, without reporting
+// any, for longer than a test runs. Only then would it exec the real bwrap,
+// so the shutdown always meets an exec bwrap hasn't reported.
 
 const BWRAP = NATIVE_PROVIDERS.find((p) => p.name === "bwrap()");
 if (BWRAP === undefined) {
@@ -43,15 +44,24 @@ const hasPython = (): boolean =>
 /** The holder's command is `sleep <HOLD_SECONDS>`: the fake holds only that exec. */
 const HOLD_SECONDS = "61";
 
-/** Whether process `pid` still runs (a zombie has ended). */
-const isRunning = (pid: number): boolean => {
-  try {
-    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-    return !/^[ZX]/u.test(stat.slice(stat.lastIndexOf(")") + 2));
-  } catch {
-    return false;
-  }
-};
+/** How the fake forks while it holds the exec. */
+type Forks = "none" | "one" | "many";
+
+/** The fake's own processes, by PID: it and every child it forked share its command line. */
+const fakeProcesses = (fake: string): number[] =>
+  readdirSync("/proc")
+    .filter((name) => /^\d+$/u.test(name))
+    .filter((name) => {
+      try {
+        const cmdline = readFileSync(`/proc/${name}/cmdline`, "utf8");
+        const stat = readFileSync(`/proc/${name}/stat`, "utf8");
+        const state = stat.slice(stat.lastIndexOf(")") + 2);
+        return cmdline.includes(fake) && !/^[ZX]/u.test(state);
+      } catch {
+        return false;
+      }
+    })
+    .map(Number);
 
 describe.skipIf(skipsHere(BWRAP) || !hasPython())(
   "bwrap() shutdown before the sandbox's PID 1 is reported",
@@ -64,6 +74,9 @@ describe.skipIf(skipsHere(BWRAP) || !hasPython())(
     let binDir = "";
     let hostTmp = "";
     let originalTmpdir: string | undefined;
+
+    const fake = (): string => path.join(binDir, "bwrap");
+    const marker = (name: string): string => path.join(binDir, name);
 
     beforeEach(() => {
       repo = mkdtempSync(path.join(tmpdir(), "e2e-bwrap-unreported-"));
@@ -82,6 +95,14 @@ describe.skipIf(skipsHere(BWRAP) || !hasPython())(
     });
 
     afterEach(() => {
+      // Whatever the shutdown left running of the fake.
+      for (const pid of fakeProcesses(fake())) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // Already gone.
+        }
+      }
       vi.unstubAllEnvs();
       process.env["TMPDIR"] = originalTmpdir;
       for (const dir of [repo, binDir, hostTmp]) {
@@ -95,33 +116,44 @@ describe.skipIf(skipsHere(BWRAP) || !hasPython())(
       );
 
     /**
-     * Puts the fake bwrap first on PATH. Once it holds the exec it writes
-     * `holding`: the PID of the child it forked, or nothing.
+     * Puts the fake bwrap first on PATH. Holding the exec, it writes
+     * `holding` (the PID of its first child, or nothing) once, and each
+     * child's PID to `children`; `execed` only if it ever gets to exec the
+     * real bwrap.
      */
-    const useFakeBwrap = (forkFirst: boolean): string => {
+    const useFakeBwrap = (forks: Forks): void => {
       const realBwrap = execFileSync("sh", ["-c", "command -v bwrap"], {
         encoding: "utf8",
       }).trim();
-      const holding = path.join(binDir, "holding");
+      const q = JSON.stringify;
       writeFileSync(
-        path.join(binDir, "bwrap"),
+        fake(),
         [
           "#!/usr/bin/env python3",
           "import os, sys, time",
           "args = sys.argv[1:]",
-          `if args and args[-1] == "sleep ${HOLD_SECONDS}":`,
-          '    child = ""',
-          `    if ${forkFirst ? "True" : "False"}:`,
-          "        pid = os.fork()",
-          "        if pid == 0:",
-          "            time.sleep(60)",
-          "            os._exit(0)",
-          "        child = str(pid)",
-          `    with open(${JSON.stringify(`${holding}.tmp`)}, "w") as f:`,
+          "def fork():",
+          "    pid = os.fork()",
+          "    if pid == 0:",
+          "        time.sleep(120)",
+          "        os._exit(0)",
+          `    with open(${q(marker("children"))}, "a") as f:`,
+          String.raw`        f.write(f"{pid}\n")`,
+          "    return str(pid)",
+          "def holding(child):",
+          `    with open(${q(marker("holding.tmp"))}, "w") as f:`,
           "        f.write(child)",
-          `    os.rename(${JSON.stringify(`${holding}.tmp`)}, ${JSON.stringify(holding)})`,
-          "    time.sleep(5)",
-          `os.execv(${JSON.stringify(realBwrap)}, [${JSON.stringify(realBwrap)}] + args)`,
+          `    os.rename(${q(marker("holding.tmp"))}, ${q(marker("holding"))})`,
+          `if args and args[-1] == "sleep ${HOLD_SECONDS}":`,
+          `    forks = ${q(forks)}`,
+          '    holding(fork() if forks == "one" else "")',
+          '    if forks == "many":',
+          "        for _ in range(5000):",
+          "            fork()",
+          "            time.sleep(0.002)",
+          "    time.sleep(60)",
+          `    open(${q(marker("execed"))}, "w").close()`,
+          `os.execv(${q(realBwrap)}, [${q(realBwrap)}] + args)`,
           "",
         ].join("\n"),
         { mode: 0o755 },
@@ -130,38 +162,59 @@ describe.skipIf(skipsHere(BWRAP) || !hasPython())(
         "PATH",
         `${binDir}${path.delimiter}${process.env["PATH"] ?? ""}`,
       );
-      return holding;
     };
 
-    it("removes the private dirs when SIGTERM lands before bwrap has forked the sandbox", async () => {
-      const holding = useFakeBwrap(false);
+    /** How many children the fake has forked so far. */
+    const forked = (): number =>
+      existsSync(marker("children"))
+        ? readFileSync(marker("children"), "utf8").trim().split("\n").length
+        : 0;
+
+    /** Starts the holder on the fake, and resolves once the fake holds its exec. */
+    const holdUnreported = async (forks: Forks) => {
+      useFakeBwrap(forks);
       const holder = await spawnSandboxHolder("bwrap()", repo, HOLD_SECONDS);
       const exited = once(holder, "exit");
       await expect
-        .poll(() => existsSync(holding), { timeout: 10_000 })
+        .poll(() => existsSync(marker("holding")), { timeout: 10_000 })
         .toBe(true);
       expect(privateDirs()).toHaveLength(1);
+      return { holder, exited };
+    };
+
+    it("removes the private dirs when SIGTERM lands before bwrap has forked the sandbox", async () => {
+      const { holder, exited } = await holdUnreported("none");
 
       holder.kill("SIGTERM");
       await exited;
 
+      expect(existsSync(marker("execed"))).toBe(false);
+      expect(fakeProcesses(fake())).toStrictEqual([]);
       expect(privateDirs()).toStrictEqual([]);
     }, 20_000);
 
     it("kills a sandbox bwrap forked but never reported, then removes the private dirs", async () => {
-      const holding = useFakeBwrap(true);
-      const holder = await spawnSandboxHolder("bwrap()", repo, HOLD_SECONDS);
-      const exited = once(holder, "exit");
-      await expect
-        .poll(() => existsSync(holding), { timeout: 10_000 })
-        .toBe(true);
-      const child = Number(readFileSync(holding, "utf8"));
-      expect(isRunning(child)).toBe(true);
+      const { holder, exited } = await holdUnreported("one");
+      const child = Number(readFileSync(marker("holding"), "utf8"));
+      expect(fakeProcesses(fake())).toContain(child);
 
       holder.kill("SIGTERM");
       await exited;
 
-      expect(isRunning(child)).toBe(false);
+      expect(existsSync(marker("execed"))).toBe(false);
+      expect(fakeProcesses(fake())).toStrictEqual([]);
+      expect(privateDirs()).toStrictEqual([]);
+    }, 20_000);
+
+    it("kills every child of a bwrap still forking when SIGTERM lands, then removes the private dirs", async () => {
+      const { holder, exited } = await holdUnreported("many");
+      await expect.poll(forked, { timeout: 10_000 }).toBeGreaterThanOrEqual(50);
+
+      holder.kill("SIGTERM");
+      await exited;
+
+      expect(existsSync(marker("execed"))).toBe(false);
+      expect(fakeProcesses(fake())).toStrictEqual([]);
       expect(privateDirs()).toStrictEqual([]);
     }, 20_000);
   },
