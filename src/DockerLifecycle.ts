@@ -6,7 +6,8 @@ import { checkedRunArgs, DOCKER_OWNED_RUN_FLAGS } from "./engineRunArgs.js";
 import { formatVolumeMount } from "./mountUtils.js";
 import type { SelinuxLabel } from "./mountUtils.js";
 import type { LinuxCapability } from "./LinuxCapability.js";
-import { engineEnv } from "./engineEnv.js";
+import { runWatchedContainer } from "./sandboxes/containerWatcher.js";
+import type { WatchedContainer } from "./sandboxes/containerWatcher.js";
 
 // Re-exported so docker.ts gets it with the lifecycle it already imports.
 export type { LinuxCapability } from "./LinuxCapability.js";
@@ -160,14 +161,16 @@ const runFlags = (options: StartContainerOptions | undefined): string[] => {
 
 /**
  * Start a new container with environment variables injected. Their values
- * reach `docker run` through its own env, not its command line.
+ * reach `docker run` through its own env, not its command line. A watcher
+ * on the host removes the container if this process dies before it can:
+ * call `release()` on what this returns once the container is removed.
  */
 export const startContainer = (
   containerName: string,
   imageName: string,
   env: Record<string, string>,
   options?: StartContainerOptions,
-): Effect.Effect<void, DockerError> =>
+): Effect.Effect<WatchedContainer, DockerError> =>
   Effect.gen(function* () {
     // Check if container already exists
     const existing = yield* dockerExec([
@@ -185,23 +188,24 @@ export const startContainer = (
       });
     }
 
-    const { flags: envFlags, childEnv } = engineEnv(env);
-    return yield* dockerExec(
-      [
-        "run",
-        "-d",
-        "--name",
-        containerName,
-        ...envFlags,
-        ...runFlags(options),
-        imageName,
-      ],
-      childEnv,
-    ).pipe(Effect.asVoid);
+    return yield* Effect.tryPromise({
+      try: () =>
+        runWatchedContainer({
+          engine: "docker",
+          name: containerName,
+          env,
+          args: (envFlags) => [...envFlags, ...runFlags(options), imageName],
+        }),
+      catch: (error) =>
+        new DockerError({
+          message: error instanceof Error ? error.message : String(error),
+        }),
+    });
   });
 
 /**
- * Stop and remove a container without removing the image.
+ * Stop and remove a container without removing the image. Fails if `rm -f`
+ * does (it succeeds for a container that is already gone).
  */
 export const removeContainer = (
   containerName: string,
@@ -209,8 +213,7 @@ export const removeContainer = (
   Effect.gen(function* () {
     // Stop container (ignore errors if already stopped)
     yield* Effect.ignore(dockerExec(["stop", containerName]));
-    // Remove container (ignore errors if not found)
-    yield* Effect.ignore(dockerExec(["rm", containerName]));
+    yield* dockerExec(["rm", "-f", containerName]);
   });
 
 /**

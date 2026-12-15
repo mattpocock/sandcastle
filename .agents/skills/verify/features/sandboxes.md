@@ -45,7 +45,7 @@ Ledger section (e) checks the result against the world's canary and every undecl
 - **What it creates** (`src/DockerLifecycle.ts:156-170`):
   - A container named `sandcastle-<uuid>`, started with `docker run -d`, `-e` for each key, `HOME=/home/agent`, `--user <host uid>:<gid>`, workdir `/home/agent/workspace`.
   - No `--rm` and no labels.
-- **Cleanup:** `docker stop` and `rm` on close; `docker rm -f` on SIGINT/SIGTERM.
+- **Cleanup:** `docker stop` and `rm -f` on close; `docker rm -f` on SIGINT/SIGTERM. Before `docker run`, a detached host watcher starts (`sh`, or `node` on Windows: `src/sandboxes/containerWatcher.ts`) that runs `docker rm -f` when the host process dies, SIGKILL included, and exits without removing on close.
 - **Proof:**
   - The run's result, per its entry point.
   - Ledger (c) shows no container and (e) shows only declared keys.
@@ -58,7 +58,7 @@ Ledger section (e) checks the result against the world's canary and every undecl
 - **What it creates:**
   - A container `sandcastle-<uuid>`, started with `--userns=keep-id:uid=N,gid=N` and `--entrypoint sleep … infinity`.
   - The uid defaults to 1000, not the host's.
-- **Cleanup:** `podman rm -f` on close and on signals.
+- **Cleanup:** `podman rm -f` on close and on signals, and docker's host watcher, with `podman rm -f --time 0`.
 - **Proof:** as docker. The harness observes podman containers too.
 - **Ready when** `podman info` works. Init builds a `Containerfile` with no UID args.
 

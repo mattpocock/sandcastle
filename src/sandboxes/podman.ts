@@ -28,7 +28,7 @@ import {
   processFileMountParents,
 } from "../mountUtils.js";
 import { registerShutdown } from "../shutdownRegistry.js";
-import { engineEnv } from "../engineEnv.js";
+import { runWatchedContainer } from "./containerWatcher.js";
 
 export type { LinuxCapability } from "../LinuxCapability.js";
 
@@ -139,11 +139,6 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
       // Pre-flight: verify image exists locally
       await checkImageExists(imageName);
 
-      // Values reach `podman run` through its own env, not its command line.
-      const { flags: envArgs, childEnv } = engineEnv({
-        ...createOptions.env,
-        HOME: "/home/agent",
-      });
       const volumeArgs = volumeMounts.flatMap((v) => ["-v", v]);
       const usernsArgs =
         userns === false
@@ -177,75 +172,71 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
           ? []
           : ["--pids-limit", String(options.pidsLimit)];
 
-      // Start container via podman run
-      await new Promise<void>((resolve, reject) => {
-        execFile(
-          "podman",
-          [
-            "run",
-            "-d",
-            "--name",
-            containerName,
-            ...userArgs,
-            ...usernsArgs,
-            ...networkArgs,
-            ...groupArgs,
-            ...capDropArgs,
-            ...deviceArgs,
-            ...cpusArgs,
-            ...memoryArgs,
-            ...pidsLimitArgs,
-            "-w",
-            worktreePath,
-            ...envArgs,
-            ...volumeArgs,
-            "--entrypoint",
-            "sleep",
-            ...runArgs,
-            imageName,
-            "infinity",
-          ],
-          { env: childEnv },
-          (error) => {
-            if (error) {
-              reject(new Error(`podman run failed: ${error.message}`));
-            } else {
-              resolve();
-            }
-          },
-        );
+      // Start container, with a host-side watcher that removes it if this
+      // process dies before close() does, SIGKILL included. Env values reach
+      // `podman run` through its own env, not its command line.
+      const watcher = await runWatchedContainer({
+        engine: "podman",
+        name: containerName,
+        env: { ...createOptions.env, HOME: "/home/agent" },
+        args: (envArgs) => [
+          ...userArgs,
+          ...usernsArgs,
+          ...networkArgs,
+          ...groupArgs,
+          ...capDropArgs,
+          ...deviceArgs,
+          ...cpusArgs,
+          ...memoryArgs,
+          ...pidsLimitArgs,
+          "-w",
+          worktreePath,
+          ...envArgs,
+          ...volumeArgs,
+          "--entrypoint",
+          "sleep",
+          ...runArgs,
+          imageName,
+          "infinity",
+        ],
       });
 
-      // Create parent directories for file mounts and chown to the container user
-      for (const dir of parentDirsToCreate) {
-        await new Promise<void>((resolve, reject) => {
-          execFile(
-            "podman",
-            [
-              "exec",
-              "--user",
-              "0:0",
-              containerName,
-              "sh",
-              "-c",
-              `mkdir -p "$1" && chown "$2" "$1"`,
-              "sh",
-              dir,
-              `${containerUid}:${containerGid}`,
-            ],
-            (error) => {
-              if (error) {
-                reject(
-                  new Error(
-                    `Failed to create parent directory '${dir}' in container: ${error.message}`,
-                  ),
-                );
-              } else {
-                resolve();
-              }
-            },
-          );
-        });
+      try {
+        // Create parent directories for file mounts and chown to the container user
+        for (const dir of parentDirsToCreate) {
+          await new Promise<void>((resolve, reject) => {
+            execFile(
+              "podman",
+              [
+                "exec",
+                "--user",
+                "0:0",
+                containerName,
+                "sh",
+                "-c",
+                `mkdir -p "$1" && chown "$2" "$1"`,
+                "sh",
+                dir,
+                `${containerUid}:${containerGid}`,
+              ],
+              (error) => {
+                if (error) {
+                  reject(
+                    new Error(
+                      `Failed to create parent directory '${dir}' in container: ${error.message}`,
+                    ),
+                  );
+                } else {
+                  resolve();
+                }
+              },
+            );
+          });
+        }
+      } catch (error) {
+        // The container is up, but create() won't return it: remove it now.
+        watcher.removeNow();
+        throw error;
       }
 
       // Register synchronous container cleanup via the shared shutdown registry
@@ -370,8 +361,11 @@ export const podman = (options?: PodmanOptions): SandboxProvider => {
               ["rm", "-f", "--time", "0", containerName],
               (error) => {
                 if (error) {
+                  // The watcher tries the removal once more, then exits.
+                  watcher.removeNow();
                   reject(new Error(`podman rm failed: ${error.message}`));
                 } else {
+                  watcher.release();
                   resolve();
                 }
               },

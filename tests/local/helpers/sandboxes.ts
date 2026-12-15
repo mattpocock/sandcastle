@@ -134,6 +134,22 @@ export const inspect = async (
   return stdout.trim();
 };
 
+/** The command line of each process in the container named `name`. */
+export const containerProcesses = async (
+  engine: Engine,
+  name: string,
+): Promise<string> => command(engine, ["exec", name, "ps", "-o", "args"]);
+
+/** Removes the container named `name`, if it is still there. */
+export const forceRemove = async (
+  engine: Engine,
+  name: string,
+): Promise<void> =>
+  command(engine, ["rm", "-f", name]).then(
+    () => undefined,
+    () => undefined,
+  );
+
 /** Whether `<engine>` still knows a container named `name`. */
 export const containerExists = async (
   engine: Engine,

@@ -24,7 +24,7 @@ Returns a bind-mount sandbox provider that runs the agent in a Docker container.
 
 - `options`: a [`DockerOptions`](#dockeroptions).
 
-Each sandbox is a new container named `sandcastle-<uuid>`, started from the image that `imageName` names. The container runs as `containerUid:containerGid`, with `HOME` set to `/home/agent`. The repo, or its worktree, is mounted at `/home/agent/workspace`. An `exec` with `sudo: true` runs as the container's root user, so the image needs no `sudo` binary. Closing the sandbox removes the container. The process exiting, or receiving `SIGINT` or `SIGTERM`, removes it too.
+Each sandbox is a new container named `sandcastle-<uuid>`, started from the image that `imageName` names. The container runs as `containerUid:containerGid`, with `HOME` set to `/home/agent`. The repo, or its worktree, is mounted at `/home/agent/workspace`. An `exec` with `sudo: true` runs as the container's root user, so the image needs no `sudo` binary. Closing the sandbox removes the container. The process exiting, or receiving `SIGINT` or `SIGTERM`, removes it too, and so does the process alone being killed (`SIGKILL`, the OOM killer, a crash, a closed terminal): before it starts the container, `docker()` starts a small watcher process on the host (`sh`, or `node` on Windows), which removes the container once your process is gone, and exits when the sandbox closes. If the whole service or job is killed (a systemd unit stopped with `SIGKILL`, a killed CI job), the watcher goes with it and the container can be left behind: list leftovers with `docker ps -a --filter name=sandcastle-` and remove them with `docker rm -f`.
 
 `docker()` throws:
 
