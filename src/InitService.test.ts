@@ -2627,6 +2627,161 @@ const declaredKeys = (envExample: string): string[] =>
     .map((l) => /^(?<key>[A-Z][A-Z0-9_]*)=/u.exec(l)?.groups?.["key"])
     .filter((k): k is string => k !== undefined);
 
+describe("init base image Node major", () => {
+  /** Scaffolds into a fresh dir holding `files`, and returns the written image file. */
+  const scaffoldWith = async (
+    files: Record<string, string>,
+    options?: Partial<ScaffoldOptions>,
+  ): Promise<string> => {
+    const dir = await makeDir();
+    await Promise.all(
+      Object.entries(files).map(([name, content]) =>
+        writeFile(join(dir, name), content),
+      ),
+    );
+    await runScaffold(dir, options);
+    const image = options?.sandboxProvider?.image;
+    return readFile(
+      join(dir, ".sandcastle", image?.containerfileName ?? "Dockerfile"),
+      "utf8",
+    );
+  };
+
+  const engines = (node: string) =>
+    JSON.stringify({ name: "app", engines: { node } });
+
+  it("defaults to node:22-bookworm when the project names no Node version", async () => {
+    const dockerfile = await scaffoldWith({});
+    expect(dockerfile).toContain("FROM node:22-bookworm\n");
+  });
+
+  it("defaults to node:22-bookworm when package.json has no engines.node", async () => {
+    const dockerfile = await scaffoldWith({
+      "package.json": JSON.stringify({ name: "app" }),
+    });
+    expect(dockerfile).toContain("FROM node:22-bookworm\n");
+  });
+
+  const node24Sources: { source: string; files: Record<string, string> }[] = [
+    {
+      source: "package.json engines.node",
+      files: { "package.json": engines("24.x") },
+    },
+    { source: ".nvmrc", files: { ".nvmrc": "24\n" } },
+    { source: ".node-version", files: { ".node-version": "v24.1.0\n" } },
+  ];
+
+  it.each(node24Sources)(
+    "uses node:24-bookworm from $source",
+    async ({ files }) => {
+      const dockerfile = await scaffoldWith(files);
+      expect(dockerfile).toContain("FROM node:24-bookworm\n");
+      expect(dockerfile).not.toContain("node:22");
+    },
+  );
+
+  it.each(listAgents().map((agent) => ({ name: agent.name, agent })))(
+    "threads the Node major into the $name template",
+    async ({ agent }) => {
+      const dockerfile = await scaffoldWith(
+        { "package.json": engines("24.x") },
+        { agent },
+      );
+      expect(dockerfile).toContain("FROM node:24-bookworm\n");
+      expect(dockerfile).not.toContain("node:22");
+    },
+  );
+
+  it("threads the Node major into Podman's Containerfile", async () => {
+    const containerfile = await scaffoldWith(
+      { ".nvmrc": "24" },
+      { sandboxProvider: requireSandboxProvider("podman") },
+    );
+    expect(containerfile).toContain("FROM node:24-bookworm\n");
+  });
+
+  it("prefers package.json engines.node over .nvmrc and .node-version", async () => {
+    const dockerfile = await scaffoldWith({
+      "package.json": engines("24.x"),
+      ".nvmrc": "20",
+      ".node-version": "18",
+    });
+    expect(dockerfile).toContain("FROM node:24-bookworm\n");
+  });
+
+  it("prefers .nvmrc over .node-version", async () => {
+    const dockerfile = await scaffoldWith({
+      ".nvmrc": "24",
+      ".node-version": "20",
+    });
+    expect(dockerfile).toContain("FROM node:24-bookworm\n");
+  });
+
+  it("moves on to .nvmrc when engines.node names no single major", async () => {
+    const dockerfile = await scaffoldWith({
+      "package.json": engines(">=20"),
+      ".nvmrc": "24",
+    });
+    expect(dockerfile).toContain("FROM node:24-bookworm\n");
+  });
+
+  it.each([
+    ["24", 24],
+    ["24.X", 24],
+    ["24.*", 24],
+    ["24.x.x", 24],
+    ["24.1", 24],
+    ["v24", 24],
+    ["=24", 24],
+    ["^24", 24],
+    ["^24.1.0", 24],
+    ["~24", 24],
+    ["~24.1", 24],
+    [">=24 <25", 24],
+    [">=24.0.0 <25.0.0", 24],
+    [">= 24.2 < 25", 24],
+    ["  v24.1.0\n", 24],
+    ["20", 20],
+    ["18.x", 18],
+    ["26", 26],
+  ] as const)("reads engines.node %j as Node %i", async (spec, major) => {
+    const dockerfile = await scaffoldWith({ "package.json": engines(spec) });
+    expect(dockerfile).toContain(`FROM node:${major}-bookworm\n`);
+  });
+
+  it.each([
+    "",
+    "*",
+    "x",
+    "node",
+    "lts/*",
+    "lts/iron",
+    "latest",
+    ">=24",
+    ">24",
+    "<25",
+    ">=20",
+    ">=20 <25",
+    ">=24 <25.1",
+    ">24 <25",
+    "^24 || ^26",
+    "20 || 24",
+    "24 - 25",
+    "^0.24",
+    "24\n20",
+    // No node:<major>-bookworm image exists for these.
+    "17",
+    "19",
+    "27",
+    "99",
+  ])("falls back to node:22-bookworm for ambiguous %j", async (spec) => {
+    const fromEngines = await scaffoldWith({ "package.json": engines(spec) });
+    expect(fromEngines).toContain("FROM node:22-bookworm\n");
+    const fromNvmrc = await scaffoldWith({ ".nvmrc": spec });
+    expect(fromNvmrc).toContain("FROM node:22-bookworm\n");
+  });
+});
+
 describe("init scaffold consistency (every agent x template x sandbox x tracker)", () => {
   // Image-based providers only: a native provider scaffolds no containerfile
   // and takes no image name (covered end to end in tests/init.test.ts).
