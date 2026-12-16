@@ -29,6 +29,21 @@ const PINNED_GROUPS: readonly (readonly [readonly string[], string])[] = [
   [["protocol.ext.allow"], "never"],
   [["submodule.recurse"], "false"],
   [["fetch.recursesubmodules"], "false"],
+  // Not a program, but the repository mustn't choose which file git sends
+  // or writes (and see REPO_SET_KEYS, NAMED_KEYS).
+  [["http.savecookies"], "false"],
+];
+
+/**
+ * Keys set on every call to their neutral value, whatever any config says:
+ * they keep git from starting automatic maintenance, which can run what the
+ * repository's config names, and which no override of those keys could
+ * stop. The user's own git still does its maintenance.
+ */
+const FORCED_KEYS: readonly (readonly [string, string])[] = [
+  ["maintenance.auto", "false"],
+  ["gc.auto", "0"],
+  ["gc.autopacklimit", "0"],
 ];
 
 /**
@@ -40,6 +55,7 @@ const REPO_SET_KEYS: ReadonlyMap<string, string> = new Map([
   ["core.askpass", ""],
   ["core.alternaterefscommand", ""],
   ["gpg.ssh.defaultkeycommand", ""],
+  ["http.cookiefile", devNull],
 ]);
 
 /** Per-name keys (`filter.<name>.clean`, …), matched on section and variable. */
@@ -53,6 +69,9 @@ const NAMED_KEYS: ReadonlyMap<string, string> = new Map([
   ["merge.driver", ""],
   ["remote.uploadpack", "git-upload-pack"],
   ["remote.receivepack", "git-receive-pack"],
+  // `http.<url>.*` beats `http.*` for a matching URL.
+  ["http.cookiefile", devNull],
+  ["http.savecookies", "false"],
 ]);
 
 /** `section.variable` for a three-part key, `undefined` otherwise. */
@@ -140,6 +159,7 @@ export const hardeningOverrides = (
   ...repoSetOverrides(entries),
   ...credentialOverrides(entries),
   ...hookOverrides(entries),
+  ...FORCED_KEYS,
 ];
 
 /** Appends `overrides` after any `GIT_CONFIG_*` entries already in `env`. */

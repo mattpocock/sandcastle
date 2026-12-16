@@ -119,6 +119,8 @@ The git commands Sandcastle runs on the host ignore two things in the repo:
 - its git hooks, in `.git/hooks` or defined in config (`hook.<name>.command`, git 2.54 and later);
 - any repo config that names a program, such as fsmonitor, a filter, a diff or merge driver, or a credential helper. Config in a file the repo includes under a condition counts too.
 
+They also never start git's automatic maintenance, which can run a program named in repo config, and never use a cookie file the repo names. Your own git commands still do both.
+
 Your global and system git config still apply, and so do the hooks defined there.
 
 These protections cover only the git commands Sandcastle runs. Review the agent's changes before you run a git command that reads repo config, such as `git status` or `git pull`, in a repo a sandbox has written to.
