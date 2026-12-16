@@ -50,6 +50,10 @@ const applyEvent = (
     case "session_id": {
       return { ...state, sessionId: event.sessionId };
     }
+    // Not a plain file name, so nothing is named after it.
+    case "unusable_session_id": {
+      return { ...state, sessionId: undefined };
+    }
     case "usage": {
       return { ...state, usage: event.usage };
     }

@@ -29,7 +29,7 @@ export {
 } from "./bwrapProcess.js";
 export type { SandboxProcess } from "./bwrapProcess.js";
 /** Output collection and file copies, shared by the native sandbox providers. */
-export { collectOutput, copyCreatingParents } from "./nativeSandboxIo.js";
+export { collectOutput, sandboxCopies } from "./nativeSandboxIo.js";
 
 /** The private home's path inside the sandbox. */
 export const SANDBOX_HOME = "/home/agent";
@@ -199,7 +199,10 @@ export const makePrivateDirs: Effect.Effect<
   ),
 );
 
-/** Removes a sandbox's private dirs. */
+/**
+ * Removes a sandbox's private dirs, which must wait for its processes to go:
+ * they're deleted where the sandbox could write.
+ */
 export const removePrivateDirs = (
   dirs: PrivateDirs,
 ): Effect.Effect<void, never, FileSystem.FileSystem> =>

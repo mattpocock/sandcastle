@@ -18,7 +18,7 @@ import {
   SANDBOX_HOME,
   assertSeatbeltUsable,
   checkMachServices,
-  copyCreatingParents,
+  sandboxCopies,
   makePrivateDirs,
   removePrivateDirs,
   sandboxSetup,
@@ -123,30 +123,31 @@ const createHandle = async (
   let closed = false;
   const hostPathOf = (p: string): string => toHostPath(p, dirs, options.mounts);
 
+  const exec: BindMountSandboxHandle["exec"] = async (command, opts) => {
+    if (opts?.sudo === true) {
+      throw new Error(
+        "seatbelt() has no root: exec with sudo: true isn't supported in a native sandbox. " +
+          "Use docker() for setup that needs root.",
+      );
+    }
+    if (closed) {
+      throw new Error("seatbelt() sandbox is closed");
+    }
+    const cwd = opts?.cwd ?? options.worktreePath;
+    return runInSeatbelt(
+      command,
+      { ...opts, cwd },
+      { setup, live, maxTailChars },
+    );
+  };
+  // Copies run inside the sandbox, so they reach only what it can.
+  const copies = sandboxCopies(exec, hostPathOf, runOnHost);
+
   return {
     worktreePath: options.worktreePath,
     ...reportedDirs(dirs),
-    exec: async (command, opts) => {
-      if (opts?.sudo === true) {
-        throw new Error(
-          "seatbelt() has no root: exec with sudo: true isn't supported in a native sandbox. " +
-            "Use docker() for setup that needs root.",
-        );
-      }
-      if (closed) {
-        throw new Error("seatbelt() sandbox is closed");
-      }
-      const cwd = opts?.cwd ?? options.worktreePath;
-      return runInSeatbelt(
-        command,
-        { ...opts, cwd },
-        { setup, live, maxTailChars },
-      );
-    },
-    copyFileIn: async (hostPath, sandboxFile) =>
-      copyCreatingParents(hostPath, hostPathOf(sandboxFile)).pipe(runOnHost),
-    copyFileOut: async (sandboxFile, hostPath) =>
-      copyCreatingParents(hostPathOf(sandboxFile), hostPath).pipe(runOnHost),
+    exec,
+    ...copies,
     close: async () => {
       closed = true;
       await killAndWait(live);

@@ -4,11 +4,12 @@ import {
   mkdir,
   readdir,
   readFile,
+  rename,
   rm,
   writeFile,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { Config, DateTime, Effect, Either, Option, Schema } from "effect";
 
 // The host folder behind each local sandbox (bwrap(), and the other
@@ -183,14 +184,29 @@ const makeRemovable = async (path: string): Promise<void> => {
  * Removes a sandbox's folder, even where the sandbox took write access
  * away from folders in it. Never follows a symlink out of it. A folder
  * already gone counts as removed.
+ *
+ * The folder is first renamed to a new name beside it, where the sandbox
+ * can't write: a process it started may outlive the kill, and could still
+ * write to a folder deleted where it is. If it can't be renamed, it stays.
  */
 export const removeSandboxFolder = async (path: string): Promise<void> => {
-  const removed = await rm(path, { recursive: true, force: true }).then(
+  const aside = join(
+    dirname(path),
+    `.removing-${randomBytes(8).toString("hex")}`,
+  );
+  const moved = await rename(path, aside).then(
+    () => true,
+    () => false,
+  );
+  if (!moved) {
+    return;
+  }
+  const removed = await rm(aside, { recursive: true, force: true }).then(
     () => true,
     () => false,
   );
   if (!removed) {
-    await makeRemovable(path);
-    await rm(path, { recursive: true, force: true });
+    await makeRemovable(aside);
+    await rm(aside, { recursive: true, force: true });
   }
 };

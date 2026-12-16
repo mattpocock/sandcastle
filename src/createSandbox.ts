@@ -1,3 +1,4 @@
+import type { FileSystem } from "@effect/platform";
 import { NodeContext, NodeFileSystem } from "@effect/platform-node";
 import { join } from "node:path";
 import { Effect, Layer, Ref } from "effect";
@@ -1107,6 +1108,11 @@ const printWorktreePreserved = (worktreePath: string): void => {
   console.error(`  To clean up: git worktree remove --force ${worktreePath}`);
 };
 
+/** Runs an Effect that uses the host's file system. */
+const runWithHostFiles = async <A, E>(
+  effect: Effect.Effect<A, E, FileSystem.FileSystem>,
+): Promise<A> => effect.pipe(Effect.provide(NodeFileSystem.layer), runPromise);
+
 /**
  * @internal Closes a top-level `createSandbox()`: the container, the git
  * mounts' temp dirs, then the worktree unless it has uncommitted changes.
@@ -1115,7 +1121,7 @@ const closeSandboxAndWorktree = (target: {
   readonly providerHandle: ProviderHandle | undefined;
   readonly mountsToClean: readonly MountEntry[];
   readonly worktreePath: string;
-}): Effect.Effect<CloseResult> =>
+}): Effect.Effect<CloseResult, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const { providerHandle, mountsToClean, worktreePath } = target;
     if (providerHandle) {
@@ -1168,9 +1174,8 @@ export const createSandbox = async (
       return { preservedWorktreePath: undefined };
     }
     closed = true;
-    return runPromise(
-      closeSandboxAndWorktree({ providerHandle, mountsToClean, worktreePath }),
-    );
+    const target = { providerHandle, mountsToClean, worktreePath };
+    return closeSandboxAndWorktree(target).pipe(runWithHostFiles);
   };
 
   return buildSandboxHandle(

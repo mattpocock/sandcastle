@@ -11,20 +11,17 @@
  * and only the env vars Sandcastle passes in. No image, no daemon.
  */
 
-import { once } from "node:events";
 import type { FileSystem } from "@effect/platform";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect } from "effect";
 import {
   SANDBOX_HOME,
   assertBwrapUsable,
-  copyCreatingParents,
+  sandboxCopies,
   bwrapMounts,
-  killSandboxProcess,
   makePrivateDirs,
   removePrivateDirs,
   sandboxArgs,
-  toHostPath,
   watchedCommand,
 } from "../bwrapSandbox.js";
 import type {
@@ -39,9 +36,9 @@ import type {
   BindMountSandboxHandle,
   BindMountSandboxProvider,
 } from "../SandboxProvider.js";
-import { runInBwrap } from "./bwrapExec.js";
+import { killAndWait, runInBwrap } from "./bwrapExec.js";
 import { MAX_TAIL_CHARS } from "../boundedTail.js";
-import { registerNativeSandboxShutdown } from "../nativeSandboxShutdown.js";
+import { registerBwrapShutdown } from "../nativeSandboxShutdown.js";
 
 /** Options for {@link bwrap}. */
 export interface BwrapOptions {
@@ -89,45 +86,38 @@ const createHandle = async (
   const { maxTailChars, userMounts } = config;
   const { dirs, baseArgs } = await prepare(options, userMounts);
   const live = new Set<SandboxProcess>();
-  const killAll = (): void => {
-    for (const sandbox of live) {
-      killSandboxProcess(sandbox);
-    }
-  };
-  const unregisterShutdown = registerNativeSandboxShutdown(killAll, dirs);
+  const unregisterShutdown = registerBwrapShutdown(live, dirs.root);
   let closed = false;
-  const hostPathOf = (p: string): string => toHostPath(p, dirs, options.mounts);
+
+  const exec: BindMountSandboxHandle["exec"] = async (command, opts) => {
+    if (opts?.sudo === true) {
+      throw new Error(
+        "bwrap() has no root: exec with sudo: true isn't supported in a native sandbox. " +
+          "Use docker() for setup that needs root.",
+      );
+    }
+    if (closed) {
+      throw new Error("bwrap() sandbox is closed");
+    }
+    const cwd = opts?.cwd ?? options.worktreePath;
+    const args = [...baseArgs, "--chdir", cwd, ...watchedCommand(command)];
+    return runInBwrap(args, opts, { live, maxTailChars });
+  };
+  // Copies run inside the sandbox, so they reach only what it can.
+  const copies = sandboxCopies(exec, (p) => p, runOnHost);
 
   return {
     worktreePath: options.worktreePath,
-    exec: async (command, opts) => {
-      if (opts?.sudo === true) {
-        throw new Error(
-          "bwrap() has no root: exec with sudo: true isn't supported in a native sandbox. " +
-            "Use docker() for setup that needs root.",
-        );
-      }
-      if (closed) {
-        throw new Error("bwrap() sandbox is closed");
-      }
-      const cwd = opts?.cwd ?? options.worktreePath;
-      const args = [...baseArgs, "--chdir", cwd, ...watchedCommand(command)];
-      return runInBwrap(args, opts, { live, maxTailChars });
-    },
-    copyFileIn: async (hostPath, sandboxFile) =>
-      copyCreatingParents(hostPath, hostPathOf(sandboxFile)).pipe(runOnHost),
-    copyFileOut: async (sandboxFile, hostPath) =>
-      copyCreatingParents(hostPathOf(sandboxFile), hostPath).pipe(runOnHost),
+    exec,
+    ...copies,
     close: async () => {
       closed = true;
-      const running = [...live];
-      const exits = running.map(async ({ proc }) => once(proc, "close"));
-      // Wait for each sandbox's PID 1, so a just-started exec is killed too.
-      await Promise.all(running.map(async ({ reported }) => reported));
-      killAll();
-      await Promise.allSettled(exits);
+      const gone = await killAndWait(live);
       unregisterShutdown();
-      await removePrivateDirs(dirs).pipe(runOnHost);
+      // Never delete dirs a process could still write: leave them instead.
+      if (gone) {
+        await removePrivateDirs(dirs).pipe(runOnHost);
+      }
     },
   };
 };
