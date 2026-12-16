@@ -132,7 +132,15 @@ export const setUpFakeEngine = (
     cleanup: () => {
       vi.unstubAllEnvs();
       rmSync(repo, { recursive: true, force: true });
-      rmSync(binDir, { recursive: true, force: true });
+      // A fake call can still be logging here: the container watcher's `rm`
+      // starts as the sandbox holder exits, and a slow first `rm` may still
+      // be running. Retry, rather than fail on ENOTEMPTY.
+      rmSync(binDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 100,
+      });
     },
   };
 };
