@@ -126,4 +126,8 @@ Default canonical labels. Agent provider support is detailed here. See `docs/age
 
 ### Domain docs
 
-Single-context layout: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context layout: `GLOSSARY.md` at the repo root. See `docs/agents/domain.md`.
+
+### Decisions
+
+Recorded in [mattpocock/sandcastle-decisions](https://github.com/mattpocock/sandcastle-decisions), the source of truth for why the code is shaped as it is. See `docs/agents/decisions.md`.
