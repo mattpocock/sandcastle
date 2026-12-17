@@ -22,6 +22,8 @@ export interface AgentError extends Error {
     // (undocumented)
     readonly message: string;
     readonly preservedWorktreePath?: string;
+    readonly sessionFilePath?: string;
+    readonly sessionId?: string;
     // (undocumented)
     readonly _tag: "AgentError";
 }
