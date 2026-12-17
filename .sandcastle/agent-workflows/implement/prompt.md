@@ -13,7 +13,7 @@ You are on branch `{{BRANCH}}`, already created from `main`.
 Read the project's domain and architecture docs before changing code:
 
 - `GLOSSARY.md`
-- `docs/adr/` if relevant
+- the relevant decisions, as `docs/agents/decisions.md` says
 - `.sandcastle/CODING_STANDARDS.md`
 
 Explore the repo and relevant tests before editing.
