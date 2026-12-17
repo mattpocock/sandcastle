@@ -156,6 +156,98 @@ export const detectPackageManager = (
     return "npm";
   });
 
+// ---------------------------------------------------------------------------
+// Node major detection (internal — not part of public API)
+// ---------------------------------------------------------------------------
+
+/** The Node major init's image uses when the project names no single one. */
+const DEFAULT_NODE_MAJOR = 22;
+
+/**
+ * The Node majors with a `node:<major>-bookworm` image on Docker Hub. A major
+ * missing here falls back to {@link DEFAULT_NODE_MAJOR}, so the generated
+ * image always builds.
+ */
+const BOOKWORM_NODE_MAJORS: ReadonlySet<number> = new Set([
+  16, 18, 20, 21, 22, 23, 24, 25, 26,
+]);
+
+/** `24`, `v24.1.0`, `24.x`, `^24`, `~24.1`, `=24`: one comparator in one major. */
+const SINGLE_MAJOR_SPEC =
+  /^[\^~=]?\s*v?(?<major>\d+)(?:\.(?:\d+|[xX*])){0,2}$/u;
+
+/** `>=24 <25`, `>=24.1.0 <25.0.0`: a lower bound in one major, capped at the next. */
+const BOUNDED_MAJOR_SPEC =
+  /^>=\s*v?(?<major>\d+)(?:\.\d+){0,2}\s+<\s*v?(?<next>\d+)(?:\.0){0,2}$/u;
+
+/** The major a version spec pins, ignoring whether it has an image. */
+const pinnedMajor = (spec: string): number | undefined => {
+  const single = SINGLE_MAJOR_SPEC.exec(spec);
+  if (single) {
+    return Number(single.groups?.["major"]);
+  }
+  const bounded = BOUNDED_MAJOR_SPEC.exec(spec);
+  const major = Number(bounded?.groups?.["major"]);
+  if (Number(bounded?.groups?.["next"]) === major + 1) {
+    return major;
+  }
+  return undefined;
+};
+
+/**
+ * The single Node major a version spec (an `engines.node` range, or the
+ * contents of `.nvmrc` or `.node-version`) pins, when it has a bookworm image.
+ * Undefined for anything that names no single major: ranges that span majors,
+ * aliases such as `lts/*` or `node`, and majors with no bookworm image.
+ */
+const parseNodeMajor = (spec: string): number | undefined => {
+  const major = pinnedMajor(spec.trim());
+  return major !== undefined && BOOKWORM_NODE_MAJORS.has(major)
+    ? major
+    : undefined;
+};
+
+/** A file's contents, or undefined when it is missing or unreadable. */
+const readOptionalFile = (
+  path: string,
+): Effect.Effect<string | undefined, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    return yield* fs
+      .readFileString(path)
+      .pipe(Effect.orElseSucceed(() => undefined));
+  });
+
+/**
+ * The Node major for init's generated image: the first of `package.json`
+ * `engines.node`, `.nvmrc` and `.node-version` that names a single major with
+ * a bookworm image, else {@link DEFAULT_NODE_MAJOR}.
+ */
+const detectNodeMajor = (
+  repoDir: string,
+): Effect.Effect<number, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const engines = Option.getOrUndefined(
+      yield* readHostPackageJson(repoDir),
+    )?.["engines"];
+    const enginesNode =
+      typeof engines === "object" && engines !== null && "node" in engines
+        ? engines.node
+        : undefined;
+    const specs = [
+      typeof enginesNode === "string" ? enginesNode : undefined,
+      yield* readOptionalFile(join(repoDir, ".nvmrc")),
+      yield* readOptionalFile(join(repoDir, ".node-version")),
+    ];
+    for (const spec of specs) {
+      const major = spec === undefined ? undefined : parseNodeMajor(spec);
+      if (major !== undefined) {
+        return major;
+      }
+    }
+    return DEFAULT_NODE_MAJOR;
+  });
+
 /** Build the command that adds a runtime dependency for the given package manager. */
 export const addDependencyCommand = (
   packageManager: PackageManager,
@@ -268,6 +360,7 @@ export interface AgentEntry {
   readonly label: string;
   readonly defaultModel: string;
   readonly factoryImport: string;
+  /** The agent's Dockerfile, with `{{NODE_MAJOR}}` standing for the project's Node major. */
   readonly dockerfileTemplate: string;
   /** Lines to include in the generated `.env.example` for this agent's API key. */
   readonly envExample: string;
@@ -286,7 +379,13 @@ export interface AgentEntry {
   readonly hostCli: { readonly command: string; readonly install: string };
 }
 
-const CLAUDE_CODE_DOCKERFILE = `FROM node:22-bookworm
+/**
+ * Stands for the project's Node major in each agent's `dockerfileTemplate`;
+ * init swaps in what `detectNodeMajor` reads.
+ */
+const NODE_MAJOR = "{{NODE_MAJOR}}";
+
+const CLAUDE_CODE_DOCKERFILE = `FROM node:${NODE_MAJOR}-bookworm
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \\
@@ -321,7 +420,7 @@ WORKDIR /home/agent
 ENTRYPOINT ["sleep", "infinity"]
 `;
 
-const PI_DOCKERFILE = `FROM node:22-bookworm
+const PI_DOCKERFILE = `FROM node:${NODE_MAJOR}-bookworm
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \\
@@ -354,7 +453,7 @@ WORKDIR /home/agent
 ENTRYPOINT ["sleep", "infinity"]
 `;
 
-const CODEX_DOCKERFILE = `FROM node:22-bookworm
+const CODEX_DOCKERFILE = `FROM node:${NODE_MAJOR}-bookworm
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \\
@@ -387,7 +486,7 @@ WORKDIR /home/agent
 ENTRYPOINT ["sleep", "infinity"]
 `;
 
-const CURSOR_DOCKERFILE = `FROM node:22-bookworm
+const CURSOR_DOCKERFILE = `FROM node:${NODE_MAJOR}-bookworm
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \\
@@ -422,7 +521,7 @@ WORKDIR /home/agent
 ENTRYPOINT ["sleep", "infinity"]
 `;
 
-const OPENCODE_DOCKERFILE = `FROM node:22-bookworm
+const OPENCODE_DOCKERFILE = `FROM node:${NODE_MAJOR}-bookworm
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \\
@@ -455,7 +554,7 @@ WORKDIR /home/agent
 ENTRYPOINT ["sleep", "infinity"]
 `;
 
-const COPILOT_DOCKERFILE = `FROM node:22-bookworm
+const COPILOT_DOCKERFILE = `FROM node:${NODE_MAJOR}-bookworm
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \\
@@ -488,7 +587,7 @@ WORKDIR /home/agent
 ENTRYPOINT ["sleep", "infinity"]
 `;
 
-const VIBE_DOCKERFILE = `FROM node:22-bookworm
+const VIBE_DOCKERFILE = `FROM node:${NODE_MAJOR}-bookworm
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \\
@@ -1871,6 +1970,7 @@ const writeScaffoldFiles = (
     const envExampleContent = `${envExampleParts.join("\n")}\n`;
 
     const { image } = choices.sandboxProvider;
+    const nodeMajor = yield* detectNodeMajor(choices.repoDir);
     yield* Effect.all(
       [
         ...(image === undefined
@@ -1879,7 +1979,10 @@ const writeScaffoldFiles = (
               fs
                 .writeFileString(
                   join(configDir, image.containerfileName),
-                  agent.dockerfileTemplate,
+                  agent.dockerfileTemplate.replaceAll(
+                    NODE_MAJOR,
+                    String(nodeMajor),
+                  ),
                 )
                 .pipe(
                   Effect.mapError((e) => new InitError({ message: e.message })),
