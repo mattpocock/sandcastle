@@ -53,6 +53,10 @@ describe("createWorktree() reusing a worktree whose origin never answers", () =>
       });
       // Read (and ignore) the request, so the socket sees git hang up.
       socket.resume();
+      // On Windows a killed git resets the connection rather than closing it.
+      socket.on("error", () => {
+        sockets.delete(socket);
+      });
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
