@@ -200,6 +200,10 @@ Each kind of sandbox stops some things and lets others through. Pick the kind by
 
 A native sandbox guards against accidents and prompt-injection attacks. An agent that runs the wrong command, or follows instructions planted in an issue or a web page, can't read your logins, write outside the repo, or touch your other processes. For a boundary that doesn't share your kernel, use a sandbox in a VM: [`docker()`](./sandboxes-docker.md#docker) or [`podman()`](./sandboxes-podman.md#podman) on macOS and Windows, or an isolated sandbox provider.
 
+No kind of sandbox closes the network by default. An agent that follows planted instructions can send out anything it can read: your repo, and every env var and secret you [pass in](./pieces-of-a-run.md#agent-logins-and-env). Sandcastle doesn't filter that traffic. The sandbox provider controls it. The `network` option of [`DockerOptions`](./sandboxes-docker.md#dockeroptions) or [`PodmanOptions`](./sandboxes-podman.md#podmanoptions) picks the container's network, such as an internal one. Under [`seatbelt()`](./sandboxes-seatbelt.md#seatbelt), [`network: "none"`](./sandboxes-seatbelt.md#seatbeltoptions) closes it. [`bwrap()`](./sandboxes-bwrap.md#bwrap) has no such option. An isolated sandbox provider uses its cloud service's own egress settings, through the options its Reference entry lists.
+
+Pass in only the secrets the agent needs, and keep a human reviewing its PRs.
+
 <details>
 <summary>What doesn't a native sandbox protect against?</summary>
 
