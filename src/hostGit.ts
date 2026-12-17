@@ -28,16 +28,21 @@
  *    `file:git:http:https:ssh` unless the caller's environment sets it.
  * 4. Spawns `git` with an argv (no shell) in the C locale, with terminal
  *    prompts off.
+ *
+ * Git is left running when the caller is interrupted, unless the caller gives
+ * it a time limit (`killAfterMs`, for commands safe to stop, like a fetch).
  */
 
-import { execFile } from "node:child_process";
-import { Effect, Option } from "effect";
+import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
+import { Duration, Effect, Option } from "effect";
 import { HostGitError } from "./errors.js";
 import type { Env } from "./hostGitConfig.js";
 import { hardeningOverrides, withConfigOverrides } from "./hostGitConfig.js";
 import { resolveGitDirPins } from "./hostGitDir.js";
 import { parseConfigList } from "./hostGitEntries.js";
 import { repoIncludedEntries } from "./hostGitIncludes.js";
+import { watchProcessTree } from "./sandboxes/hostProcessTree.js";
 import {
   findGit,
   pathOf,
@@ -51,6 +56,13 @@ export interface HostGitOptions {
   readonly env?: Readonly<Record<string, string>>;
   /** Written to git's stdin, which is otherwise closed straight away. */
   readonly input?: string;
+  /**
+   * Kill git, and every process it started (a remote helper, `ssh`), and
+   * fail, when it has not finished after this many milliseconds or the
+   * caller is interrupted. Only for commands safe to stop half-way, like a
+   * fetch: by default git is left to finish (see `spawnGit`).
+   */
+  readonly killAfterMs?: number;
 }
 
 /** What a successful host git call printed. */
@@ -66,6 +78,7 @@ interface SpawnOptions {
   readonly cwd: string;
   readonly env: Env;
   readonly input?: string;
+  readonly killAfterMs?: number;
 }
 
 const ignoreStdinError = (): undefined => undefined;
@@ -104,6 +117,110 @@ const spawnGit = (
     child.stdin?.on("error", ignoreStdinError);
     child.stdin?.end(input);
   });
+
+/** A git started by {@link spawnKillableGit}, and what it has printed so far. */
+interface KillableGit {
+  readonly tree: ReturnType<typeof watchProcessTree>;
+  readonly output: { stdout: string; stderr: string };
+  /** Settles with git's exit code once it has exited, or its spawn error. */
+  readonly exited: Promise<number | null | Error>;
+  readonly state: { done: boolean };
+}
+
+/** Starts git in its own process group (on POSIX), collecting its output. */
+const startKillableGit = (
+  args: readonly string[],
+  { git, cwd, env, input = "" }: SpawnOptions,
+): KillableGit => {
+  const child = spawn(git, [...args], {
+    cwd,
+    env,
+    detached: process.platform !== "win32",
+  });
+  const tree = watchProcessTree(child);
+  const output = { stdout: "", stderr: "" };
+  const state = { done: false };
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (chunk: string) => {
+    output.stdout += chunk;
+  });
+  child.stderr.on("data", (chunk: string) => {
+    output.stderr += chunk;
+  });
+  const exited = once(child, "close").then(
+    ([code]: unknown[]) => (typeof code === "number" ? code : null),
+    (error: unknown) =>
+      error instanceof Error ? error : new Error(String(error)),
+  );
+  void exited.finally(() => {
+    state.done = true;
+    tree.settled();
+  });
+  child.stdin.on("error", ignoreStdinError);
+  child.stdin.end(input);
+  return { tree, output, exited, state };
+};
+
+/** Waits for a {@link KillableGit} to exit, failing as {@link spawnGit} does. */
+const awaitKillableGit = (
+  args: readonly string[],
+  git: string,
+  started: KillableGit,
+): Effect.Effect<HostGitOutput, HostGitError> =>
+  Effect.promise(() => started.exited).pipe(
+    Effect.flatMap((result) => {
+      const { output } = started;
+      if (result === 0) {
+        return Effect.succeed({ ...output });
+      }
+      const reason =
+        result instanceof Error
+          ? result.message
+          : output.stderr.trim() ||
+            `Command failed: ${git} ${args.join(" ")} (exit ${result})`;
+      return Effect.fail(
+        new HostGitError({ message: reason, args, ...output }),
+      );
+    }),
+  );
+
+/**
+ * {@link spawnGit} for a command that is safe to stop: once `killAfterMs`
+ * has passed, or on interruption, git and every process it started (a
+ * remote helper, `ssh`) is killed, and the call fails.
+ */
+const spawnKillableGit = (
+  args: readonly string[],
+  options: SpawnOptions,
+  killAfterMs: number,
+): Effect.Effect<HostGitOutput, HostGitError> =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => startKillableGit(args, options)),
+    (started) =>
+      awaitKillableGit(args, options.git, started).pipe(
+        Effect.timeoutFail({
+          duration: Duration.millis(killAfterMs),
+          onTimeout: () =>
+            new HostGitError({
+              message: `git ${args.join(" ")} did not finish within ${killAfterMs}ms, so it was stopped`,
+              args,
+              ...started.output,
+            }),
+        }),
+      ),
+    (started) =>
+      started.state.done ? Effect.void : Effect.promise(started.tree.kill),
+  );
+
+/** {@link spawnKillableGit} when given `killAfterMs`, else {@link spawnGit}. */
+const runGit = (
+  args: readonly string[],
+  options: SpawnOptions,
+): Effect.Effect<HostGitOutput, HostGitError> =>
+  options.killAfterMs === undefined
+    ? spawnGit(args, options)
+    : spawnKillableGit(args, options, options.killAfterMs);
 
 /**
  * Run `git <args>` on the host in `cwd`, hardened against code execution
@@ -155,11 +272,11 @@ export const hostGitOutput = (
       listFile: (file) => listConfig(["--file", file, "--no-includes"]),
     });
     const overrides = hardeningOverrides([...listed, ...included]);
-    return yield* spawnGit(args, {
+    return yield* runGit(args, {
       git,
       cwd,
+      ...options,
       env: withConfigOverrides(env, overrides),
-      input: options?.input,
     });
   });
 
