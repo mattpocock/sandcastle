@@ -55,6 +55,40 @@ const build = await plan.resume?.("Now build the plan, and commit.");
 To resume a session from an earlier run, pass its id to [`run()`](./run.md#run) as `resumeSession`. The run must take one iteration, and the session must be on the host. [`run()`](./run.md#run) lists what else it checks before the sandbox starts.
 
 <details>
+<summary>How do I resume a run that failed?</summary>
+
+A run can fail after its agent started a session: the agent hits a usage limit and exits, or goes silent past the [idle timeout](./loops-tasks-and-timeouts.md#idle-timeout). Sandcastle then captures the session to the host, as it does after an iteration that succeeds, and puts its id on the error as `sessionId`. Pass it to [`run()`](./run.md#run) as `resumeSession`:
+
+```typescript
+// #region imports
+import { run, claudeCode, AgentError } from "@ai-hero/sandcastle";
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+// #endregion
+
+try {
+  await run({
+    agent: claudeCode("opus"),
+    sandbox: docker(),
+    prompt: "Build the plan, and commit.",
+  });
+} catch (error) {
+  if (error instanceof AgentError && error.sessionId !== undefined) {
+    await run({
+      agent: claudeCode("opus"),
+      sandbox: docker(),
+      prompt: "Carry on where you stopped.",
+      resumeSession: error.sessionId,
+      maxIterations: 1,
+    });
+  }
+}
+```
+
+[`AgentError`](./errors.md#agenterror) says when `sessionId` is set. The error for an idle timeout, whose `_tag` is `"AgentIdleTimeoutError"`, carries `sessionId` the same way.
+
+</details>
+
+<details>
 <summary>How do I start several follow-ups from one session?</summary>
 
 Fork it. A session fork copies the agent session into a new one, with its own id. Each fork continues from the same point. The first session stays as it was. Call `fork()` on the [`RunResult`](./run.md#runresult), as you would `resume()`.

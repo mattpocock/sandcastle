@@ -241,6 +241,16 @@ const cleanupWorktree = (
   );
 };
 
+/** The captured-session fields of an agent failure, for rebuilding it. */
+const sessionFieldsOf = (
+  e: AgentError | AgentIdleTimeoutError,
+): { sessionId?: string; sessionFilePath?: string } => ({
+  ...(e.sessionId === undefined ? {} : { sessionId: e.sessionId }),
+  ...(e.sessionFilePath === undefined
+    ? {}
+    : { sessionFilePath: e.sessionFilePath }),
+});
+
 /**
  * Attach the preserved worktree path to AgentIdleTimeoutError and AgentError so
  * programmatic callers can build on top of the preserved worktree.
@@ -255,6 +265,7 @@ const attachPreservedPath = <E>(
         message: e.message,
         timeoutMs: e.timeoutMs,
         preservedWorktreePath: path,
+        ...sessionFieldsOf(e),
       });
     }
     if (e instanceof AgentError) {
@@ -262,6 +273,7 @@ const attachPreservedPath = <E>(
         message: e.message,
         preservedWorktreePath: path,
         ...(e.commits === undefined ? {} : { commits: e.commits }),
+        ...sessionFieldsOf(e),
       });
     }
   }
