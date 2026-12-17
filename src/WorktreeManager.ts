@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { join, normalize } from "node:path";
 import { WorktreeError, WorktreeTimeoutError, withTimeout } from "./errors.js";
 import { hostGit } from "./hostGit.js";
+import type { HostGitOptions } from "./hostGit.js";
 import {
   pruneRecords,
   removeOrphan,
@@ -18,6 +19,23 @@ import {
 
 /** How long creating (or pruning) worktrees may take unless `timeouts.worktreeCreationMs` says otherwise. */
 const DEFAULT_WORKTREE_CREATION_MS = 30_000;
+
+/**
+ * The longest the reuse refresh's `git fetch origin <branch>` may take: 10 s.
+ * Fetching one branch from a reachable origin takes a second or two, and a
+ * worktree that is behind is only a warning, so a fetch still going after
+ * 10 s is treated as a failed one. That leaves two thirds of the default
+ * 30 s creation budget for the rest of the step.
+ */
+const MAX_REUSE_FETCH_MS = 10_000;
+
+/**
+ * The reuse fetch's limit within a creation step of `stepMs`: at most a
+ * third of the step, so a smaller `timeouts.worktreeCreationMs` still leaves
+ * room to reuse the worktree once the fetch is stopped (issue #1876).
+ */
+const reuseFetchLimitMs = (stepMs: number): number =>
+  Math.min(MAX_REUSE_FETCH_MS, Math.floor(stepMs / 3));
 
 /**
  * Git global flags that prevent `git worktree add -b` from writing upstream
@@ -60,8 +78,9 @@ export const sanitizeName = (name: string): string =>
 const execGit = (
   args: string[],
   cwd: string,
+  options?: HostGitOptions,
 ): Effect.Effect<string, WorktreeError> =>
-  hostGit(args, cwd).pipe(
+  hostGit(args, cwd, options).pipe(
     Effect.mapError((e) => new WorktreeError({ message: e.message })),
   );
 
@@ -227,8 +246,11 @@ const headSha = (worktreePath: string): Effect.Effect<string> =>
 const tryUnlockedGit = (
   args: readonly string[],
   worktreePath: string,
+  options?: HostGitOptions,
 ): Effect.Effect<Either.Either<string, WorktreeError>> =>
-  Effect.either(execGit([...NO_CONFIG_LOCK_FLAGS, ...args], worktreePath));
+  Effect.either(
+    execGit([...NO_CONFIG_LOCK_FLAGS, ...args], worktreePath, options),
+  );
 
 /**
  * git's error from a failed command, without its `hint:` advice lines (how
@@ -289,7 +311,9 @@ const reportFailedFetch = (
  * - there is no `origin`, or the branch is not on it yet (never pushed) —
  *   there is nothing to be behind, so this is a plain log;
  * - the fetch fails for any other reason (unreachable network,
- *   authentication, a bad remote URL) — the worktree is reused as-is, never breaking the run,
+ *   authentication, a bad remote URL), or has not finished within
+ *   `fetchLimitMs`, when it is stopped (an origin that accepts the
+ *   connection and never answers) — the worktree is reused as-is, never breaking the run,
  *   with a warning carrying git's error, since the run may build on a base
  *   that is behind origin; or
  * - the local branch has diverged from `origin/<branch>` (unpushed commits +
@@ -304,6 +328,7 @@ const reportFailedFetch = (
 const fastForwardFromOrigin = (
   worktreePath: string,
   branch: string,
+  fetchLimitMs: number,
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
     // `symbolic-ref --quiet HEAD` exits non-zero when HEAD is detached;
@@ -325,6 +350,7 @@ const fastForwardFromOrigin = (
     const fetchResult = yield* tryUnlockedGit(
       ["fetch", "origin", branch],
       worktreePath,
+      { killAfterMs: fetchLimitMs },
     );
     if (fetchResult._tag === "Left") {
       yield* reportFailedFetch(worktreePath, branch, fetchResult.left);
@@ -358,17 +384,17 @@ const fastForwardFromOrigin = (
 const reuseCollidingWorktree = (
   collision: { readonly path: string },
   branch: string,
-  worktreesDir: string,
+  target: { readonly worktreesDir: string; readonly fetchLimitMs: number },
 ): Effect.Effect<WorktreeInfo, WorktreeError> =>
   Effect.gen(function* () {
     // Only reuse worktrees managed by sandcastle (under .sandcastle/worktrees/)
-    if (isManagedWorktreePath(collision.path, worktreesDir)) {
+    if (isManagedWorktreePath(collision.path, target.worktreesDir)) {
       const dirty = yield* hasUncommittedChanges(collision.path);
       yield* dirty
         ? Console.warn(
             `Reusing worktree at ${collision.path} (branch '${branch}') — worktree has uncommitted changes`,
           )
-        : fastForwardFromOrigin(collision.path, branch);
+        : fastForwardFromOrigin(collision.path, branch, target.fetchLimitMs);
       // git reports forward slashes even on Windows; return a
       // platform-native path so downstream join/fs calls stay consistent.
       return { path: normalize(collision.path), branch };
@@ -443,10 +469,11 @@ const addOrReuseBranchWorktree = (
     readonly branch: string;
     readonly baseBranch: string | undefined;
     readonly worktreesDir: string;
+    readonly fetchLimitMs: number;
   },
 ): Effect.Effect<WorktreeInfo, WorktreeError> =>
   Effect.gen(function* () {
-    const { branch, worktreesDir } = target;
+    const { branch } = target;
     // Proactively detect collision before git produces a confusing error.
     // Match by branch first; fall back to target path (covers mid-rebase
     // detached-HEAD state where the branch field is null). A path match on
@@ -458,7 +485,7 @@ const addOrReuseBranchWorktree = (
       if (holder !== null && holder !== branch) {
         return yield* folderTakenError(branch, collision.path, holder);
       }
-      return yield* reuseCollidingWorktree(collision, branch, worktreesDir);
+      return yield* reuseCollidingWorktree(collision, branch, target);
     }
     yield* addBranchWorktree(repoDir, worktreePath, target);
     return { path: worktreePath, branch };
@@ -554,6 +581,9 @@ export const create = (
         branch,
         baseBranch: opts?.baseBranch,
         worktreesDir,
+        fetchLimitMs: reuseFetchLimitMs(
+          opts?.timeoutMs ?? DEFAULT_WORKTREE_CREATION_MS,
+        ),
       });
     }
     yield* addTempBranchWorktree(repoDir, worktreePath, branch);
