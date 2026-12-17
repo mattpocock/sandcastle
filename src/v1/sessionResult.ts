@@ -28,6 +28,12 @@ export const sessionFailure = (
     ...(outcome.sessionId === undefined
       ? {}
       : { sessionId: outcome.sessionId }),
+    ...(outcome.started
+      ? {
+          agent: request.agent.id,
+          workingDirectory: request.workingDirectory,
+        }
+      : {}),
   });
 };
 

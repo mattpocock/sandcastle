@@ -43,9 +43,13 @@ export interface SessionOptions<
   /**
    * Continue an earlier session's conversation instead of starting fresh,
    * with the agent's own resume. Same sandbox, same agent and working
-   * directory; nothing is copied to or from your machine.
+   * directory; nothing is copied to or from your machine. Takes a
+   * `SessionResult`, or the `SessionFailedError` of a session that failed
+   * after it started.
    */
-  readonly continueSession?: SessionResult;
+  readonly continueSession?: Partial<
+    Pick<SessionResult, "agent" | "sessionId" | "workingDirectory">
+  >;
   /** Directory the agent starts in. Relative paths resolve against `workingDirectory`. Default the sandbox's. */
   readonly workingDirectory?: string;
   /** Extra env for this session only, on top of the sandbox's env. */

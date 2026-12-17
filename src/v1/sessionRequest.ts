@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { resolveInSandbox } from "./sandboxPath.js";
+import { isPlainSessionId } from "../AgentProvider.js";
 import { agentDescriptor } from "./agents.js";
 import type { RecordTarget } from "./recordRequest.js";
 import { recordRequest } from "./recordRequest.js";
@@ -41,9 +42,14 @@ const placement = (
   if (earlier === undefined) {
     return { workingDirectory: asked ?? sandboxDirectory };
   }
-  if (earlier.sessionId === undefined || earlier.agent !== agentId) {
+  if (
+    earlier.sessionId === undefined ||
+    !isPlainSessionId(earlier.sessionId) ||
+    earlier.agent !== agentId ||
+    earlier.workingDirectory === undefined
+  ) {
     throw new TypeError(
-      `session: continueSession needs a result from a ${agentId} session that reported a session id`,
+      `session: continueSession needs a result, or a SessionFailedError, from a ${agentId} session that reported a session id`,
     );
   }
   if (asked !== undefined && asked !== earlier.workingDirectory) {
