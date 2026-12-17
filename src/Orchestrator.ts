@@ -69,6 +69,12 @@ const invokeAgent = (
     let failureDetail: string | undefined;
     let sessionId: string | undefined;
     let unusableSessionId: string | undefined;
+    // The session the agent reported so far, for a failure to carry: the
+    // iteration captures it to the host before the sandbox goes (see
+    // keepFailedSession). Only ids that passed sessionIdEvent's check reach
+    // `sessionId`, so an invalid id is never carried.
+    const streamSession = (): { sessionId?: string } =>
+      sessionId === undefined || sessionId === "" ? {} : { sessionId };
     let usage: IterationUsage | undefined;
     // The limit the agent reported stopping at, if any (see ParsedStreamEvent).
     let limitStop: LimitStopReason | undefined;
@@ -158,6 +164,7 @@ const invokeAgent = (
               new AgentIdleTimeoutError({
                 message: `Agent idle for ${idleTimeoutMs / 1000} seconds — no output received. Increase the idleTimeoutSeconds option to allow longer silences.`,
                 timeoutMs: idleTimeoutMs,
+                ...streamSession(),
               }),
             );
           }),
@@ -289,6 +296,7 @@ const invokeAgent = (
         }
         return yield* new AgentError({
           message: `${provider.name} exited with code ${execResult.exitCode}:\n${errorDetail}`,
+          ...streamSession(),
         });
       }
 
@@ -297,6 +305,7 @@ const invokeAgent = (
       if (streamError !== undefined) {
         return yield* new AgentError({
           message: `${provider.name} reported an error:\n${streamError}`,
+          ...streamSession(),
         });
       }
 
@@ -339,6 +348,36 @@ const invokeAgent = (
       ),
     );
   });
+
+/** An agent failure, which may carry the session the agent had reported. */
+type AgentFailure = AgentError | AgentIdleTimeoutError;
+
+/**
+ * `error` carrying `session` as its captured session, or carrying none when
+ * `session` is undefined.
+ */
+const withFailedSession = (
+  error: AgentFailure,
+  session: { sessionId: string; sessionFilePath?: string } | undefined,
+): AgentFailure => {
+  const kept = {
+    message: error.message,
+    ...(error.preservedWorktreePath === undefined
+      ? {}
+      : { preservedWorktreePath: error.preservedWorktreePath }),
+    ...(session === undefined ? {} : { sessionId: session.sessionId }),
+    ...(session?.sessionFilePath === undefined
+      ? {}
+      : { sessionFilePath: session.sessionFilePath }),
+  };
+  if (error instanceof AgentIdleTimeoutError) {
+    return new AgentIdleTimeoutError({ ...kept, timeoutMs: error.timeoutMs });
+  }
+  return new AgentError({
+    ...kept,
+    ...(error.commits === undefined ? {} : { commits: error.commits }),
+  });
+};
 
 const DEFAULT_COMPLETION_SIGNAL = "<promise>COMPLETE</promise>";
 const DEFAULT_IDLE_TIMEOUT_SECONDS = 10 * 60; // 600 seconds
@@ -609,6 +648,51 @@ export const orchestrate = (
                   const onContextWindow = (cw: ContextWindow) => {
                     contextWindow = cw;
                   };
+                  // A failed agent's session is captured as a best effort,
+                  // while the sandbox is still alive, so a later run can
+                  // resume it. The error keeps the session's id only when the
+                  // capture worked; a failed capture never replaces it.
+                  const keepFailedSession = (
+                    error: AgentFailure,
+                  ): Effect.Effect<AgentFailure> =>
+                    Effect.gen(function* () {
+                      const failedSessionId = error.sessionId;
+                      if (
+                        !provider.captureSessions ||
+                        !sessionStorage ||
+                        failedSessionId === undefined ||
+                        failedSessionId === "" ||
+                        !bindMountHandle
+                      ) {
+                        return withFailedSession(error, undefined);
+                      }
+                      yield* display.status(label("Capturing session"), "info");
+                      const captured = yield* Effect.tryPromise(() =>
+                        sessionStorage.captureToHost({
+                          hostCwd: hostRepoDir,
+                          sandboxCwd: ctx.sandboxRepoDir,
+                          sessionId: failedSessionId,
+                          handle: bindMountHandle,
+                        }),
+                      ).pipe(
+                        Effect.as(true),
+                        Effect.catchAllCause(() => Effect.succeed(false)),
+                      );
+                      if (!captured) {
+                        return withFailedSession(error, undefined);
+                      }
+                      const failedSessionFile =
+                        sessionStorage.hostSessionFilePath(
+                          hostRepoDir,
+                          failedSessionId,
+                        );
+                      return withFailedSession(error, {
+                        sessionId: failedSessionId,
+                        ...(failedSessionFile === undefined
+                          ? {}
+                          : { sessionFilePath: failedSessionFile }),
+                      });
+                    });
                   const {
                     result: agentOutput,
                     sessionId,
@@ -641,6 +725,16 @@ export const orchestrate = (
                         textBuffer.dispose();
                         return Fiber.awaitAll([...pendingOutput]);
                       }),
+                    ),
+                    Effect.catchAll(
+                      (error): Effect.Effect<never, SandboxError> =>
+                        error instanceof AgentError ||
+                        error instanceof AgentIdleTimeoutError
+                          ? Effect.flatMap(
+                              keepFailedSession(error),
+                              Effect.fail,
+                            )
+                          : Effect.fail(error),
                     ),
                   );
 
