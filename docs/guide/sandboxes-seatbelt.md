@@ -24,7 +24,7 @@ Returns a native sandbox provider that runs each `exec` under macOS's `/usr/bin/
 
 - `options`: a [`SeatbeltOptions`](#seatbeltoptions).
 
-Each `exec` sees the host's toolchain read-only, and can write only the repo or its worktree, the git directories Sandcastle mounts, a private temp directory and a private home. Files Sandcastle copies to or from `/home/agent` land in the private home. Closing the sandbox removes both private directories and kills every process an `exec` started, except one that left its process group. An `exec` with `sudo: true` rejects, because the sandbox has no root. [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider) lists what the agent can read and reach. [Containment](./kinds-of-sandbox.md#containment) lists what Seatbelt doesn't hide.
+Each `exec` sees the host's toolchain read-only, and can write only the repo or its worktree, the git directories Sandcastle mounts, a private temp directory and a private home. Files Sandcastle copies to or from `/home/agent` land in the private home. Closing the sandbox kills every process an `exec` started, except one that left its process group, then removes both private directories, or leaves them in place if it can't remove them safely. An `exec` with `sudo: true` rejects, because the sandbox has no root. [Native sandbox provider](./kinds-of-sandbox.md#native-sandbox-provider) lists what the agent can read and reach. [Containment](./kinds-of-sandbox.md#containment) lists what Seatbelt doesn't hide.
 
 It sets up a few macOS tools for the agent:
 

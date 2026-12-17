@@ -5,7 +5,16 @@ import { randomBytes } from "node:crypto";
 import { join, normalize } from "node:path";
 import { WorktreeError, WorktreeTimeoutError, withTimeout } from "./errors.js";
 import { hostGit } from "./hostGit.js";
-import { hostRealpath } from "./hostRealpath.js";
+import {
+  pruneRecords,
+  removeOrphan,
+  removeWorktree,
+} from "./worktreeRemoval.js";
+import {
+  checkedAdminRoot,
+  orphanDeletable,
+  realPathOrSelf,
+} from "./worktreeRecords.js";
 
 /** How long creating (or pruning) worktrees may take unless `timeouts.worktreeCreationMs` says otherwise. */
 const DEFAULT_WORKTREE_CREATION_MS = 30_000;
@@ -530,6 +539,7 @@ export const create = (
     yield* fs
       .makeDirectory(worktreesDir, { recursive: true })
       .pipe(Effect.mapError((e) => new WorktreeError({ message: e.message })));
+    yield* checkedAdminRoot(repoDir);
 
     const explicitBranch = opts?.branch;
     const hasExplicitBranch =
@@ -593,13 +603,8 @@ export const checkWorktreeChanges = (
  */
 export const remove = (
   worktreePath: string,
-): Effect.Effect<void, WorktreeError> => {
-  // Derive the main repo dir: worktreePath = <repoDir>/.sandcastle/worktrees/<name>
-  const repoDir = join(worktreePath, "..", "..", "..");
-  return execGit(["worktree", "remove", "--force", worktreePath], repoDir).pipe(
-    Effect.asVoid,
-  );
-};
+): Effect.Effect<void, WorktreeError, FileSystem.FileSystem> =>
+  removeWorktree(normalize(worktreePath));
 
 /**
  * Deletes a merge-to-head temp branch unless it holds work found nowhere else.
@@ -681,28 +686,6 @@ const listActiveWorktreePaths = (
     ),
   );
 
-/** `dir`'s real path, as {@link hostRealpath} resolves it, or `dir` itself when it has none. */
-const realPathOrSelf = (dir: string): Effect.Effect<string> =>
-  Effect.async((resume) => {
-    hostRealpath(dir, (error, real) => {
-      resume(Effect.succeed(error === null ? real : dir));
-    });
-  });
-
-/** Removes `dir` and everything in it. */
-const removeDir = (
-  fs: FileSystem.FileSystem,
-  dir: string,
-): Effect.Effect<void, WorktreeError> =>
-  fs.remove(dir, { recursive: true, force: true }).pipe(
-    Effect.mapError(
-      (e) =>
-        new WorktreeError({
-          message: `Failed to remove ${dir}: ${e.message}`,
-        }),
-    ),
-  );
-
 /**
  * Prunes stale git worktree metadata and removes orphaned directories under
  * `.sandcastle/worktrees/`.
@@ -720,8 +703,8 @@ export const pruneStale = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
 
-    // Let git clean up metadata for worktrees whose directories are gone
-    yield* execGit(["worktree", "prune"], repoDir);
+    // Clean up git's records of worktrees whose directories are gone
+    yield* pruneRecords(repoDir);
 
     const worktreesDir = join(repoDir, ".sandcastle", "worktrees");
 
@@ -738,6 +721,7 @@ export const pruneStale = (
     const realWorktreesDir = yield* realPathOrSelf(worktreesDir);
 
     const activeWorktreePaths = yield* listActiveWorktreePaths(repoDir);
+    const deletable = yield* orphanDeletable(repoDir);
 
     // Remove any directory under .sandcastle/worktrees/ that is not an active worktree
     for (const entry of entries) {
@@ -746,8 +730,12 @@ export const pruneStale = (
         Effect.map((s) => s.type === "Directory"),
         Effect.catchAll(() => Effect.succeed(false)),
       );
-      if (isDir && isOrphanedWorktreePath(entryPath, activeWorktreePaths)) {
-        yield* removeDir(fs, entryPath);
+      if (
+        isDir &&
+        isOrphanedWorktreePath(entryPath, activeWorktreePaths) &&
+        (yield* deletable(entryPath))
+      ) {
+        yield* removeOrphan(entryPath);
       }
     }
   }).pipe(withWorktreeTimeout(repoDir, "prune", opts?.timeoutMs));

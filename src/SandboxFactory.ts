@@ -171,7 +171,7 @@ const removeWorktree = (
   worktreePath: string,
   exit: Exit.Exit<unknown, unknown>,
   temp: { readonly hostRepoDir: string; readonly branch: string } | undefined,
-): Effect.Effect<string | undefined> =>
+): Effect.Effect<string | undefined, never, FileSystem.FileSystem> =>
   WorktreeManager.remove(worktreePath).pipe(
     Effect.andThen(
       Exit.isSuccess(exit)
@@ -210,7 +210,7 @@ const cleanupWorktree = (
       | { readonly hostRepoDir: string; readonly branch: string }
       | undefined;
   },
-): Effect.Effect<string | undefined> => {
+): Effect.Effect<string | undefined, never, FileSystem.FileSystem> => {
   const { signal, temp } = options;
   // An interrupted run keeps its worktree, clean or dirty, so the caller can
   // inspect it (ADR-0004). An abort after a successful run is a no-op.
@@ -446,6 +446,7 @@ export const WorktreeDockerSandboxFactory = {
               temp: tempBranchOf(worktreeInfo),
             }),
           ),
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
         );
 
       return {
