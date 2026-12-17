@@ -87,7 +87,7 @@ const PLAIN_NAME = /^[A-Za-z0-9._-]+$/u;
  * Sandcastle names host files after a session id, and the id comes from the
  * agent's own output, so only a plain file name is taken as one.
  */
-const isPlainSessionId = (id: string): boolean =>
+export const isPlainSessionId = (id: string): boolean =>
   PLAIN_NAME.test(id) && id !== "." && id !== "..";
 
 /**

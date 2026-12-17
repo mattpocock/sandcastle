@@ -7,6 +7,8 @@ interface SessionFailedErrorArgs {
   readonly started: boolean;
   readonly exitCode?: number;
   readonly sessionId?: string;
+  readonly agent?: string;
+  readonly workingDirectory?: string;
   readonly outputTail: string;
   readonly cause?: unknown;
 }
@@ -29,8 +31,12 @@ export interface SessionFailedError extends Error {
   readonly started: boolean;
   /** The agent's exit code, when it exited by itself. */
   readonly exitCode?: number;
-  /** The agent's own session id, when it reported one. */
+  /** The agent's own session id, when it reported one. Pass the error as `continueSession` to continue it. */
   readonly sessionId?: string;
+  /** The agent's id, e.g. `"claude-code"`, when the agent had started. */
+  readonly agent?: string;
+  /** The directory the agent ran in, when it had started. A continued session runs there too. */
+  readonly workingDirectory?: string;
   /** The last few KB the agent printed. */
   readonly outputTail: string;
   /** What went wrong underneath, when there was an underlying error. */

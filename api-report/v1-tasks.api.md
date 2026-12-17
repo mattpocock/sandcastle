@@ -476,7 +476,7 @@ export interface SessionOptions<O extends OutputDefinition | undefined = OutputD
     readonly abortSignal?: AbortSignal;
     readonly agent: AgentProvider;
     readonly completionTimeoutSeconds?: number;
-    readonly continueSession?: SessionResult;
+    readonly continueSession?: Partial<Pick<SessionResult, "agent" | "sessionId" | "workingDirectory">>;
     readonly env?: Readonly<Record<string, string>>;
     readonly idleTimeoutSeconds?: number;
     readonly name?: string;
