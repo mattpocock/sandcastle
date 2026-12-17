@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, assert, beforeEach, describe, expect, test } from "vitest";
 import { z } from "zod";
 import type {
   AgentStreamEvent,
@@ -425,6 +425,56 @@ const sessionCases = (makeWorld: (rootDir: string) => SessionWorld): void => {
       exitCode: 3,
       sessionId: "s-exit",
     });
+  });
+
+  test("a failed session's error can be passed as continueSession", async () => {
+    const sandbox = await world.open();
+    const failed: unknown = await sandbox
+      .session({
+        agent: fakeAgent({
+          lines: [init("s-limit"), result("Usage limit reached.")],
+          exitCode: 1,
+        }),
+        prompt: "Plan it.",
+      })
+      .then(
+        () => expect.unreachable("the session should have failed"),
+        (error: unknown) => error,
+      );
+    assert.instanceOf(failed, SessionFailedError);
+    expect(failed).toMatchObject({
+      sessionId: "s-limit",
+      agent: "claude-code",
+    });
+    expect(failed.workingDirectory).toBeTypeOf("string");
+
+    const continued = await sandbox.session({
+      agent: fakeAgent({ lines: replying("s-limit", "Built.") }),
+      prompt: "Carry on.",
+      continueSession: failed,
+    });
+
+    expect(continued).toMatchObject({
+      sessionId: "s-limit",
+      finalMessage: "Built.",
+      workingDirectory: failed.workingDirectory,
+    });
+  });
+
+  test("continueSession rejects a session id that isn't a plain file name", async () => {
+    const sandbox = await world.open();
+    const first = await sandbox.session({
+      agent: fakeAgent({ lines: replying("s-plain", "Planned.") }),
+      prompt: "Plan it.",
+    });
+
+    await expect(
+      sandbox.session({
+        agent: fakeAgent({ lines: replying("s-plain", "Built.") }),
+        prompt: "Now build it.",
+        continueSession: { ...first, sessionId: "../s-plain" },
+      }),
+    ).rejects.toBeInstanceOf(TypeError);
   });
 
   test("continueSession continues the conversation in the same sandbox, writing nothing to the host's agent directories", async () => {
