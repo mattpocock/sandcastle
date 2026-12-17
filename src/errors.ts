@@ -1,4 +1,4 @@
-import { Data, Duration, Effect } from "effect";
+import { Data } from "effect";
 import type { CwdError } from "./resolveCwd.js";
 import type { RunResult } from "./run.js";
 
@@ -119,6 +119,10 @@ export class AgentError extends Data.TaggedError("AgentError")<{
   readonly preservedWorktreePath?: string;
   /** The commits the run made before the agent failed, as `RunResult.commits` lists them; absent when Sandcastle couldn't read them. */
   readonly commits?: RunResult["commits"];
+  /** The id of the failed iteration's agent session, set when Sandcastle captured it to the host. */
+  readonly sessionId?: string;
+  /** The host path of that captured session file, set with `sessionId`. */
+  readonly sessionFilePath?: string;
 }> {}
 
 /** .sandcastle/ config directory missing */
@@ -139,6 +143,10 @@ export class AgentIdleTimeoutError extends Data.TaggedError(
   readonly timeoutMs: number;
   /** Host path to the preserved worktree, set when the worktree was kept after failure. */
   readonly preservedWorktreePath?: string;
+  /** The id of the idle agent's session, set when Sandcastle captured it to the host. */
+  readonly sessionId?: string;
+  /** The host path of that captured session file, set with `sessionId`. */
+  readonly sessionFilePath?: string;
 }> {}
 
 /** Git worktree create or prune timed out */
@@ -231,19 +239,7 @@ export class MergeToHostTimeoutError extends Data.TaggedError(
   readonly targetBranch: string;
 }> {}
 
-/**
- * Wrap an effect with a timeout that fails with a specific error on expiry.
- * Uses `Effect.timeoutFail` under the hood.
- */
-export const withTimeout =
-  <E>(timeoutMs: number, onTimeout: () => E) =>
-  <A, E2, R>(effect: Effect.Effect<A, E2, R>): Effect.Effect<A, E | E2, R> =>
-    effect.pipe(
-      Effect.timeoutFail({
-        duration: Duration.millis(timeoutMs),
-        onTimeout,
-      }),
-    );
+export { withTimeout } from "./withTimeout.js";
 
 /**
  * `.fork()` was called on an agent provider whose CLI resumes a session but

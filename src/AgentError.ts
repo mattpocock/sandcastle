@@ -15,6 +15,10 @@ export interface AgentError extends Error {
   readonly preservedWorktreePath?: string;
   /** The commits the run made before the agent failed; absent when Sandcastle couldn't read them. */
   readonly commits?: RunResult["commits"];
+  /** The id of the failed iteration's agent session, set when Sandcastle captured it to the host. Pass it to `run()` as `resumeSession`. */
+  readonly sessionId?: string;
+  /** The host path of that captured session file, set with `sessionId`. */
+  readonly sessionFilePath?: string;
 }
 
 interface AgentErrorConstructor {
@@ -22,6 +26,8 @@ interface AgentErrorConstructor {
     readonly message: string;
     readonly preservedWorktreePath?: string;
     readonly commits?: RunResult["commits"];
+    readonly sessionId?: string;
+    readonly sessionFilePath?: string;
   }): AgentError;
   readonly prototype: AgentError;
 }

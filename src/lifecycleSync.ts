@@ -66,6 +66,10 @@ export const withCommits = (
     ...(error.preservedWorktreePath === undefined
       ? {}
       : { preservedWorktreePath: error.preservedWorktreePath }),
+    ...(error.sessionId === undefined ? {} : { sessionId: error.sessionId }),
+    ...(error.sessionFilePath === undefined
+      ? {}
+      : { sessionFilePath: error.sessionFilePath }),
     commits,
   });
 

@@ -10,6 +10,8 @@ interface AgentError extends Error {
   readonly message: string;
   readonly preservedWorktreePath?: string;
   readonly commits?: { sha: string }[];
+  readonly sessionId?: string;
+  readonly sessionFilePath?: string;
 }
 
 // #region check
@@ -26,7 +28,9 @@ The agent failed: it exited with a non-zero code, or its stream reported an erro
 
 `commits` lists the commits the run made before the agent failed, oldest first, each by its SHA, like [`RunResult`](./run.md#runresult)'s `commits`. An agent can commit and then fail, so the work may be on the branch even though the run failed. Merge-to-head skips the merge, so the commits are on the temporary branch and your current branch is unchanged. `commits` is empty when the agent made none, and absent when Sandcastle couldn't read them. It is a class, so `error instanceof AgentError` matches it.
 
-Learn: [Branch strategy](./where-commits-land.md#branch-strategy).
+`sessionId` is the id of the failed iteration's [agent session](./sessions-and-structured-output.md#agent-session), set when Sandcastle captured the session to the host. Pass it to [`run()`](./run.md#run) as `resumeSession` to continue it. `sessionFilePath` is the host path of the captured session file. Both are absent when the agent reported no session, when the agent provider doesn't capture sessions, or when the capture failed. Invalid ids are ignored.
+
+Learn: [Branch strategy](./where-commits-land.md#branch-strategy), [Session resume](./sessions-and-structured-output.md#session-resume).
 
 ## `CwdError`
 
