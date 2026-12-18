@@ -60,7 +60,9 @@ When the merge itself fails, on a conflict for example, Sandcastle aborts it. Yo
 <details>
 <summary>What happens when two runs use the same branch?</summary>
 
-The second run checks out the existing branch as it is. If the first run left its worktree on disk, the second run reuses that worktree. A reused worktree with no uncommitted changes is first fast-forwarded from `origin`, when the branch is strictly behind. A failed fetch, or a branch that has diverged, leaves the branch as it is.
+A branch's worktree belongs to one run at a time. While a run has it, a second run on the same branch, from this process or another, fails at once with `Worktree is in use by process <PID>`, rather than share it. It doesn't wait. The first run gives the worktree back when it ends, or when you `close()` the [`createWorktree()`](./create-worktree.md#createworktree) or [`createSandbox()`](./create-sandbox.md#createsandbox) handle, whether the worktree is removed or kept. A process that dies holding a worktree doesn't keep it: the next run on that branch takes it. Sandcastle holds the worktree with a lock file in [`.sandcastle/locks/`](./config-directory.md#sandcastlelocks).
+
+Once the first run has given it back, the second run checks out the existing branch as it is. If the first run left its worktree on disk, the second run reuses that worktree. A reused worktree with no uncommitted changes is first fast-forwarded from `origin`, when the branch is strictly behind. A failed fetch, or a branch that has diverged, leaves the branch as it is.
 
 A new branch starts from `HEAD`. The `baseBranch` option of [`NamedBranchStrategy`](./branch-strategy-types.md#namedbranchstrategy) starts it from another ref. Sandcastle doesn't fetch that ref first.
 
