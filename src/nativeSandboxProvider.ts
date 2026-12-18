@@ -18,6 +18,10 @@ export const markNativeSandboxProvider = <P extends SandboxProvider>(
   return provider;
 };
 
+/** Whether `provider` is a native sandbox provider, whose mounts sit at their host paths. */
+export const isNativeSandboxProvider = (provider: SandboxProvider): boolean =>
+  nativeProviders.has(provider);
+
 // Re-declares the public shape of the internal `Data.TaggedError` as a plain
 // `Error` subclass, so Effect's types stay out of the published `.d.ts` files.
 /** `interactive()` was called with a native sandbox provider, which runs no interactive sessions. */

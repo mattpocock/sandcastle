@@ -12,6 +12,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Sandbox } from "@ai-hero/sandcastle";
 import { createSandbox } from "@ai-hero/sandcastle";
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { bwrapContainer, bwrapWorks } from "./helpers/bwrapContainer.js";
 
 // #854: a container sandbox mounts its worktree at /home/agent/workspace, not
@@ -165,6 +166,24 @@ describe.skipIf(!bwrapWorks())(
         new Set([`worktree ${repo}`, `worktree ${linked}`]),
       );
       expect(git(linked, "status", "--porcelain")).toBe("");
+    });
+
+    it("leaves bwrap() alone: it mounts the worktree at its host path, and the record's gitdir stays read-only there", async () => {
+      const sandbox = await createSandbox({
+        branch: "feature",
+        cwd: repo,
+        sandbox: bwrap(),
+      });
+      open.push(sandbox);
+      const record = path.join(repo, ".git", "worktrees", "feature", "gitdir");
+      const before = readFileSync(record, "utf8");
+
+      const list = await execOut(sandbox, "git worktree list --porcelain");
+      expect(list.output).toContain(`worktree ${sandbox.worktreePath}\n`);
+      expect(list.output).not.toContain("prunable");
+      const write = await execOut(sandbox, `printf x > '${record}'`);
+      expect(write.exitCode).not.toBe(0);
+      expect(readFileSync(record, "utf8")).toBe(before);
     });
   },
 );
