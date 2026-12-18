@@ -2,7 +2,7 @@ import { Console, Effect, Option } from "effect";
 import type { Either } from "effect";
 import { FileSystem } from "@effect/platform";
 import { randomBytes } from "node:crypto";
-import { join, normalize } from "node:path";
+import { basename, join, normalize } from "node:path";
 import { WorktreeError, WorktreeTimeoutError, withTimeout } from "./errors.js";
 import { hostGit } from "./hostGit.js";
 import type { HostGitOptions } from "./hostGit.js";
@@ -16,6 +16,13 @@ import {
   orphanDeletable,
   realPathOrSelf,
 } from "./worktreeRecords.js";
+import {
+  acquireWorktreeLock,
+  pruneStaleLocks,
+  recordWorktreeLock,
+  releaseWorktreeLock,
+} from "./worktreeLock.js";
+import { lockPathFor } from "./worktreeLockFile.js";
 
 /** How long creating (or pruning) worktrees may take unless `timeouts.worktreeCreationMs` says otherwise. */
 const DEFAULT_WORKTREE_CREATION_MS = 30_000;
@@ -491,6 +498,31 @@ const addOrReuseBranchWorktree = (
     return { path: worktreePath, branch };
   });
 
+/**
+ * Takes the branch's lock before looking at its worktree, so a second open
+ * fails fast instead of sharing it (ADR 0007), then adds or reuses the
+ * worktree. The caller gives the lock back with `release` once done.
+ */
+const lockedBranchWorktree = (
+  repoDir: string,
+  worktreePath: string,
+  target: Parameters<typeof addOrReuseBranchWorktree>[2],
+): Effect.Effect<WorktreeInfo, WorktreeError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const lock = yield* acquireWorktreeLock({
+      lockPath: lockPathFor(repoDir, basename(worktreePath)),
+      branch: target.branch,
+      worktreePath,
+    });
+    const info = yield* addOrReuseBranchWorktree(
+      repoDir,
+      worktreePath,
+      target,
+    ).pipe(Effect.onError(() => lock.release));
+    recordWorktreeLock(info.path, lock);
+    return info;
+  });
+
 /** Adds a worktree on a new temporary branch forked from `HEAD`. */
 const addTempBranchWorktree = (
   repoDir: string,
@@ -544,6 +576,11 @@ const addTempBranchWorktree = (
  * as does a worktree folder held by another branch (`feature/x` and
  * `feature-x` share the folder `feature-x`).
  *
+ * An explicit `branch` takes the worktree's lock (`.sandcastle/locks/`,
+ * ADR 0007): while a live process holds it, this fails with "Worktree is in
+ * use by process <PID>". The caller must `release` the worktree once done
+ * with it, whether it removes the worktree or keeps it.
+ *
  * Fails with `WorktreeTimeoutError` after `timeoutMs` (default 30 s).
  */
 export const create = (
@@ -577,7 +614,7 @@ export const create = (
     const worktreePath = join(worktreesDir, branch.replaceAll("/", "-"));
 
     if (hasExplicitBranch) {
-      return yield* addOrReuseBranchWorktree(repoDir, worktreePath, {
+      return yield* lockedBranchWorktree(repoDir, worktreePath, {
         branch,
         baseBranch: opts?.baseBranch,
         worktreesDir,
@@ -624,6 +661,15 @@ export const checkWorktreeChanges = (
       ).pipe(Effect.as<WorktreeChanges>("unknown")),
     ),
   );
+
+/**
+ * Gives back the lock `create` took for the worktree at `worktreePath`, so
+ * another run can open its branch. Call it once done with the worktree,
+ * whether it was removed or kept. Never fails; a no-op for a worktree that
+ * holds no lock (a merge-to-head one) or was already released.
+ */
+export const release = (worktreePath: string): Effect.Effect<void> =>
+  releaseWorktreeLock(worktreePath);
 
 /**
  * Removes a worktree and its git metadata.
@@ -718,7 +764,8 @@ const listActiveWorktreePaths = (
 
 /**
  * Prunes stale git worktree metadata and removes orphaned directories under
- * `.sandcastle/worktrees/`.
+ * `.sandcastle/worktrees/`, and stale locks under `.sandcastle/locks/`: those
+ * whose owning process has died. A live owner's lock is always kept.
  *
  * Fails with `WorktreeTimeoutError` after `timeoutMs` (default 30 s).
  */
@@ -735,6 +782,7 @@ export const pruneStale = (
 
     // Clean up git's records of worktrees whose directories are gone
     yield* pruneRecords(repoDir);
+    yield* pruneStaleLocks(repoDir);
 
     const worktreesDir = join(repoDir, ".sandcastle", "worktrees");
 

@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWorktree } from "@ai-hero/sandcastle";
+import { keptWorktree } from "./helpers/keptWorktree.js";
 
 // The git commands Sandcastle runs on the host start no automatic
 // maintenance, which can run what the repository's config names. Here the
@@ -91,7 +92,10 @@ describe.skipIf(isWindows || !hasGit242)(
       git(repo, "commit", "-q", "-m", "init");
       git(repo, "remote", "add", "origin", origin);
       git(repo, "push", "-q", "origin", `main:${BRANCH}`);
-      await reuse();
+      await keptWorktree({
+        branchStrategy: { type: "branch", branch: BRANCH },
+        cwd: repo,
+      });
       advanceOrigin();
       needMaintenance();
     }, 30_000);

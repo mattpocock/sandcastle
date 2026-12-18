@@ -240,7 +240,7 @@ describe("createWorktree", () => {
     }
   });
 
-  it("reuses existing clean worktree when called twice with the same branch", async () => {
+  it("reuses the clean worktree an earlier handle kept for the branch", async () => {
     const hostDir = await mkdtemp(join(tmpdir(), "ws-test-"));
     await initRepo(hostDir);
     await commitFile(hostDir, "init.txt", "init", "initial commit");
@@ -249,26 +249,21 @@ describe("createWorktree", () => {
       branchStrategy: { type: "branch", branch: "reuse-branch" },
       cwd: hostDir,
     });
-
-    // Close the first handle (worktree is clean, so it gets removed)
+    // Uncommitted changes make close() keep the worktree; undo them after.
+    const change = join(ws1.worktreePath, "dirty.txt");
+    await writeFile(change, "uncommitted");
     await ws1.close();
+    await rm(change);
 
-    // Re-create the branch so worktree collision can happen
-    const ws1b = await createWorktree({
-      branchStrategy: { type: "branch", branch: "reuse-branch" },
-      cwd: hostDir,
-    });
-
-    // Now create a second handle while the first is still alive
     const ws2 = await createWorktree({
       branchStrategy: { type: "branch", branch: "reuse-branch" },
       cwd: hostDir,
     });
 
-    expect(ws2.worktreePath).toBe(ws1b.worktreePath);
+    expect(ws2.worktreePath).toBe(ws1.worktreePath);
     expect(ws2.branch).toBe("reuse-branch");
 
-    await ws1b.close();
+    await ws2.close();
     await rm(hostDir, { recursive: true, force: true });
   });
 
@@ -282,8 +277,9 @@ describe("createWorktree", () => {
       cwd: hostDir,
     });
 
-    // Make the worktree dirty
+    // Make the worktree dirty, so close() keeps it
     await writeFile(join(ws1.worktreePath, "dirty.txt"), "uncommitted");
+    await ws1.close();
 
     const ws2 = await createWorktree({
       branchStrategy: { type: "branch", branch: "dirty-branch" },

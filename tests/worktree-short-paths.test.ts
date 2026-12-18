@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createWorktree } from "@ai-hero/sandcastle";
+import { keptWorktree } from "./helpers/keptWorktree.js";
 
 // On Windows a directory can have two names: its long name and an 8.3 short
 // alias (`C:\Users\RUNNER~1\...` on the GitHub runner, whose temp dir is
@@ -92,7 +93,7 @@ describe.runIf(process.platform === "win32")(
     }, 30_000);
 
     it("reuses the worktree it made for a branch", async () => {
-      const first = await createWorktree({
+      const first = await keptWorktree({
         branchStrategy: { type: "branch", branch: "feature-x" },
         cwd: repo,
       });
@@ -102,7 +103,7 @@ describe.runIf(process.platform === "win32")(
         cwd: shortRepo,
       });
 
-      expect(second.worktreePath).toBe(first.worktreePath);
+      expect(second.worktreePath).toBe(first);
     }, 30_000);
 
     it("closes a worktree it made from a short path", async () => {

@@ -10,6 +10,7 @@ import { seatbeltRunsHostCommand } from "./seatbeltSandbox.js";
 import { SANDBOX_REPO_DIR } from "./SandboxFactory.js";
 
 const GITIGNORE = `.env
+locks/
 logs/
 worktrees/
 `;

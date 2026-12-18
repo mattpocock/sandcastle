@@ -2,7 +2,7 @@
 
 The [config directory](./pieces-of-a-run.md#config-directory) is `.sandcastle/`, at the root of your repo. [`sandcastle init`](./cli.md#sandcastle-init) writes it, and the [Quick start](./quick-start.md#2-run-init) shows it being written. Which files you get depends on the [init template](./loops-tasks-and-timeouts.md#init-templates), [sandbox provider](./pieces-of-a-run.md#sandbox-provider) and [issue tracker](./loops-tasks-and-timeouts.md#issue-tracker) you choose.
 
-Every file init writes is yours to edit. Sandcastle reads `.env` on its own. It reads the other files only where your main file or a [CLI](./cli.md) command names them. It writes `logs/` and `worktrees/`.
+Every file init writes is yours to edit. Sandcastle reads `.env` on its own. It reads the other files only where your main file or a [CLI](./cli.md) command names them. It writes `locks/`, `logs/` and `worktrees/`.
 
 ## `.sandcastle/.env`
 
@@ -28,10 +28,11 @@ The variables the agent and the issue tracker you chose need, each with a commen
 
 ## `.sandcastle/.gitignore`
 
-Keeps [`.env`](#sandcastleenv), [`logs/`](#sandcastlelogs) and [`worktrees/`](#sandcastleworktrees) out of git ([Config directory](./pieces-of-a-run.md#config-directory)):
+Keeps [`.env`](#sandcastleenv), [`locks/`](#sandcastlelocks), [`logs/`](#sandcastlelogs) and [`worktrees/`](#sandcastleworktrees) out of git ([Config directory](./pieces-of-a-run.md#config-directory)):
 
 ```text
 .env
+locks/
 logs/
 worktrees/
 ```
@@ -88,6 +89,10 @@ The image [`podman()`](./sandboxes-podman.md#podman) runs the agent in, written 
 ## `.sandcastle/SETUP_ISSUE_TRACKER.md`
 
 Instructions for finishing the `custom` issue tracker, written when you choose it ([Issue tracker](./loops-tasks-and-timeouts.md#issue-tracker)). They cover the commands to list, view and close tasks, which the scaffold leaves out. Until those are filled in, every run fails on purpose.
+
+## `.sandcastle/locks/`
+
+Where a run on a named branch holds its worktree's lock while it uses the worktree, so a second run on that branch is refused ([What happens when two runs use the same branch?](./where-commits-land.md#branch-strategy)). Each file is named for its worktree's folder, and says which process holds it. Sandcastle deletes a lock when its run is done with the worktree, and a lock left by a process that has died. It is git-ignored.
 
 ## `.sandcastle/logs/`
 

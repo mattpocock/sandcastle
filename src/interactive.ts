@@ -285,6 +285,10 @@ export const interactive = async (
         ),
       );
     }
+    /** Gives back the worktree's lock, once the session is done with it. */
+    const releaseWorktree = Effect.suspend(() =>
+      worktreeInfo ? WorktreeManager.release(worktreeInfo.path) : Effect.void,
+    );
     // Where the agent works on the host: the worktree, or the repo itself in
     // head mode (the only mode without a worktree).
     const hostWorkPath = worktreeInfo?.path ?? hostRepoDir;
@@ -376,7 +380,11 @@ export const interactive = async (
             )
           : Effect.void,
       ),
-      Effect.onError(() => removeMountTempDirs(mountsToClean)),
+      Effect.onError(() =>
+        removeMountTempDirs(mountsToClean).pipe(
+          Effect.andThen(releaseWorktree),
+        ),
+      ),
     );
 
     // Run lifecycle with guaranteed cleanup of handle and worktree
@@ -496,6 +504,8 @@ export const interactive = async (
       Effect.ensuring(
         Effect.promise(async () => handle.close().catch(() => {})).pipe(
           Effect.andThen(removeMountTempDirs(mountsToClean)),
+          // Removed or kept, the worktree is free for another run now.
+          Effect.andThen(releaseWorktree),
         ),
       ),
     );

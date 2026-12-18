@@ -178,13 +178,14 @@ describe.skipIf(isWindows)("host git guard behaviour", () => {
         branchStrategy: { type: "branch", branch: "w" },
         cwd: repo,
       });
+      // Changed, so close() keeps the worktree for the next open to reuse.
+      writeFileSync(path.join(first.worktreePath, "a.txt"), "changed\n");
+      await first.close();
       const reused = await createWorktree({
         branchStrategy: { type: "branch", branch: "w" },
         cwd: repo,
       });
-      writeFileSync(path.join(reused.worktreePath, "a.txt"), "changed\n");
       await reused.close();
-      await first.close();
       expect(fired()).toStrictEqual(new Set());
     });
 
