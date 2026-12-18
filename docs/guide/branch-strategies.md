@@ -32,6 +32,8 @@ These protections cover the git commands Sandcastle runs. Git commands you run l
 
 The `commondir` and `gitdir` of every other worktree under `.git/worktrees` are mounted read-only too, and so is `.git/commondir`. Git doesn't create that last one in the main repo, so Sandcastle creates it holding `./`, which git reads as the `.git` dir itself. One that holds just `.`, as earlier versions of Sandcastle wrote it, is rewritten as `./`, since libgit2 resolves `.` against its working directory instead.
 
+A container sandbox, such as `docker()` or `podman()`, mounts the worktree at `/home/agent/workspace`, not at its path on the host, and mounts no other worktree. So inside it, each worktree's `gitdir` is a copy that names where git there finds it: the sandbox's own worktree at `/home/agent/workspace`, and every other one at a stand-in under `/.sandcastle-other-worktrees`, which still holds its branch. Git in the sandbox then takes no worktree for a deleted one, and a `git worktree prune` or `git worktree repair` there leaves every worktree's record on the host as it was. The native `bwrap()` and `seatbelt()` mount every path at its host path, so they need no copies.
+
 From your point of view, you just configure `branchStrategy: { type: 'branch', branch: 'foo' }` on `run()`, and get a commit on branch `foo` once it's complete. All 100% local.
 
 ## Choosing a strategy
