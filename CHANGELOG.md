@@ -1,5 +1,17 @@
 # @ai-hero/sandcastle
 
+## 0.21.0
+
+### Minor Changes
+
+- c0cc86b: A run that fails after its agent started a session, such as on a usage limit or an idle timeout, now captures that session to the host. The error carries its id as `sessionId`, and the host path as `sessionFilePath`, so the next run can continue it: `run({ ..., resumeSession: error.sessionId, maxIterations: 1 })`. Both are absent when there was no session to capture, or the capture failed.
+
+### Patch Changes
+
+- 2311bc7: A reused worktree's `git fetch` from `origin` now has its own time limit: a third of `timeouts.worktreeCreationMs`, at most 10 s. An origin that accepts the connection and never answers (a dropped VPN, a stalled proxy) used to hang the fetch until worktree creation failed with `WorktreeTimeoutError`. Now git, and anything it started, is stopped when the limit runs out, and the worktree is reused as it is, with the usual warning that it may be behind `origin/<branch>` (#1876).
+- 2581ce9: A branch's worktree now belongs to one run at a time. Two runs that opened the same branch used to share one worktree, and the first run's clean `close()` then deleted it under the second (#1923). Now `run()`, `interactive()`, `createSandbox()` and `createWorktree()` take a lock in `.sandcastle/locks/` when they open a branch's worktree, and a second open while it is held, from this process or another, fails at once with "Worktree is in use by process <PID>". The lock is released when the run ends or the handle is closed, whether the worktree is removed or kept. A lock left by a process that has died is cleared, and the open goes ahead. `sandcastle init` now git-ignores `.sandcastle/locks/`.
+- e8c75ba: A `git worktree prune` inside a `docker()` or `podman()` sandbox no longer breaks the repo's worktrees on the host (#854). The sandbox mounts its worktree at `/home/agent/workspace`, but each worktree's record in `.git/worktrees` names the worktree's path on the host, which the sandbox doesn't have. So git in the sandbox took every worktree for a deleted one. `git worktree prune` deleted what it could of their records through the writable `.git` mount (the index, at least), and the host then saw a worktree with every file staged for deletion, which the sandbox's teardown left behind. `git worktree repair` failed, or before 0.14.2 rewrote the record to `/home/agent/workspace/.git`, after which the host's `git worktree` commands failed with "is not a working tree". Now, inside the sandbox, each record's `gitdir` names a path git finds there: `/home/agent/workspace` for the sandbox's own worktree, and a stand-in under `/.sandcastle-other-worktrees` for each other one, which keeps its branch checked out. The files on the host don't change. `bwrap()` and `seatbelt()` mount every path at its host path, so they were never affected.
+
 ## 0.20.0
 
 ### Minor Changes
