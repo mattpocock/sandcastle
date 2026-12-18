@@ -20,6 +20,7 @@ import {
   getCurrentBranch,
   hasUncommittedChanges,
   pruneStale,
+  release,
   remove,
   sanitizeName,
 } from "./WorktreeManager.js";
@@ -236,6 +237,8 @@ describe("WorktreeManager.create", () => {
     await execAsync("git checkout main", { cwd: repoDir });
 
     const first = await run(create(repoDir, { branch: "my-branch" }));
+    // An earlier run, done with the worktree: it gives back its lock.
+    await run(release(first.path));
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const second = await run(create(repoDir, { branch: "my-branch" }));
 
@@ -258,6 +261,8 @@ describe("WorktreeManager.create", () => {
     await execAsync("git checkout main", { cwd: repoDir });
 
     const first = await run(create(repoDir, { branch: "my-branch" }));
+    // An earlier run, done with the worktree: it gives back its lock.
+    await run(release(first.path));
 
     // Make the worktree dirty
     await writeFile(join(first.path, "dirty.txt"), "uncommitted");
@@ -413,6 +418,8 @@ describe("WorktreeManager.create", () => {
     await execAsync("git checkout main", { cwd: repoDir });
 
     const first = await run(create(repoDir, { branch: "my-branch" }));
+    // An earlier run, done with the worktree: it gives back its lock.
+    await run(release(first.path));
     const { stdout: initialSha } = await execAsync("git rev-parse HEAD", {
       cwd: first.path,
     });
@@ -455,6 +462,8 @@ describe("WorktreeManager.create", () => {
     await execAsync("git checkout main", { cwd: repoDir });
 
     const first = await run(create(repoDir, { branch: "my-branch" }));
+    // An earlier run, done with the worktree: it gives back its lock.
+    await run(release(first.path));
 
     // Add an unpushed commit in the worktree
     await commitFile(
@@ -503,6 +512,8 @@ describe("WorktreeManager.create", () => {
     await execAsync("git checkout main", { cwd: repoDir });
 
     const first = await run(create(repoDir, { branch: "my-branch" }));
+    // An earlier run, done with the worktree: it gives back its lock.
+    await run(release(first.path));
     const { stdout: initialSha } = await execAsync("git rev-parse HEAD", {
       cwd: first.path,
     });
@@ -540,6 +551,8 @@ describe("WorktreeManager.create", () => {
     await execAsync("git checkout main", { cwd: repoDir });
 
     const first = await run(create(repoDir, { branch: "my-branch" }));
+    // An earlier run, done with the worktree: it gives back its lock.
+    await run(release(first.path));
     const { stdout: initialSha } = await execAsync("git rev-parse HEAD", {
       cwd: first.path,
     });
@@ -569,6 +582,8 @@ describe("WorktreeManager.create", () => {
     await execAsync("git checkout main", { cwd: repoDir });
 
     const first = await run(create(repoDir, { branch: "my-branch" }));
+    // An earlier run, done with the worktree: it gives back its lock.
+    await run(release(first.path));
 
     // Local commit; origin/my-branch stays put.
     await commitFile(
@@ -617,6 +632,8 @@ describe("WorktreeManager.create", () => {
     await execAsync("git checkout main", { cwd: repoDir });
 
     const first = await run(create(repoDir, { branch: "my-branch" }));
+    // An earlier run, done with the worktree: it gives back its lock.
+    await run(release(first.path));
 
     // Pause the rebase mid-way: `--exec false` runs `false` after each
     // cherry-pick, fails on the first one, and leaves HEAD detached with a
@@ -675,6 +692,8 @@ describe("WorktreeManager.create", () => {
     await execAsync("git checkout main", { cwd: repoDir });
 
     const first = await run(create(repoDir, { branch: "my-branch" }));
+    // An earlier run, done with the worktree: it gives back its lock.
+    await run(release(first.path));
 
     // Add a committed (but unpushed) change — should NOT count as dirty
     await commitFile(
@@ -712,6 +731,8 @@ describe("WorktreeManager.create", () => {
 
     // Create the worktree for feat/rebase-test
     const first = await run(create(repoDir, { branch: "feat/rebase-test" }));
+    // An earlier run, done with the worktree: it gives back its lock.
+    await run(release(first.path));
     expect(first.branch).toBe("feat/rebase-test");
 
     // Start a rebase inside the worktree that will conflict (detaches HEAD)

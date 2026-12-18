@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWorktree } from "@ai-hero/sandcastle";
+import { keptWorktree } from "./helpers/keptWorktree.js";
 
 // The git commands Sandcastle runs on the host neither send nor save the
 // cookies of a cookie file that the repository's config names, however it
@@ -83,14 +84,14 @@ describe.skipIf(process.platform === "win32")(
     const fetchThroughReuse = async (): Promise<void> => {
       vi.spyOn(console, "warn").mockImplementation(() => {});
       vi.spyOn(console, "log").mockImplementation(() => {});
-      const create = async () =>
-        createWorktree({
-          branchStrategy: { type: "branch", branch: "feature-x" },
-          cwd: repo,
-        });
-      // The second reuses the first's worktree, and fetches to refresh it.
-      await create();
-      await create();
+      const options = {
+        branchStrategy: { type: "branch", branch: "feature-x" },
+        cwd: repo,
+      } as const;
+      // The second open reuses the worktree the first kept, and fetches to
+      // refresh it.
+      await keptWorktree(options);
+      await createWorktree(options);
     };
 
     it("plain git sends the cookies a URL-scoped cookie file holds", async () => {
