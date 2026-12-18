@@ -31,6 +31,7 @@ import type {
   SandboxProcess,
 } from "../bwrapSandbox.js";
 import { createBindMountSandboxProvider } from "../SandboxProvider.js";
+import { markNativeSandboxProvider } from "../nativeSandboxProvider.js";
 import type {
   BindMountCreateOptions,
   BindMountSandboxHandle,
@@ -146,11 +147,13 @@ export const bwrap = (options?: BwrapOptions): BindMountSandboxProvider => {
   const userMounts = bwrapMounts(options?.mounts ?? []);
   assertBwrapUsable();
   const maxTailChars = options?.maxOutputTailChars ?? MAX_TAIL_CHARS;
-  return createBindMountSandboxProvider({
-    name: "bwrap",
-    env: options?.env ?? {},
-    sandboxHomedir: SANDBOX_HOME,
-    create: async (createOptions) =>
-      createHandle(createOptions, { maxTailChars, userMounts }),
-  });
+  return markNativeSandboxProvider(
+    createBindMountSandboxProvider({
+      name: "bwrap",
+      env: options?.env ?? {},
+      sandboxHomedir: SANDBOX_HOME,
+      create: async (createOptions) =>
+        createHandle(createOptions, { maxTailChars, userMounts }),
+    }),
+  );
 };

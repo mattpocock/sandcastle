@@ -10,6 +10,7 @@ import {
 } from "./errors.js";
 import type { DockerError, SyncError } from "./errors.js";
 import type {
+  BindMountCreateOptions,
   BindMountSandboxProvider,
   BindMountSandboxHandle,
   IsolatedSandboxProvider,
@@ -22,7 +23,10 @@ import type { MountEntry, SandboxService } from "./sandboxService.js";
 import { syncIn } from "./syncIn.js";
 import { createClosingIfAbandoned } from "./createClosingIfAbandoned.js";
 import { normalizeMounts } from "./mountUtils.js";
-import { gitMountsAtStart } from "./gitMountsAtStart.js";
+import {
+  removingOnClose,
+  sandboxGitMountsAtStart,
+} from "./worktreeRecordsInSandbox.js";
 
 export interface StartSandboxBindMountOptions {
   provider: BindMountSandboxProvider;
@@ -145,6 +149,20 @@ const startNoSandbox = (
       }),
   }).pipe(Effect.map((handle) => toResult(handle)));
 
+const createBindMount = (
+  options: StartSandboxBindMountOptions,
+  mounts: BindMountCreateOptions["mounts"],
+): Promise<BindMountSandboxHandle> =>
+  options.provider.create({
+    worktreePath:
+      process.platform === "win32"
+        ? options.worktreeOrRepoPath.replaceAll("\\", "/")
+        : options.worktreeOrRepoPath,
+    hostRepoPath: options.hostRepoDir,
+    mounts,
+    env: options.env,
+  });
+
 /** `startSandbox` for a bind-mount provider, typed to its handle. */
 export const startBindMountSandbox = (
   options: StartSandboxBindMountOptions,
@@ -159,25 +177,17 @@ export const startBindMountSandbox = (
   ];
   // The sandbox may write the repo's objects and refs, but never the git
   // files that decide what git on the host runs. Other worktrees' may vanish.
-  return gitMountsAtStart(
+  return sandboxGitMountsAtStart(
+    provider,
     normalizeMounts(rawMounts, {
       worktreeHostPath: worktreeOrRepoPath,
       sandboxRepoDir: SANDBOX_REPO_DIR,
     }),
-    worktreeOrRepoPath,
+    { worktreeOrRepoPath, sandboxRepoDir: options.repoDir },
   ).pipe(
-    Effect.flatMap((mounts) =>
+    Effect.flatMap(({ mounts, tempDir }) =>
       createClosingIfAbandoned(
-        () =>
-          provider.create({
-            worktreePath:
-              process.platform === "win32"
-                ? worktreeOrRepoPath.replaceAll("\\", "/")
-                : worktreeOrRepoPath,
-            hostRepoPath: options.hostRepoDir,
-            mounts,
-            env: options.env,
-          }),
+        () => removingOnClose(createBindMount(options, mounts), tempDir),
         (e) =>
           new WorktreeError({
             message: `Provider '${provider.name}' create failed: ${e instanceof Error ? e.message : String(e)}`,

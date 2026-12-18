@@ -32,6 +32,7 @@ import type {
   SandboxSetup,
 } from "../seatbeltSandbox.js";
 import { createBindMountSandboxProvider } from "../SandboxProvider.js";
+import { markNativeSandboxProvider } from "../nativeSandboxProvider.js";
 import type {
   BindMountCreateOptions,
   BindMountSandboxHandle,
@@ -193,11 +194,13 @@ export const seatbelt = (
   checkMachServices("seatbelt", machServices ?? {});
   assertSeatbeltUsable();
   const maxTailChars = options?.maxOutputTailChars ?? MAX_TAIL_CHARS;
-  return createBindMountSandboxProvider({
-    name: "seatbelt",
-    env: options?.env ?? {},
-    sandboxHomedir: SANDBOX_HOME,
-    create: async (createOptions) =>
-      createHandle(createOptions, { maxTailChars, userMounts, machServices }),
-  });
+  return markNativeSandboxProvider(
+    createBindMountSandboxProvider({
+      name: "seatbelt",
+      env: options?.env ?? {},
+      sandboxHomedir: SANDBOX_HOME,
+      create: async (createOptions) =>
+        createHandle(createOptions, { maxTailChars, userMounts, machServices }),
+    }),
+  );
 };
