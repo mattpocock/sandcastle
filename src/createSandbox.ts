@@ -1325,6 +1325,7 @@ const setUpWorktreeSandbox = (
         WorktreeManager.remove(worktreePath).pipe(
           Effect.catchAll(() => Effect.void),
           Effect.andThen(removeMountTempDirs(mountsToClean)),
+          Effect.ensuring(WorktreeManager.release(worktreePath)),
         ),
       ),
     );
@@ -1370,7 +1371,10 @@ const closeSandboxAndWorktree = (target: {
       Effect.catchAll(() => Effect.void),
     );
     return { preservedWorktreePath: undefined };
-  });
+  }).pipe(
+    // Removed or kept, the worktree is free for another run now.
+    Effect.ensuring(WorktreeManager.release(target.worktreePath)),
+  );
 
 /**
  * @internal `createSandbox()` under the head branch strategy: the sandbox works

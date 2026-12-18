@@ -18,6 +18,14 @@ export type OpenResult =
   | { readonly ok: true; readonly path: string }
   | { readonly ok: false; readonly error: string };
 
+const isOpenResult = (value: unknown): value is OpenResult =>
+  typeof value === "object" &&
+  value !== null &&
+  "ok" in value &&
+  (value.ok === true
+    ? "path" in value && typeof value.path === "string"
+    : "error" in value && typeof value.error === "string");
+
 /**
  * Opens `branch`'s worktree on `repo` in a separate Node process
  * (tests/helpers/openWorktree.ts) and resolves with its result once printed.
@@ -51,11 +59,15 @@ export const openWorktreeInChild = async (
       output += chunk;
       const json = /^RESULT (?<json>.+)$/mu.exec(output)?.groups?.["json"];
       if (json !== undefined) {
-        resolve(JSON.parse(json) as OpenResult);
+        const parsed: unknown = JSON.parse(json);
+        if (isOpenResult(parsed)) {
+          resolve(parsed);
+        }
       }
     });
     void closed.then(() => {
       reject(new Error(`The worktree opener printed no result:\n${output}`));
+      return undefined;
     });
   });
   if (mode === "exit") {

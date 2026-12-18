@@ -490,19 +490,22 @@ export const createWorktree = async (
       baseBranch,
       timeoutMs,
     });
-    if (options.copyToWorktree && options.copyToWorktree.length > 0) {
-      yield* copyToWorktree(
-        options.copyToWorktree,
-        repoDir,
-        info.path,
-        options.timeouts?.copyToWorktreeMs,
-      );
-    }
-    // Run host.onWorktreeReady hooks after copyToWorktree, before sandbox creation
-    const onWorktreeReady = options.hooks?.host?.onWorktreeReady;
-    if (onWorktreeReady !== undefined && onWorktreeReady.length > 0) {
-      yield* runHostHooks(onWorktreeReady, info.path);
-    }
+    yield* Effect.gen(function* () {
+      if (options.copyToWorktree && options.copyToWorktree.length > 0) {
+        yield* copyToWorktree(
+          options.copyToWorktree,
+          repoDir,
+          info.path,
+          options.timeouts?.copyToWorktreeMs,
+        );
+      }
+      // Run host.onWorktreeReady hooks after copyToWorktree, before sandbox creation
+      const onWorktreeReady = options.hooks?.host?.onWorktreeReady;
+      if (onWorktreeReady !== undefined && onWorktreeReady.length > 0) {
+        yield* runHostHooks(onWorktreeReady, info.path);
+      }
+      // No handle is returned, so nothing would close it: give its lock back.
+    }).pipe(Effect.onError(() => WorktreeManager.release(info.path)));
     return { hostRepoDir: repoDir, worktreeInfo: info };
   }).pipe(Effect.provide(NodeContext.layer), runPromise);
 
@@ -538,7 +541,12 @@ export const createWorktree = async (
       }
 
       return { preservedWorktreePath: undefined };
-    }).pipe(Effect.provide(NodeContext.layer), runPromise);
+    }).pipe(
+      // Removed or kept, the worktree is free for another run now.
+      Effect.ensuring(WorktreeManager.release(worktreeInfo.path)),
+      Effect.provide(NodeContext.layer),
+      runPromise,
+    );
   };
 
   const worktreeInteractive = async (

@@ -3,14 +3,16 @@ import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
+  readdirSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, assert, beforeEach, describe, expect, it } from "vitest";
 import {
   createBindMountSandboxProvider,
   createSandbox,
@@ -69,13 +71,15 @@ describe("a worktree in use by another run", () => {
   }, 30_000);
 
   afterEach(async () => {
-    for (const child of children) {
-      if (child.exitCode === null && child.signalCode === null) {
-        const exited = once(child, "exit");
-        child.kill();
-        await exited;
-      }
-    }
+    await Promise.all(
+      children
+        .filter((child) => child.exitCode === null && child.signalCode === null)
+        .map(async (child) => {
+          const exited = once(child, "exit");
+          child.kill();
+          await exited;
+        }),
+    );
     rmSync(repo, { recursive: true, force: true });
   });
 
@@ -84,10 +88,8 @@ describe("a worktree in use by another run", () => {
 
     const second = await openWorktreeInChild(repo, BRANCH, "exit");
 
-    expect(second.result).toStrictEqual({
-      ok: false,
-      error: expect.stringContaining(inUseBy(process.pid)),
-    });
+    assert(!second.result.ok, "the second open succeeded");
+    expect(second.result.error).toContain(inUseBy(process.pid));
     expect(existsSync(path.join(first.worktreePath, "a.txt"))).toBe(true);
     await first.close();
   }, 60_000);
@@ -100,7 +102,7 @@ describe("a worktree in use by another run", () => {
     await expect(open()).rejects.toThrow(inUseBy(holder.child.pid));
   }, 60_000);
 
-  it("clears a lock left by a process that died, and opens the worktree", async () => {
+  it("gives the worktree back when a process exits without close()", async () => {
     const crashed = await openWorktreeInChild(repo, BRANCH, "exit");
     expect(crashed.result.ok).toBe(true);
 
@@ -113,7 +115,7 @@ describe("a worktree in use by another run", () => {
     await worktree.close();
   }, 60_000);
 
-  it("clears the lock of a holder that was killed", async () => {
+  it("clears a lock left by a process that was killed, and opens the worktree", async () => {
     const holder = await openWorktreeInChild(repo, BRANCH, "hold");
     expect(holder.result.ok).toBe(true);
     const exited = once(holder.child, "exit");
@@ -187,5 +189,73 @@ describe("a worktree in use by another run", () => {
 
     expect(existsSync(path.join(first.worktreePath, "a.txt"))).toBe(true);
     await first.close();
+  }, 60_000);
+
+  it("gives the lock back when createSandbox(), run() or interactive() fail to start", async () => {
+    const started = "the sandbox was started on a worktree in use";
+    await expect(
+      createSandbox({ branch: BRANCH, sandbox: unreachableSandbox, cwd: repo }),
+    ).rejects.toThrow(started);
+    await expect(
+      run({
+        agent: pi("test-model"),
+        sandbox: unreachableSandbox,
+        branchStrategy: { type: "branch", branch: BRANCH },
+        prompt: "do some work",
+        cwd: repo,
+      }),
+    ).rejects.toThrow(started);
+    await expect(
+      interactive({
+        agent: pi("test-model"),
+        sandbox: unreachableSandbox,
+        branchStrategy: { type: "branch", branch: BRANCH },
+        prompt: "do some work",
+        cwd: repo,
+      }),
+    ).rejects.toThrow(started);
+
+    const later = await openWorktreeInChild(repo, BRANCH, "exit");
+
+    expect(later.result.ok).toBe(true);
+  }, 60_000);
+
+  it("clears a lock with this process's pid that this process never took (a pid reused in a new container)", async () => {
+    const locks = path.join(repo, ".sandcastle", "locks");
+    mkdirSync(locks, { recursive: true });
+    writeFileSync(
+      path.join(locks, "feature-auth.lock"),
+      JSON.stringify({
+        pid: process.pid,
+        branch: BRANCH,
+        acquiredAt: "2026-01-01T00:00:00.000Z",
+      }),
+    );
+
+    const worktree = await open();
+
+    expect(existsSync(path.join(worktree.worktreePath, "a.txt"))).toBe(true);
+    await worktree.close();
+  }, 60_000);
+
+  it("prunes a dead process's lock when another branch opens, and keeps a live one's", async () => {
+    const locks = path.join(repo, ".sandcastle", "locks");
+    const live = await openWorktreeInChild(repo, "live", "hold");
+    children.push(live.child);
+    const killed = await openWorktreeInChild(repo, "killed", "hold");
+    const exited = once(killed.child, "exit");
+    killed.child.kill();
+    await exited;
+    expect(new Set(readdirSync(locks))).toStrictEqual(
+      new Set(["killed.lock", "live.lock"]),
+    );
+
+    const other = await createWorktree({
+      branchStrategy: { type: "branch", branch: "other" },
+      cwd: repo,
+    });
+    await other.close();
+
+    expect(readdirSync(locks)).toStrictEqual(["live.lock"]);
   }, 60_000);
 });

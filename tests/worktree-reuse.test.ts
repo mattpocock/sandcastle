@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWorktree } from "@ai-hero/sandcastle";
+import { keptWorktree } from "./helpers/keptWorktree.js";
 
 // How createWorktree() treats the worktrees git already knows about: reuse
 // Sandcastle's own, refuse a branch checked out elsewhere, and prune stray
@@ -42,7 +43,7 @@ describe("createWorktree() and existing worktrees", () => {
   });
 
   it("reuses the worktree it made for a branch", async () => {
-    const first = await createWorktree({
+    const first = await keptWorktree({
       branchStrategy: { type: "branch", branch: "feature-x" },
       cwd: repo,
     });
@@ -52,28 +53,28 @@ describe("createWorktree() and existing worktrees", () => {
       cwd: repo,
     });
 
-    expect(second.worktreePath).toBe(first.worktreePath);
+    expect(second.worktreePath).toBe(first);
     expect(path.dirname(second.worktreePath)).toBe(worktreesDir);
   }, 30_000);
 
   it("reuses its worktree when it has a detached HEAD (mid-rebase)", async () => {
-    const first = await createWorktree({
+    const first = await keptWorktree({
       branchStrategy: { type: "branch", branch: "feature-x" },
       cwd: repo,
     });
-    git(first.worktreePath, "checkout", "--detach");
+    git(first, "checkout", "--detach");
 
     const second = await createWorktree({
       branchStrategy: { type: "branch", branch: "feature-x" },
       cwd: repo,
     });
 
-    expect(second.worktreePath).toBe(first.worktreePath);
+    expect(second.worktreePath).toBe(first);
   }, 30_000);
 
   it("refuses a branch whose worktree folder another branch already has", async () => {
     // "feature/x" and "feature-x" both map to the folder "feature-x".
-    await createWorktree({
+    await keptWorktree({
       branchStrategy: { type: "branch", branch: "feature/x" },
       cwd: repo,
     });
@@ -145,12 +146,16 @@ describe("createWorktree() refreshing a reused worktree from origin", () => {
     rmSync(origin, { recursive: true, force: true });
   });
 
-  const reuse = async () => {
-    const first = await createWorktree({
+  const options = () =>
+    ({
       branchStrategy: { type: "branch", branch: "feature-x" },
       cwd: repo,
-    });
-    return first.worktreePath;
+    }) as const;
+  /** The worktree an earlier run kept for feature-x. */
+  const kept = async () => keptWorktree(options());
+  const reuse = async () => {
+    const worktree = await createWorktree(options());
+    return worktree.worktreePath;
   };
 
   /** Everything Sandcastle printed through `console[method]`, one string per call. */
@@ -158,7 +163,7 @@ describe("createWorktree() refreshing a reused worktree from origin", () => {
     spy.mock.calls.map((args) => args.map(String).join(" "));
 
   it("warns with git's error, and no credentials, when origin can't be fetched", async () => {
-    const worktreePath = await reuse();
+    const worktreePath = await kept();
     // Nothing listens on port 1: the fetch fails as an unreachable host would.
     git(
       repo,
@@ -183,7 +188,7 @@ describe("createWorktree() refreshing a reused worktree from origin", () => {
   }, 30_000);
 
   it("logs, without a warning, that a branch never pushed is not on origin yet", async () => {
-    const worktreePath = await reuse();
+    const worktreePath = await kept();
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -200,7 +205,7 @@ describe("createWorktree() refreshing a reused worktree from origin", () => {
 
   it("logs, without a warning, that a repo with no origin has nothing to refresh from", async () => {
     git(repo, "remote", "remove", "origin");
-    const worktreePath = await reuse();
+    const worktreePath = await kept();
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -216,7 +221,7 @@ describe("createWorktree() refreshing a reused worktree from origin", () => {
   }, 30_000);
 
   it("warns with git's error when the branch has diverged from origin", async () => {
-    const worktreePath = await reuse();
+    const worktreePath = await kept();
     writeFileSync(path.join(worktreePath, "local.txt"), "local\n");
     git(worktreePath, "add", ".");
     git(worktreePath, "commit", "-m", "local");
@@ -290,7 +295,7 @@ describe.runIf(process.platform === "win32")(
     }, 30_000);
 
     it("reuses the worktree it made for a branch", async () => {
-      const first = await createWorktree({
+      const first = await keptWorktree({
         branchStrategy: { type: "branch", branch: "feature-x" },
         cwd: repo,
       });
@@ -300,25 +305,25 @@ describe.runIf(process.platform === "win32")(
         cwd: lowerRepo,
       });
 
-      expect(second.worktreePath).toBe(first.worktreePath);
+      expect(second.worktreePath).toBe(first);
       expect(existsSync(path.join(second.worktreePath, "README.md"))).toBe(
         true,
       );
     }, 30_000);
 
     it("reuses its worktree when it has a detached HEAD (mid-rebase)", async () => {
-      const first = await createWorktree({
+      const first = await keptWorktree({
         branchStrategy: { type: "branch", branch: "feature-x" },
         cwd: repo,
       });
-      git(first.worktreePath, "checkout", "--detach");
+      git(first, "checkout", "--detach");
 
       const second = await createWorktree({
         branchStrategy: { type: "branch", branch: "feature-x" },
         cwd: lowerRepo,
       });
 
-      expect(second.worktreePath).toBe(first.worktreePath);
+      expect(second.worktreePath).toBe(first);
       expect(existsSync(path.join(second.worktreePath, "README.md"))).toBe(
         true,
       );
