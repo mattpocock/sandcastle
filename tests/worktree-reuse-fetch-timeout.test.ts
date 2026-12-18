@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWorktree } from "@ai-hero/sandcastle";
+import { keptWorktree } from "./helpers/keptWorktree.js";
 
 // Issue #1876. A reused worktree is refreshed with `git fetch origin
 // <branch>`, and a failed refresh never breaks the run (ADR 0003). An origin
@@ -85,14 +86,14 @@ describe("createWorktree() reusing a worktree whose origin never answers", () =>
       // well inside it.
       timeouts: { worktreeCreationMs: 6000 },
     };
-    const first = await createWorktree(options);
-    const head = git(first.worktreePath, "rev-parse", "HEAD");
+    const first = await keptWorktree(options);
+    const head = git(first, "rev-parse", "HEAD");
     vi.spyOn(console, "log").mockImplementation(() => {});
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     const second = await createWorktree(options);
 
-    expect(second.worktreePath).toBe(first.worktreePath);
+    expect(second.worktreePath).toBe(first);
     expect(git(second.worktreePath, "rev-parse", "HEAD")).toBe(head);
     expect(
       warn.mock.calls.map((args) => args.map(String).join(" ")),

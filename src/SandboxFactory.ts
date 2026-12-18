@@ -446,6 +446,8 @@ export const WorktreeDockerSandboxFactory = {
               temp: tempBranchOf(worktreeInfo),
             }),
           ),
+          // Removed or kept, the worktree is free for another run now.
+          Effect.ensuring(WorktreeManager.release(worktreeInfo.path)),
           Effect.provideService(FileSystem.FileSystem, fileSystem),
         );
 

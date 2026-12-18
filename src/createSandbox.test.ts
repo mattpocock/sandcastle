@@ -1415,7 +1415,7 @@ describe("createSandbox", () => {
     await rm(hostDir, { recursive: true, force: true });
   });
 
-  it("reuses clean worktree when branch is already checked out", async () => {
+  it("reuses the clean worktree an earlier sandbox kept for the branch", async () => {
     const hostDir = await mkdtemp(join(tmpdir(), "sandbox-test-"));
     await initRepo(hostDir);
     await commitFile(hostDir, {
@@ -1432,6 +1432,11 @@ describe("createSandbox", () => {
         buildSandbox: (sandboxDir) => makeLocalSandbox(sandboxDir),
       },
     });
+    // Uncommitted changes make close() keep the worktree; undo them after.
+    const change = join(sandbox1.worktreePath, "dirty.txt");
+    await writeFile(change, "uncommitted");
+    await sandbox1.close();
+    await rm(change);
 
     try {
       const sandbox2 = await createSandbox({
@@ -1447,7 +1452,6 @@ describe("createSandbox", () => {
       expect(sandbox2.branch).toBe("collision-branch");
       await sandbox2.close();
     } finally {
-      await sandbox1.close();
       await rm(hostDir, { recursive: true, force: true });
     }
   });
@@ -1470,8 +1474,9 @@ describe("createSandbox", () => {
       },
     });
 
-    // Make the worktree dirty
+    // Make the worktree dirty, so close() keeps it
     await writeFile(join(sandbox1.worktreePath, "dirty.txt"), "uncommitted");
+    await sandbox1.close();
 
     try {
       const sandbox2 = await createSandbox({
