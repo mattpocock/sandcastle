@@ -23,7 +23,7 @@ const isWithin = (child: string, parent: string): boolean => {
 };
 
 /** The real common dir of the repo or worktree at `dir`, and its own admin dir. */
-const gitDirsOf = (dir: string) =>
+export const gitDirsOf = (dir: string) =>
   Effect.gen(function* () {
     const dotGit = join(dir, ".git");
     const stat = yield* statOf(dotGit);
