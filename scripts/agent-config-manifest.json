@@ -1,11 +1,11 @@
 {
   "codex": {
-    "tag": "rust-v0.173.0",
-    "integrity": "sha256-cH9uA6qabF6smFm45C7i+pjXgWAPut1xgItQU9ki7no="
+    "tag": "rust-v0.177.4",
+    "integrity": "sha256-CxL/sqiynj6bn5LyImkPvpLFZtHBIoVJMsz9jWLcLo8="
   },
   "claudeCode": {
-    "version": "0.3.334",
-    "integrity": "sha512-UfSIpsNBCW4f0/Fs4ibHrPGXEtV3IBjBlovWixYglr2I6l6VT3dl/5Dhz4Kb2xcslLTuSfgmoZf8tkV3UzC34Q=="
+    "version": "0.3.347",
+    "integrity": "sha512-EaFgkFe2yIOnDzmDGwBe0CCRvssdMRg2z674/R1H/iHED3yjXQ16rnIR3IX/ReyhRnIGTzHWkJDdwweiuuIAAw=="
   },
   "opencode": {
     "version": "1.19.6",
