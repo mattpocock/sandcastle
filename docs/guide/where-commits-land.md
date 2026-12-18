@@ -114,6 +114,8 @@ A bind-mount sandbox provider mounts the repo's `.git` too, so the agent can com
 
 So `git config` fails inside the sandbox, unless it uses `--global`. That includes `git config --worktree`.
 
+Every bind-mount sandbox provider but a native one, such as [`docker()`](./sandboxes-docker.md#docker) or [`podman()`](./sandboxes-podman.md#podman), mounts the worktree at `/home/agent/workspace`, not at its path on the host, and mounts no other worktree. So inside the sandbox, each worktree's `gitdir` is a copy that names where git there finds it: the sandbox's own worktree at `/home/agent/workspace`, and every other one at a stand-in under `/.sandcastle-other-worktrees`, which still holds its branch. Git in the sandbox then takes no worktree for a deleted one, and a `git worktree prune` or `git worktree repair` there leaves every worktree's record on the host as it was.
+
 `.git/worktrees` and the worktree's own directory in it are mounted onto themselves, so the agent can't rename or remove them. A custom bind-mount sandbox provider receives these mounts in [`BindMountCreateOptions`](./sandbox-provider-api.md#bindmountcreateoptions).
 
 The git commands Sandcastle runs on the host ignore two things in the repo:
