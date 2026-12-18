@@ -8,7 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -78,6 +78,23 @@ describe("seatbelt() mounts", () => {
       rmSync(hostPath, { recursive: true, force: true });
     }
   });
+
+  it.skipIf(skipsHere(SEATBELT))(
+    "accepts ~ as both hostPath and sandboxPath, since both mean the host's home",
+    () => {
+      const hostPath = mkdtempSync(
+        path.join(homedir(), ".e2e-seatbelt-mount-"),
+      );
+      const tilde = `~${hostPath.slice(homedir().length)}`;
+      try {
+        expect(() =>
+          seatbelt({ mounts: [{ hostPath: tilde, sandboxPath: tilde }] }),
+        ).not.toThrow();
+      } finally {
+        rmSync(hostPath, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 describe.skipIf(skipsHere(SEATBELT))("seatbelt() with createSandbox()", () => {
