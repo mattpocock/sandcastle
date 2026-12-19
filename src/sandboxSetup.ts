@@ -47,7 +47,7 @@ export interface SandboxHook extends HostHook {
 export const execOk = (
   sandbox: SandboxService,
   command: string,
-  options?: { cwd?: string; sudo?: boolean },
+  options?: { cwd?: string; sudo?: boolean; signal?: AbortSignal },
 ): Effect.Effect<ExecResult, ExecError> =>
   Effect.flatMap(sandbox.exec(command, options), (result) =>
     result.exitCode === 0
@@ -146,14 +146,27 @@ export const setUpSandboxGit = (
     return head.stdout.trim();
   });
 
+// A sibling can fail first. Keep the deadline interruptible so teardown
+// doesn't have to wait for every hook's own timeout.
+const hookDeadline = (hook: HostHook, side: "host" | "sandbox") => {
+  const timeout = hook.timeoutMs ?? HOOK_TIMEOUT_MS;
+  const label = side === "host" ? "Host hook" : "Hook";
+  return Effect.fail(
+    new HookTimeoutError({
+      message: `${label} '${hook.command}' timed out after ${timeout}ms`,
+      timeoutMs: timeout,
+      command: hook.command,
+    }),
+  ).pipe(Effect.delay(Duration.millis(timeout)));
+};
+
 /** Runs one host hook in `cwd`, failing on a non-zero exit or its timeout. */
 export const runHostHook = (
   hook: HostHook,
   cwd: string,
   signal?: AbortSignal,
-): Effect.Effect<void, ExecError | HookTimeoutError> => {
-  const timeout = hook.timeoutMs ?? HOOK_TIMEOUT_MS;
-  return Effect.tryPromise({
+): Effect.Effect<void, ExecError | HookTimeoutError> =>
+  Effect.tryPromise({
     try: (effectSignal) =>
       execHostShell(hook.command, {
         cwd,
@@ -164,18 +177,7 @@ export const runHostHook = (
         command: hook.command,
         message: `Host hook failed: ${hook.command}\n${err instanceof Error ? err.message : String(err)}`,
       }),
-  }).pipe(
-    withTimeout(
-      timeout,
-      () =>
-        new HookTimeoutError({
-          message: `Host hook '${hook.command}' timed out after ${timeout}ms`,
-          timeoutMs: timeout,
-          command: hook.command,
-        }),
-    ),
-  );
-};
+  }).pipe(Effect.raceFirst(hookDeadline(hook, "host")));
 
 const abortError = (signal: AbortSignal): ExecError =>
   new ExecError({
@@ -190,8 +192,7 @@ interface AbortRace {
 }
 
 /**
- * Sets up abort racing for sandbox hooks (sandbox.exec doesn't natively
- * support AbortSignal, so we race via Deferred).
+ * Race the hooks against cancellation even if a provider ignores the signal.
  */
 const raceAbort = (signal: AbortSignal): Effect.Effect<AbortRace> =>
   Effect.gen(function* () {
@@ -214,36 +215,37 @@ const raceAbort = (signal: AbortSignal): Effect.Effect<AbortRace> =>
     };
   });
 
-/** Where a sandbox hook runs, and the abort it races. */
+/** Where a sandbox hook runs. */
 interface SandboxHookTarget {
   readonly sandbox: SandboxService;
   readonly sandboxRepoDir: string;
-  readonly aborted: Deferred.Deferred<never, ExecError>;
+  readonly aborted?: Deferred.Deferred<never, ExecError>;
 }
 
-const runSandboxHook = (
+export const runSandboxHook = (
   hook: SandboxHook,
   target: SandboxHookTarget,
-): Effect.Effect<ExecResult, ExecError | HookTimeoutError> => {
-  const timeout = hook.timeoutMs ?? HOOK_TIMEOUT_MS;
-  return Effect.raceFirst(
-    execOk(target.sandbox, hook.command, {
+): Effect.Effect<ExecResult, ExecError | HookTimeoutError> =>
+  Effect.suspend(() => {
+    const controller = new AbortController();
+    const command = execOk(target.sandbox, hook.command, {
       cwd: target.sandboxRepoDir,
       sudo: hook.sudo,
-    }).pipe(
-      withTimeout(
-        timeout,
-        () =>
-          new HookTimeoutError({
-            message: `Hook '${hook.command}' timed out after ${timeout}ms`,
-            timeoutMs: timeout,
-            command: hook.command,
-          }),
+      signal: controller.signal,
+    });
+    const deadline = hookDeadline(hook, "sandbox");
+    const stop = target.aborted
+      ? Effect.raceFirst(deadline, Deferred.await(target.aborted))
+      : deadline;
+    return Effect.raceFirst(command, stop).pipe(
+      // Interrupting the Effect alone leaves the provider's command running.
+      Effect.onError(() =>
+        Effect.sync(() => {
+          controller.abort();
+        }),
       ),
-    ),
-    Deferred.await(target.aborted),
-  );
-};
+    );
+  });
 
 export interface OnSandboxReadyHooks {
   readonly sandbox: SandboxService;
