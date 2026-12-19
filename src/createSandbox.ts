@@ -51,7 +51,7 @@ import type {
   HeadBranchStrategy,
   ExecResult,
 } from "./SandboxProvider.js";
-import { execOk } from "./sandboxSetup.js";
+import { runSandboxHook } from "./sandboxSetup.js";
 import { startSandbox } from "./startSandbox.js";
 import { syncOut } from "./syncOut.js";
 import * as WorktreeManager from "./WorktreeManager.js";
@@ -1122,10 +1122,7 @@ const runOnSandboxReadyHooks = ({
       `git config --global --add safe.directory "${sandboxRepoDir}"`,
     );
     const sandboxEffects = sandboxOnReady.map((hook) =>
-      execOk(sandbox, hook.command, {
-        cwd: sandboxRepoDir,
-        sudo: hook.sudo,
-      }),
+      runSandboxHook(hook, { sandbox, sandboxRepoDir }),
     );
     const allEffects = [
       ...sandboxEffects,
@@ -1277,7 +1274,7 @@ const prepareSandboxOnWorktree = (
 
     // Run onSandboxReady hooks (sandbox-side and host-side in parallel). If
     // they fail, tear down the container that just started before the outer
-    // handler removes the worktree.
+    // handler checks the worktree for uncommitted changes.
     yield* runOnSandboxReadyHooks({
       sandbox,
       sandboxRepoDir,
@@ -1297,7 +1294,7 @@ const prepareSandboxOnWorktree = (
  * and prepares the sandbox on it. Once the worktree exists, any later
  * failure (e.g. a missing image surfacing when the provider creates the
  * container) tears down the container — if it started — and removes the
- * worktree so it is not orphaned on disk.
+ * worktree only if it is clean. The branch may have been reused.
  */
 const setUpWorktreeSandbox = (
   options: CreateSandboxOptions,
@@ -1322,11 +1319,11 @@ const setUpWorktreeSandbox = (
       mountsToClean,
     }).pipe(
       Effect.onError(() =>
-        WorktreeManager.remove(worktreePath).pipe(
-          Effect.catchAll(() => Effect.void),
-          Effect.andThen(removeMountTempDirs(mountsToClean)),
-          Effect.ensuring(WorktreeManager.release(worktreePath)),
-        ),
+        closeSandboxAndWorktree({
+          providerHandle: undefined,
+          mountsToClean,
+          worktreePath,
+        }),
       ),
     );
 
