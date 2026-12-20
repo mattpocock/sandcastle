@@ -76,7 +76,8 @@ export const makeSandboxFromHandle = (
 ): SandboxService => ({
   exec: (command, options) =>
     Effect.tryPromise({
-      try: () => handle.exec(command, options),
+      // Interrupting the effect (a hook's timeout, say) kills the command.
+      try: (signal) => handle.exec(command, { ...options, signal }),
       catch: (e) =>
         new ExecError({
           command,
