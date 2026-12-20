@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -15,6 +16,23 @@ import { createWorktree } from "@ai-hero/sandcastle";
 // copyToWorktree copies host paths into a new worktree on the host, so it
 // must work on every host OS, Windows included, where there is no `cp`
 // (#876).
+//
+// The GitHub Windows runner has Git for Windows' `usr\bin` (with its `cp`)
+// on PATH, which a plain Windows install doesn't. So on Windows these tests
+// drop every PATH entry holding a `cp` and run as such a host would; git
+// stays reachable through Git's `cmd` directory.
+const isWindows = process.platform === "win32";
+
+/** PATH without the directories that hold a `cp`. */
+const pathWithoutCp = (pathValue: string): string =>
+  pathValue
+    .split(path.delimiter)
+    .filter(
+      (dir) =>
+        !existsSync(path.join(dir, "cp.exe")) &&
+        !existsSync(path.join(dir, "cp")),
+    )
+    .join(path.delimiter);
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -26,8 +44,12 @@ const write = (file: string, content: string): void => {
 
 describe("createWorktree() with copyToWorktree", () => {
   let repo = "";
+  const hostPath = process.env.PATH;
 
   beforeEach(() => {
+    if (isWindows) {
+      process.env.PATH = pathWithoutCp(hostPath ?? "");
+    }
     repo = realpathSync.native(
       mkdtempSync(path.join(tmpdir(), "e2e-copy-to-worktree-")),
     );
@@ -54,8 +76,22 @@ describe("createWorktree() with copyToWorktree", () => {
   }, 30_000);
 
   afterEach(() => {
+    if (hostPath !== undefined) {
+      process.env.PATH = hostPath;
+    }
     rmSync(repo, { recursive: true, force: true });
   });
+
+  // Fails, rather than letting the next test pass vacuously, if a `cp` is
+  // still reachable.
+  it.runIf(isWindows)(
+    "runs with no cp on PATH, as on a plain Windows install",
+    () => {
+      expect(() => execFileSync("where", ["cp"], { stdio: "ignore" })).toThrow(
+        /Command failed/u,
+      );
+    },
+  );
 
   it("copies a directory tree and single files, merges into existing directories, and skips missing paths", async () => {
     const worktree = await createWorktree({
@@ -85,7 +121,9 @@ describe("createWorktree() with copyToWorktree", () => {
     // (trimmed: git may check it out with CRLF on Windows.)
     expect(inWorktree("config", "tracked.json").trim()).toBe("{}");
     expect(inWorktree("config", "dev.local")).toBe("local\n");
-    expect(() => inWorktree("config", "config", "dev.local")).toThrow();
+    expect(
+      existsSync(path.join(worktree.worktreePath, "config", "config")),
+    ).toBe(false);
 
     await worktree.close();
   }, 30_000);
