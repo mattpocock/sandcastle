@@ -238,7 +238,7 @@ Sources: claudeCode, pi, opencode and copilot read it from the agent's stream, s
 
 ## `AgentError`
 
-`run()`, `sandbox.run()` and `wt.run()` reject with an `AgentError` when the agent fails: it exits with a non-zero code, or its stream reports an error, such as a dropped connection to its model. It is a class, so `error instanceof AgentError` matches it.
+`run()`, `sandbox.run()` and `wt.run()` reject with an `AgentError` when the agent fails: it exits with a non-zero code, or its stream reports an error, such as a dropped connection to its model. Its `message` holds what the agent reported, followed by its stderr when that says something else, such as a warning. It is a class, so `error instanceof AgentError` matches it.
 
 | Field                   | Type         | Description                                                                                                                                                                                                                 |
 | ----------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
