@@ -30,7 +30,7 @@ Creates a [worktree](./where-commits-land.md#worktree) on `branch`, starts a san
 
 - **Parameters**: `options`, a [`CreateSandboxOptions`](#createsandboxoptions), or a [`CreateHeadSandboxOptions`](#createheadsandboxoptions) for head.
 - **Returns**: a [`Sandbox`](#sandbox).
-- **Errors**: rejects when `cwd` does not exist or is not a directory ([`CwdError`](./errors.md#cwderror)), or when a timeout is zero, negative or `NaN`. It also rejects when creating the worktree, copying `copyToWorktree`, starting the sandbox or a hook fails. Under head, it rejects an isolated sandbox provider, `branch`, `baseBranch` and `copyToWorktree` before it starts anything.
+- **Errors**: rejects when `cwd` does not exist or is not a directory ([`CwdError`](./errors.md#cwderror)), when a timeout is zero, negative or `NaN`, or when `branch` names a branch whose worktree [another run has open](./where-commits-land.md#branch-strategy). It also rejects when creating the worktree, copying `copyToWorktree`, starting the sandbox or a hook fails. Under head, it rejects an isolated sandbox provider, `branch`, `baseBranch` and `copyToWorktree` before it starts anything.
 
 ## `CreateSandboxOptions`
 
