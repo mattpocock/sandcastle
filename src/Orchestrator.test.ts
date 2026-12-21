@@ -1889,6 +1889,68 @@ describe("Orchestrator error handling", () => {
       }
     }
   });
+
+  it.each([
+    {
+      name: "puts the agent's own error before a warning on stderr",
+      stderr: "Ignoring 1 permissions.allow entry: not trusted.\n",
+      expected:
+        "claude-code exited with code 1:\nNot logged in · Please run /login\n\nstderr:\nIgnoring 1 permissions.allow entry: not trusted.",
+    },
+    {
+      name: "reports stderr alone when it repeats the agent's own error",
+      stderr: "Error: Not logged in · Please run /login\n",
+      expected:
+        "claude-code exited with code 1:\nError: Not logged in · Please run /login\n",
+    },
+  ])("$name", async ({ stderr, expected }) => {
+    const hostDir = await mkdtemp(join(tmpdir(), "orch-stderr-warning-"));
+
+    await initRepo(hostDir);
+    await commitFile(hostDir, "hello.txt", "hello", "initial commit");
+
+    // What claude 2.1.353 prints with no credentials.
+    const errorLine = JSON.stringify({
+      type: "result",
+      subtype: "success",
+      is_error: true,
+      result: "Not logged in · Please run /login",
+    });
+
+    const { factoryLayer } = makeTestSandboxFactory(hostDir, (dir) => {
+      const real = makeLocalSandbox(dir);
+      return {
+        exec: (command, options) => {
+          if (command.startsWith("claude ") && options?.onLine) {
+            options.onLine(errorLine);
+            return Effect.succeed({ stdout: errorLine, stderr, exitCode: 1 });
+          }
+          return real.exec(command, options);
+        },
+        copyIn: (hostPath, sandboxPath) => real.copyIn(hostPath, sandboxPath),
+        copyFileOut: (sandboxPath, hostPath) =>
+          real.copyFileOut(sandboxPath, hostPath),
+      };
+    });
+
+    const exit = await Effect.runPromiseExit(
+      orchestrate({
+        provider: testProvider,
+        hostRepoDir: hostDir,
+        iterations: 1,
+        prompt: "do some work",
+      }).pipe(Effect.provide(Layer.merge(factoryLayer, testDisplayLayer))),
+    );
+
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag === "Failure") {
+      const err = Cause.squash(exit.cause);
+      expect(err).toBeInstanceOf(AgentError);
+      if (err instanceof AgentError) {
+        expect(err.message).toBe(expected);
+      }
+    }
+  });
 });
 
 describe("Orchestrator streaming", () => {
