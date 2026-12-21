@@ -50,6 +50,8 @@ describe("a sandbox onSandboxReady hook that outlives its timeoutMs", () => {
   let events: string[] = [];
   /** Ends each `hang` still running, so a red run doesn't leak it. */
   let releases: (() => void)[] = [];
+  /** The commands the provider was given a signal for. */
+  let signalled: string[] = [];
 
   /** A provider whose sandbox runs `hang` until it is killed. */
   const provider = (): SandboxProvider =>
@@ -58,6 +60,9 @@ describe("a sandbox onSandboxReady hook that outlives its timeoutMs", () => {
       create: async (options) => ({
         worktreePath: options.worktreePath,
         exec: async (command, execOptions) => {
+          if (execOptions?.signal !== undefined) {
+            signalled.push(command);
+          }
           if (command !== "hang") {
             return { stdout: "", stderr: "", exitCode: 0 };
           }
@@ -82,6 +87,7 @@ describe("a sandbox onSandboxReady hook that outlives its timeoutMs", () => {
   beforeEach(() => {
     events = [];
     releases = [];
+    signalled = [];
     repo = realpathSync.native(mkdtempSync(path.join(tmpdir(), "e2e-hang-")));
     const git = (...args: string[]): void => {
       execFileSync("git", args, { cwd: repo, stdio: "ignore" });
@@ -115,6 +121,8 @@ describe("a sandbox onSandboxReady hook that outlives its timeoutMs", () => {
     expect(
       existsSync(path.join(repo, ".sandcastle", "worktrees", "hung-hook")),
     ).toBe(false);
+    // Only the hook is cancellable: a signal changes how a provider starts a command.
+    expect(signalled).toStrictEqual(["hang"]);
   }, 30_000);
 
   it("rejects createSandbox() on a reopened worktree and keeps its uncommitted edits", async () => {
