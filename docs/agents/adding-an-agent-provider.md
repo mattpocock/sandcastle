@@ -32,7 +32,7 @@ For a JSON stream, we want to extract:
 - **Assistant text** — the agent's natural-language output, ideally as deltas.
 - **Tool calls** — name + a single display arg (we currently show `Bash`, `WebSearch`, `WebFetch`, `Agent`, `Skill`; see `TOOL_ARG_FIELDS`).
 - **Final result** — the agent's last message, used for orchestration.
-- **Errors** — note whether the CLI emits errors on stdout vs. stderr. Codex and Pi emit auth/rate-limit errors as JSON events on stdout; we capture those as `result` events so they surface to the user.
+- **Errors** — note whether the CLI emits errors on stdout vs. stderr. Codex and Pi emit auth/rate-limit errors as JSON events on stdout; we capture those as `error` events so they surface to the user.
 - **Session ID.** A stable per-run identifier emitted in the stream output and accepted back by a resume CLI flag. Required — see [Resume support](#resume-support-required) below.
 
 ### Must-have resume capabilities
@@ -135,7 +135,7 @@ Before writing code, **verify session-ID round-trip stability empirically**: run
 - **Shell-escape every interpolated value** in `buildPrintCommand` using the `shellEscape` helper at the top of `AgentProvider.ts`.
 - **Prefer stdin for the prompt** to dodge the argv size limit.
 - **Be defensive when parsing JSON.** Wrap `JSON.parse` in try/catch and tolerate unknown event types — CLIs add fields over time.
-- **Surface errors as `result` events** when the CLI emits them on stdout (see Codex/Pi). The Orchestrator's stderr-empty fallback uses these to show the user something useful.
+- **Surface errors as `error` events** when the CLI emits them on stdout (see Codex/Pi). On a non-zero exit, a reported error comes before stderr in the `AgentError` message.
 
 ## Scaffold integration
 

@@ -176,6 +176,8 @@ Sandcastle passes the whole object as Claude Code's `--settings '<json>'`. Claud
 
 Claude Code keeps only the last `--settings` it's given. A `--settings` in `extraArgs` doesn't merge with `config`: it replaces it wholesale, even when the two set different keys. To reach a key newer than the type, put it in `config` (the index signature allows it) rather than in a second `--settings`.
 
+`permissions.allow` rules here apply in the sandbox. The ones your repo commits in `.claude/settings.json` or `.claude/settings.local.json` don't: Claude Code ignores them in a workspace nobody has trusted, and warns on stderr (`this workspace has not been trusted`). The warning is harmless, and doesn't fail the run. The rules matter only with a `permissionMode` that checks them: Sandcastle's default `--dangerously-skip-permissions` allows those tool calls anyway. Checked on Claude Code 2.1.353.
+
 Claude Code is unforgiving about a wrong value type. Checked on Claude Code 2.1.334: a single malformed value, such as `permissions.deny` given a string rather than an array, makes it drop the whole flag settings layer without a warning, so none of your settings apply.
 
 ### OpenCode `config`
