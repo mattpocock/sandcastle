@@ -25,7 +25,7 @@ Creates a [worktree](./where-commits-land.md#worktree) with no sandbox. It stays
 
 - **Parameters**: `options`, a [`CreateWorktreeOptions`](#createworktreeoptions).
 - **Returns**: a [`Worktree`](#worktree).
-- **Errors**: rejects when `cwd` does not exist or is not a directory ([`CwdError`](./errors.md#cwderror)), when a timeout is zero, negative or `NaN`, and when the worktree, the copy or a `host.onWorktreeReady` hook fails.
+- **Errors**: rejects when `cwd` does not exist or is not a directory ([`CwdError`](./errors.md#cwderror)), when a timeout is zero, negative or `NaN`, when `branchStrategy` names a branch whose worktree [another run has open](./where-commits-land.md#branch-strategy), and when the worktree, the copy or a `host.onWorktreeReady` hook fails.
 
 ## `CreateWorktreeOptions`
 

@@ -43,13 +43,14 @@ Creates a sandbox, runs the agent in it for up to `maxIterations` iterations, an
   - `promptArgs` is set with an inline `prompt`, or overrides a [built-in prompt argument](./prompts.md#built-in-prompt-arguments);
   - `cwd` does not exist or is not a directory ([`CwdError`](./errors.md#cwderror));
   - the branch strategy is head, passed or by default, and the sandbox provider is isolated or `copyToWorktree` is set;
+  - the branch strategy names a branch whose worktree [another run has open](./where-commits-land.md#branch-strategy);
   - `resumeSession` is set with `maxIterations` above `1`, or with an agent provider that can't resume, or its session file is missing on the host;
   - `output` is set with `maxIterations` other than `1`, or its tag is missing from the prompt;
   - `output.maxRetries` is not a non-negative integer, or is above `0` with an agent provider that can't resume;
   - a timeout option is zero, negative or `NaN`;
   - `signal` is already aborted.
 
-  During the run, it rejects with `signal.reason` when `signal` aborts. It rejects when the agent produces no output for `idleTimeoutSeconds`. It rejects with [`StructuredOutputError`](./structured-output-api.md#structuredoutputerror) when `output` can't be parsed.
+  During the run, it rejects with `signal.reason` when `signal` aborts. It rejects with [`AgentError`](./errors.md#agenterror) when the agent fails. It rejects when the agent produces no output for `idleTimeoutSeconds`. It rejects with [`StructuredOutputError`](./structured-output-api.md#structuredoutputerror) when `output` can't be parsed.
 
 ## `RunOptions`
 
