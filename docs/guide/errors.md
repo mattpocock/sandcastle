@@ -24,7 +24,7 @@ const matches: Equal<AgentError, Source> = true;
 // #endregion
 ```
 
-The agent failed: it exited with a non-zero code, or its stream reported an error, such as a dropped connection to its model. `run()`, `sandbox.run()` and `wt.run()` reject with it. `message` holds what the agent reported. `preservedWorktreePath` is the host path of the [worktree](./where-commits-land.md#worktree), when Sandcastle kept it on disk.
+The agent failed: it exited with a non-zero code, or its stream reported an error, such as a dropped connection to its model. `run()`, `sandbox.run()` and `wt.run()` reject with it. `message` holds what the agent reported, followed by its stderr when that says something else, such as a warning. `preservedWorktreePath` is the host path of the [worktree](./where-commits-land.md#worktree), when Sandcastle kept it on disk.
 
 `commits` lists the commits the run made before the agent failed, oldest first, each by its SHA, like [`RunResult`](./run.md#runresult)'s `commits`. An agent can commit and then fail, so the work may be on the branch even though the run failed. Merge-to-head skips the merge, so the commits are on the temporary branch and your current branch is unchanged. `commits` is empty when the agent made none, and absent when Sandcastle couldn't read them. It is a class, so `error instanceof AgentError` matches it.
 
