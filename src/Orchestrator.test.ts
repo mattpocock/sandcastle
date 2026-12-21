@@ -1388,6 +1388,43 @@ describe("Orchestrator agent stream emitter", () => {
   });
 });
 
+/** Runs a claude that exits 1 as 2.1.353 does with no credentials, plus `stderr`. */
+const failLoggedOutClaude = async (stderr: string) => {
+  const hostDir = await mkdtemp(join(tmpdir(), "orch-stderr-warning-"));
+  await initRepo(hostDir);
+  await commitFile(hostDir, "hello.txt", "hello", "initial commit");
+  const errorLine = JSON.stringify({
+    type: "result",
+    subtype: "success",
+    is_error: true,
+    result: "Not logged in · Please run /login",
+  });
+  const { factoryLayer } = makeTestSandboxFactory(hostDir, (dir) => {
+    const real = makeLocalSandbox(dir);
+    return {
+      ...real,
+      exec: (command, options) => {
+        if (!command.startsWith("claude ")) {
+          return real.exec(command, options);
+        }
+        options?.onLine?.(errorLine);
+        return Effect.succeed({ stdout: errorLine, stderr, exitCode: 1 });
+      },
+    };
+  });
+  return Effect.runPromise(
+    orchestrate({
+      provider: testProvider,
+      hostRepoDir: hostDir,
+      iterations: 1,
+      prompt: "do some work",
+    }).pipe(
+      Effect.provide(Layer.merge(factoryLayer, testDisplayLayer)),
+      Effect.flip,
+    ),
+  );
+};
+
 describe("Orchestrator error handling", () => {
   it("propagates SandboxError when agent exits with non-zero code", async () => {
     const hostDir = await mkdtemp(join(tmpdir(), "orch-err-host-"));
@@ -1904,52 +1941,10 @@ describe("Orchestrator error handling", () => {
         "claude-code exited with code 1:\nError: Not logged in · Please run /login\n",
     },
   ])("$name", async ({ stderr, expected }) => {
-    const hostDir = await mkdtemp(join(tmpdir(), "orch-stderr-warning-"));
+    const error = await failLoggedOutClaude(stderr);
 
-    await initRepo(hostDir);
-    await commitFile(hostDir, "hello.txt", "hello", "initial commit");
-
-    // What claude 2.1.353 prints with no credentials.
-    const errorLine = JSON.stringify({
-      type: "result",
-      subtype: "success",
-      is_error: true,
-      result: "Not logged in · Please run /login",
-    });
-
-    const { factoryLayer } = makeTestSandboxFactory(hostDir, (dir) => {
-      const real = makeLocalSandbox(dir);
-      return {
-        exec: (command, options) => {
-          if (command.startsWith("claude ") && options?.onLine) {
-            options.onLine(errorLine);
-            return Effect.succeed({ stdout: errorLine, stderr, exitCode: 1 });
-          }
-          return real.exec(command, options);
-        },
-        copyIn: (hostPath, sandboxPath) => real.copyIn(hostPath, sandboxPath),
-        copyFileOut: (sandboxPath, hostPath) =>
-          real.copyFileOut(sandboxPath, hostPath),
-      };
-    });
-
-    const exit = await Effect.runPromiseExit(
-      orchestrate({
-        provider: testProvider,
-        hostRepoDir: hostDir,
-        iterations: 1,
-        prompt: "do some work",
-      }).pipe(Effect.provide(Layer.merge(factoryLayer, testDisplayLayer))),
-    );
-
-    expect(exit._tag).toBe("Failure");
-    if (exit._tag === "Failure") {
-      const err = Cause.squash(exit.cause);
-      expect(err).toBeInstanceOf(AgentError);
-      if (err instanceof AgentError) {
-        expect(err.message).toBe(expected);
-      }
-    }
+    expect(error).toBeInstanceOf(AgentError);
+    expect(error.message).toBe(expected);
   });
 });
 
