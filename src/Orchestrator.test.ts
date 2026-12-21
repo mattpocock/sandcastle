@@ -1388,6 +1388,43 @@ describe("Orchestrator agent stream emitter", () => {
   });
 });
 
+/** Runs a claude that exits 1 as 2.1.353 does with no credentials, plus `stderr`. */
+const failLoggedOutClaude = async (stderr: string) => {
+  const hostDir = await mkdtemp(join(tmpdir(), "orch-stderr-warning-"));
+  await initRepo(hostDir);
+  await commitFile(hostDir, "hello.txt", "hello", "initial commit");
+  const errorLine = JSON.stringify({
+    type: "result",
+    subtype: "success",
+    is_error: true,
+    result: "Not logged in · Please run /login",
+  });
+  const { factoryLayer } = makeTestSandboxFactory(hostDir, (dir) => {
+    const real = makeLocalSandbox(dir);
+    return {
+      ...real,
+      exec: (command, options) => {
+        if (!command.startsWith("claude ")) {
+          return real.exec(command, options);
+        }
+        options?.onLine?.(errorLine);
+        return Effect.succeed({ stdout: errorLine, stderr, exitCode: 1 });
+      },
+    };
+  });
+  return Effect.runPromise(
+    orchestrate({
+      provider: testProvider,
+      hostRepoDir: hostDir,
+      iterations: 1,
+      prompt: "do some work",
+    }).pipe(
+      Effect.provide(Layer.merge(factoryLayer, testDisplayLayer)),
+      Effect.flip,
+    ),
+  );
+};
+
 describe("Orchestrator error handling", () => {
   it("propagates SandboxError when agent exits with non-zero code", async () => {
     const hostDir = await mkdtemp(join(tmpdir(), "orch-err-host-"));
@@ -1888,6 +1925,26 @@ describe("Orchestrator error handling", () => {
         expect(err.message).not.toContain("some stdout output");
       }
     }
+  });
+
+  it.each([
+    {
+      name: "puts the agent's own error before a warning on stderr",
+      stderr: "Ignoring 1 permissions.allow entry: not trusted.\n",
+      expected:
+        "claude-code exited with code 1:\nNot logged in · Please run /login\n\nstderr:\nIgnoring 1 permissions.allow entry: not trusted.",
+    },
+    {
+      name: "reports stderr alone when it repeats the agent's own error",
+      stderr: "Error: Not logged in · Please run /login\n",
+      expected:
+        "claude-code exited with code 1:\nError: Not logged in · Please run /login\n",
+    },
+  ])("$name", async ({ stderr, expected }) => {
+    const error = await failLoggedOutClaude(stderr);
+
+    expect(error).toBeInstanceOf(AgentError);
+    expect(error.message).toBe(expected);
   });
 });
 

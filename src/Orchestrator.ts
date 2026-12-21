@@ -42,6 +42,37 @@ interface AgentInvocation {
 
 const IDLE_WARNING_INTERVAL_MS = 60_000;
 
+/**
+ * What an `AgentError` says about a non-zero exit. The error the agent
+ * reported in its stream comes first: stderr may hold only a warning that has
+ * nothing to do with the failure, so it follows, unless it already repeats
+ * that error. With no reported error: stderr, then the result text, then the
+ * last 20 non-empty lines of raw stdout.
+ */
+const failureMessage = (output: {
+  readonly reported: string;
+  readonly stderr: string;
+  readonly resultText: string;
+  readonly stdout: string;
+}): string => {
+  const reported = output.reported.trim();
+  const stderr = output.stderr.trim();
+  if (reported !== "" && stderr !== "" && !stderr.includes(reported)) {
+    return `${reported}\n\nstderr:\n${stderr}`;
+  }
+  if (stderr !== "") {
+    return output.stderr;
+  }
+  if (reported !== "") {
+    return output.reported;
+  }
+  if (output.resultText.trim() !== "") {
+    return output.resultText;
+  }
+  const lines = output.stdout.split("\n").filter((l) => l.trim());
+  return lines.slice(-20).join("\n");
+};
+
 const invokeAgent = (
   sandbox: SandboxService,
   sandboxRepoDir: string,
@@ -280,20 +311,12 @@ const invokeAgent = (
       }
 
       if (execResult.exitCode !== 0) {
-        // Prefer stderr; fall back to the stream's own error or failure
-        // detail, then resultText (from parsed stream events), then to the
-        // tail of raw stdout (last 20 non-empty lines).
-        let errorDetail = execResult.stderr;
-        if (!errorDetail.trim()) {
-          errorDetail = streamError ?? failureDetail ?? "";
-        }
-        if (!errorDetail.trim()) {
-          errorDetail = resultText;
-        }
-        if (!errorDetail.trim()) {
-          const lines = execResult.stdout.split("\n").filter((l) => l.trim());
-          errorDetail = lines.slice(-20).join("\n");
-        }
+        const errorDetail = failureMessage({
+          reported: streamError ?? failureDetail ?? "",
+          stderr: execResult.stderr,
+          resultText,
+          stdout: execResult.stdout,
+        });
         return yield* new AgentError({
           message: `${provider.name} exited with code ${execResult.exitCode}:\n${errorDetail}`,
           ...streamSession(),
