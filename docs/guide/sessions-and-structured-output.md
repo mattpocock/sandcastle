@@ -57,7 +57,7 @@ To resume a session from an earlier run, pass its id to [`run()`](./run.md#run) 
 <details>
 <summary>How do I resume a run that failed?</summary>
 
-A run can fail after its agent started a session: the agent hits a usage limit and exits, or goes silent past the [idle timeout](./loops-tasks-and-timeouts.md#idle-timeout). Sandcastle then captures the session to the host, as it does after an iteration that succeeds, and puts its id on the error as `sessionId`. Pass it to [`run()`](./run.md#run) as `resumeSession`:
+A run can fail after its agent started a session: the agent hits a usage limit and exits, or goes silent past the [idle timeout](./loops-tasks-and-timeouts.md#idle-timeout). With a bind-mount sandbox provider, Sandcastle then captures the session to the host, as it does after an iteration that succeeds, and puts its id on the error as `sessionId`. Pass it to [`run()`](./run.md#run) as `resumeSession`:
 
 ```typescript
 // #region imports

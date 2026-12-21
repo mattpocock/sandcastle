@@ -47,7 +47,7 @@ export interface SandboxHook extends HostHook {
 export const execOk = (
   sandbox: SandboxService,
   command: string,
-  options?: { cwd?: string; sudo?: boolean },
+  options?: { cwd?: string; sudo?: boolean; killOnInterrupt?: boolean },
 ): Effect.Effect<ExecResult, ExecError> =>
   Effect.flatMap(sandbox.exec(command, options), (result) =>
     result.exitCode === 0
@@ -230,6 +230,7 @@ const runSandboxHook = (
     execOk(target.sandbox, hook.command, {
       cwd: target.sandboxRepoDir,
       sudo: hook.sudo,
+      killOnInterrupt: true,
     }).pipe(
       withTimeout(
         timeout,
