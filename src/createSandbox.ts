@@ -47,7 +47,7 @@ import type {
   NamedBranchStrategy,
   ExecResult,
 } from "./SandboxProvider.js";
-import { execOk } from "./sandboxSetup.js";
+import { runOnSandboxReadyHooks } from "./sandboxSetup.js";
 import { startSandbox } from "./startSandbox.js";
 import { syncOut } from "./syncOut.js";
 import * as WorktreeManager from "./WorktreeManager.js";
@@ -868,10 +868,11 @@ const startSandboxOnWorktree = ({
   });
 
 /**
- * Runs the onSandboxReady hooks, sandbox-side and host-side in parallel,
- * after marking the sandbox repo a git safe.directory. A no-op without hooks.
+ * Runs the onSandboxReady hooks through run()'s runner (each bounded by its
+ * `timeoutMs`), after marking the sandbox repo a git safe.directory. A no-op
+ * without hooks.
  */
-const runOnSandboxReadyHooks = ({
+const runReadyHooks = ({
   sandbox,
   sandboxRepoDir,
   worktreePath,
@@ -882,28 +883,24 @@ const runOnSandboxReadyHooks = ({
   readonly worktreePath: string;
   readonly hooks: SandboxHooks | undefined;
 }) => {
-  const sandboxOnReady = hooks?.sandbox?.onSandboxReady ?? [];
-  const hostOnReady = hooks?.host?.onSandboxReady ?? [];
-  if (sandboxOnReady.length === 0 && hostOnReady.length === 0) {
+  const sandboxHooks = hooks?.sandbox?.onSandboxReady ?? [];
+  const hostHooks = hooks?.host?.onSandboxReady ?? [];
+  if (sandboxHooks.length === 0 && hostHooks.length === 0) {
     return Effect.void;
   }
   return Effect.gen(function* () {
     yield* sandbox.exec(
       `git config --global --add safe.directory "${sandboxRepoDir}"`,
     );
-    const sandboxEffects = sandboxOnReady.map((hook) =>
-      execOk(sandbox, hook.command, {
-        cwd: sandboxRepoDir,
-        sudo: hook.sudo,
-      }),
-    );
-    const allEffects = [
-      ...sandboxEffects,
-      ...(hostOnReady.length > 0
-        ? [runHostHooks(hostOnReady, worktreePath)]
-        : []),
-    ];
-    yield* Effect.all(allEffects, { concurrency: "unbounded" });
+    yield* runOnSandboxReadyHooks({
+      sandbox,
+      sandboxRepoDir,
+      hostWorktreePath: worktreePath,
+      // createSandbox() takes no signal: only a hook's timeout stops it.
+      signal: new AbortController().signal,
+      sandboxHooks,
+      hostHooks,
+    });
   });
 };
 
@@ -961,7 +958,7 @@ const startSandboxWithReadyHooks = (
       Effect.onError(() => removeMountTempDirs(mountsToClean)),
       Effect.provide(NodeContext.layer),
     );
-    yield* runOnSandboxReadyHooks({
+    yield* runReadyHooks({
       sandbox: started.sandbox,
       sandboxRepoDir: started.sandboxRepoDir,
       worktreePath,
@@ -1047,7 +1044,7 @@ const prepareSandboxOnWorktree = (
     // Run onSandboxReady hooks (sandbox-side and host-side in parallel). If
     // they fail, tear down the container that just started before the outer
     // handler removes the worktree.
-    yield* runOnSandboxReadyHooks({
+    yield* runReadyHooks({
       sandbox,
       sandboxRepoDir,
       worktreePath,
@@ -1061,12 +1058,38 @@ const prepareSandboxOnWorktree = (
     return { providerHandle, sandbox, sandboxRepoDir };
   });
 
+/** @internal Tells the user where a worktree left behind by a shutdown or a failed setup is. */
+const printWorktreePreserved = (worktreePath: string): void => {
+  console.error(`\nWorktree preserved at ${worktreePath}`);
+  console.error(`  To review: cd ${worktreePath}`);
+  console.error(`  To clean up: git worktree remove --force ${worktreePath}`);
+};
+
+/**
+ * @internal Removes the worktree only when it is known to be clean, as run()
+ * does: one with uncommitted changes, or whose state git can't read, is kept.
+ * Returns the kept worktree's path, or undefined once it is removed.
+ */
+const removeWorktreeIfClean = (
+  worktreePath: string,
+): Effect.Effect<string | undefined, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const changes = yield* WorktreeManager.checkWorktreeChanges(worktreePath);
+    if (changes !== "clean") {
+      return worktreePath;
+    }
+    yield* WorktreeManager.remove(worktreePath).pipe(
+      Effect.catchAll(() => Effect.void),
+    );
+    return undefined;
+  });
+
 /**
  * @internal Resolves the host repo, creates the worktree on `options.branch`
  * and prepares the sandbox on it. Once the worktree exists, any later
  * failure (e.g. a missing image surfacing when the provider creates the
  * container) tears down the container — if it started — and removes the
- * worktree so it is not orphaned on disk.
+ * worktree so it is not orphaned on disk, unless it has uncommitted changes.
  */
 const setUpWorktreeSandbox = (
   options: CreateSandboxOptions,
@@ -1091,8 +1114,15 @@ const setUpWorktreeSandbox = (
       mountsToClean,
     }).pipe(
       Effect.onError(() =>
-        WorktreeManager.remove(worktreePath).pipe(
-          Effect.catchAll(() => Effect.void),
+        // A reopened worktree may hold the user's uncommitted edits: keep it.
+        removeWorktreeIfClean(worktreePath).pipe(
+          Effect.tap((kept) =>
+            kept === undefined
+              ? Effect.void
+              : Effect.sync(() => {
+                  printWorktreePreserved(kept);
+                }),
+          ),
           Effect.andThen(removeMountTempDirs(mountsToClean)),
           Effect.ensuring(WorktreeManager.release(worktreePath)),
         ),
@@ -1101,13 +1131,6 @@ const setUpWorktreeSandbox = (
 
     return { hostRepoDir, worktreePath, ...prepared };
   });
-
-/** @internal Tells the user where a worktree left behind by a shutdown is. */
-const printWorktreePreserved = (worktreePath: string): void => {
-  console.error(`\nWorktree preserved at ${worktreePath}`);
-  console.error(`  To review: cd ${worktreePath}`);
-  console.error(`  To clean up: git worktree remove --force ${worktreePath}`);
-};
 
 /** Runs an Effect that uses the host's file system. */
 const runWithHostFiles = async <A, E>(
@@ -1130,16 +1153,8 @@ const closeSandboxAndWorktree = (target: {
     }
     yield* removeMountTempDirs(mountsToClean);
 
-    // Remove the worktree only when it is known to be clean; otherwise keep it.
-    const changes = yield* WorktreeManager.checkWorktreeChanges(worktreePath);
-    if (changes !== "clean") {
-      return { preservedWorktreePath: worktreePath };
-    }
-
-    yield* WorktreeManager.remove(worktreePath).pipe(
-      Effect.catchAll(() => Effect.void),
-    );
-    return { preservedWorktreePath: undefined };
+    const preservedWorktreePath = yield* removeWorktreeIfClean(worktreePath);
+    return { preservedWorktreePath };
   }).pipe(
     // Removed or kept, the worktree is free for another run now.
     Effect.ensuring(WorktreeManager.release(target.worktreePath)),
