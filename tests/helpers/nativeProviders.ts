@@ -1,13 +1,16 @@
 import { spawnSync } from "node:child_process";
-import type { BindMountSandboxProvider } from "@ai-hero/sandcastle";
+import type {
+  BindMountSandboxProvider,
+  MountConfig,
+} from "@ai-hero/sandcastle";
 import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 
 /**
- * The native sandbox providers the containment suite runs against. Each one
- * says which OS it runs on, how to tell whether its tool works on this host,
- * and how to construct it. Another native provider joins the suite by adding
- * an entry here; the probes stay in tests/containment.test.ts.
+ * The native sandbox providers the native suites run against. Each one says
+ * which OS it runs on, how to tell whether its tool works on this host, and
+ * how to construct it. Another native provider joins the suites by adding an
+ * entry here; the containment probes stay in tests/containment.test.ts.
  */
 export interface NativeProviderCase {
   /** As it reads in test names and errors, e.g. `bwrap()`. */
@@ -17,8 +20,10 @@ export interface NativeProviderCase {
   readonly setupHint: string;
   /** Whether the provider's tool works on this host. */
   readonly isUsable: () => boolean;
-  /** Constructs the provider with its defaults. */
-  readonly make: () => BindMountSandboxProvider;
+  /** Constructs the provider, optionally adding mounts. */
+  readonly make: (options?: {
+    readonly mounts?: readonly MountConfig[];
+  }) => BindMountSandboxProvider;
 }
 
 export const NATIVE_PROVIDERS: readonly NativeProviderCase[] = [
@@ -29,7 +34,7 @@ export const NATIVE_PROVIDERS: readonly NativeProviderCase[] = [
       "sudo apt-get install -y bubblewrap && sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0",
     isUsable: () =>
       spawnSync("bwrap", ["--ro-bind", "/", "/", "true"]).status === 0,
-    make: () => bwrap(),
+    make: (options) => bwrap(options),
   },
   {
     name: "seatbelt()",
@@ -43,7 +48,7 @@ export const NATIVE_PROVIDERS: readonly NativeProviderCase[] = [
         "--",
         "/usr/bin/true",
       ]).status === 0,
-    make: () => seatbelt(),
+    make: (options) => seatbelt(options),
   },
 ];
 
