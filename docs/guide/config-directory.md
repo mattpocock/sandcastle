@@ -73,7 +73,7 @@ Your project's coding standards, which the review prompt tells the agent to foll
 
 The image [`docker()`](./sandboxes-docker.md#docker) runs the agent in, written by init when you choose Docker ([Build-image and remove-image](./kinds-of-sandbox.md#build-image-and-remove-image)). Build it with [`sandcastle docker build-image`](./cli.md#sandcastle-docker-build-image), and again after each change.
 
-The one init writes starts from `node:<major>-bookworm`, and installs `git`, `curl`, `jq`, the issue tracker's tools and the agent's CLI. The major is your project's: the first of `package.json`'s `engines.node`, `.nvmrc` and `.node-version` that names a single Node major (such as `24`, `24.x`, `v24.1.0` or `^24`), else `22`. When you edit it, keep:
+The one init writes starts from `node:<major>-bookworm`, and installs `git`, `curl`, `jq`, the issue tracker's tools and the agent's CLI. The major is your project's: the first of `package.json`'s `engines.node`, `.nvmrc` and `.node-version` that names a single Node major (such as `24`, `24.x`, `v24.1.0`, `^24` or `>=24 <25`) with a `bookworm` image, else `22`. When you edit it, keep:
 
 - the non-root `agent` user, whose UID and GID come from the `AGENT_UID` and `AGENT_GID` build arguments;
 - `git`, which the agent commits with;
