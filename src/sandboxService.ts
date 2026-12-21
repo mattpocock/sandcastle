@@ -20,6 +20,8 @@ export interface SandboxService {
       cwd?: string;
       sudo?: boolean;
       stdin?: string;
+      /** Kill the command when the effect is interrupted, if the provider's `exec` takes a signal. */
+      killOnInterrupt?: boolean;
     },
   ) => Effect.Effect<ExecResult, ExecError>;
 
@@ -74,9 +76,15 @@ const getCopyIn = (
 export const makeSandboxFromHandle = (
   handle: BindMountSandboxHandle | IsolatedSandboxHandle | NoSandboxHandle,
 ): SandboxService => ({
-  exec: (command, options) =>
+  exec: (command, { killOnInterrupt = false, ...options } = {}) =>
     Effect.tryPromise({
-      try: () => handle.exec(command, options),
+      // A signal changes how a provider starts the command, so only an exec
+      // that asked to be killed gets one.
+      try: (signal) =>
+        handle.exec(
+          command,
+          killOnInterrupt ? { ...options, signal } : options,
+        ),
       catch: (e) =>
         new ExecError({
           command,
