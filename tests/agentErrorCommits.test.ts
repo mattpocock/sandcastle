@@ -328,9 +328,7 @@ describe("an agent that commits, then its stream reports an error", () => {
     const shas = commitShas(error);
     expect(shas).toHaveLength(2);
     await expectAgentCommits(shas, 2, hostDir);
-    // About 75 git and sh processes, one after another: 4 to 5 s on the Windows
-    // runner.
-  }, 30_000);
+  });
 
   it("run() rejects with no commits when the agent made none", async () => {
     const error = await rejection(

@@ -56,6 +56,12 @@ export const coverage = {
   ],
 };
 
+// The Windows CI runner is slow to start git, and can stall for 5 to 10 s.
+const windowsTimeouts =
+  process.platform === "win32"
+    ? { testTimeout: 30_000, hookTimeout: 30_000 }
+    : {};
+
 // Each project's workers get their own git config.
 export const setupFiles = ["src/testSetup.ts"];
 
@@ -73,6 +79,7 @@ export default defineConfig({
           name: "e2e",
           include: [...E2E_TESTS],
           exclude: [...configDefaults.exclude, ...LOCAL_TESTS],
+          ...windowsTimeouts,
           setupFiles,
         },
       },
