@@ -47,7 +47,7 @@ pass show claude-code/token
 npx tsx .sandcastle/main.mts
 ```
 
-`op` asks you to unlock 1Password when the main file reads the secret.
+When 1Password is locked, `op` asks you to unlock it before the main file reads the secret.
 
 ## Use `op run` instead
 
