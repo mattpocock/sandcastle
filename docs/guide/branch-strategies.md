@@ -189,7 +189,7 @@ With `branchStrategy: { type: "merge-to-head" }`, each `wt.run()` merges the age
 
 ## Reclaiming preserved worktrees unattended
 
-Sandcastle never removes a worktree it kept for its uncommitted changes, so a long-running process collects one per run that leaves some. In log-to-file mode, the [run log](./run-logs.md) records each kept worktree's path. Your code reads the path from `preservedWorktreePath` on the [`RunResult`](./run.md#runresult), or on the [`CloseResult`](./run.md#closeresult) that `close()` resolves with. When it decides the changes aren't worth keeping, it removes the worktree with git. Here, a run that made no commits counts as not worth keeping:
+Sandcastle never removes a worktree it kept for its uncommitted changes, so a long-running process collects one per run that leaves some. When `run()` logs to a file ([Run logs](./run-logs.md)), the log records each kept worktree's path. Your code reads the path from `preservedWorktreePath` on the [`RunResult`](./run.md#runresult), or on the [`CloseResult`](./run.md#closeresult) that `close()` resolves with. When it decides the changes aren't worth keeping, it removes the worktree with git. Here, a run that made no commits counts as not worth keeping:
 
 ```typescript
 import { execFileSync } from "node:child_process";
