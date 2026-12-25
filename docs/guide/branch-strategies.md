@@ -187,6 +187,30 @@ With `branchStrategy: { type: "merge-to-head" }`, each `wt.run()` merges the age
 | `copyToWorktree` | string[]        | —       | Host-relative file paths to copy into the worktree at creation time                                                                                            |
 | `timeouts`       | Timeouts        | —       | Override built-in lifecycle step timeouts (`worktreeCreationMs`, `copyToWorktreeMs`, `gitSetupMs`, `commitCollectionMs`, `mergeToHostMs`, `promptExpansionMs`) |
 
+## Reclaiming preserved worktrees unattended
+
+Sandcastle never removes a worktree it kept for its uncommitted changes, so a long-running process collects one per run that leaves some. In log-to-file mode, the [run log](./run-logs.md) records each kept worktree's path. Your code reads the path from `preservedWorktreePath` on the [`RunResult`](./run.md#runresult), or on the [`CloseResult`](./run.md#closeresult) that `close()` resolves with. When it decides the changes aren't worth keeping, it removes the worktree with git. Here, a run that made no commits counts as not worth keeping:
+
+```typescript
+import { execFileSync } from "node:child_process";
+import { run, claudeCode } from "@ai-hero/sandcastle";
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+
+const result = await run({
+  agent: claudeCode("opus"),
+  sandbox: docker(),
+  branchStrategy: { type: "merge-to-head" },
+  promptFile: ".sandcastle/prompt.md",
+});
+
+const kept = result.preservedWorktreePath;
+if (kept !== undefined && result.commits.length === 0) {
+  execFileSync("git", ["worktree", "remove", "--force", kept]);
+}
+```
+
+`--force` deletes the uncommitted changes for good.
+
 ## Source and target branches
 
 The [source branch](./glossary.md#source-branch) is the branch the agent works on, and the strategy picks it: your current branch under head, a temporary branch under merge-to-head, or the one you name under branch. The [target branch](./glossary.md#target-branch) is the branch you had checked out when you called `run()`, the one merge-to-head merges back into.
