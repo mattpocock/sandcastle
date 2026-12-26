@@ -16,6 +16,7 @@ export default defineConfig({
     "sandboxes/daytona": "src/sandboxes/daytona.ts",
     "sandboxes/e2b": "src/sandboxes/e2b.ts",
     "sandboxes/modal": "src/sandboxes/modal.ts",
+    "sandboxes/floo": "src/sandboxes/floo.ts",
     "sandboxes/no-sandbox": "src/sandboxes/no-sandbox.ts",
     "sandboxes/bwrap": "src/sandboxes/bwrap.ts",
     "sandboxes/seatbelt": "src/sandboxes/seatbelt.ts",
