@@ -8,6 +8,7 @@ import type { Timeouts } from "./run.js";
 import * as WorktreeManager from "./WorktreeManager.js";
 import { copyToWorktree } from "./CopyToWorktree.js";
 import { Display } from "./Display.js";
+import type { DisplayService } from "./Display.js";
 import type {
   SandboxProvider,
   BranchStrategy,
@@ -123,16 +124,43 @@ export class SandboxConfig extends Context.Tag(
   }
 >() {}
 
+/** A notice about a preserved worktree, with review and cleanup instructions. */
+const worktreePreservedLines = (
+  worktreePath: string,
+  reason: string,
+): readonly string[] => [
+  reason,
+  `  To review: cd ${worktreePath}`,
+  `  To clean up: git worktree remove --force ${worktreePath}`,
+];
+
 /**
- * Print a message to stderr about a preserved worktree, with review and cleanup instructions.
+ * Report a preserved worktree through Display, so it reaches the log file
+ * when the run logs to one, not only the terminal (#931).
+ */
+const reportWorktreePreserved = (
+  display: DisplayService,
+  worktreePath: string,
+  reason: string,
+): Effect.Effect<void> =>
+  display.status(
+    worktreePreservedLines(worktreePath, reason).join("\n"),
+    "warn",
+  );
+
+/**
+ * Print a preserved-worktree notice to stderr. Only for a SIGINT/SIGTERM
+ * shutdown, where the process exits before an Effect could write it.
  */
 const printWorktreePreservedMessage = (
   worktreePath: string,
   reason: string,
 ): void => {
-  console.error(`\n${reason}`);
-  console.error(`  To review: cd ${worktreePath}`);
-  console.error(`  To clean up: git worktree remove --force ${worktreePath}`);
+  const [first, ...rest] = worktreePreservedLines(worktreePath, reason);
+  console.error(`\n${first}`);
+  for (const line of rest) {
+    console.error(line);
+  }
 };
 
 /**
@@ -170,9 +198,15 @@ const cleanupTempBranch = (
 const removeWorktree = (
   worktreePath: string,
   exit: Exit.Exit<unknown, unknown>,
-  temp: { readonly hostRepoDir: string; readonly branch: string } | undefined,
-): Effect.Effect<string | undefined, never, FileSystem.FileSystem> =>
-  WorktreeManager.remove(worktreePath).pipe(
+  options: {
+    readonly display: DisplayService;
+    readonly temp:
+      | { readonly hostRepoDir: string; readonly branch: string }
+      | undefined;
+  },
+): Effect.Effect<string | undefined, never, FileSystem.FileSystem> => {
+  const { display, temp } = options;
+  return WorktreeManager.remove(worktreePath).pipe(
     Effect.andThen(
       Exit.isSuccess(exit)
         ? Effect.void
@@ -183,15 +217,14 @@ const removeWorktree = (
     ),
     Effect.as<string | undefined>(undefined),
     Effect.catchAll((e) =>
-      Effect.sync(() => {
-        printWorktreePreservedMessage(
-          worktreePath,
-          `Could not remove the worktree (${e.message}); preserved at ${worktreePath}`,
-        );
-        return worktreePath;
-      }),
+      reportWorktreePreserved(
+        display,
+        worktreePath,
+        `Could not remove the worktree (${e.message}); preserved at ${worktreePath}`,
+      ).pipe(Effect.as(worktreePath)),
     ),
   );
+};
 
 /**
  * Check for uncommitted changes and either preserve or remove the worktree.
@@ -205,21 +238,22 @@ const cleanupWorktree = (
   worktreePath: string,
   exit: Exit.Exit<unknown, unknown>,
   options: {
+    readonly display: DisplayService;
     readonly signal: AbortSignal | undefined;
     readonly temp:
       | { readonly hostRepoDir: string; readonly branch: string }
       | undefined;
   },
 ): Effect.Effect<string | undefined, never, FileSystem.FileSystem> => {
-  const { signal, temp } = options;
+  const { display, signal, temp } = options;
   // An interrupted run keeps its worktree, clean or dirty, so the caller can
   // inspect it (ADR-0004). An abort after a successful run is a no-op.
   if (!Exit.isSuccess(exit) && signal?.aborted === true) {
-    printWorktreePreservedMessage(
+    return reportWorktreePreserved(
+      display,
       worktreePath,
       `Worktree preserved at ${worktreePath}`,
-    );
-    return Effect.succeed(worktreePath);
+    ).pipe(Effect.as(worktreePath));
   }
   return WorktreeManager.checkWorktreeChanges(worktreePath).pipe(
     Effect.flatMap((changes) => {
@@ -228,15 +262,15 @@ const cleanupWorktree = (
         return Effect.succeed(worktreePath);
       }
       if (changes === "dirty") {
-        printWorktreePreservedMessage(
+        return reportWorktreePreserved(
+          display,
           worktreePath,
           Exit.isSuccess(exit)
             ? `Run succeeded but worktree has uncommitted changes at ${worktreePath}`
             : `Worktree preserved at ${worktreePath}`,
-        );
-        return Effect.succeed(worktreePath);
+        ).pipe(Effect.as(worktreePath));
       }
-      return removeWorktree(worktreePath, exit, temp);
+      return removeWorktree(worktreePath, exit, { display, temp });
     }),
   );
 };
@@ -454,6 +488,7 @@ export const WorktreeDockerSandboxFactory = {
         Effect.sync(worktreeInfo.unregisterShutdown).pipe(
           Effect.andThen(
             cleanupWorktree(worktreeInfo.path, exit, {
+              display,
               signal,
               temp: tempBranchOf(worktreeInfo),
             }),
