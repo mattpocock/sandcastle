@@ -450,8 +450,8 @@ describe("WorktreeDockerSandboxFactory", () => {
     expect(existsSync(observedWorktreePath)).toBe(true);
   });
 
-  it("prints uncommitted changes message on success with dirty worktree", async () => {
-    const stderrSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("reports uncommitted changes through Display on success with dirty worktree", async () => {
+    const displayRef = Ref.unsafeMake<readonly DisplayEntry[]>([]);
 
     let observedWorktreePath: string | undefined;
     await Effect.runPromise(
@@ -465,13 +465,18 @@ describe("WorktreeDockerSandboxFactory", () => {
             );
           }),
         );
-      }).pipe(Effect.provide(makeLayer())),
+      }).pipe(Effect.provide(makeLayer(displayRef))),
     );
 
-    const output = stderrSpy.mock.calls.map((c): unknown => c[0]).join(" ");
-    expect(output).toContain("uncommitted changes");
-    expect(output).toContain(observedWorktreePath);
-    stderrSpy.mockRestore();
+    expect(Ref.get(displayRef).pipe(Effect.runSync)).toContainEqual({
+      _tag: "status",
+      message: [
+        `Run succeeded but worktree has uncommitted changes at ${observedWorktreePath}`,
+        `  To review: cd ${observedWorktreePath}`,
+        `  To clean up: git worktree remove --force ${observedWorktreePath}`,
+      ].join("\n"),
+      severity: "warn",
+    });
   });
 
   it("removes worktree on failure with clean worktree", async () => {
@@ -1276,7 +1281,10 @@ describe("WorktreeDockerSandboxFactory — interruption preserves the worktree",
   const makeLayer = (
     hostDir: string,
     sandboxProvider: SandboxProvider,
-    signal?: AbortSignal,
+    options: {
+      readonly signal?: AbortSignal;
+      readonly displayRef?: Ref.Ref<readonly DisplayEntry[]>;
+    } = {},
   ) =>
     Layer.provide(
       WorktreeDockerSandboxFactory.layer,
@@ -1286,10 +1294,12 @@ describe("WorktreeDockerSandboxFactory — interruption preserves the worktree",
           hostRepoDir: hostDir,
           sandboxProvider,
           branchStrategy: { type: "merge-to-head" },
-          signal,
+          signal: options.signal,
         }),
         NodeFileSystem.layer,
-        SilentDisplay.layer(Ref.unsafeMake<readonly DisplayEntry[]>([])),
+        SilentDisplay.layer(
+          options.displayRef ?? Ref.unsafeMake<readonly DisplayEntry[]>([]),
+        ),
       ),
     );
 
@@ -1298,7 +1308,7 @@ describe("WorktreeDockerSandboxFactory — interruption preserves the worktree",
     async (label, makeProvider) => {
       const hostDir = await makeHostRepo();
       const ac = new AbortController();
-      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      const displayRef = Ref.unsafeMake<readonly DisplayEntry[]>([]);
 
       let observedWorktreePath: string | undefined;
       await expect(
@@ -1313,7 +1323,12 @@ describe("WorktreeDockerSandboxFactory — interruption preserves the worktree",
               }),
             );
           }).pipe(
-            Effect.provide(makeLayer(hostDir, makeProvider(), ac.signal)),
+            Effect.provide(
+              makeLayer(hostDir, makeProvider(), {
+                signal: ac.signal,
+                displayRef,
+              }),
+            ),
           ),
         ),
       ).rejects.toThrow("aborted");
@@ -1321,9 +1336,15 @@ describe("WorktreeDockerSandboxFactory — interruption preserves the worktree",
       expect(observedWorktreePath).toBeDefined();
       assert.isDefined(observedWorktreePath);
       expect(existsSync(observedWorktreePath)).toBe(true);
-      expect(errors).toHaveBeenCalledWith(
-        `\nWorktree preserved at ${observedWorktreePath}`,
-      );
+      expect(Ref.get(displayRef).pipe(Effect.runSync)).toContainEqual({
+        _tag: "status",
+        message: [
+          `Worktree preserved at ${observedWorktreePath}`,
+          `  To review: cd ${observedWorktreePath}`,
+          `  To clean up: git worktree remove --force ${observedWorktreePath}`,
+        ].join("\n"),
+        severity: "warn",
+      });
     },
   );
 
@@ -1342,7 +1363,9 @@ describe("WorktreeDockerSandboxFactory — interruption preserves the worktree",
           }),
         );
       }).pipe(
-        Effect.provide(makeLayer(hostDir, bindMountProvider(), ac.signal)),
+        Effect.provide(
+          makeLayer(hostDir, bindMountProvider(), { signal: ac.signal }),
+        ),
       ),
     );
 
@@ -1368,7 +1391,9 @@ describe("WorktreeDockerSandboxFactory — interruption preserves the worktree",
             }),
           );
         }).pipe(
-          Effect.provide(makeLayer(hostDir, bindMountProvider(), ac.signal)),
+          Effect.provide(
+            makeLayer(hostDir, bindMountProvider(), { signal: ac.signal }),
+          ),
         ),
       ),
     ).rejects.toThrow("boom");
