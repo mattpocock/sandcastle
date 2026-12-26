@@ -46,6 +46,21 @@ printf 'SANDCASTLE_BRIDGE_TOKEN=%s\n' "$CLOUDFLARE_SANDBOX_TOKEN" |
 
 The first deploy has to pass the secret with `--secrets-file`. The bridge requires the secret, and `wrangler secret put` can't set one before the Worker exists. Reading it from stdin keeps it out of a file.
 
+On Windows (PowerShell), `/dev/stdin` doesn't exist. Write the secret to a temporary file and delete it in `finally`:
+
+```powershell
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$env:CLOUDFLARE_SANDBOX_TOKEN = [System.BitConverter]::ToString($bytes).Replace("-", "").ToLowerInvariant()
+$secrets = New-TemporaryFile
+try {
+  [System.IO.File]::WriteAllText($secrets.FullName, "SANDCASTLE_BRIDGE_TOKEN=$env:CLOUDFLARE_SANDBOX_TOKEN`n")
+  npx wrangler deploy --secrets-file $secrets.FullName
+} finally {
+  Remove-Item -Force $secrets.FullName
+}
+```
+
 The deploy builds the image with Docker and pushes it to Cloudflare's registry, because the bridge's Containers can't pull from Docker Hub. The first push takes a few minutes. The deploy prints the Worker's URL, such as `https://sandcastle-bridge.<subdomain>.workers.dev`. Check it answers:
 
 ```bash
