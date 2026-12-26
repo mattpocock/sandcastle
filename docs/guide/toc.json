@@ -119,7 +119,8 @@
         "guide-opencode",
         "guide-pi",
         "guide-vibe",
-        "bedrock-and-vertex"
+        "bedrock-and-vertex",
+        "password-manager-secrets"
       ]
     },
     {

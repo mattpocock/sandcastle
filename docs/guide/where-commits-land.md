@@ -102,6 +102,35 @@ console.log(result.preservedWorktreePath); // undefined, unless changes were lef
 Your own checkout stays on its branch throughout. When the run ends, Sandcastle removes the worktree. A worktree with uncommitted changes stays on disk instead, and so does one git can't check for changes or can't remove. After a successful run, its path is in the result's `preservedWorktreePath`. An aborted run keeps its worktree too, with or without changes.
 
 <details>
+<summary>How do I reclaim preserved worktrees in a process that runs unattended?</summary>
+
+Remove each one from your own code. Sandcastle never removes a worktree it kept, so a long-running process collects one per run that leaves uncommitted changes. In log-to-file mode, the [run log](./run-logs.md#run-log) records each kept worktree's path. Your code reads the path from the [`RunResult`](./run.md#runresult)'s `preservedWorktreePath`, or from the [`CloseResult`](./create-sandbox.md#closeresult) that `close()` resolves with. When it decides the changes aren't worth keeping, it removes the worktree with git. Here, a run that made no commits counts as not worth keeping:
+
+```typescript
+// #region imports
+import { execFileSync } from "node:child_process";
+import { run, claudeCode } from "@ai-hero/sandcastle";
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+// #endregion
+
+const result = await run({
+  agent: claudeCode("opus"),
+  sandbox: docker(),
+  branchStrategy: { type: "merge-to-head" },
+  promptFile: "./.sandcastle/prompt.md",
+});
+
+const kept = result.preservedWorktreePath;
+if (kept !== undefined && result.commits.length === 0) {
+  execFileSync("git", ["worktree", "remove", "--force", kept]);
+}
+```
+
+`--force` deletes the uncommitted changes for good.
+
+</details>
+
+<details>
 <summary>What can the agent change in the repo's `.git`?</summary>
 
 A bind-mount sandbox provider mounts the repo's `.git` too, so the agent can commit. This holds under every branch strategy, head included. The files that decide what git runs are mounted read-only:

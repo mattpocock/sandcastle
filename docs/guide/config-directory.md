@@ -18,6 +18,7 @@ The [environment variables](./environment-variables.md) the agent gets inside th
 
 - Each `KEY=value` line declares a variable. Blank lines and lines starting with `#` are skipped.
 - A value in matching single or double quotes loses them. Inside double quotes, `\n`, `\r`, `\t` and `\\` become the characters they stand for.
+- A key with a value keeps it, even when your shell sets the same key.
 - A key with an empty value takes its value from your shell's environment. A key still empty after that is left out.
 - A variable your shell sets but this file doesn't declare never reaches the sandbox.
 - A `.env` at your repo's root is not read.
