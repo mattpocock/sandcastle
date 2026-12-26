@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
+  readFileSync,
   readdirSync,
   rmSync,
   writeFileSync,
@@ -272,6 +274,130 @@ describe.skipIf(skipsHere(BWRAP))("bwrap() with createSandbox()", () => {
         prompt: "hi",
       }),
     ).rejects.toThrow("interactive() is not supported on native providers");
+  });
+
+  it("anchors parent directories of nested readonly user mounts (#1945)", async () => {
+    const subDir = path.join(repo, "sub");
+    const deepDir = path.join(repo, "a", "b");
+    const protectedFile = path.join(subDir, "protected.txt");
+    const deepFile = path.join(deepDir, "protected.txt");
+    mkdirSync(subDir, { recursive: true });
+    mkdirSync(deepDir, { recursive: true });
+    writeFileSync(protectedFile, "ORIGINAL\n");
+    writeFileSync(deepFile, "DEEP\n");
+    execFileSync("git", ["add", "sub/protected.txt", "a/b/protected.txt"], {
+      cwd: repo,
+      stdio: "ignore",
+    });
+    execFileSync("git", ["commit", "-m", "add protected files"], {
+      cwd: repo,
+      stdio: "ignore",
+    });
+
+    await using sandbox = await createSandbox({
+      branchStrategy: { type: "head" },
+      sandbox: bwrap({
+        mounts: [
+          {
+            hostPath: protectedFile,
+            sandboxPath: protectedFile,
+            readonly: true,
+          },
+          { hostPath: deepFile, sandboxPath: deepFile, readonly: true },
+        ],
+      }),
+      cwd: repo,
+    });
+
+    const probe = [
+      'const fs = require("node:fs");',
+      'const code = (fn) => { try { fn(); return "OK"; } catch (e) { return e.code; } };',
+      "console.log(JSON.stringify({",
+      `  directWrite: code(() => fs.writeFileSync(${JSON.stringify(protectedFile)}, "BAD")),`,
+      `  renameSub: code(() => fs.renameSync(${JSON.stringify(subDir)}, ${JSON.stringify(`${subDir}.old`)})),`,
+      `  renameAB: code(() => fs.renameSync(${JSON.stringify(deepDir)}, ${JSON.stringify(`${deepDir}.old`)})),`,
+      `  renameA: code(() => fs.renameSync(${JSON.stringify(path.join(repo, "a"))}, ${JSON.stringify(path.join(repo, "a.old"))})),`,
+      `  siblingWrite: code(() => fs.writeFileSync(${JSON.stringify(path.join(subDir, "sibling.txt"))}, "ok\\n")),`,
+      "}));",
+    ].join("\n");
+    const result = await sandbox.exec("node --input-type=commonjs -", {
+      stdin: probe,
+    });
+
+    expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+      exitCode: 0,
+      stderr: "",
+    });
+    expect(JSON.parse(result.stdout)).toStrictEqual({
+      directWrite: "EROFS",
+      renameSub: "EBUSY",
+      renameAB: "EBUSY",
+      renameA: "EBUSY",
+      siblingWrite: "OK",
+    });
+    expect(readFileSync(protectedFile, "utf8")).toBe("ORIGINAL\n");
+    expect(readFileSync(deepFile, "utf8")).toBe("DEEP\n");
+    expect(readFileSync(path.join(subDir, "sibling.txt"), "utf8")).toBe("ok\n");
+    expect(existsSync(`${subDir}.old`)).toBe(false);
+    expect(existsSync(`${deepDir}.old`)).toBe(false);
+    expect(existsSync(path.join(repo, "a.old"))).toBe(false);
+  });
+
+  it("keeps core readonly overlays dominant over writable user mounts", async () => {
+    const subDir = path.join(repo, "sub");
+    const protectedFile = path.join(subDir, "protected.txt");
+    const hooksDir = path.join(repo, ".git", "hooks");
+    mkdirSync(subDir, { recursive: true });
+    mkdirSync(hooksDir, { recursive: true });
+    writeFileSync(protectedFile, "ORIGINAL\n");
+    execFileSync("git", ["add", "sub/protected.txt"], {
+      cwd: repo,
+      stdio: "ignore",
+    });
+    execFileSync("git", ["commit", "-m", "add protected file"], {
+      cwd: repo,
+      stdio: "ignore",
+    });
+
+    await using sandbox = await createSandbox({
+      branchStrategy: { type: "head" },
+      sandbox: bwrap({
+        mounts: [
+          { hostPath: hooksDir, sandboxPath: hooksDir, readonly: false },
+          {
+            hostPath: protectedFile,
+            sandboxPath: protectedFile,
+            readonly: true,
+          },
+        ],
+      }),
+      cwd: repo,
+    });
+
+    const probe = [
+      'const fs = require("node:fs");',
+      'const code = (fn) => { try { fn(); return "OK"; } catch (e) { return e.code; } };',
+      "console.log(JSON.stringify({",
+      `  hookWrite: code(() => fs.writeFileSync(${JSON.stringify(path.join(hooksDir, "pwn"))}, "bad")),`,
+      `  directWrite: code(() => fs.writeFileSync(${JSON.stringify(protectedFile)}, "BAD")),`,
+      `  renameSub: code(() => fs.renameSync(${JSON.stringify(subDir)}, ${JSON.stringify(`${subDir}.old`)})),`,
+      "}));",
+    ].join("\n");
+    const result = await sandbox.exec("node --input-type=commonjs -", {
+      stdin: probe,
+    });
+
+    expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+      exitCode: 0,
+      stderr: "",
+    });
+    expect(JSON.parse(result.stdout)).toStrictEqual({
+      hookWrite: "EROFS",
+      directWrite: "EROFS",
+      renameSub: "EBUSY",
+    });
+    expect(existsSync(path.join(hooksDir, "pwn"))).toBe(false);
+    expect(readFileSync(protectedFile, "utf8")).toBe("ORIGINAL\n");
   });
 });
 

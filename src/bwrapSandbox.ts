@@ -255,9 +255,9 @@ export const sandboxArgs = (
       ...toolchainArgs(toolchain),
       ...mountArgs(options.mounts),
       ...mountArgs(userMounts),
-      ...anchorArgs(options.mounts),
-      // The read-only core mounts (the #1261 overlays) again, so no user
-      // mount can uncover them.
+      ...anchorArgs([...options.mounts, ...userMounts]),
+      // Read-only user mounts after anchors, then core overlays last (#1261).
+      ...mountArgs(userMounts.filter((m) => m.readonly === true)),
       ...mountArgs(options.mounts.filter((m) => m.readonly === true)),
       "--clearenv",
       ...envArgs({
