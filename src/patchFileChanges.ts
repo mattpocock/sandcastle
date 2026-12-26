@@ -17,6 +17,8 @@ export interface FileChange {
   oldPath: string | undefined;
   /** The source of a rename or copy. */
   from: string | undefined;
+  /** True for a rename (moves the source path away). */
+  renamed: boolean;
   inHunk: boolean;
   /** The new side of the hunks: a symlink's target is its single line. */
   newLines: string[];
@@ -30,6 +32,7 @@ const newChange = (): FileChange => ({
   path: undefined,
   oldPath: undefined,
   from: undefined,
+  renamed: false,
   inHunk: false,
   newLines: [],
 });
@@ -123,7 +126,14 @@ const HEADER_RULES: readonly (readonly [
     },
   ],
   [
-    /^(?:rename|copy) from (?<p>.*)$/u,
+    /^rename from (?<p>.*)$/u,
+    (c, m) => {
+      c.from = unquote(named(m));
+      c.renamed = true;
+    },
+  ],
+  [
+    /^copy from (?<p>.*)$/u,
     (c, m) => {
       c.from = unquote(named(m));
     },

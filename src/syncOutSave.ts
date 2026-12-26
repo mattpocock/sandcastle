@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { DateTime, Effect } from "effect";
 import type { IsolatedSandboxHandle } from "./SandboxProvider.js";
 import { SyncError } from "./errors.js";
+import { findDisallowedMimeHeader } from "./syncOutPatchMime.js";
 import type { SyncOutPathError } from "./errors.js";
 import { execOk, execSandbox } from "./syncOutExec.js";
 import type { SandboxChanges } from "./syncOutInspect.js";
@@ -30,7 +31,14 @@ const isEmptyPatch = (patchPath: string): Effect.Effect<boolean, SyncError> =>
         return true;
       }
       const content = await readFile(patchPath, "utf8");
-      return !content.includes("diff --git");
+      // Fail closed on disallowed MIME headers even without a literal diff header.
+      if (findDisallowedMimeHeader(content) !== undefined) {
+        return false;
+      }
+      return !(
+        /^diff --git /mu.test(content) ||
+        (/^--- /mu.test(content) && /^\+\+\+ /mu.test(content))
+      );
     },
     catch: (e) =>
       new SyncError({
