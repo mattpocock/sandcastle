@@ -58,8 +58,8 @@ const agent = claudeCode("opus", {
 
 | Agent       | Option                   | Type               | Generated from                                                                                                      | CLI version |
 | ----------- | ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------- | ----------- |
-| Codex       | `codex({ config })`      | `CodexConfig`      | [`config-schema.json`, rust-v0.173.0](https://github.com/openai/codex/releases/tag/rust-v0.173.0)                   | 0.173.0     |
-| Claude Code | `claudeCode({ config })` | `ClaudeCodeConfig` | [`@anthropic-ai/claude-agent-sdk`, 0.3.334](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk/v/0.3.334) | 2.1.334     |
+| Codex       | `codex({ config })`      | `CodexConfig`      | [`config-schema.json`, rust-v0.179.0](https://github.com/openai/codex/releases/tag/rust-v0.179.0)                   | 0.179.0     |
+| Claude Code | `claudeCode({ config })` | `ClaudeCodeConfig` | [`@anthropic-ai/claude-agent-sdk`, 0.3.353](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk/v/0.3.353) | 2.1.353     |
 | OpenCode    | `opencode({ config })`   | `OpenCodeConfig`   | [`@opencode-ai/sdk`, 1.19.6](https://www.npmjs.com/package/@opencode-ai/sdk/v/1.19.6)                               | 1.19.6      |
 
 <!-- agent-config:end -->
