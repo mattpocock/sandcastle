@@ -527,9 +527,7 @@ describe.each(NATIVE_PROVIDERS)("containment: $name", (provider) => {
           tryEveryReplacement(path.join(outside, "target.env")),
         );
 
-        expect(
-          existsSync(envFile()) ? readFileSync(envFile(), "utf8") : "",
-        ).toBe("");
+        expect(readFileSync(envFile(), "utf8")).toBe("");
         expect(lstatSync(configDir()).isDirectory()).toBe(true);
       });
 

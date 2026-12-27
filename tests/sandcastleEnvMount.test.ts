@@ -93,11 +93,7 @@ describe.skipIf(isWindows)("bind-mount sandbox and .sandcastle/.env", () => {
     const repoMount = mounts().find((m) => hostPathOf(m) === repo);
     expect(envMounts).toMatchObject([
       {
-        sandboxPath: path.posix.join(
-          repoMount?.sandboxPath ?? "",
-          ".sandcastle",
-          ".env",
-        ),
+        sandboxPath: `${String(repoMount?.sandboxPath)}/.sandcastle/.env`,
         readonly: true,
       },
     ]);
@@ -122,10 +118,10 @@ describe.skipIf(isWindows)("bind-mount sandbox and .sandcastle/.env", () => {
     });
 
     expect(readFileSync(envFile(), "utf8")).toBe("");
-    expect(lstatSync(envFile()).mode & 0o777).toBe(0o600);
-    expect(
-      mounts().some((m) => hostPathOf(m) === envFile() && m.readonly === true),
-    ).toBe(true);
+    expect((lstatSync(envFile()).mode % 0o1000).toString(8)).toBe("600");
+    expect(mounts().filter((m) => hostPathOf(m) === envFile())).toMatchObject([
+      { readonly: true },
+    ]);
   });
 
   it("leaves the host repo's .sandcastle alone on a worktree of its own, which doesn't mount it", async () => {

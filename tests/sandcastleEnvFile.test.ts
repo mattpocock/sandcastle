@@ -209,10 +209,10 @@ describe("run(): .sandcastle/.env is read only as a plain file", () => {
     return repo;
   };
 
-  /** Runs in `repo`: what it rejected with, if anything, and whether a sandbox was created. */
+  /** Runs in `repo`: the message it rejected with, if any, and whether a sandbox was created. */
   const runIn = async (
     repo: string,
-  ): Promise<{ error: unknown; created: boolean }> => {
+  ): Promise<{ message: string | undefined; created: boolean }> => {
     let created = false;
     const sandbox = createBindMountSandboxProvider({
       name: "scripted",
@@ -232,27 +232,18 @@ describe("run(): .sandcastle/.env is read only as a plain file", () => {
         };
       },
     });
-    const error = await run({
+    const message = await run({
       agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
       sandbox,
       cwd: repo,
       prompt: "Do the task.",
       branchStrategy: { type: "head" },
       logging: { type: "file", path: path.join(repo, "run.log") },
-    }).then(
-      () => undefined,
-      (rejection: unknown) => rejection,
-    );
-    return { error, created };
+    }).then(() => undefined, String);
+    return { message, created };
   };
 
   const PLAIN_FILE = /\.sandcastle[\\/]\.env must be a plain file/u;
-  const REFUSED = {
-    error: expect.objectContaining({
-      message: expect.stringMatching(PLAIN_FILE),
-    }),
-    created: false,
-  };
 
   it.skipIf(process.platform === "win32")(
     "refuses a .env that is a symlink, and starts no sandbox",
@@ -265,7 +256,10 @@ describe("run(): .sandcastle/.env is read only as a plain file", () => {
         );
       });
 
-      await expect(runIn(repo)).resolves.toMatchObject(REFUSED);
+      const result = await runIn(repo);
+
+      expect(result.message).toMatch(PLAIN_FILE);
+      expect(result.created).toBe(false);
     },
   );
 
@@ -277,7 +271,10 @@ describe("run(): .sandcastle/.env is read only as a plain file", () => {
         symlinkSync(outside, path.join(dir, ".sandcastle"));
       });
 
-      await expect(runIn(repo)).resolves.toMatchObject(REFUSED);
+      const result = await runIn(repo);
+
+      expect(result.message).toMatch(PLAIN_FILE);
+      expect(result.created).toBe(false);
     },
   );
 
@@ -290,7 +287,10 @@ describe("run(): .sandcastle/.env is read only as a plain file", () => {
       );
     });
 
-    await expect(runIn(repo)).resolves.toMatchObject(REFUSED);
+    const result = await runIn(repo);
+
+    expect(result.message).toMatch(PLAIN_FILE);
+    expect(result.created).toBe(false);
   });
 
   it("refuses a .env that is a directory", async () => {
@@ -298,14 +298,17 @@ describe("run(): .sandcastle/.env is read only as a plain file", () => {
       mkdirSync(path.join(dir, ".sandcastle", ".env"), { recursive: true });
     });
 
-    await expect(runIn(repo)).resolves.toMatchObject(REFUSED);
+    const result = await runIn(repo);
+
+    expect(result.message).toMatch(PLAIN_FILE);
+    expect(result.created).toBe(false);
   });
 
   it("still runs with no .sandcastle dir at all", async () => {
     const repo = repoWith(() => undefined);
 
     await expect(runIn(repo)).resolves.toStrictEqual({
-      error: undefined,
+      message: undefined,
       created: true,
     });
   });

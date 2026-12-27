@@ -8,7 +8,7 @@
 import { homedir } from "node:os";
 import { join, posix } from "node:path";
 import { FileSystem } from "@effect/platform";
-import { Effect, Option } from "effect";
+import { Config, Effect, Option } from "effect";
 import type { BindMountCreateOptions } from "./SandboxProvider.js";
 import {
   hostPathToolchainFromEnv,
@@ -175,9 +175,13 @@ export const seatbeltRunsHostCommand = (
 const trustedDeveloperDir = (
   env: Record<string, string>,
   provider: ProviderConfig,
+  hostDeveloperDir: Option.Option<string>,
 ): string | undefined => {
   const dir = env["DEVELOPER_DIR"];
-  const trusted = [provider.developerDir, process.env["DEVELOPER_DIR"]];
+  const trusted = [
+    provider.developerDir,
+    Option.getOrUndefined(hostDeveloperDir),
+  ];
   return dir !== undefined && dir !== "" && trusted.includes(dir)
     ? dir
     : undefined;
@@ -192,9 +196,12 @@ export const sandboxSetup = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const toolchain = yield* hostPathToolchainFromEnv(SEATBELT_TOOLCHAIN_ROOTS);
+    const hostDeveloperDir = yield* Effect.option(
+      Config.string("DEVELOPER_DIR"),
+    );
     const developerDir = yield* developerDirReadRoot(
       fs,
-      trustedDeveloperDir(options.env, provider),
+      trustedDeveloperDir(options.env, provider, hostDeveloperDir),
     );
     const mounts = (yield* Effect.all(
       [...options.mounts, ...provider.userMounts].map((m) => realMount(fs, m)),

@@ -1,6 +1,5 @@
-import { constants } from "node:fs";
+import { close, constants, fstat, lstat, open, readFile } from "node:fs";
 import type { Stats } from "node:fs";
-import { lstat, open } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { ConfigDirError } from "./errors.js";
@@ -58,21 +57,117 @@ const hasCode = (error: unknown, code: string): boolean =>
 const isMissing = (error: unknown): boolean =>
   hasCode(error, "ENOENT") || hasCode(error, "ENOTDIR");
 
-/** `lstat`, or null when nothing is there. */
-const lstatOrNull = async (path: string): Promise<Stats | null> =>
-  lstat(path).catch((error: unknown) => {
-    if (isMissing(error)) {
-      return null;
-    }
-    throw error;
+/** Any other fs failure, as the error a run reports. */
+const readFailed = (filePath: string, error: unknown): ConfigDirError =>
+  new ConfigDirError({
+    message: `Couldn't read ${filePath}: ${error instanceof Error ? error.message : String(error)}`,
   });
+
+/** A node fs call as an Effect, its error mapped by `onError`. */
+const fsCall = <A>(
+  call: (done: (error: Error | null, value: A) => void) => void,
+  onError: (error: Error) => ConfigDirError,
+): Effect.Effect<A, ConfigDirError> =>
+  Effect.async((resume) => {
+    call((error, value) => {
+      resume(
+        error === null ? Effect.succeed(value) : Effect.fail(onError(error)),
+      );
+    });
+  });
+
+/** `lstat`, or null when nothing is there. */
+const lstatOrNull = (
+  path: string,
+  filePath: string,
+): Effect.Effect<Stats | null, ConfigDirError> =>
+  fsCall<Stats | null>(
+    (done) => {
+      lstat(path, (error, stats) => {
+        if (error !== null && isMissing(error)) {
+          done(null, null);
+          return;
+        }
+        done(error, stats);
+      });
+    },
+    (error) => readFailed(filePath, error),
+  );
 
 const sameFile = (a: Stats, b: Stats): boolean =>
   a.dev === b.dev && a.ino === b.ino;
 
-// 0 where the OS has neither flag (Windows, where lstat still sees links).
-const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
-const NON_BLOCKING = constants.O_NONBLOCK ?? 0;
+// Each is 0 where the OS lacks it (Windows, where lstat still sees links).
+// The flags are distinct bits, so their sum is their union.
+const OPEN_FLAGS =
+  constants.O_RDONLY +
+  (constants.O_NOFOLLOW ?? 0) +
+  (constants.O_NONBLOCK ?? 0);
+
+/** Why the file at `before` isn't plain, or undefined when it is. */
+const notPlainBecause = (before: Stats): string | undefined => {
+  if (before.isSymbolicLink()) {
+    return "it is a symlink";
+  }
+  if (!before.isFile()) {
+    return "it is not a regular file";
+  }
+  return before.nlink === 1 ? undefined : "it has more than one hard link";
+};
+
+/** The file and its dir as `lstat` saw them before the open. */
+interface Checked {
+  readonly filePath: string;
+  readonly dirPath: string;
+  readonly before: Stats;
+  readonly dirBefore: Stats;
+}
+
+/**
+ * The text of the file, opened without following a symlink, if it is still
+ * the one checked, and still in the dir checked.
+ */
+const readSame = (checked: Checked): Effect.Effect<string, ConfigDirError> => {
+  const { filePath, dirPath, before, dirBefore } = checked;
+  const failed = (error: Error): ConfigDirError => readFailed(filePath, error);
+  return Effect.acquireUseRelease(
+    fsCall<number>(
+      (done) => {
+        open(filePath, OPEN_FLAGS, done);
+      },
+      // A symlink (ELOOP) or nothing (ENOENT) there now: it was swapped.
+      (error) =>
+        isMissing(error) || hasCode(error, "ELOOP")
+          ? notPlain(filePath, "it changed as it was opened")
+          : failed(error),
+    ),
+    (fd) =>
+      Effect.gen(function* () {
+        const opened = yield* fsCall<Stats>((done) => {
+          fstat(fd, done);
+        }, failed);
+        const dirAfter = yield* lstatOrNull(dirPath, filePath);
+        const unchanged =
+          opened.isFile() &&
+          opened.nlink === 1 &&
+          sameFile(opened, before) &&
+          dirAfter?.isDirectory() === true &&
+          sameFile(dirAfter, dirBefore);
+        if (!unchanged) {
+          return yield* notPlain(filePath, "it changed as it was opened");
+        }
+        return yield* fsCall<string>((done) => {
+          readFile(fd, "utf8", done);
+        }, failed);
+      }),
+    (fd) =>
+      fsCall<undefined>((done) => {
+        close(fd, (error) => {
+          done(error, undefined);
+        });
+      }, failed).pipe(Effect.ignore),
+  );
+};
 
 /**
  * The text of `<repoDir>/.sandcastle/.env`, or null when there is none.
@@ -80,58 +175,29 @@ const NON_BLOCKING = constants.O_NONBLOCK ?? 0;
  * that is a dir, not a symlink. It is opened without following a symlink,
  * and the file opened, and the dir, must be the ones checked before.
  */
-const readEnvFile = async (
+const readEnvFile = (
   repoDir: string,
   filePath: string,
-): Promise<string | null> => {
-  const dirPath = join(repoDir, ".sandcastle");
-  const dirBefore = await lstatOrNull(dirPath);
-  if (dirBefore === null) {
-    return null;
-  }
-  if (!dirBefore.isDirectory()) {
-    throw notPlain(filePath, ".sandcastle is not a plain directory");
-  }
-  const before = await lstatOrNull(filePath);
-  if (before === null) {
-    return null;
-  }
-  if (before.isSymbolicLink()) {
-    throw notPlain(filePath, "it is a symlink");
-  }
-  if (!before.isFile()) {
-    throw notPlain(filePath, "it is not a regular file");
-  }
-  if (before.nlink !== 1) {
-    throw notPlain(filePath, "it has more than one hard link");
-  }
-  const handle = await open(
-    filePath,
-    constants.O_RDONLY | NO_FOLLOW | NON_BLOCKING,
-  ).catch((error: unknown) => {
-    // A symlink (ELOOP) or nothing (ENOENT) there now: it was swapped.
-    throw isMissing(error) || hasCode(error, "ELOOP")
-      ? notPlain(filePath, "it changed as it was opened")
-      : error;
-  });
-  try {
-    const opened = await handle.stat();
-    const dirAfter = await lstatOrNull(dirPath);
-    if (
-      !opened.isFile() ||
-      opened.nlink !== 1 ||
-      !sameFile(opened, before) ||
-      dirAfter === null ||
-      !dirAfter.isDirectory() ||
-      !sameFile(dirAfter, dirBefore)
-    ) {
-      throw notPlain(filePath, "it changed as it was opened");
+): Effect.Effect<string | null, ConfigDirError> =>
+  Effect.gen(function* () {
+    const dirPath = join(repoDir, ".sandcastle");
+    const dirBefore = yield* lstatOrNull(dirPath, filePath);
+    if (dirBefore === null) {
+      return null;
     }
-    return await handle.readFile("utf8");
-  } finally {
-    await handle.close();
-  }
-};
+    if (!dirBefore.isDirectory()) {
+      return yield* notPlain(filePath, ".sandcastle is not a plain directory");
+    }
+    const before = yield* lstatOrNull(filePath, filePath);
+    if (before === null) {
+      return null;
+    }
+    const why = notPlainBecause(before);
+    if (why !== undefined) {
+      return yield* notPlain(filePath, why);
+    }
+    return yield* readSame({ filePath, dirPath, before, dirBefore });
+  });
 
 /** The `KEY=value` pairs of `.sandcastle/.env`, none when there is no file. */
 const parseEnvFile = (
@@ -139,15 +205,7 @@ const parseEnvFile = (
 ): Effect.Effect<Record<string, string>, ConfigDirError> =>
   Effect.gen(function* () {
     const filePath = join(repoDir, ".sandcastle", ".env");
-    const content = yield* Effect.tryPromise({
-      try: async () => readEnvFile(repoDir, filePath),
-      catch: (error) =>
-        error instanceof ConfigDirError
-          ? error
-          : new ConfigDirError({
-              message: `Couldn't read ${filePath}: ${error instanceof Error ? error.message : String(error)}`,
-            }),
-    });
+    const content = yield* readEnvFile(repoDir, filePath);
     if (content === null) {
       return {};
     }
