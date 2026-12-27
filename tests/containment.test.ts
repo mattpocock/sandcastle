@@ -536,10 +536,11 @@ describe.each(NATIVE_PROVIDERS)("containment: $name", (provider) => {
         const dir = configDir();
 
         const result = await sandbox.exec(
-          `mkdir -p '${dir}/worktrees/probe' '${dir}/logs' && ` +
-            `echo w > '${dir}/worktrees/probe/file' && ` +
-            `echo l > '${dir}/logs/probe.log' && ` +
-            `echo p > '${dir}/prompt.md'`,
+          // Relative: BSD `mkdir -p` calls mkdir on every parent, and Seatbelt
+          // refuses that outside the writable roots before EEXIST.
+          `cd '${dir}' && mkdir -p worktrees/probe logs && ` +
+            "echo w > worktrees/probe/file && echo l > logs/probe.log && " +
+            "echo p > prompt.md",
         );
 
         expect(result.exitCode).toBe(0);
