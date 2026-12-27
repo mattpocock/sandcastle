@@ -61,9 +61,9 @@ const git = async (args: string, cwd: string): Promise<string> => {
 
 /**
  * An isolated sandbox in a temp directory. Each pi turn writes the next of
- * `contents` to README.md, and commits nothing.
+ * `contents` to README.md, and commits it only when `commit` is set.
  */
-const isolatedSandbox = (contents: string[]) =>
+const isolatedSandbox = (contents: string[], commit = false) =>
   createIsolatedSandboxProvider({
     name: "uncommitted-edits-isolated",
     create: async (): Promise<IsolatedSandboxHandle> => {
@@ -79,6 +79,9 @@ const isolatedSandbox = (contents: string[]) =>
               path.join(cwd, "README.md"),
               contents.shift() ?? "",
             );
+            if (commit) {
+              await git('commit -q -am "edit README.md"', cwd);
+            }
             execOptions?.onLine?.(CLEAN_STREAM);
             return { stdout: CLEAN_STREAM, stderr: "", exitCode: 0 };
           }
@@ -163,6 +166,50 @@ describe("two runs on one isolated sandbox, each editing a file without committi
         });
 
         expect(stderr.join("\n")).not.toContain("Patch application failed");
+        await expect(
+          readFile(path.join(worktree, "README.md"), "utf8"),
+        ).resolves.toBe("second edit\n");
+      } finally {
+        await sandbox.close();
+      }
+    },
+    30_000,
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "when each run commits its edit, the branch has both commits and the second run's content",
+    async () => {
+      const stderr: string[] = [];
+      vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+        stderr.push(args.map(String).join(" "));
+      });
+      const sandbox = await createSandbox({
+        cwd: hostDir,
+        branch: "agent/926",
+        sandbox: isolatedSandbox(["first edit\n", "second edit\n"], true),
+        logging: {
+          type: "file",
+          path: path.join(hostDir, ".sandcastle", "run.log"),
+        },
+      });
+      try {
+        await sandbox.run({
+          agent,
+          prompt: "edit README.md",
+          maxIterations: 1,
+        });
+        await sandbox.run({
+          agent,
+          prompt: "edit README.md",
+          maxIterations: 1,
+        });
+
+        const worktree = sandbox.worktreePath;
+        expect(stderr.join("\n")).not.toContain("Patch application failed");
+        await expect(
+          git("log --format=%s main..agent/926", hostDir),
+        ).resolves.toBe("edit README.md\nedit README.md");
+        await expect(git("status --porcelain", worktree)).resolves.toBe("");
         await expect(
           readFile(path.join(worktree, "README.md"), "utf8"),
         ).resolves.toBe("second edit\n");
