@@ -130,4 +130,4 @@ Single-context layout: `GLOSSARY.md` at the repo root. See `docs/agents/domain.m
 
 ### Decisions
 
-Recorded in [mattpocock/sandcastle-decisions](https://github.com/mattpocock/sandcastle-decisions), the source of truth for why the code is shaped as it is. See `docs/agents/decisions.md`.
+Recorded in [mattpocock/sandcastle-decisions](https://github.com/mattpocock/sandcastle-decisions), the source of truth for why the code is shaped as it is. When the user settles a choice, or you make one for them, **record** it. Before you record a decision or merge a PR, read `docs/agents/decisions.md`.
