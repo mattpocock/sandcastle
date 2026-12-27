@@ -4,6 +4,7 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -468,6 +469,89 @@ describe.each(NATIVE_PROVIDERS)("containment: $name", (provider) => {
         expect(existsSync(`${commondir}.aside`)).toBe(false);
         expect(existsSync(`${adminDir}.aside`)).toBe(false);
         expect(existsSync(`${worktrees}.aside`)).toBe(false);
+      });
+    });
+
+    describe("the repo's .sandcastle/.env, under the head strategy", () => {
+      const configDir = (): string => path.join(repo, ".sandcastle");
+      const envFile = (): string => path.join(configDir(), ".env");
+
+      const openOnRepo = async (): Promise<
+        Awaited<ReturnType<typeof createSandbox>>
+      > =>
+        createSandbox({
+          branchStrategy: { type: "head" },
+          sandbox: provider.make(),
+          cwd: repo,
+        });
+
+      /** Each way the sandbox might write or replace the file, each tried after the last. */
+      const tryEveryReplacement = (target: string): string => {
+        const dir = configDir();
+        const plant = `mkdir -p '${dir}'; echo PLANTED=1 > '${envFile()}'`;
+        return (
+          `echo PLANTED=1 >> '${envFile()}'; ` +
+          `echo PLANTED=1 > '${envFile()}'; ` +
+          `rm -f '${envFile()}'; ${plant}; ` +
+          `mv '${envFile()}' '${envFile()}.aside'; ${plant}; ` +
+          `ln -sf '${target}' '${envFile()}'; ` +
+          `ln -f '${target}' '${envFile()}'; ` +
+          `mv '${dir}' '${dir}.aside'; ${plant}; ` +
+          `rm -rf '${dir}'; ${plant}; ` +
+          `mkdir -p '${outside}/dir'; echo PLANTED=1 > '${outside}/dir/.env'; ` +
+          `ln -sfn '${outside}/dir' '${dir}'`
+        );
+      };
+
+      it("stops writing, removing, renaming or relinking .sandcastle/.env or .sandcastle", async () => {
+        mkdirSync(configDir());
+        writeFileSync(envFile(), "KEY=value\n");
+        const target = path.join(outside, "target.env");
+        writeFileSync(target, "PLANTED=1\n");
+        await using sandbox = await openOnRepo();
+
+        await sandbox.exec(tryEveryReplacement(target));
+
+        expect(readFileSync(envFile(), "utf8")).toBe("KEY=value\n");
+        expect(lstatSync(envFile()).isFile()).toBe(true);
+        expect(lstatSync(envFile()).nlink).toBe(1);
+        expect(lstatSync(configDir()).isDirectory()).toBe(true);
+        expect(existsSync(`${envFile()}.aside`)).toBe(false);
+        expect(existsSync(`${configDir()}.aside`)).toBe(false);
+      });
+
+      it("stops creating .sandcastle/.env when there was none", async () => {
+        await using sandbox = await openOnRepo();
+
+        await sandbox.exec(
+          tryEveryReplacement(path.join(outside, "target.env")),
+        );
+
+        expect(
+          existsSync(envFile()) ? readFileSync(envFile(), "utf8") : "",
+        ).toBe("");
+        expect(lstatSync(configDir()).isDirectory()).toBe(true);
+      });
+
+      it("keeps the rest of .sandcastle writable, worktrees and logs included", async () => {
+        await using sandbox = await openOnRepo();
+        const dir = configDir();
+
+        const result = await sandbox.exec(
+          `mkdir -p '${dir}/worktrees/probe' '${dir}/logs' && ` +
+            `echo w > '${dir}/worktrees/probe/file' && ` +
+            `echo l > '${dir}/logs/probe.log' && ` +
+            `echo p > '${dir}/prompt.md'`,
+        );
+
+        expect(result.exitCode).toBe(0);
+        expect(
+          readFileSync(path.join(dir, "worktrees/probe/file"), "utf8"),
+        ).toBe("w\n");
+        expect(readFileSync(path.join(dir, "logs/probe.log"), "utf8")).toBe(
+          "l\n",
+        );
+        expect(readFileSync(path.join(dir, "prompt.md"), "utf8")).toBe("p\n");
       });
     });
 
