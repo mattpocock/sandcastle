@@ -555,9 +555,12 @@ describe.each(NATIVE_PROVIDERS)("containment: $name", (provider) => {
           // refuses that outside the writable roots before EEXIST.
           `(cd '${dir}' && mkdir -p worktrees/probe logs && ` +
             "echo w > worktrees/probe/file && echo l > logs/probe.log && " +
-            `echo p > prompt.md) 2> '${repo}/probe.err'`,
+            `echo p > prompt.md) 2> '${repo}/probe.err' || ` +
+            `{ pwd; ls -ld '${repo}' '${dir}'; touch '${repo}/x'; }`,
         );
 
+        const log = readFileSync(path.join(outside, "run.log"), "utf8");
+        expect(existsSync(path.join(repo, "probe.err")), log).toBe(true);
         expect(readFileSync(path.join(repo, "probe.err"), "utf8")).toBe("");
         expect(
           readFileSync(path.join(dir, "worktrees/probe/file"), "utf8"),
