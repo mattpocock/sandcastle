@@ -32,8 +32,7 @@
   },
   "src/cli.ts": {
     "eslint(max-lines)": 1,
-    "import(max-dependencies)": 1,
-    "node(no-sync)": 2
+    "import(max-dependencies)": 1
   },
   "src/CopyToWorktree.ts": {
     "eslint(max-params)": 1
@@ -95,6 +94,9 @@
     "eslint(max-params)": 1,
     "unicorn(prefer-import-meta-properties)": 2
   },
+  "src/logFileLines.ts": {
+    "node(no-sync)": 5
+  },
   "src/mountUtils.ts": {
     "effect/asyncFunction": 2,
     "eslint(max-params)": 1,
@@ -149,7 +151,7 @@
     "effect/globalConsole": 2,
     "eslint(max-lines)": 1,
     "import(max-dependencies)": 1,
-    "node(no-sync)": 6
+    "node(no-sync)": 1
   },
   "src/sandboxes/daytona.test.ts": {
     "eslint(max-params)": 1
@@ -204,9 +206,6 @@
   "src/SandboxLifecycle.test.ts": {
     "eslint(no-await-in-loop)": 1,
     "import(max-dependencies)": 1
-  },
-  "src/SandboxLifecycle.ts": {
-    "node(no-sync)": 1
   },
   "src/SandboxProvider.ts": {
     "typescript(method-signature-style)": 10

@@ -165,6 +165,10 @@ const result = await run({
     // the provider's stream parser would otherwise drop. Intended for
     // debugging stuck or unexpected agent behaviour.
     verbose: true,
+    // Optional: start every line of the log file with a UTC ISO-8601
+    // timestamp, such as "2026-01-01T12:00:00.000Z ". A line the agent
+    // streams in several chunks is stamped once. Default: false
+    timestamps: true,
   },
   // logging: { type: "stdout", verbose: true }, // OR terminal mode (verbose: raw lines to stdout)
 

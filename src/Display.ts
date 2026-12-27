@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { Clock, Context, DateTime, Effect, Layer, Ref } from "effect";
 
 import { makeClackDisplayService } from "./clackDisplayService.js";
+import { appendToRunLog, stampLines } from "./logFileLines.js";
 import type { DisplayEntry, DisplayService } from "./DisplayService.js";
 
 export type {
@@ -92,6 +93,29 @@ const makeLogWriter = (
   };
 };
 
+/**
+ * A LogWriter that starts every line with a UTC timestamp. It reads the
+ * file's tail on each write rather than tracking `midLine`, since the verbose
+ * raw-line sink appends to the same file.
+ */
+const makeStampedLogWriter = (filePath: string): LogWriter => {
+  const append = (text: string, whole: boolean): Effect.Effect<void> =>
+    Effect.gen(function* () {
+      const stamp = DateTime.formatIso(yield* DateTime.now);
+      appendToRunLog(filePath, text, { whole, stamp });
+    });
+  return {
+    appendToLog: (line) => append(line, true),
+    appendRaw: (chunk) => append(chunk, false),
+  };
+};
+
+/** Options for the file display, mirroring the `file` logging option. */
+interface FileDisplayOptions {
+  /** Starts every line of the log with a UTC ISO-8601 timestamp. */
+  readonly timestamps?: boolean | undefined;
+}
+
 /** Seconds since `start` (a Clock millis reading), to one decimal place. */
 const elapsedSince = (start: number): Effect.Effect<string> =>
   Clock.currentTimeMillis.pipe(
@@ -150,6 +174,7 @@ const fileDisplayService = ({
 export const FileDisplay = {
   layer: (
     filePath: string,
+    { timestamps = false }: FileDisplayOptions = {},
   ): Layer.Layer<Display, never, FileSystem.FileSystem> =>
     Layer.effect(
       Display,
@@ -158,11 +183,17 @@ export const FileDisplay = {
         yield* fs
           .makeDirectory(dirname(filePath), { recursive: true })
           .pipe(Effect.orDie);
-        const delimiter = `\n--- Run started: ${DateTime.formatIso(yield* DateTime.now)} ---\n`;
+        const startedAt = DateTime.formatIso(yield* DateTime.now);
+        const banner = `--- Run started: ${startedAt} ---\n`;
+        const delimiter = `\n${timestamps ? stampLines(banner, true, startedAt) : banner}`;
         yield* fs
           .writeFileString(filePath, delimiter, { flag: "a" })
           .pipe(Effect.orDie);
-        return fileDisplayService(makeLogWriter(fs, filePath));
+        return fileDisplayService(
+          timestamps
+            ? makeStampedLogWriter(filePath)
+            : makeLogWriter(fs, filePath),
+        );
       }),
     ),
 };
