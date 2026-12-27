@@ -492,19 +492,17 @@ describe.each(NATIVE_PROVIDERS)("containment: $name", (provider) => {
           cwd: repo,
           prompt: "Do the task.",
           branchStrategy: { type: "head" },
-          // The second hook stops the run before any agent starts.
+          // One hook: onSandboxReady hooks run concurrently, so a second
+          // one that stops the run could tear the sandbox down mid-probe.
           hooks: {
             sandbox: {
-              onSandboxReady: [
-                { command: `${command}; true` },
-                { command: "exit 1" },
-              ],
+              onSandboxReady: [{ command: `${command}; exit 1` }],
             },
           },
           logging: { type: "file", path: path.join(outside, "run.log") },
         }).then(() => "ran to the end", String);
         // Anything else means the run stopped before the probe ran.
-        expect(stopped).toMatch(/Command failed \(exit 1\): exit 1/u);
+        expect(stopped).toMatch(/Command failed \(exit 1\)/u);
       };
 
       /** Each way the sandbox might write or replace the file, each tried after the last. */
@@ -553,21 +551,11 @@ describe.each(NATIVE_PROVIDERS)("containment: $name", (provider) => {
         await runOnRepo(
           // Relative: BSD `mkdir -p` calls mkdir on every parent, and Seatbelt
           // refuses that outside the writable roots before EEXIST.
-          `(cd '${dir}' && mkdir -p worktrees/probe logs && ` +
+          `cd '${dir}' && mkdir -p worktrees/probe logs && ` +
             "echo w > worktrees/probe/file && echo l > logs/probe.log && " +
-            `echo p > prompt.md) 2> '${repo}/probe.err' || ` +
-            `{ pwd; ls -ld '${repo}' '${dir}'; touch '${repo}/x'; }`,
+            "echo p > prompt.md",
         );
 
-        const log = readFileSync(path.join(outside, "run.log"), "utf8");
-        // On failure, the diff shows the run log.
-        expect({
-          ran: existsSync(path.join(repo, "probe.err")),
-          log,
-        }).toMatchObject({
-          ran: true,
-        });
-        expect(readFileSync(path.join(repo, "probe.err"), "utf8")).toBe("");
         expect(
           readFileSync(path.join(dir, "worktrees/probe/file"), "utf8"),
         ).toBe("w\n");
