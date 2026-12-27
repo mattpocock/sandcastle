@@ -141,6 +141,9 @@
   "src/interactiveArgCollection.test.ts": {
     "typescript(no-unsafe-type-assertion)": 1
   },
+  "src/logFileLines.ts": {
+    "node(no-sync)": 5
+  },
   "src/mountUtils.test.ts": {
     "vitest(prefer-strict-boolean-matchers)": 1
   },
@@ -199,7 +202,7 @@
     "effect/globalConsole": 2,
     "eslint(max-lines)": 1,
     "import(max-dependencies)": 1,
-    "node(no-sync)": 6
+    "node(no-sync)": 1
   },
   "src/sandboxes/daytona.test.ts": {
     "eslint(max-params)": 1

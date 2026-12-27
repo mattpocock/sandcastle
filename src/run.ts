@@ -1,15 +1,8 @@
 import { NodeContext, NodeFileSystem } from "@effect/platform-node";
-import {
-  appendFileSync,
-  closeSync,
-  fstatSync,
-  mkdirSync,
-  openSync,
-  readSync,
-} from "node:fs";
+import { mkdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { styleText } from "node:util";
-import { Effect, Layer } from "effect";
+import { DateTime, Effect, Layer } from "effect";
 import { unwrapping } from "./unwrapped.js";
 import { resolveCwd } from "./resolveCwd.js";
 import {
@@ -18,6 +11,7 @@ import {
 } from "./resumePrecheck.js";
 import type { AgentProvider } from "./AgentProvider.js";
 import { ClackDisplay, Display, FileDisplay } from "./Display.js";
+import { appendToRunLog } from "./logFileLines.js";
 import type { Severity } from "./Display.js";
 import { orchestrate } from "./Orchestrator.js";
 import type { IterationResult, OrchestrateResult } from "./Orchestrator.js";
@@ -219,6 +213,8 @@ export type LoggingOption =
       readonly onAgentStreamEvent?: (event: AgentStreamEvent) => void;
       /** Also writes every raw output line of the agent to the run log, `false` by default. */
       readonly verbose?: boolean;
+      /** Starts every line of the run log with a UTC ISO-8601 timestamp, `false` by default. */
+      readonly timestamps?: boolean;
     }
   /** Render progress and agent output as an interactive UI in the terminal (terminal mode). */
   | {
@@ -264,33 +260,6 @@ export const buildAgentStreamHandler = (
   };
 };
 
-/**
- * Whether the file's last byte is something other than a newline. The log file
- * has two writers: FileDisplay streams agent prose as chunks with no trailing
- * newline, and the verbose sink appends raw lines. Reading the file's actual
- * tail lets the sink start each raw line on a fresh line without sharing state
- * with FileDisplay. A missing or empty file counts as "not mid-line".
- */
-const fileEndsMidLine = (filePath: string): boolean => {
-  let fd: number | undefined;
-  try {
-    fd = openSync(filePath, "r");
-    const { size } = fstatSync(fd);
-    if (size === 0) {
-      return false;
-    }
-    const lastByte = Buffer.alloc(1);
-    readSync(fd, lastByte, 0, 1, size - 1);
-    return lastByte[0] !== 0x0a;
-  } catch {
-    return false;
-  } finally {
-    if (fd !== undefined) {
-      closeSync(fd);
-    }
-  }
-};
-
 const buildVerboseRawLineSink = (
   logging: LoggingOption,
 ): ((line: string) => void) => {
@@ -302,15 +271,16 @@ const buildVerboseRawLineSink = (
     try {
       mkdirSync(path.dirname(logPath), { recursive: true });
     } catch {
-      // Swallow — appendFileSync below will surface any real I/O error.
+      // Swallow — the append below swallows any real I/O error too.
     }
+    const timestamps = logging.timestamps === true;
     return (line) => {
-      try {
-        const prefix = fileEndsMidLine(logPath) ? "\n" : "";
-        appendFileSync(logPath, `${prefix + line}\n`);
-      } catch {
-        // Swallow — verbose-mode I/O errors must not kill the run.
-      }
+      appendToRunLog(logPath, line, {
+        whole: true,
+        stamp: timestamps
+          ? DateTime.formatIso(DateTime.unsafeNow())
+          : undefined,
+      });
     };
   }
   return (line) => {
@@ -731,7 +701,10 @@ const buildDisplayLayer = ({
     branch: branches.resolvedBranch,
     hostRepoDir,
   });
-  return Layer.provide(FileDisplay.layer(logging.path), NodeFileSystem.layer);
+  return Layer.provide(
+    FileDisplay.layer(logging.path, { timestamps: logging.timestamps }),
+    NodeFileSystem.layer,
+  );
 };
 
 /** The display, sandbox factory and agent stream layers for a run. */

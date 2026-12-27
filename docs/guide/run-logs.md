@@ -74,7 +74,7 @@ await run({
 });
 ```
 
-[`AgentStreamEvent`](./option-types.md#agentstreamevent) lists each kind of event and its fields. [`LoggingOption`](./run.md#loggingoption) lists the rest of the `logging` option, such as `verbose`.
+[`AgentStreamEvent`](./option-types.md#agentstreamevent) lists each kind of event and its fields. [`LoggingOption`](./run.md#loggingoption) lists the rest of the `logging` option, such as `verbose`, and `timestamps`, which starts each line of the run log with a UTC timestamp.
 
 </details>
 
