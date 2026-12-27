@@ -486,7 +486,7 @@ describe.each(NATIVE_PROVIDERS)("containment: $name", (provider) => {
        * fails on purpose, before any agent starts.
        */
       const runOnRepo = async (command: string): Promise<void> => {
-        await runSandcastle({
+        const stopped = await runSandcastle({
           agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
           sandbox: provider.make(),
           cwd: repo,
@@ -502,7 +502,9 @@ describe.each(NATIVE_PROVIDERS)("containment: $name", (provider) => {
             },
           },
           logging: { type: "file", path: path.join(outside, "run.log") },
-        }).catch(() => undefined);
+        }).then(() => "ran to the end", String);
+        // Anything else means the run stopped before the probe ran.
+        expect(stopped).toMatch(/Command failed \(exit 1\): exit 1/u);
       };
 
       /** Each way the sandbox might write or replace the file, each tried after the last. */
