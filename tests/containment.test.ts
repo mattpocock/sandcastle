@@ -4,6 +4,7 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -25,7 +26,11 @@ import {
   it,
   vi,
 } from "vitest";
-import { createSandbox } from "@ai-hero/sandcastle";
+import {
+  claudeCode,
+  createSandbox,
+  run as runSandcastle,
+} from "@ai-hero/sandcastle";
 import {
   NATIVE_PROVIDERS,
   assertUsable,
@@ -469,6 +474,95 @@ describe.each(NATIVE_PROVIDERS)("containment: $name", (provider) => {
         expect(existsSync(`${adminDir}.aside`)).toBe(false);
         expect(existsSync(`${worktrees}.aside`)).toBe(false);
       });
+    });
+
+    describe("the repo's .sandcastle/.env, under the head strategy", () => {
+      const configDir = (): string => path.join(repo, ".sandcastle");
+      const envFile = (): string => path.join(configDir(), ".env");
+
+      /**
+       * Runs `command` in a sandbox on the repo itself, as an onSandboxReady
+       * hook (run() is the only way to the head strategy here). The run then
+       * fails on purpose, before any agent starts.
+       */
+      const runOnRepo = async (command: string): Promise<void> => {
+        await runSandcastle({
+          agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
+          sandbox: provider.make(),
+          cwd: repo,
+          prompt: "Do the task.",
+          branchStrategy: { type: "head" },
+          // The second hook stops the run before any agent starts.
+          hooks: {
+            sandbox: {
+              onSandboxReady: [
+                { command: `${command}; true` },
+                { command: "exit 1" },
+              ],
+            },
+          },
+          logging: { type: "file", path: path.join(outside, "run.log") },
+        }).catch(() => undefined);
+      };
+
+      /** Each way the sandbox might write or replace the file, each tried after the last. */
+      const tryEveryReplacement = (target: string): string => {
+        const dir = configDir();
+        const plant = `mkdir -p '${dir}'; echo PLANTED=1 > '${envFile()}'`;
+        return (
+          `echo PLANTED=1 >> '${envFile()}'; ` +
+          `echo PLANTED=1 > '${envFile()}'; ` +
+          `rm -f '${envFile()}'; ${plant}; ` +
+          `mv '${envFile()}' '${envFile()}.aside'; ${plant}; ` +
+          `ln -sf '${target}' '${envFile()}'; ` +
+          `ln -f '${target}' '${envFile()}'; ` +
+          `mv '${dir}' '${dir}.aside'; ${plant}; ` +
+          `rm -rf '${dir}'; ${plant}; ` +
+          `mkdir -p '${outside}/dir'; echo PLANTED=1 > '${outside}/dir/.env'; ` +
+          `ln -sfn '${outside}/dir' '${dir}'`
+        );
+      };
+
+      it("stops writing, removing, renaming or relinking .sandcastle/.env or .sandcastle", async () => {
+        mkdirSync(configDir());
+        writeFileSync(envFile(), "KEY=value\n");
+        const target = path.join(outside, "target.env");
+        writeFileSync(target, "PLANTED=1\n");
+        await runOnRepo(tryEveryReplacement(target));
+
+        expect(readFileSync(envFile(), "utf8")).toBe("KEY=value\n");
+        expect(lstatSync(envFile()).isFile()).toBe(true);
+        expect(lstatSync(envFile()).nlink).toBe(1);
+        expect(lstatSync(configDir()).isDirectory()).toBe(true);
+        expect(existsSync(`${envFile()}.aside`)).toBe(false);
+        expect(existsSync(`${configDir()}.aside`)).toBe(false);
+      }, 30_000);
+
+      it("stops creating .sandcastle/.env when there was none", async () => {
+        await runOnRepo(tryEveryReplacement(path.join(outside, "target.env")));
+
+        expect(readFileSync(envFile(), "utf8")).toBe("");
+        expect(lstatSync(configDir()).isDirectory()).toBe(true);
+      }, 30_000);
+
+      it("keeps the rest of .sandcastle writable, worktrees and logs included", async () => {
+        const dir = configDir();
+
+        await runOnRepo(
+          `mkdir -p '${dir}/worktrees/probe' '${dir}/logs' && ` +
+            `echo w > '${dir}/worktrees/probe/file' && ` +
+            `echo l > '${dir}/logs/probe.log' && ` +
+            `echo p > '${dir}/prompt.md'`,
+        );
+
+        expect(
+          readFileSync(path.join(dir, "worktrees/probe/file"), "utf8"),
+        ).toBe("w\n");
+        expect(readFileSync(path.join(dir, "logs/probe.log"), "utf8")).toBe(
+          "l\n",
+        );
+        expect(readFileSync(path.join(dir, "prompt.md"), "utf8")).toBe("p\n");
+      }, 30_000);
     });
 
     it("can't signal a host process", async () => {

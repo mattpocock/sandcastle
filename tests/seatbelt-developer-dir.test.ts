@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   realpathSync,
   rmSync,
@@ -147,6 +148,32 @@ describe.skipIf(skipsHere(SEATBELT))("seatbelt() and the developer dir", () => {
     },
     30_000,
   );
+
+  it("never makes a DEVELOPER_DIR from .sandcastle/.env readable", async () => {
+    const elsewhere = realpathSync(
+      mkdtempSync(path.join(tmpdir(), "e2e-seatbelt-devdir-elsewhere-")),
+    );
+    try {
+      writeFileSync(path.join(elsewhere, "private.txt"), "private\n");
+      mkdirSync(path.join(repo, ".sandcastle"));
+      writeFileSync(
+        path.join(repo, ".sandcastle", ".env"),
+        `DEVELOPER_DIR=${elsewhere}\n`,
+      );
+      await using sandbox = await createSandbox({
+        branch: "work",
+        sandbox: seatbelt(),
+        cwd: repo,
+      });
+
+      const read = await sandbox.exec(`cat '${elsewhere}/private.txt'`);
+
+      expect(read.exitCode).not.toBe(0);
+      expect(read.stdout).not.toContain("private");
+    } finally {
+      rmSync(elsewhere, { recursive: true, force: true });
+    }
+  });
 
   it.skipIf(SKIP_CLT_OVER_XCODE)(
     "takes the sandbox's DEVELOPER_DIR over xcode-select's, and reads only that one",
