@@ -345,7 +345,9 @@ const resolveWorktreeRunDisplay = (
   return {
     resolvedLogging,
     runDisplayLayer: Layer.provide(
-      FileDisplay.layer(resolvedLogging.path),
+      FileDisplay.layer(resolvedLogging.path, {
+        timestamps: resolvedLogging.timestamps,
+      }),
       NodeFileSystem.layer,
     ),
   };

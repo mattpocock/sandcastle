@@ -413,7 +413,10 @@ const buildRunDisplayLayer = (
     return ClackDisplay.layer;
   }
   printFileDisplayStartup({ logPath: logging.path, ...banner });
-  return Layer.provide(FileDisplay.layer(logging.path), NodeFileSystem.layer);
+  return Layer.provide(
+    FileDisplay.layer(logging.path, { timestamps: logging.timestamps }),
+    NodeFileSystem.layer,
+  );
 };
 
 /**
