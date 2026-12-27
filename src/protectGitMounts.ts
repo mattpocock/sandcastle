@@ -5,10 +5,9 @@
  * the worktree's admin dir). But `config`, `config.worktree`, `hooks`, `info`
  * and `commondir` there, each linked worktree's `config.worktree`,
  * `commondir` and `gitdir`, and the worktree's `.git` pointer file decide
- * what git commands on the host read and run. Each one is mounted again, read-only, at every
- * place it is visible inside the sandbox, and each dir between it and the
- * writable mount that holds it is bound onto itself, so it can't be moved
- * aside by renaming a parent.
+ * what git on the host reads and runs. Each is mounted again, read-only,
+ * wherever the sandbox sees it, and each dir between it and its writable
+ * mount is bound onto itself, so it can't be moved aside.
  */
 
 import {
@@ -247,22 +246,23 @@ const anchorsWithin = (
 };
 
 /**
- * Adds a read-only mount for each git control path at every sandbox path it
- * is visible at, and marks mounts that already target one read-only. The
- * dirs between each one and its writable mount are anchored (`anchorsWithin`),
- * ahead of the overlays. Missing or unreadable git metadata is skipped: git
- * on the host can't read it either.
+ * Mounts each git control path, and each path in `alsoProtect`, read-only
+ * at every sandbox path it is visible at (marking a mount already there
+ * read-only), anchoring the dirs between it and its writable mount ahead of
+ * the overlays (`anchorsWithin`). Missing or unreadable git metadata is skipped.
  */
 export const protectGitControlFiles = (
   mounts: readonly GitMount[],
   worktreeOrRepoPath: string,
+  alsoProtect: readonly string[] = [],
 ): Effect.Effect<GitMount[]> =>
   Effect.gen(function* () {
-    const controlPaths = new Set(
-      (yield* Effect.forEach(reposOf(mounts, worktreeOrRepoPath), (repo) =>
+    const controlPaths = new Set([
+      ...(yield* Effect.forEach(reposOf(mounts, worktreeOrRepoPath), (repo) =>
         controlPathsOf(repo),
       )).flat(),
-    );
+      ...alsoProtect,
+    ]);
     const withRealPaths = yield* Effect.all(
       mounts.map((mount) =>
         realPath(mount.hostPath).pipe(Effect.map((real) => ({ mount, real }))),
