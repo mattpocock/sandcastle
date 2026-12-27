@@ -111,6 +111,7 @@
     "environment-variables#daytona-api-url",
     "environment-variables#daytona-target",
     "environment-variables#e2b-api-key",
+    "environment-variables#e2b-domain",
     "environment-variables#gh-enterprise-token",
     "environment-variables#gh-host",
     "environment-variables#gh-token",
