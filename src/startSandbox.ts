@@ -176,14 +176,19 @@ export const startBindMountSandbox = (
     ...options.gitMounts,
   ];
   // The sandbox may write the repo's objects and refs, but never the git
-  // files that decide what git on the host runs. Other worktrees' may vanish.
+  // files that decide what git on the host runs, nor the .sandcastle/.env
+  // the host reads before the next sandbox. Other worktrees' may vanish.
   return sandboxGitMountsAtStart(
     provider,
     normalizeMounts(rawMounts, {
       worktreeHostPath: worktreeOrRepoPath,
       sandboxRepoDir: SANDBOX_REPO_DIR,
     }),
-    { worktreeOrRepoPath, sandboxRepoDir: options.repoDir },
+    {
+      worktreeOrRepoPath,
+      sandboxRepoDir: options.repoDir,
+      hostRepoDir: options.hostRepoDir,
+    },
   ).pipe(
     Effect.flatMap(({ mounts, tempDir }) =>
       createClosingIfAbandoned(

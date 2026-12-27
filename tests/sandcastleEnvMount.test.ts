@@ -90,15 +90,26 @@ describe.skipIf(isWindows)("bind-mount sandbox and .sandcastle/.env", () => {
     const dirMounts = mounts().filter(
       (m) => hostPathOf(m) === path.join(repo, ".sandcastle"),
     );
+    const repoMount = mounts().find((m) => hostPathOf(m) === repo);
     expect(envMounts).toMatchObject([
-      { sandboxPath: envFile(), readonly: true },
+      {
+        sandboxPath: path.posix.join(
+          repoMount?.sandboxPath ?? "",
+          ".sandcastle",
+          ".env",
+        ),
+        readonly: true,
+      },
     ]);
     expect(dirMounts).toHaveLength(1);
     expect(dirMounts[0]?.readonly).not.toBe(true);
     // The anchor comes before the file mounted inside it.
-    expect(mounts().indexOf(dirMounts[0] as Mount)).toBeLessThan(
-      mounts().indexOf(envMounts[0] as Mount),
+    const anchorAt = mounts().findIndex(
+      (m) => hostPathOf(m) === path.join(repo, ".sandcastle"),
     );
+    const fileAt = mounts().findIndex((m) => hostPathOf(m) === envFile());
+    expect(anchorAt).toBeGreaterThanOrEqual(0);
+    expect(anchorAt).toBeLessThan(fileAt);
   });
 
   it("creates an empty .sandcastle/.env, readable by its owner only, when there is none", async () => {

@@ -57,6 +57,8 @@ export interface ProviderConfig {
   readonly network: "host" | "none";
   readonly machServices: SeatbeltPolicyInput["machServices"];
   readonly fsevents: boolean;
+  /** `seatbelt({ env })`'s `DEVELOPER_DIR`, which the user's own code set. */
+  readonly developerDir: string | undefined;
 }
 
 /**
@@ -68,6 +70,7 @@ export const providerConfig = (options: {
   readonly network?: unknown;
   readonly machServices?: SeatbeltPolicyInput["machServices"];
   readonly fsevents?: unknown;
+  readonly env?: Record<string, string>;
 }): ProviderConfig => {
   checkMachServices("seatbelt", options.machServices ?? {});
   if (options.fsevents !== undefined && typeof options.fsevents !== "boolean") {
@@ -80,6 +83,7 @@ export const providerConfig = (options: {
     network: seatbeltNetwork(options.network),
     machServices: options.machServices,
     fsevents: options.fsevents === true,
+    developerDir: options.env?.["DEVELOPER_DIR"],
   };
 };
 
@@ -162,6 +166,23 @@ export const seatbeltRunsHostCommand = (
 ): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
   hostPathToolchainRunsFromEnv(SEATBELT_TOOLCHAIN_ROOTS, command);
 
+/**
+ * The sandbox's `DEVELOPER_DIR`, to make readable, if it is the one the
+ * host's own env or `seatbelt({ env })` sets. One from anywhere else, such as
+ * `.sandcastle/.env`, which a sandbox on the repo might have written, is
+ * never made readable: xcrun is left to fail on it.
+ */
+const trustedDeveloperDir = (
+  env: Record<string, string>,
+  provider: ProviderConfig,
+): string | undefined => {
+  const dir = env["DEVELOPER_DIR"];
+  const trusted = [provider.developerDir, process.env["DEVELOPER_DIR"]];
+  return dir !== undefined && dir !== "" && trusted.includes(dir)
+    ? dir
+    : undefined;
+};
+
 /** The policy and env shared by every exec of one sandbox. */
 export const sandboxSetup = (
   options: BindMountCreateOptions,
@@ -173,7 +194,7 @@ export const sandboxSetup = (
     const toolchain = yield* hostPathToolchainFromEnv(SEATBELT_TOOLCHAIN_ROOTS);
     const developerDir = yield* developerDirReadRoot(
       fs,
-      options.env["DEVELOPER_DIR"],
+      trustedDeveloperDir(options.env, provider),
     );
     const mounts = (yield* Effect.all(
       [...options.mounts, ...provider.userMounts].map((m) => realMount(fs, m)),

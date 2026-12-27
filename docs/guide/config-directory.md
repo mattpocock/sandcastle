@@ -22,6 +22,7 @@ The [environment variables](./environment-variables.md) the agent gets inside th
 - A key with an empty value takes its value from your shell's environment. A key still empty after that is left out.
 - A variable your shell sets but this file doesn't declare never reaches the sandbox.
 - A `.env` at your repo's root is not read.
+- It must be a plain file: a symlink, a file with another hard link, or a `.sandcastle` that is a symlink fails the run.
 
 ## `.sandcastle/.env.example`
 

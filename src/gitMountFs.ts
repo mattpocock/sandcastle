@@ -73,6 +73,17 @@ export const ensureFile = (p: string, contents = "") =>
   });
 
 /**
+ * Creates an empty file at `p`, readable and writable by its owner only, if
+ * nothing is there (`wx`, as {@link ensureFile}).
+ */
+export const ensurePrivateFile = (p: string) =>
+  attempt<undefined>((done) => {
+    writeFile(p, "", { flag: "wx", mode: 0o600 }, (error) => {
+      done(error, undefined);
+    });
+  });
+
+/**
  * Replaces `p` with a new file holding `contents`, by writing a fresh file
  * beside it and renaming it over `p`, so a symlink at `p` is replaced, not
  * followed.

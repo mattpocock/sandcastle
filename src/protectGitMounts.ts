@@ -247,8 +247,8 @@ const anchorsWithin = (
 };
 
 /**
- * Adds a read-only mount for each git control path at every sandbox path it
- * is visible at, and marks mounts that already target one read-only. The
+ * Adds a read-only mount for each git control path (and each real host path
+ * in `alsoProtect`) at every sandbox path it is visible at, and marks mounts that already target one read-only. The
  * dirs between each one and its writable mount are anchored (`anchorsWithin`),
  * ahead of the overlays. Missing or unreadable git metadata is skipped: git
  * on the host can't read it either.
@@ -256,13 +256,15 @@ const anchorsWithin = (
 export const protectGitControlFiles = (
   mounts: readonly GitMount[],
   worktreeOrRepoPath: string,
+  alsoProtect: readonly string[] = [],
 ): Effect.Effect<GitMount[]> =>
   Effect.gen(function* () {
-    const controlPaths = new Set(
-      (yield* Effect.forEach(reposOf(mounts, worktreeOrRepoPath), (repo) =>
+    const controlPaths = new Set([
+      ...(yield* Effect.forEach(reposOf(mounts, worktreeOrRepoPath), (repo) =>
         controlPathsOf(repo),
       )).flat(),
-    );
+      ...alsoProtect,
+    ]);
     const withRealPaths = yield* Effect.all(
       mounts.map((mount) =>
         realPath(mount.hostPath).pipe(Effect.map((real) => ({ mount, real }))),

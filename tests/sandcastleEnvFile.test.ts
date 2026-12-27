@@ -246,7 +246,7 @@ describe("run(): .sandcastle/.env is read only as a plain file", () => {
     return { error, created };
   };
 
-  const PLAIN_FILE = /\.sandcastle\/\.env.*plain file/u;
+  const PLAIN_FILE = /\.sandcastle[\\/]\.env must be a plain file/u;
   const REFUSED = {
     error: expect.objectContaining({
       message: expect.stringMatching(PLAIN_FILE),
