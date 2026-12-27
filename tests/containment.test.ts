@@ -553,11 +553,12 @@ describe.each(NATIVE_PROVIDERS)("containment: $name", (provider) => {
         await runOnRepo(
           // Relative: BSD `mkdir -p` calls mkdir on every parent, and Seatbelt
           // refuses that outside the writable roots before EEXIST.
-          `cd '${dir}' && mkdir -p worktrees/probe logs && ` +
+          `(cd '${dir}' && mkdir -p worktrees/probe logs && ` +
             "echo w > worktrees/probe/file && echo l > logs/probe.log && " +
-            "echo p > prompt.md",
+            `echo p > prompt.md) 2> '${repo}/probe.err'`,
         );
 
+        expect(readFileSync(path.join(repo, "probe.err"), "utf8")).toBe("");
         expect(
           readFileSync(path.join(dir, "worktrees/probe/file"), "utf8"),
         ).toBe("w\n");
