@@ -560,7 +560,13 @@ describe.each(NATIVE_PROVIDERS)("containment: $name", (provider) => {
         );
 
         const log = readFileSync(path.join(outside, "run.log"), "utf8");
-        expect(existsSync(path.join(repo, "probe.err")), log).toBe(true);
+        // On failure, the diff shows the run log.
+        expect({
+          ran: existsSync(path.join(repo, "probe.err")),
+          log,
+        }).toMatchObject({
+          ran: true,
+        });
         expect(readFileSync(path.join(repo, "probe.err"), "utf8")).toBe("");
         expect(
           readFileSync(path.join(dir, "worktrees/probe/file"), "utf8"),
