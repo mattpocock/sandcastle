@@ -2,6 +2,14 @@
 
 This repo's decisions are issues in the **home repo**, `mattpocock/sandcastle-decisions`, labelled `decision` and `repo/sandcastle`. They are the source of truth for why the code is shaped as it is. The home repo's `REVIEW-POLICY.md` says who reviews which decisions, and whether that blocks the merge.
 
+## Review policy
+
+Before you file a decision or merge a PR, read the review policy:
+
+```sh
+gh api repos/mattpocock/sandcastle-decisions/contents/REVIEW-POLICY.md -H "Accept: application/vnd.github.raw"
+```
+
 ## Read
 
 Before working on an area, read its decisions in force. Open ones are still in review: the direction of travel, not settled.
