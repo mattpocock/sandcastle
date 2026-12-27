@@ -451,6 +451,7 @@ export type LoggingOption =
     readonly path: string;
     readonly onAgentStreamEvent?: (event: AgentStreamEvent) => void;
     readonly verbose?: boolean;
+    readonly timestamps?: boolean;
 }
 /** Render progress and agent output as an interactive UI in the terminal (terminal mode). */
 | {

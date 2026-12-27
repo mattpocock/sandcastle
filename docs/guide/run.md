@@ -330,6 +330,7 @@ type LoggingOption =
       readonly path: string;
       readonly onAgentStreamEvent?: (event: AgentStreamEvent) => void;
       readonly verbose?: boolean;
+      readonly timestamps?: boolean;
     }
   | {
       readonly type: "stdout";
@@ -350,3 +351,4 @@ Where a run's progress and the agent's output go. Learn: [Run log](./run-logs.md
 - `{ type: "stdout" }` selects [terminal mode](./run-logs.md#run-log).
 - `onAgentStreamEvent`, in log-to-file mode only, receives each agent stream event: a text chunk, a tool call or a raw output line. Sandcastle swallows any error it throws.
 - `verbose: true` also writes every raw output line of the agent: to the run log in log-to-file mode, and to stdout in terminal mode. It defaults to `false`.
+- `timestamps: true`, in log-to-file mode only, starts every line of the run log with a UTC ISO-8601 timestamp, such as `2026-01-01T12:00:00.000Z `. A line the agent streams in several chunks is stamped once. It defaults to `false`.
