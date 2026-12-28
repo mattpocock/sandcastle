@@ -1,5 +1,4 @@
 import { NodeContext, NodeFileSystem } from "@effect/platform-node";
-import { join } from "node:path";
 import { assertInteractiveSupported } from "./nativeSandboxProvider.js";
 import * as clack from "@clack/prompts";
 import { Effect, Layer } from "effect";
