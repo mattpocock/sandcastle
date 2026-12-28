@@ -7,126 +7,38 @@
 import { StandardSchemaV1 } from '@standard-schema/spec';
 
 // @public
-export interface AgentCommandOptions {
-    // (undocumented)
-    readonly dangerouslySkipPermissions: boolean;
-    readonly forkSession?: boolean;
-    // (undocumented)
-    readonly prompt: string;
-    readonly resumeSession?: string;
-}
+export type AgentName = "claude-code" | "codex" | "cursor" | "opencode" | "copilot" | "pi";
 
 // @public
-export interface AgentError extends Error {
-    readonly commits?: RunResult["commits"];
-    // (undocumented)
-    readonly message: string;
-    readonly preservedWorktreePath?: string;
-    // (undocumented)
-    readonly _tag: "AgentError";
-}
-
-// Warning: (ae-forgotten-export) The symbol "AgentErrorConstructor" needs to be exported by the entry point index.d.ts
-//
-// @public
-export const AgentError: AgentErrorConstructor;
-
-// @public (undocumented)
 export interface AgentProvider {
-    // (undocumented)
-    buildPrintCommand(options: AgentCommandOptions): PrintCommand;
-    readonly captureSessions: boolean;
-    readonly env: Record<string, string>;
-    // (undocumented)
-    readonly name: string;
-    parseSessionContextWindow?(content: string): ContextWindow | undefined;
-    parseSessionUsage?(content: string): IterationUsage | undefined;
-    // Warning: (ae-forgotten-export) The symbol "ParsedStreamEvent" needs to be exported by the entry point index.d.ts
-    //
-    // (undocumented)
-    parseStreamLine(line: string): ParsedStreamEvent[];
-    // Warning: (ae-forgotten-export) The symbol "AgentSessionStorage" needs to be exported by the entry point index.d.ts
-    readonly sessionStorage?: AgentSessionStorage;
+    readonly acceptsInput: boolean;
+    readonly model: string;
+    readonly name: AgentName;
 }
 
 // @public
 export type AgentStreamEvent = {
     readonly type: "text";
-    readonly message: string;
-    readonly iteration: number;
-    readonly timestamp: Date;
+    readonly text: string;
 } | {
     readonly type: "toolCall";
     readonly name: string;
-    readonly formattedArgs: string;
-    readonly iteration: number;
-    readonly timestamp: Date;
-} | {
-    readonly type: "raw";
-    readonly line: string;
-    readonly iteration: number;
-    readonly timestamp: Date;
+    readonly args: string;
 };
 
-// @public @deprecated (undocumented)
-export type AnySandboxProvider = SandboxProvider;
+// @public
+export const claudeCode: (model: string, options?: ClaudeCodeAgentOptions) => AgentProvider;
 
 // @public
-export type BindMountBranchStrategy = HeadBranchStrategy | MergeToHeadBranchStrategy | NamedBranchStrategy;
-
-// @public
-export interface BindMountCreateOptions {
-    readonly env: Record<string, string>;
-    readonly hostRepoPath: string;
-    readonly mounts: {
-        hostPath: string;
-        sandboxPath: string;
-        readonly?: boolean;
-        optional?: boolean;
-    }[];
-    readonly worktreePath: string;
+export interface ClaudeCodeAgentOptions {
+    readonly config?: ClaudeCodeConfig;
+    readonly effort?: "low" | "medium" | "high" | "xhigh" | "max";
+    readonly env?: Readonly<Record<string, string>>;
+    readonly extraArgs?: readonly string[];
+    readonly maxBudgetUsd?: number;
+    readonly maxTurns?: number;
+    readonly permissionMode?: "default" | "acceptEdits" | "plan" | "auto" | "dontAsk" | "bypassPermissions" | "manual";
 }
-
-// @public
-export interface BindMountSandboxHandle {
-    close(): Promise<void>;
-    copyFileIn(hostPath: string, sandboxPath: string): Promise<void>;
-    copyFileOut(sandboxPath: string, hostPath: string): Promise<void>;
-    exec(command: string, options?: {
-        onLine?: (line: string) => void;
-        cwd?: string;
-        sudo?: boolean;
-        stdin?: string;
-        signal?: AbortSignal;
-    }): Promise<ExecResult>;
-    readonly sandboxHomedir?: string;
-    readonly sandboxId?: string;
-    readonly sandboxTmpdir?: string;
-    readonly worktreePath: string;
-}
-
-// @public
-export interface BindMountSandboxProvider {
-    readonly env: Record<string, string>;
-    readonly name: string;
-    readonly sandboxHomedir: string | undefined;
-}
-
-// @public
-export interface BindMountSandboxProviderConfig {
-    readonly create: (options: BindMountCreateOptions) => Promise<BindMountSandboxHandle>;
-    readonly env?: Record<string, string>;
-    readonly name: string;
-    readonly sandboxHomedir?: string;
-}
-
-// @public
-export type BranchStrategy = BindMountBranchStrategy | IsolatedBranchStrategy | NoSandboxBranchStrategy;
-
-// @public (undocumented)
-export const claudeCode: (model: string, options?: ClaudeCodeOptions) => AgentProvider & {
-    readonly sessionStorage: AgentSessionStorage;
-};
 
 // Warning: (ae-forgotten-export) The symbol "Without" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "ClaudeCodeSettingsJson" needs to be exported by the entry point index.d.ts
@@ -140,38 +52,17 @@ export interface ClaudeCodeConfig extends Without<ClaudeCodeSettingsJson, "model
     readonly permissions?: ClaudeCodePermissionsConfig;
 }
 
-// @public (undocumented)
-export interface ClaudeCodeOptions {
-    readonly captureSessions?: boolean;
-    readonly config?: ClaudeCodeConfig;
-    // (undocumented)
+// @public
+export const codex: (model: string, options?: CodexAgentOptions) => AgentProvider;
+
+// @public
+export interface CodexAgentOptions {
+    readonly approvalsReviewer?: "user" | "auto_review";
+    readonly config?: CodexConfig;
     readonly effort?: "low" | "medium" | "high" | "xhigh" | "max";
-    readonly env?: Record<string, string>;
-    readonly extraArgs?: readonly string[] | (() => readonly string[]);
-    readonly maxBudgetUsd?: number;
-    readonly maxTurns?: number;
-    readonly permissionMode?: "default" | "acceptEdits" | "plan" | "auto" | "dontAsk" | "bypassPermissions" | "manual";
-    readonly sessionStorage?: {
-        readonly hostProjectsDir?: string;
-        readonly sandboxProjectsDir?: string;
-    };
+    readonly env?: Readonly<Record<string, string>>;
+    readonly extraArgs?: readonly string[];
 }
-
-// @public
-export const claudeHostSessionPath: (cwd: string, id: string, projectsDir?: string) => string;
-
-// @public
-export const claudeSandboxSessionPath: (cwd: string, id: string, projectsDir: string) => string;
-
-// @public (undocumented)
-export interface CloseResult {
-    readonly preservedWorktreePath?: string;
-}
-
-// @public (undocumented)
-export const codex: (model: string, options?: CodexOptions) => AgentProvider & {
-    readonly sessionStorage: AgentSessionStorage;
-};
 
 // Warning: (ae-forgotten-export) The symbol "CodexConfigToml" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "CodexOwnedConfigKey" needs to be exported by the entry point index.d.ts
@@ -180,194 +71,594 @@ export const codex: (model: string, options?: CodexOptions) => AgentProvider & {
 export type CodexConfig = Omit<CodexConfigToml, CodexOwnedConfigKey>;
 
 // @public
-export interface CodexOptions {
-    readonly approvalsReviewer?: "user" | "auto_review";
-    readonly captureSessions?: boolean;
-    readonly config?: CodexConfig;
-    // (undocumented)
-    readonly effort?: "low" | "medium" | "high" | "xhigh" | "max";
-    readonly env?: Record<string, string>;
-    readonly extraArgs?: readonly string[] | (() => readonly string[]);
-    readonly sessionStorage?: {
-        readonly hostSessionsDir?: string;
-        readonly sandboxSessionsDir?: string;
-    };
-}
+export const copilot: (model: string, options?: CopilotAgentOptions) => AgentProvider;
 
 // @public
-export interface ContextWindow {
-    readonly limit?: number;
-    readonly tokens: number;
-}
-
-// @public (undocumented)
-export const copilot: (model: string, options?: CopilotOptions) => AgentProvider & {
-    readonly sessionStorage: AgentSessionStorage;
-};
-
-// @public
-export interface CopilotOptions {
-    readonly captureSessions?: boolean;
+export interface CopilotAgentOptions {
     readonly effort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
-    readonly env?: Record<string, string>;
-    readonly extraArgs?: readonly string[] | (() => readonly string[]);
-    readonly sessionStorage?: {
-        readonly hostSessionsDir?: string;
-        readonly sandboxSessionsDir?: string;
-    };
+    readonly env?: Readonly<Record<string, string>>;
+    readonly extraArgs?: readonly string[];
 }
 
 // @public
-export const createBindMountSandboxProvider: (config: BindMountSandboxProviderConfig) => BindMountSandboxProvider;
-
-// @public
-export const createIsolatedSandboxProvider: (config: IsolatedSandboxProviderConfig) => IsolatedSandboxProvider;
-
-// @public
-export const createSandbox: (options: CreateSandboxOptions) => Promise<Sandbox>;
+export function createSandbox<Native>(options: CreateSandboxOptions<Native, true>): Promise<DetachableSandbox<Native>>;
 
 // @public (undocumented)
-export interface CreateSandboxOptions {
-    readonly baseBranch?: string;
-    readonly branch: string;
-    readonly copyToWorktree?: string[];
-    readonly cwd?: string;
-    readonly hooks?: SandboxHooks;
-    readonly sandbox: SandboxProvider;
-    readonly timeouts?: Timeouts;
-}
+export function createSandbox<Native>(options: CreateSandboxOptions<Native>): Promise<Sandbox<Native>>;
 
 // @public
-export const createWorktree: (options: CreateWorktreeOptions) => Promise<Worktree>;
-
-// @public (undocumented)
-export interface CreateWorktreeOptions {
-    readonly branchStrategy: WorktreeBranchStrategy;
-    readonly copyToWorktree?: string[];
-    readonly cwd?: string;
-    readonly hooks?: SandboxHooks;
-    readonly timeouts?: Timeouts;
+export interface CreateSandboxError extends Error {
+    readonly cause?: unknown;
+    readonly sandboxId?: string;
+    // (undocumented)
+    readonly _tag: "CreateSandboxError";
 }
 
-// @public (undocumented)
-export const cursor: (model: string, options?: CursorOptions) => AgentProvider & {
-    readonly sessionStorage: AgentSessionStorage;
-};
-
-// @public
-export interface CursorOptions {
-    readonly captureSessions?: boolean;
-    readonly env?: Record<string, string>;
-    readonly extraArgs?: readonly string[] | (() => readonly string[]);
-    readonly sessionStorage?: {
-        readonly hostChatsDir?: string;
-        readonly sandboxChatsDir?: string;
-    };
-}
-
-// @public
-export interface CwdError extends Error {
-    // (undocumented)
-    readonly cwd: string;
-    // (undocumented)
-    readonly message: string;
-    // (undocumented)
-    readonly _tag: "CwdError";
-}
-
-// Warning: (ae-forgotten-export) The symbol "CwdErrorConstructor" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "CreateSandboxErrorConstructor" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const CwdError: CwdErrorConstructor;
+export const CreateSandboxError: CreateSandboxErrorConstructor;
 
 // @public
-export const encodeProjectPath: (cwd: string) => string;
+export interface CreateSandboxOptions<Native = unknown, CanDetach extends boolean = boolean> {
+    readonly abortSignal?: AbortSignal;
+    readonly env?: Readonly<Record<string, string>>;
+    readonly provider: SandboxProvider<Native, CanDetach>;
+    readonly timeLimitMinutes?: number;
+}
 
 // @public
-export interface ExecResult {
+export function createSandboxProvider<Native>(config: SandboxProviderConfig<Native> & {
+    readonly detach: DetachCapability<Native>;
+}): SandboxProvider<Native, true>;
+
+// @public (undocumented)
+export function createSandboxProvider<Native>(config: SandboxProviderConfig<Native> & {
+    readonly detach?: undefined;
+}): SandboxProvider<Native, false>;
+
+// @public
+export const cursor: (model: string, options?: CursorAgentOptions) => AgentProvider;
+
+// @public
+export interface CursorAgentOptions {
+    readonly env?: Readonly<Record<string, string>>;
+    readonly extraArgs?: readonly string[];
+}
+
+// @public
+export interface DetachableSandbox<Native = unknown> extends Sandbox<Native> {
+    readonly canDetach: true;
+    readonly detach: (options?: DetachOptions) => Promise<DetachReceipt>;
+    readonly follow: (options?: FollowOptions) => AsyncIterable<SessionEvent>;
+    readonly send: (options: SendOptions) => Promise<SendReceipt>;
+    readonly status: (options?: StatusOptions) => Promise<SandboxStatus>;
+}
+
+// @public
+export interface DetachCapability<Native = unknown> {
+    readonly get: (sandboxId: string) => Promise<ProviderSandbox<Native> | undefined>;
+    readonly spawnDetached: (sandbox: ProviderSandbox<Native>, options: {
+        readonly command: string;
+        readonly workingDirectory?: string;
+        readonly env?: Readonly<Record<string, string>>;
+    }) => Promise<void>;
+}
+
+// @public
+export interface DetachedWorkBase<Sessions> {
+    readonly detachId: string;
+    readonly processes: readonly ProcessReport[];
+    readonly sandboxId: string;
+    readonly sessions: Sessions;
+}
+
+// @public
+export interface DetachError extends Error {
+    readonly cause?: unknown;
+    readonly reason: DetachErrorReason;
     // (undocumented)
+    readonly _tag: "DetachError";
+}
+
+// Warning: (ae-forgotten-export) The symbol "DetachErrorConstructor" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const DetachError: DetachErrorConstructor;
+
+// @public
+export type DetachErrorReason = "nothing-running" | "awaited-call-pending" | "supervisor-unreachable";
+
+// @public
+export interface DetachOptions {
+    readonly abortSignal?: AbortSignal;
+    readonly deadlineMinutes?: number;
+    readonly finishReport?: FinishReportDestination;
+}
+
+// @public
+export interface DetachReceipt {
+    readonly carriedOn: readonly RunningWork[];
+    readonly deadline: Date;
+    readonly detachId: string;
+    readonly reportsTo: string | false;
+    readonly sandboxId: string;
+}
+
+// @public
+export interface DetachStatus {
+    readonly deadline: Date;
+    // (undocumented)
+    readonly delivery: FinishReportDelivery;
+    readonly detachedAt: Date;
+    // (undocumented)
+    readonly detachId: string;
+    readonly finishReport?: FinishReport;
+    readonly reportsTo: string | false;
+}
+
+// @public
+export interface EndedWork {
+    readonly agent: string;
+    readonly exitReason: "completed" | "closing-tag" | "failed" | "idle-timeout" | "aborted" | "time-limit";
+    // (undocumented)
+    readonly kind: "session";
+    readonly name: string;
+}
+
+// @public
+export interface ExecFailedError extends Error {
+    readonly command: string;
     readonly exitCode: number;
-    // (undocumented)
     readonly stderr: string;
+    readonly stdout: string;
     // (undocumented)
+    readonly _tag: "ExecFailedError";
+}
+
+// Warning: (ae-forgotten-export) The symbol "ExecFailedErrorConstructor" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const ExecFailedError: ExecFailedErrorConstructor;
+
+// @public
+export interface ExecOptions {
+    readonly abortSignal?: AbortSignal;
+    readonly allowFailure?: boolean;
+    readonly command: string;
+    readonly env?: Readonly<Record<string, string>>;
+    readonly sudo?: boolean;
+    readonly workingDirectory?: string;
+}
+
+// @public
+export interface ExecResult<Code extends number = number> {
+    readonly exitCode: Code;
+    readonly stderr: string;
     readonly stdout: string;
 }
 
 // @public
-export const findClaudeSessionOnHost: (id: string, projectsDir?: string) => Promise<HostSessionLookup>;
-
-// @public
-export const findCodexSessionOnHost: (id: string, sessionsDir?: string) => Promise<HostSessionLookup>;
-
-// @public
-export interface ForkNotSupportedError extends Error {
-    readonly agentProvider: string;
+export interface FailedDetachedWork<O extends OutputMap = OutputMap> extends DetachedWorkBase<FailedSessionReports<O>> {
     // (undocumented)
-    readonly name: "ForkNotSupportedError";
+    readonly failure: {
+        readonly reason: FailureReason;
+        readonly message: string;
+        readonly name?: string;
+    };
     // (undocumented)
-    readonly _tag: "ForkNotSupportedError";
+    readonly status: "failed";
 }
 
 // @public
-export interface HeadBranchStrategy {
+export type FailedSessionReports<O extends OutputMap = OutputMap> = {
+    readonly [K in keyof O]?: SessionReport<OutputType<O[K]> | undefined>;
+} & Readonly<Record<string, SessionReport>>;
+
+// @public
+export type FailureReason = "session-failed" | "idle-timeout" | "structured-output-invalid" | "process-failed" | "time-limit";
+
+// @public
+export interface FinishReport<O extends OutputMap = OutputMap> {
     // (undocumented)
-    readonly type: "head";
+    readonly data: SucceededDetachedWork<O> | FailedDetachedWork<O>;
+    readonly timestamp: string;
+    // (undocumented)
+    readonly type: "sandcastle.detached.finished";
+    readonly version: 1;
 }
 
 // @public
-export interface HostSessionLookup {
-    readonly path: string | undefined;
-    readonly searchedRoot: string;
+export type FinishReportDelivery = "not-finished" | "delivering" | "delivered" | "gone" | "gave-up" | "no-destination";
+
+// @public
+export interface FinishReportDestination {
+    readonly secret: string;
+    readonly url: string;
 }
 
 // @public
-export type IsolatedBranchStrategy = MergeToHeadBranchStrategy | NamedBranchStrategy;
+export interface FinishReportVerificationError extends Error {
+    readonly cause?: unknown;
+    readonly reason: FinishReportVerificationFailure;
+    // (undocumented)
+    readonly _tag: "FinishReportVerificationError";
+}
+
+// Warning: (ae-forgotten-export) The symbol "FinishReportVerificationErrorConstructor" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const FinishReportVerificationError: FinishReportVerificationErrorConstructor;
 
 // @public
-export interface IsolatedCreateOptions {
-    readonly env: Record<string, string>;
+export type FinishReportVerificationFailure = "missing-headers" | "bad-signature" | "stale-timestamp" | "malformed-body" | "output-invalid";
+
+// @public
+export interface FollowOptions {
+    readonly from?: number;
+    readonly session?: string;
 }
 
 // @public
-export interface IsolatedSandboxHandle {
-    close(): Promise<void>;
-    copyFileOut(sandboxPath: string, hostPath: string): Promise<void>;
-    copyIn(hostPath: string, sandboxPath: string): Promise<void>;
-    exec(command: string, options?: {
-        onLine?: (line: string) => void;
-        cwd?: string;
-        sudo?: boolean;
-        stdin?: string;
-        signal?: AbortSignal;
-    }): Promise<ExecResult>;
-    readonly sandboxId?: string;
-    readonly worktreePath: string;
+export const opencode: (model: string, options?: OpenCodeAgentOptions) => AgentProvider;
+
+// @public
+export interface OpenCodeAgentOptions {
+    readonly agent?: string;
+    readonly config?: OpenCodeConfig;
+    readonly env?: Readonly<Record<string, string>>;
+    readonly extraArgs?: readonly string[];
+    readonly variant?: string;
+}
+
+// Warning: (ae-forgotten-export) The symbol "OpenCodeConfigJson" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "OpenCodeOwnedConfigKey" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type OpenCodeConfig = Omit<OpenCodeConfigJson, OpenCodeOwnedConfigKey>;
+
+// @public
+export const Output: {
+    readonly object: <Schema extends StandardSchemaV1>(options: {
+        readonly tag: string;
+        readonly schema: Schema;
+    }) => OutputObjectDefinition<StandardSchemaV1.InferOutput<Schema>>;
+    readonly string: (options: {
+        readonly tag: string;
+    }) => OutputStringDefinition;
+};
+
+// @public
+export type OutputDefinition = OutputObjectDefinition<unknown> | OutputStringDefinition;
+
+// @public
+export type OutputMap = Readonly<Record<string, OutputDefinition>>;
+
+// @public
+export interface OutputObjectDefinition<T> {
+    // (undocumented)
+    readonly schema: StandardSchemaV1<unknown, T>;
+    readonly tag: string;
+    // (undocumented)
+    readonly _tag: "object";
 }
 
 // @public
-export interface IsolatedSandboxProvider {
-    readonly env: Record<string, string>;
+export interface OutputStringDefinition {
+    readonly tag: string;
+    // (undocumented)
+    readonly _tag: "string";
+}
+
+// @public
+export type OutputType<O extends OutputDefinition | undefined> = O extends OutputObjectDefinition<infer T> ? T : O extends OutputStringDefinition ? string : undefined;
+
+// @public
+export const pi: (model: string, options?: PiAgentOptions) => AgentProvider;
+
+// @public
+export interface PiAgentOptions {
+    readonly env?: Readonly<Record<string, string>>;
+    readonly extraArgs?: readonly string[];
+    readonly thinking?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+}
+
+// @public
+export interface ProcessReport {
+    readonly exitCode: number | null;
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly outputTail: string;
+}
+
+// @public
+export interface ProviderCreateOptions {
+    readonly abortSignal?: AbortSignal;
+    readonly env: Readonly<Record<string, string>>;
+    readonly timeLimitMinutes: number;
+}
+
+// @public
+export interface ProviderExecOptions {
+    readonly abortSignal?: AbortSignal;
+    readonly command: string;
+    readonly env?: Readonly<Record<string, string>>;
+    readonly onLine?: (line: string) => void;
+    readonly stdin?: string;
+    readonly sudo?: boolean;
+    readonly workingDirectory?: string;
+}
+
+// @public
+export interface ProviderExecResult {
+    readonly exitCode: number;
+    readonly stderr: string;
+    readonly stdout: string;
+}
+
+// @public
+export interface ProviderSandbox<Native = unknown> {
+    readonly close: () => Promise<void>;
+    readonly exec: (options: ProviderExecOptions) => Promise<ProviderExecResult>;
+    readonly killTime: Date;
+    readonly native: Native;
+    readonly readTextFile: (options: {
+        readonly path: string;
+    }) => Promise<string | null>;
+    readonly sandboxId: string;
+    readonly workingDirectory: string;
+    readonly writeTextFile: (options: {
+        readonly path: string;
+        readonly content: string;
+    }) => Promise<void>;
+}
+
+// @public
+export function reattachSandbox<Native>(options: ReattachSandboxOptions<Native>): Promise<DetachableSandbox<Native> | undefined>;
+
+// @public
+export interface ReattachSandboxOptions<Native = unknown> {
+    readonly env?: Readonly<Record<string, string>>;
+    readonly provider: SandboxProvider<Native, true>;
+    readonly sandboxId: string;
+}
+
+// @public
+export interface RunningWork {
+    readonly agent: string;
+    // (undocumented)
+    readonly kind: "session";
     readonly name: string;
 }
 
 // @public
-export interface IsolatedSandboxProviderConfig {
-    readonly create: (options: IsolatedCreateOptions) => Promise<IsolatedSandboxHandle>;
-    readonly env?: Record<string, string>;
+export interface Sandbox<Native = unknown> extends AsyncDisposable {
+    readonly canDetach: boolean;
+    readonly close: () => Promise<void>;
+    readonly exec: {
+        (command: string | (ExecOptions & {
+            readonly allowFailure?: false;
+        })): Promise<ExecResult<0>>;
+        (options: ExecOptions & {
+            readonly allowFailure: true;
+        }): Promise<ExecResult>;
+    };
+    readonly killTime: Date;
+    readonly native: Native;
+    readonly readTextFile: (options: {
+        readonly path: string;
+    }) => Promise<string | null>;
+    readonly sandboxId: string;
+    readonly session: <const O extends OutputDefinition | undefined = undefined>(options: SessionOptions<O>) => Promise<SessionResult<OutputType<O>>>;
+    readonly spawnSession: <const O extends OutputDefinition | undefined = undefined>(options: SessionOptions<O>) => Promise<SessionProcess<OutputType<O>>>;
+    readonly workingDirectory: string;
+    readonly writeTextFile: (options: {
+        readonly path: string;
+        readonly content: string;
+    }) => Promise<void>;
+}
+
+// @public
+export interface SandboxDetachedError extends Error {
+    readonly detachId: string;
+    readonly sandboxId: string;
+    // (undocumented)
+    readonly _tag: "SandboxDetachedError";
+}
+
+// Warning: (ae-forgotten-export) The symbol "SandboxDetachedErrorConstructor" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const SandboxDetachedError: SandboxDetachedErrorConstructor;
+
+// @public
+export interface SandboxProvider<Native = unknown, CanDetach extends boolean = boolean> {
+    readonly [nativeType]?: Native;
+    readonly canDetach: CanDetach;
     readonly name: string;
 }
 
 // @public
-export interface IterationResult {
-    readonly contextWindow?: ContextWindow;
-    readonly sessionFilePath?: string;
+export interface SandboxProviderConfig<Native = unknown> {
+    readonly create: (options: ProviderCreateOptions) => Promise<ProviderSandbox<Native>>;
+    readonly detach?: DetachCapability<Native>;
+    readonly name: string;
+}
+
+// @public
+export interface SandboxStatus {
+    readonly detached?: DetachStatus;
+    readonly detaches: readonly DetachStatus[];
+    readonly ended: readonly EndedWork[];
+    readonly killTime: Date;
+    readonly logs: readonly string[];
+    readonly running: readonly RunningWork[];
+    readonly sandboxId: string;
+}
+
+// @public
+export interface SandboxUnavailableError extends Error {
+    readonly sandboxId: string;
+    // (undocumented)
+    readonly _tag: "SandboxUnavailableError";
+}
+
+// Warning: (ae-forgotten-export) The symbol "SandboxUnavailableErrorConstructor" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const SandboxUnavailableError: SandboxUnavailableErrorConstructor;
+
+// @public
+export interface SendOptions extends SessionSendOptions {
+    readonly session?: string;
+}
+
+// @public
+export interface SendReceipt {
+    readonly at: Date;
+    readonly interrupted: boolean;
+    readonly session: string;
+}
+
+// @public
+export interface SessionContextWindow {
+    readonly limit?: number;
+    readonly tokens: number;
+}
+
+// @public
+export type SessionEvent = {
+    readonly type: "text";
+    readonly text: string;
+    readonly at: string;
+} | {
+    readonly type: "toolCall";
+    readonly name: string;
+    readonly args: string;
+    readonly at: string;
+} | {
+    readonly type: "input";
+    readonly text: string;
+    readonly from?: string;
+    readonly interrupt: boolean;
+    readonly at: string;
+};
+
+// @public
+export type SessionExitReason = "completed" | "closing-tag" | "failed" | "idle-timeout" | "aborted" | "time-limit";
+
+// @public
+export interface SessionFailedError extends Error {
+    readonly agent?: string;
+    readonly cause?: unknown;
+    readonly exitCode?: number;
+    readonly exitReason: "failed" | "idle-timeout" | "aborted";
+    readonly outputTail: string;
     readonly sessionId?: string;
-    readonly stopReason: "completion-signal" | "max-turns" | "max-budget" | "exited";
-    readonly usage?: IterationUsage;
+    readonly sessionName: string;
+    readonly started: boolean;
+    // (undocumented)
+    readonly _tag: "SessionFailedError";
+    readonly workingDirectory?: string;
+}
+
+// Warning: (ae-forgotten-export) The symbol "SessionFailedErrorConstructor" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const SessionFailedError: SessionFailedErrorConstructor;
+
+// @public
+export interface SessionInputError extends Error {
+    readonly cause?: unknown;
+    readonly reason: SessionInputErrorReason;
+    // (undocumented)
+    readonly _tag: "SessionInputError";
+}
+
+// Warning: (ae-forgotten-export) The symbol "SessionInputErrorConstructor" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const SessionInputError: SessionInputErrorConstructor;
+
+// @public
+export type SessionInputErrorReason = "no-such-session" | "ambiguous-session" | "stopped-taking-input" | "agent-takes-no-input";
+
+// @public
+export interface SessionOptions<O extends OutputDefinition | undefined = OutputDefinition | undefined> {
+    readonly abortSignal?: AbortSignal;
+    readonly agent: AgentProvider;
+    readonly completionTimeoutSeconds?: number;
+    readonly continueSession?: Partial<Pick<SessionResult, "agent" | "sessionId" | "workingDirectory">>;
+    readonly env?: Readonly<Record<string, string>>;
+    readonly idleTimeoutSeconds?: number;
+    readonly name?: string;
+    readonly output?: O;
+    readonly prompt: string;
+    readonly redact?: SessionRedaction;
+    readonly workingDirectory?: string;
 }
 
 // @public
-export interface IterationUsage {
+export interface SessionProcess<O = unknown> {
+    readonly events: AsyncIterable<AgentStreamEvent>;
+    readonly kill: () => Promise<void>;
+    readonly name: string;
+    readonly send: (options: SessionSendOptions) => Promise<SendReceipt>;
+    readonly wait: () => Promise<SessionResult<O>>;
+}
+
+// @public
+export interface SessionRedaction {
+    readonly envVars?: readonly string[];
+    readonly values?: readonly string[];
+}
+
+// @public
+export interface SessionReport<O = unknown> {
+    readonly agent: string;
+    // (undocumented)
+    readonly contextWindow?: SessionContextWindow;
+    readonly exitReason: SessionExitReason;
+    readonly finalMessage: string;
+    readonly name: string;
+    readonly output: O;
+    readonly outputTail: string;
+    readonly sessionId?: string;
+    // (undocumented)
+    readonly usage?: SessionUsage;
+}
+
+// @public
+export type SessionReports<O extends OutputMap = OutputMap> = {
+    readonly [K in keyof O]: SessionReport<OutputType<O[K]>>;
+} & Readonly<Record<string, SessionReport>>;
+
+// @public
+export interface SessionResult<O = unknown> {
+    readonly agent: string;
+    // (undocumented)
+    readonly contextWindow?: SessionContextWindow;
+    readonly exitReason: "completed" | "closing-tag";
+    readonly finalMessage: string;
+    readonly name: string;
+    readonly output: O;
+    readonly outputTail: string;
+    readonly sessionId?: string;
+    // (undocumented)
+    readonly usage?: SessionUsage;
+    readonly workingDirectory: string;
+}
+
+// @public
+export interface SessionSendOptions {
+    readonly from?: string;
+    readonly interrupt?: boolean;
+    readonly text: string;
+}
+
+// @public
+export interface SessionUsage {
     // (undocumented)
     readonly cacheCreationInputTokens: number;
     // (undocumented)
@@ -379,405 +670,46 @@ export interface IterationUsage {
 }
 
 // @public
-export type LoggingOption =
-/** Write progress and agent output to a log file at the given path (log-to-file mode). */
-    {
-    readonly type: "file";
-    readonly path: string;
-    readonly onAgentStreamEvent?: (event: AgentStreamEvent) => void;
-    readonly verbose?: boolean;
-    readonly timestamps?: boolean;
-}
-/** Render progress and agent output as an interactive UI in the terminal (terminal mode). */
-| {
-    readonly type: "stdout";
-    readonly verbose?: boolean;
-};
-
-// @public
-export interface MergeToHeadBranchStrategy {
-    // (undocumented)
-    readonly type: "merge-to-head";
+export interface StatusOptions {
+    readonly logLines?: number;
 }
 
 // @public
-export interface MountConfig {
-    readonly hostPath: string;
-    readonly readonly?: boolean;
-    readonly sandboxPath: string;
-}
-
-// @public
-export interface NamedBranchStrategy {
-    readonly baseBranch?: string;
-    // (undocumented)
-    readonly branch: string;
-    // (undocumented)
-    readonly type: "branch";
-}
-
-// @public
-export interface NativeSandboxUnavailableError extends Error {
-    readonly fixCommand?: string;
-    // (undocumented)
-    readonly message: string;
-    // (undocumented)
-    readonly _tag: "NativeSandboxUnavailableError";
-}
-
-// Warning: (ae-forgotten-export) The symbol "NativeSandboxUnavailableErrorConstructor" needs to be exported by the entry point index.d.ts
-//
-// @public
-export const NativeSandboxUnavailableError: NativeSandboxUnavailableErrorConstructor;
-
-// @public
-export type NoSandboxBranchStrategy = HeadBranchStrategy | MergeToHeadBranchStrategy | NamedBranchStrategy;
-
-// @public
-export interface NoSandboxHandle {
-    close(): Promise<void>;
-    exec(command: string, options?: {
-        onLine?: (line: string) => void;
-        cwd?: string;
-        sudo?: boolean;
-        stdin?: string;
-        signal?: AbortSignal;
-    }): Promise<ExecResult>;
-    readonly worktreePath: string;
-}
-
-// @public
-export interface NoSandboxProvider {
-    readonly env: Record<string, string>;
-    readonly name: string;
-}
-
-// @public (undocumented)
-export const opencode: (model: string, options?: OpenCodeOptions) => AgentProvider & {
-    readonly sessionStorage: AgentSessionStorage;
-};
-
-// Warning: (ae-forgotten-export) The symbol "OpenCodeConfigJson" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "OpenCodeOwnedConfigKey" needs to be exported by the entry point index.d.ts
-//
-// @public
-export type OpenCodeConfig = Omit<OpenCodeConfigJson, OpenCodeOwnedConfigKey>;
-
-// @public
-export interface OpenCodeOptions {
-    readonly agent?: string;
-    readonly captureSessions?: boolean;
-    readonly config?: OpenCodeConfig;
-    readonly env?: Record<string, string>;
-    readonly extraArgs?: readonly string[] | (() => readonly string[]);
-    readonly sessionStorage?: {
-        readonly hostSessionsDir?: string;
-        readonly sandboxExportDir?: string;
-    };
-    readonly variant?: string;
-}
-
-// @public
-export const Output: {
-    readonly object: <Schema extends StandardSchemaV1>(opts: {
-        tag: string;
-        schema: Schema;
-        maxRetries?: number;
-    }) => OutputObjectDefinition<StandardSchemaV1.InferOutput<Schema>>;
-    readonly string: (opts: {
-        tag: string;
-        maxRetries?: number;
-    }) => OutputStringDefinition;
-};
-
-// @public
-export type OutputDefinition = OutputObjectDefinition<unknown> | OutputStringDefinition;
-
-// @public
-export interface OutputObjectDefinition<T> {
-    readonly maxRetries?: number;
-    // (undocumented)
-    readonly schema: StandardSchemaV1<unknown, T>;
-    // (undocumented)
-    readonly tag: string;
-    // (undocumented)
-    readonly _tag: "object";
-}
-
-// @public
-export interface OutputStringDefinition {
-    readonly maxRetries?: number;
-    // (undocumented)
-    readonly tag: string;
-    // (undocumented)
-    readonly _tag: "string";
-}
-
-// @public (undocumented)
-export const pi: (model: string, options?: PiOptions) => AgentProvider & {
-    readonly sessionStorage: AgentSessionStorage;
-};
-
-// @public
-export interface PiOptions {
-    readonly captureSessions?: boolean;
-    readonly env?: Record<string, string>;
-    readonly extraArgs?: readonly string[] | (() => readonly string[]);
-    readonly sessionStorage?: {
-        readonly hostSessionsDir?: string;
-        readonly sandboxSessionsDir?: string;
-    };
-    readonly thinking?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
-}
-
-// @public
-export interface PrintCommand {
-    // (undocumented)
-    readonly command: string;
-    // (undocumented)
-    readonly stdin?: string;
-}
-
-// @public
-export type PromptArgs = Record<string, string | number | boolean>;
-
-// @public
-export interface ResumeSandboxRunResultOptions {
-    readonly completionSignal?: string | string[];
-    readonly completionTimeoutSeconds?: number;
-    readonly idleTimeoutSeconds?: number;
-    readonly logging?: LoggingOption;
-    readonly name?: string;
-    readonly promptArgs?: PromptArgs;
-    readonly signal?: AbortSignal;
-}
-
-// @public
-export function run<T, A extends AgentProvider>(options: RunOptions<A> & {
-    output: OutputObjectDefinition<T>;
-}): Promise<RunResult & {
-    output: T;
-}>;
-
-// @public
-export function run<A extends AgentProvider>(options: RunOptions<A> & {
-    output: OutputStringDefinition;
-}): Promise<RunResult & {
-    output: string;
-}>;
-
-// @public
-export function run<A extends AgentProvider>(options: RunOptions<A>): Promise<RunResult>;
-
-// @public (undocumented)
-export interface RunOptions<A extends AgentProvider = AgentProvider> {
-    readonly agent: A;
-    readonly branchStrategy?: BranchStrategy;
-    readonly completionSignal?: string | string[];
-    readonly completionTimeoutSeconds?: number;
-    readonly copyToWorktree?: string[];
-    readonly cwd?: string;
-    readonly hooks?: SandboxHooks;
-    readonly idleTimeoutSeconds?: number;
-    readonly logging?: LoggingOption;
-    readonly maxIterations?: number;
-    readonly name?: string;
-    readonly output?: OutputDefinition;
-    readonly prompt?: string;
-    readonly promptArgs?: PromptArgs;
-    readonly promptFile?: string;
-    readonly resumeSession?: string;
-    readonly sandbox: SandboxProvider;
-    readonly signal?: AbortSignal;
-    readonly timeouts?: Timeouts;
-}
-
-// @public (undocumented)
-export interface RunResult {
-    readonly branch: string;
-    readonly commits: {
-        sha: string;
-    }[];
-    readonly completionSignal?: string;
-    readonly fork?: (prompt: string, options?: ResumeRunResultOptions) => Promise<RunResult>;
-    readonly iterations: IterationResult[];
-    readonly logFilePath?: string;
-    readonly preservedWorktreePath?: string;
-    // Warning: (ae-forgotten-export) The symbol "ResumeRunResultOptions" needs to be exported by the entry point index.d.ts
-    readonly resume?: (prompt: string, options?: ResumeRunResultOptions) => Promise<RunResult>;
-    readonly stdout: string;
-}
-
-// @public (undocumented)
-export interface Sandbox {
-    [Symbol.asyncDispose](): Promise<void>;
-    readonly branch: string;
-    close(): Promise<CloseResult>;
-    exec(command: string, options?: SandboxExecOptions): Promise<ExecResult>;
-    run(options: SandboxRunOptions): Promise<SandboxRunResult>;
-    readonly sandboxId?: string;
-    readonly worktreePath: string;
-}
-
-// @public
-export interface SandboxExecOptions {
-    readonly cwd?: string;
-    readonly onLine?: (line: string) => void;
-    readonly signal?: AbortSignal;
-    readonly stdin?: string;
-    readonly sudo?: boolean;
-}
-
-// @public (undocumented)
-export interface SandboxHooks {
-    // (undocumented)
-    readonly host?: {
-        readonly onWorktreeReady?: readonly {
-            readonly command: string;
-            readonly timeoutMs?: number;
-        }[];
-        readonly onSandboxReady?: readonly {
-            readonly command: string;
-            readonly timeoutMs?: number;
-        }[];
-    };
-    // (undocumented)
-    readonly sandbox?: {
-        readonly onSandboxReady?: readonly {
-            readonly command: string;
-            readonly sudo?: boolean;
-            readonly timeoutMs?: number;
-        }[];
-    };
-}
-
-// @public
-export type SandboxProvider = BindMountSandboxProvider | IsolatedSandboxProvider | NoSandboxProvider;
-
-// @public (undocumented)
-export interface SandboxRunOptions extends ResumeSandboxRunResultOptions {
-    readonly agent: AgentProvider;
-    readonly maxIterations?: number;
-    readonly prompt?: string;
-    readonly promptFile?: string;
-    readonly resumeSession?: string;
-}
-
-// @public (undocumented)
-export interface SandboxRunResult {
-    readonly commits: {
-        sha: string;
-    }[];
-    readonly completionSignal?: string;
-    readonly fork?: (prompt: string, options?: ResumeSandboxRunResultOptions) => Promise<SandboxRunResult>;
-    readonly iterations: IterationResult[];
-    readonly logFilePath?: string;
-    readonly resume?: (prompt: string, options?: ResumeSandboxRunResultOptions) => Promise<SandboxRunResult>;
-    readonly stdout: string;
-}
-
-// @public
-export class StructuredOutputError extends Error {
-    // Warning: (ae-forgotten-export) The symbol "StructuredOutputErrorOptions" needs to be exported by the entry point index.d.ts
-    constructor(message: string, options: StructuredOutputErrorOptions);
-    // (undocumented)
-    readonly branch: string;
-    // (undocumented)
-    readonly cause: unknown;
-    // (undocumented)
-    readonly commits: {
-        sha: string;
-    }[];
-    // (undocumented)
-    readonly preservedWorktreePath?: string;
-    // (undocumented)
-    readonly rawMatched: string | undefined;
-    readonly sessionFilePath?: string;
+export interface StructuredOutputError extends Error {
+    readonly cause?: unknown;
+    readonly rawMatched?: string;
     readonly sessionId?: string;
-    // (undocumented)
+    readonly sessionName: string;
     readonly tag: string;
+    // (undocumented)
+    readonly _tag: "StructuredOutputError";
 }
 
-// @public
-export interface SyncOutPathError extends Error {
-    // (undocumented)
-    readonly message: string;
-    readonly path: string;
-    // (undocumented)
-    readonly _tag: "SyncOutPathError";
-}
-
-// Warning: (ae-forgotten-export) The symbol "SyncOutPathErrorConstructor" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "StructuredOutputErrorConstructor" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const SyncOutPathError: SyncOutPathErrorConstructor;
+export const StructuredOutputError: StructuredOutputErrorConstructor;
 
 // @public
-export interface Timeouts {
-    readonly commitCollectionMs?: number;
-    readonly copyToWorktreeMs?: number;
-    readonly gitSetupMs?: number;
-    readonly mergeToHostMs?: number;
-    readonly promptExpansionMs?: number;
-    readonly worktreeCreationMs?: number;
+export interface SucceededDetachedWork<O extends OutputMap = OutputMap> extends DetachedWorkBase<SessionReports<O>> {
+    // (undocumented)
+    readonly status: "succeeded";
 }
 
 // @public
-export const transferClaudeSession: (jsonl: string, fromCwd: string, toCwd: string) => string;
+export function verifyFinishReport<const O extends OutputMap>(options: VerifyFinishReportOptions & {
+    readonly outputs: O;
+}): Promise<FinishReport<O>>;
+
+// @public (undocumented)
+export function verifyFinishReport(options: VerifyFinishReportOptions): Promise<FinishReport>;
 
 // @public
-export const transferCodexSession: (jsonl: string, fromCwd: string, toCwd: string) => string;
-
-// @public (undocumented)
-export interface Worktree {
-    [Symbol.asyncDispose](): Promise<void>;
-    readonly branch: string;
-    close(): Promise<CloseResult>;
-    createSandbox(options: WorktreeCreateSandboxOptions): Promise<Sandbox>;
-    run(options: WorktreeRunOptions): Promise<WorktreeRunResult>;
-    readonly worktreePath: string;
-}
-
-// @public
-export type WorktreeBranchStrategy = MergeToHeadBranchStrategy | NamedBranchStrategy;
-
-// @public (undocumented)
-export interface WorktreeCreateSandboxOptions {
-    readonly copyToWorktree?: string[];
-    readonly hooks?: SandboxHooks;
-    readonly sandbox: SandboxProvider;
-    readonly timeouts?: Timeouts;
-}
-
-// @public (undocumented)
-export interface WorktreeRunOptions {
-    readonly agent: AgentProvider;
-    readonly completionSignal?: string | string[];
-    readonly completionTimeoutSeconds?: number;
-    readonly env?: Record<string, string>;
-    readonly hooks?: SandboxHooks;
-    readonly idleTimeoutSeconds?: number;
-    readonly logging?: LoggingOption;
-    readonly maxIterations?: number;
-    readonly name?: string;
-    readonly prompt?: string;
-    readonly promptArgs?: PromptArgs;
-    readonly promptFile?: string;
-    readonly resumeSession?: string;
-    readonly sandbox: SandboxProvider;
-    readonly signal?: AbortSignal;
-}
-
-// @public (undocumented)
-export interface WorktreeRunResult {
-    readonly branch: string;
-    readonly commits: {
-        sha: string;
-    }[];
-    readonly completionSignal?: string;
-    readonly iterations: IterationResult[];
-    readonly logFilePath?: string;
-    readonly stdout: string;
+export interface VerifyFinishReportOptions {
+    readonly body: string;
+    readonly headers: Headers | Readonly<Record<string, string | readonly string[] | undefined>>;
+    readonly secret: string;
+    readonly toleranceSeconds?: number;
 }
 
 // (No @packageDocumentation comment for this package)

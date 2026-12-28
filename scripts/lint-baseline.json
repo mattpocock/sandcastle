@@ -1,18 +1,9 @@
 {
-  ".sandcastle/run.ts": {
-    "eslint(no-await-in-loop)": 3,
-    "promise(avoid-new)": 1
-  },
   ".sandcastle/verify/world.ts": {
     "promise(avoid-new)": 1,
     "unicorn(no-array-sort)": 1
   },
-  "src/AgentProvider.test.ts": {
-    "typescript(no-unnecessary-type-conversion)": 2,
-    "typescript(unbound-method)": 4,
-    "vitest(prefer-strict-equal)": 2
-  },
-  "src/AgentProvider.ts": {
+  "src/agent/AgentProvider.ts": {
     "effect/asyncFunction": 14,
     "effect/globalConsole": 1,
     "effect/globalDate": 2,
@@ -25,232 +16,30 @@
     "eslint(no-empty-function)": 2,
     "typescript(method-signature-style)": 10,
     "typescript(no-non-null-assertion)": 2,
-    "typescript(no-unsafe-assignment)": 38,
-    "typescript(no-unsafe-member-access)": 108,
+    "typescript(no-unsafe-assignment)": 31,
+    "typescript(no-unsafe-member-access)": 104,
     "typescript(no-unsafe-type-assertion)": 8,
     "typescript(strict-boolean-expressions)": 20
+  },
+  "src/agent/BindMountSandboxHandle.ts": {
+    "typescript(method-signature-style)": 4
+  },
+  "src/agent/SessionStore.ts": {
+    "effect/asyncFunction": 12,
+    "eslint(max-lines)": 1,
+    "eslint(max-params)": 1,
+    "eslint(no-await-in-loop)": 2
   },
   "src/cli.ts": {
     "eslint(max-lines)": 1,
     "import(max-dependencies)": 1
   },
-  "src/CopyToWorktree.ts": {
-    "eslint(max-params)": 1
-  },
-  "src/createSandbox-windowsMounts.test.ts": {
-    "eslint(max-params)": 1,
-    "typescript(no-unsafe-type-assertion)": 1,
-    "unicorn(filename-case)": 1,
-    "vitest(require-mock-type-parameters)": 1
-  },
-  "src/createSandbox.agentEnv.test.ts": {
-    "import(max-dependencies)": 1
-  },
-  "src/createSandbox.test.ts": {
-    "import(max-dependencies)": 1
-  },
-  "src/createSandbox.ts": {
-    "effect/globalConsole": 3,
-    "eslint(max-lines)": 1,
-    "import(max-dependencies)": 1,
-    "typescript(method-signature-style)": 4,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/createWorktree.test.ts": {
-    "eslint(max-params)": 1,
-    "import(max-dependencies)": 1,
-    "vitest(prefer-strict-boolean-matchers)": 1
-  },
-  "src/createWorktree.ts": {
-    "eslint(max-lines-per-function)": 3,
-    "eslint(max-lines)": 1,
-    "import(max-dependencies)": 1,
-    "typescript(method-signature-style)": 4
-  },
-  "src/DockerLifecycle.ts": {
-    "eslint(complexity)": 1,
-    "eslint(max-params)": 1
-  },
-  "src/EnvResolver.ts": {
-    "effect/processEnvInEffect": 1
-  },
-  "src/extractStructuredOutput.ts": {
-    "effect/asyncFunction": 2
-  },
-  "src/hostShell.ts": {
-    "effect/newPromise": 1,
-    "promise(avoid-new)": 1
-  },
-  "src/index.ts": {
-    "typescript(no-deprecated)": 1
-  },
-  "src/InitService.test.ts": {
-    "eslint(max-params)": 1,
-    "eslint(no-await-in-loop)": 6,
-    "vitest(valid-expect)": 1
-  },
-  "src/InitService.ts": {
-    "eslint(max-lines)": 1,
-    "eslint(max-params)": 1,
-    "unicorn(prefer-import-meta-properties)": 2
-  },
-  "src/logFileLines.ts": {
-    "node(no-sync)": 5
-  },
-  "src/mountUtils.ts": {
-    "effect/asyncFunction": 2,
-    "eslint(max-params)": 1,
-    "node(no-sync)": 1,
-    "typescript(method-signature-style)": 1
-  },
-  "src/Orchestrator.test.ts": {
-    "eslint(max-params)": 1,
-    "eslint(no-await-in-loop)": 1,
-    "eslint(no-empty)": 3,
-    "eslint(no-promise-executor-return)": 3,
-    "eslint(no-shadow)": 1,
-    "eslint(no-unused-vars)": 44,
-    "eslint(require-unicode-regexp)": 4,
-    "import(max-dependencies)": 1,
-    "promise(param-names)": 2,
-    "typescript(consistent-type-imports)": 8,
-    "typescript(no-unsafe-type-assertion)": 9,
-    "typescript(strict-boolean-expressions)": 1,
-    "typescript(strict-void-return)": 3,
-    "unicorn(no-array-method-this-argument)": 1,
-    "unicorn(no-await-expression-member)": 1,
-    "unicorn(no-immediate-mutation)": 2,
-    "vitest(no-conditional-expect)": 19,
-    "vitest(no-conditional-in-test)": 85,
-    "vitest(prefer-strict-equal)": 27
-  },
-  "src/Orchestrator.ts": {
-    "effect/globalDate": 3,
-    "eslint(complexity)": 1,
-    "eslint(max-lines-per-function)": 8,
-    "eslint(max-lines)": 1,
-    "eslint(max-params)": 1,
-    "eslint(max-statements)": 3,
-    "eslint(prefer-destructuring)": 2,
-    "import(max-dependencies)": 1
-  },
-  "src/Output.ts": {
-    "effect/extendsNativeError": 1
-  },
-  "src/PromptPreprocessor.test.ts": {
-    "import(max-dependencies)": 1
-  },
-  "src/resumePrecheck.ts": {
-    "effect/asyncFunction": 1
-  },
-  "src/run.test.ts": {
-    "import(max-dependencies)": 1,
-    "vitest(prefer-called-with)": 1
-  },
-  "src/run.ts": {
-    "effect/globalConsole": 2,
-    "eslint(max-lines)": 1,
-    "import(max-dependencies)": 1,
-    "node(no-sync)": 1
-  },
-  "src/sandboxes/daytona.test.ts": {
-    "eslint(max-params)": 1
-  },
-  "src/sandboxes/daytona.ts": {
-    "effect/globalTimers": 1,
-    "promise(avoid-new)": 1
-  },
-  "src/sandboxes/docker.ts": {
-    "eslint(complexity)": 1,
-    "eslint(max-lines-per-function)": 2,
-    "eslint(max-lines)": 1,
-    "eslint(no-await-in-loop)": 1,
-    "node(no-sync)": 1,
-    "promise(avoid-new)": 4,
-    "unicorn(prefer-number-coercion)": 1,
-    "unicorn(prefer-number-properties)": 1
-  },
-  "src/sandboxes/engineExec.ts": {
-    "promise(avoid-new)": 1
-  },
-  "src/sandboxes/no-sandbox.ts": {
-    "promise(avoid-new)": 1
-  },
-  "src/sandboxes/podman.ts": {
-    "eslint(complexity)": 1,
-    "eslint(max-lines-per-function)": 2,
-    "eslint(max-lines)": 1,
-    "eslint(max-statements)": 1,
-    "eslint(no-await-in-loop)": 1,
-    "node(no-sync)": 1,
-    "promise(avoid-new)": 7
-  },
-  "src/sandboxes/test-shared.ts": {
-    "promise(avoid-new)": 1
-  },
-  "src/sandboxes/vercel.ts": {
-    "effect/globalDate": 2,
-    "eslint(max-lines)": 1
-  },
-  "src/SandboxFactory.test.ts": {
-    "import(max-dependencies)": 1,
-    "typescript(no-unsafe-type-assertion)": 2
-  },
-  "src/SandboxFactory.ts": {
-    "effect/effectMapVoid": 1,
-    "effect/globalConsole": 3,
-    "eslint(max-lines-per-function)": 2,
-    "eslint(max-lines)": 1,
-    "import(max-dependencies)": 1
-  },
-  "src/SandboxLifecycle.test.ts": {
-    "eslint(no-await-in-loop)": 1,
-    "import(max-dependencies)": 1
-  },
-  "src/SandboxProvider.ts": {
-    "typescript(method-signature-style)": 10
-  },
-  "src/SessionStore.test.ts": {
-    "unicorn(no-array-sort)": 2
-  },
-  "src/SessionStore.ts": {
-    "effect/asyncFunction": 12,
-    "effect/processEnv": 1,
-    "eslint(max-lines)": 1,
-    "eslint(max-params)": 1,
-    "eslint(no-await-in-loop)": 2
-  },
-  "src/startSandbox.test.ts": {
-    "effect/anyUnknownInErrorContext": 1,
-    "import(max-dependencies)": 1
-  },
-  "src/syncOut.test.ts": {
-    "import(max-dependencies)": 1
-  },
-  "src/syncOut.ts": {
-    "effect/asyncFunction": 2,
-    "eslint(no-await-in-loop)": 3
-  },
-  "src/syncOutSave.ts": {
-    "effect/asyncFunction": 3
-  },
-  "src/templates/parallel-planner-with-review/main.mts": {
-    "eslint(prefer-destructuring)": 1
-  },
-  "src/templates/parallel-planner/main.mts": {
-    "eslint(prefer-destructuring)": 1
-  },
   "src/testGlobalSetup.ts": {
     "effect/processEnv": 4,
     "node(no-sync)": 3
   },
-  "src/TextDeltaBuffer.ts": {
-    "effect/globalTimers": 1
-  },
-  "src/WorktreeManager.ts": {
-    "effect/globalDate": 1,
-    "eslint(max-lines)": 1,
-    "unicorn(prefer-number-coercion)": 1
+  "tests/cli.test.ts": {
+    "eslint(no-unused-vars)": 1
   },
   "tsup.config.ts": {
     "node(no-sync)": 1

@@ -5,11 +5,23 @@
 ```ts
 
 import { CreateSpriteOptions } from '@fly/sprites';
+import { Sprite } from '@fly/sprites';
 
-// Warning: (ae-forgotten-export) The symbol "IsolatedSandboxProvider" needs to be exported by the entry point sprites.d.ts
+// @public
+export const parseSpriteName: (name: string) => SpriteName | undefined;
+
+// @public
+export const SPRITE_NAME_PREFIX = "sandcastle-";
+
+// @public
+export interface SpriteName {
+    readonly killTime: Date;
+}
+
+// Warning: (ae-forgotten-export) The symbol "SandboxProvider" needs to be exported by the entry point sprites.d.ts
 //
 // @public
-export const sprites: (options?: SpritesOptions) => IsolatedSandboxProvider;
+export const sprites: (options?: SpritesOptions) => SandboxProvider<Sprite, true>;
 
 // @public
 export type SpritesCreateOptions = Omit<CreateSpriteOptions, "environment">;
@@ -17,9 +29,25 @@ export type SpritesCreateOptions = Omit<CreateSpriteOptions, "environment">;
 // @public
 export interface SpritesOptions {
     readonly create?: SpritesCreateOptions;
-    readonly env?: Record<string, string>;
-    readonly maxOutputTailChars?: number;
     readonly token?: string;
+}
+
+// @public
+export const sweepSprites: (options?: SweepSpritesOptions) => Promise<SweepSpritesResult>;
+
+// @public
+export interface SweepSpritesOptions {
+    readonly dryRun?: boolean;
+    readonly graceMinutes?: number;
+    readonly now?: Date;
+    readonly token?: string;
+}
+
+// @public
+export interface SweepSpritesResult {
+    readonly closed: readonly string[];
+    readonly kept: readonly string[];
+    readonly skipped: readonly string[];
 }
 
 // (No @packageDocumentation comment for this package)

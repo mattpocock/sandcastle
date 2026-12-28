@@ -4,7 +4,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import { createServer } from "node:http";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
 
 // A local HTTP server standing in for a finish-report receiver, and what a
 // detach test reads from a fake sandbox's session supervisor. POSIX only.

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { AgentProvider } from "@ai-hero/sandcastle/v1";
+import type { AgentProvider } from "@ai-hero/sandcastle";
 import {
   claudeCode,
   codex,
@@ -12,8 +12,8 @@ import {
   cursor,
   opencode,
   pi,
-} from "@ai-hero/sandcastle/v1";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
+} from "@ai-hero/sandcastle";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
 
 // v1's `extraArgs` on every agent, and claudeCode()'s `maxBudgetUsd` and
 // `maxTurns`, through a real session: the supervisor inside the sandbox

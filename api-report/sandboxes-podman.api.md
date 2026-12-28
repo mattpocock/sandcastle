@@ -5,7 +5,9 @@
 ```ts
 
 // @public
-export const defaultImageName: (repoDir: string) => string;
+export interface EngineContainer {
+    readonly id: string;
+}
 
 // @public
 export type LinuxCapability = "ALL" | "AUDIT_CONTROL" | "AUDIT_READ" | "AUDIT_WRITE" | "BLOCK_SUSPEND" | "BPF" | "CHECKPOINT_RESTORE" | "CHOWN" | "DAC_OVERRIDE" | "DAC_READ_SEARCH" | "FOWNER" | "FSETID" | "IPC_LOCK" | "IPC_OWNER" | "KILL" | "LEASE" | "LINUX_IMMUTABLE" | "MAC_ADMIN" | "MAC_OVERRIDE" | "MKNOD" | "NET_ADMIN" | "NET_BIND_SERVICE" | "NET_BROADCAST" | "NET_RAW" | "PERFMON" | "SETFCAP" | "SETGID" | "SETPCAP" | "SETUID" | "SYS_ADMIN" | "SYS_BOOT" | "SYS_CHROOT" | "SYS_MODULE" | "SYS_NICE" | "SYS_PACCT" | "SYS_PTRACE" | "SYS_RAWIO" | "SYS_RESOURCE" | "SYS_TIME" | "SYS_TTY_CONFIG" | "SYSLOG" | "WAKE_ALARM";
@@ -13,28 +15,26 @@ export type LinuxCapability = "ALL" | "AUDIT_CONTROL" | "AUDIT_READ" | "AUDIT_WR
 // Warning: (ae-forgotten-export) The symbol "SandboxProvider" needs to be exported by the entry point podman.d.ts
 //
 // @public
-export const podman: (options?: PodmanOptions) => SandboxProvider;
+export const podman: (options: PodmanOptions) => SandboxProvider<EngineContainer, true>;
 
 // @public
-export interface PodmanOptions {
+export interface PodmanCreateOptions {
+    readonly capAdd?: readonly LinuxCapability[];
     readonly capDrop?: readonly LinuxCapability[];
-    readonly containerGid?: number;
-    readonly containerUid?: number;
     readonly cpus?: number;
-    readonly devices?: readonly string[];
-    readonly env?: Record<string, string>;
-    readonly groups?: readonly (string | number)[];
-    readonly imageName?: string;
-    readonly maxOutputTailChars?: number;
+    readonly labels?: Readonly<Record<string, string>>;
     readonly memory?: string;
-    // Warning: (ae-forgotten-export) The symbol "MountConfig" needs to be exported by the entry point podman.d.ts
-    readonly mounts?: readonly MountConfig[];
     readonly network?: string | readonly string[];
     readonly pidsLimit?: number;
     readonly runArgs?: readonly string[];
-    // Warning: (ae-forgotten-export) The symbol "SelinuxLabel" needs to be exported by the entry point podman.d.ts
-    readonly selinuxLabel?: SelinuxLabel;
-    readonly userns?: "keep-id" | false;
+    readonly user?: string;
+    readonly userns?: string;
+}
+
+// @public
+export interface PodmanOptions {
+    readonly create?: PodmanCreateOptions;
+    readonly image: string;
 }
 
 // (No @packageDocumentation comment for this package)

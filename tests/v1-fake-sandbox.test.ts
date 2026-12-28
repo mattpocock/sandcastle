@@ -2,10 +2,10 @@ import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DetachableSandbox } from "@ai-hero/sandcastle/v1";
-import { createSandbox, ExecFailedError } from "@ai-hero/sandcastle/v1";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
-import { fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
+import type { DetachableSandbox } from "@ai-hero/sandcastle";
+import { createSandbox, ExecFailedError } from "@ai-hero/sandcastle";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
+import { fakeSandbox } from "@ai-hero/sandcastle/testing";
 import { providerContract } from "./helpers/providerContract.js";
 
 // createSandbox() on the testing fake: real directories, real `sh` processes.

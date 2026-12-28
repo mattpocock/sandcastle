@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { DetachableSandbox } from "@ai-hero/sandcastle/v1";
+import type { DetachableSandbox } from "@ai-hero/sandcastle";
 import {
   createSandbox,
   reattachSandbox,
   SandboxUnavailableError,
-} from "@ai-hero/sandcastle/v1";
-import { podman } from "@ai-hero/sandcastle/v1/sandboxes/podman";
-import { fakeAgent } from "@ai-hero/sandcastle/v1/testing";
+} from "@ai-hero/sandcastle";
+import { podman } from "@ai-hero/sandcastle/sandboxes/podman";
+import { fakeAgent } from "@ai-hero/sandcastle/testing";
 import { command } from "./helpers/command.js";
 import { imagesFor } from "./helpers/sandboxes.js";
 

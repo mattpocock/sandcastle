@@ -8,7 +8,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
-import type { ExecOptions, ExecResult, Sandbox } from "@ai-hero/sandcastle/v1";
+import type { ExecOptions, ExecResult, Sandbox } from "@ai-hero/sandcastle";
 import { hostPath } from "./finishReportReceiver.js";
 
 // What the bundled task tests stand on: a stub `claude` for the sandbox's

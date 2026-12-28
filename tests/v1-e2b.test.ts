@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { ConnectionConfig } from "e2b";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DetachableSandbox } from "@ai-hero/sandcastle/v1";
+import type { DetachableSandbox } from "@ai-hero/sandcastle";
 import {
   CreateSandboxError,
   createSandbox,
@@ -9,10 +9,10 @@ import {
   reattachSandbox,
   SandboxUnavailableError,
   verifyFinishReport,
-} from "@ai-hero/sandcastle/v1";
-import { e2b } from "@ai-hero/sandcastle/v1/sandboxes/e2b";
+} from "@ai-hero/sandcastle";
+import { e2b } from "@ai-hero/sandcastle/sandboxes/e2b";
 import { z } from "zod";
-import { fakeAgent } from "@ai-hero/sandcastle/v1/testing";
+import { fakeAgent } from "@ai-hero/sandcastle/testing";
 import { destroyAllFakeE2B, fakeE2B, resetFakeE2B } from "./helpers/fakeE2B.js";
 import type { FinishReportReceiver } from "./helpers/finishReportReceiver.js";
 import { finishReportReceiver } from "./helpers/finishReportReceiver.js";

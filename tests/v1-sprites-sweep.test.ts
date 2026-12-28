@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sweepSprites } from "@ai-hero/sandcastle/v1/sandboxes/sprites";
+import { sweepSprites } from "@ai-hero/sandcastle/sandboxes/sprites";
 import {
   addFakeSprites,
   destroyAllFakeSprites,

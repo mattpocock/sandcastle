@@ -1,6 +1,6 @@
-import { createSandbox } from "@ai-hero/sandcastle/v1";
-import { daytona } from "@ai-hero/sandcastle/v1/sandboxes/daytona";
-import { implement, review } from "@ai-hero/sandcastle/v1/tasks";
+import { createSandbox } from "@ai-hero/sandcastle";
+import { daytona } from "@ai-hero/sandcastle/sandboxes/daytona";
+import { implement, review } from "@ai-hero/sandcastle/tasks";
 
 await using sandbox = await createSandbox({
   provider: daytona(),

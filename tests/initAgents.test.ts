@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import * as sandcastle from "@ai-hero/sandcastle/v1";
+import * as sandcastle from "@ai-hero/sandcastle";
 import { CLI_BIN } from "./helpers/runCli.js";
 
 // `sandcastle init --agent <name>`: which agents the CLI offers, and what each
@@ -118,7 +118,7 @@ describe("sandcastle init --agent", () => {
       expect(result).toMatchObject({ exitCode: 0 });
       expect(scaffolded("main.mts")).toMatch(
         new RegExp(
-          `import \\{[^}]*\\b${factory}\\b[^}]*\\} from "@ai-hero/sandcastle/v1";`,
+          `import \\{[^}]*\\b${factory}\\b[^}]*\\} from "@ai-hero/sandcastle";`,
           "u",
         ),
       );

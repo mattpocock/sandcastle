@@ -1,5 +1,5 @@
-import { Output } from "@ai-hero/sandcastle/v1";
-import { fakeAgent } from "@ai-hero/sandcastle/v1/testing";
+import { Output } from "@ai-hero/sandcastle";
+import { fakeAgent } from "@ai-hero/sandcastle/testing";
 import { z } from "zod";
 import { NATIVE_PROVIDERS, skipsHere } from "./nativeProviders.js";
 

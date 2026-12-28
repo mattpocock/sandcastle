@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
-import { claudeCode, createSandbox } from "@ai-hero/sandcastle/v1";
-import { bwrap } from "@ai-hero/sandcastle/v1/sandboxes/bwrap";
+import { claudeCode, createSandbox } from "@ai-hero/sandcastle";
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 
 // Blank template: one sandbox and one agent session. Build your own workflow from here.
 // Run this from your repo root with: npx tsx .sandcastle/main.mts

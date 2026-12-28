@@ -3,12 +3,12 @@ import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Sandbox } from "@ai-hero/sandcastle/v1";
-import { createSandbox } from "@ai-hero/sandcastle/v1";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
-import { fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
-import type { ImplementInput } from "@ai-hero/sandcastle/v1/tasks";
-import { implement } from "@ai-hero/sandcastle/v1/tasks";
+import type { Sandbox } from "@ai-hero/sandcastle";
+import { createSandbox } from "@ai-hero/sandcastle";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
+import { fakeSandbox } from "@ai-hero/sandcastle/testing";
+import type { ImplementInput } from "@ai-hero/sandcastle/tasks";
+import { implement } from "@ai-hero/sandcastle/tasks";
 import {
   bareRepo,
   checkout,

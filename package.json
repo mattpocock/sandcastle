@@ -10,37 +10,41 @@
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
-    "./sandboxes/docker": {
-      "import": "./dist/sandboxes/docker.js",
-      "types": "./dist/sandboxes/docker.d.ts"
+    "./testing": {
+      "import": "./dist/testing.js",
+      "types": "./dist/testing.d.ts"
     },
-    "./sandboxes/e2b": {
-      "import": "./dist/sandboxes/e2b.js",
-      "types": "./dist/sandboxes/e2b.d.ts"
+    "./tasks": {
+      "import": "./dist/tasks.js",
+      "types": "./dist/tasks.d.ts"
     },
-    "./sandboxes/vercel": {
-      "import": "./dist/sandboxes/vercel.js",
-      "types": "./dist/sandboxes/vercel.d.ts"
-    },
-    "./sandboxes/podman": {
-      "import": "./dist/sandboxes/podman.js",
-      "types": "./dist/sandboxes/podman.d.ts"
+    "./sandboxes/bwrap": {
+      "import": "./dist/sandboxes/bwrap.js",
+      "types": "./dist/sandboxes/bwrap.d.ts"
     },
     "./sandboxes/daytona": {
       "import": "./dist/sandboxes/daytona.js",
       "types": "./dist/sandboxes/daytona.d.ts"
     },
+    "./sandboxes/docker": {
+      "import": "./dist/sandboxes/docker.js",
+      "types": "./dist/sandboxes/docker.d.ts"
+    },
+    "./sandboxes/podman": {
+      "import": "./dist/sandboxes/podman.js",
+      "types": "./dist/sandboxes/podman.d.ts"
+    },
+    "./sandboxes/e2b": {
+      "import": "./dist/sandboxes/e2b.js",
+      "types": "./dist/sandboxes/e2b.d.ts"
+    },
+    "./sandboxes/host": {
+      "import": "./dist/sandboxes/host.js",
+      "types": "./dist/sandboxes/host.d.ts"
+    },
     "./sandboxes/modal": {
       "import": "./dist/sandboxes/modal.js",
       "types": "./dist/sandboxes/modal.d.ts"
-    },
-    "./sandboxes/no-sandbox": {
-      "import": "./dist/sandboxes/no-sandbox.js",
-      "types": "./dist/sandboxes/no-sandbox.d.ts"
-    },
-    "./sandboxes/bwrap": {
-      "import": "./dist/sandboxes/bwrap.js",
-      "types": "./dist/sandboxes/bwrap.d.ts"
     },
     "./sandboxes/seatbelt": {
       "import": "./dist/sandboxes/seatbelt.js",
@@ -50,57 +54,9 @@
       "import": "./dist/sandboxes/sprites.js",
       "types": "./dist/sandboxes/sprites.d.ts"
     },
-    "./v1": {
-      "import": "./dist/v1.js",
-      "types": "./dist/v1.d.ts"
-    },
-    "./v1/testing": {
-      "import": "./dist/v1/testing.js",
-      "types": "./dist/v1/testing.d.ts"
-    },
-    "./v1/tasks": {
-      "import": "./dist/v1/tasks.js",
-      "types": "./dist/v1/tasks.d.ts"
-    },
-    "./v1/sandboxes/bwrap": {
-      "import": "./dist/v1/sandboxes/bwrap.js",
-      "types": "./dist/v1/sandboxes/bwrap.d.ts"
-    },
-    "./v1/sandboxes/daytona": {
-      "import": "./dist/v1/sandboxes/daytona.js",
-      "types": "./dist/v1/sandboxes/daytona.d.ts"
-    },
-    "./v1/sandboxes/docker": {
-      "import": "./dist/v1/sandboxes/docker.js",
-      "types": "./dist/v1/sandboxes/docker.d.ts"
-    },
-    "./v1/sandboxes/podman": {
-      "import": "./dist/v1/sandboxes/podman.js",
-      "types": "./dist/v1/sandboxes/podman.d.ts"
-    },
-    "./v1/sandboxes/e2b": {
-      "import": "./dist/v1/sandboxes/e2b.js",
-      "types": "./dist/v1/sandboxes/e2b.d.ts"
-    },
-    "./v1/sandboxes/host": {
-      "import": "./dist/v1/sandboxes/host.js",
-      "types": "./dist/v1/sandboxes/host.d.ts"
-    },
-    "./v1/sandboxes/modal": {
-      "import": "./dist/v1/sandboxes/modal.js",
-      "types": "./dist/v1/sandboxes/modal.d.ts"
-    },
-    "./v1/sandboxes/seatbelt": {
-      "import": "./dist/v1/sandboxes/seatbelt.js",
-      "types": "./dist/v1/sandboxes/seatbelt.d.ts"
-    },
-    "./v1/sandboxes/sprites": {
-      "import": "./dist/v1/sandboxes/sprites.js",
-      "types": "./dist/v1/sandboxes/sprites.d.ts"
-    },
-    "./v1/sandboxes/vercel": {
-      "import": "./dist/v1/sandboxes/vercel.js",
-      "types": "./dist/v1/sandboxes/vercel.d.ts"
+    "./sandboxes/vercel": {
+      "import": "./dist/sandboxes/vercel.js",
+      "types": "./dist/sandboxes/vercel.d.ts"
     }
   },
   "bin": {
@@ -123,9 +79,6 @@
     "format:check": "biome format .",
     "prepare": "husky",
     "release": "changeset publish",
-    "sandcastle": "npm run build && tsx .sandcastle/run.ts",
-    "test-podman": "npm run build && tsx --env-file=.sandcastle/.env .sandcastle/test-podman.ts",
-    "test-vercel": "npm run build && tsx --env-file=.sandcastle/.env .sandcastle/test-vercel.ts",
     "verify": "tsx .sandcastle/verify/verify.ts",
     "verify:world": "npm run build >/dev/null && tsx .sandcastle/verify/verify.ts world",
     "coverage:gate": "tsx scripts/coverage-gate.ts",

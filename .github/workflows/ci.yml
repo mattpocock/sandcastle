@@ -68,7 +68,7 @@ jobs:
       - run: npm run agent-config -- --check
         if: matrix.node == 22
       # Tests run the CLI from dist, so build before test. Lint too: the scripts
-      # in .sandcastle/ and .factory/ import @ai-hero/sandcastle, whose types
+      # in .sandcastle/ import @ai-hero/sandcastle, whose types
       # come from dist, so without it type-aware rules see them as any.
       # (Locally, vitest's globalSetup and `prelint` build via
       # scripts/ensure-build.ts when dist/ is missing or stale; after this
@@ -89,13 +89,10 @@ jobs:
       - run: npm run coverage:floor
         if: matrix.node == 22
 
-  # Everything that runs on a real Windows host, in one job: real cmd.exe and
-  # Windows argv rules for noSandbox (#940), plus the end-to-end tests
-  # (tests/, which include tests/no-sandbox.windows.test.ts). The e2e tests
+  # Everything that runs on a real Windows host, in one job: the end-to-end
+  # tests (tests/), on real cmd.exe and Windows argv rules. The e2e tests
   # import Sandcastle from src through the vitest alias, but the CLI tests
-  # spawn the built bin, so build first. Most of the legacy suite assumes a
-  # POSIX host (sh, /tmp, POSIX path joins), so only its Windows-relevant
-  # file runs here.
+  # spawn the built bin, so build first.
   windows:
     runs-on: windows-latest
     steps:
@@ -114,7 +111,6 @@ jobs:
           name: e2e-coverage-windows
           path: coverage/e2e-windows/coverage-final.json
           retention-days: 14
-      - run: npx vitest run --project legacy src/sandboxes/no-sandbox.test.ts
       # v1 sessions on a Windows host with no `sh` anywhere: every PATH
       # directory holding an sh.exe (Git for Windows' bin and usr\bin) is
       # dropped for the whole run, and the step fails if `sh` still resolves.

@@ -1,4 +1,4 @@
-// Checks the in-repo skills (src/v1/skills/) against the public skills repo
+// Checks the in-repo skills (src/skills/) against the public skills repo
 // they're mirrored from, at the recorded commit and at `main`. Each skill is
 // rendered for Claude Code and a GitHub tracker and compared file by file
 // with its upstream folder; only the differences listed in
@@ -10,9 +10,9 @@
 // Exits 1 when a skill drifted at the recorded commit. Drift at `main` only
 // means upstream moved on: copy the skills again and bump UPSTREAM_COMMIT.
 
-import { MIRRORED_SKILLS } from "../src/v1/skills/mirroredSkills.ts";
-import type { Skill } from "../src/v1/skills/Skill.ts";
-import { UPSTREAM_COMMIT, UPSTREAM_REPO } from "../src/v1/skills/Skill.ts";
+import { MIRRORED_SKILLS } from "../src/skills/mirroredSkills.js";
+import type { Skill } from "../src/skills/Skill.js";
+import { UPSTREAM_COMMIT, UPSTREAM_REPO } from "../src/skills/Skill.js";
 import {
   GITHUB_TRACKER_DOC,
   INTENDED_EDITS,

@@ -67,7 +67,7 @@ if (offenders.length > 0) {
   console.error(
     "\nFix: refactor so the offending types don't reach a public entry point,\n" +
       "or wrap the affected class/type with a public shape that doesn't reference Effect.\n" +
-      "See src/CwdError.ts for an example.",
+      "See src/SessionFailedError.ts for an example.",
   );
   process.exit(1);
 }

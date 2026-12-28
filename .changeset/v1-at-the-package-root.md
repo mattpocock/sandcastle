@@ -1,0 +1,7 @@
+---
+"@ai-hero/sandcastle": major
+---
+
+**BREAKING:** The 0.x API is removed, and v1 moves to the package root. Gone: `run()`, `createWorktree()`, the 0.x `createSandbox()` and the `Sandbox` and `Worktree` handles it returned, branch strategies, worktrees, sync-in and sync-out, the host git mounts, reading `.sandcastle/.env`, hooks, prompt files and prompt arguments, run logs, session capture, resume and fork, the session transfer helpers (such as `transferClaudeSession`), `createBindMountSandboxProvider`, `createIsolatedSandboxProvider` and their errors, and the 0.x providers at `@ai-hero/sandcastle/sandboxes/{docker,podman,vercel,daytona,e2b,modal,no-sandbox,bwrap,seatbelt,sprites}`. The `sandcastle docker build-image`, `docker remove-image`, `podman build-image` and `podman remove-image` commands are removed too: build your image with `docker build` or `podman build` and pass its name as `image` (the Docker provider docs show a Dockerfile). The CLI keeps `sandcastle init`.
+
+v1 is now imported from the root, with no aliases for the old paths: `@ai-hero/sandcastle/v1` is `@ai-hero/sandcastle`, `@ai-hero/sandcastle/v1/tasks` is `@ai-hero/sandcastle/tasks`, `@ai-hero/sandcastle/v1/testing` is `@ai-hero/sandcastle/testing`, and `@ai-hero/sandcastle/v1/sandboxes/<name>` is `@ai-hero/sandcastle/sandboxes/<name>` (`bwrap`, `daytona`, `docker`, `e2b`, `host`, `modal`, `podman`, `seatbelt`, `sprites`, `vercel`). Replace `@ai-hero/sandcastle/v1` with `@ai-hero/sandcastle` in your imports. The scaffold `sandcastle init` writes already uses the root.

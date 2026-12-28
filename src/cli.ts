@@ -21,7 +21,7 @@ import {
 } from "./initSandboxProviders.js";
 import type { SandboxProviderEntry } from "./initSandboxProviders.js";
 import { InitError } from "./InitError.js";
-import { VERSION } from "./v1/util/version.js";
+import { VERSION } from "./util/version.js";
 
 // --- Init command ---
 
@@ -263,9 +263,7 @@ const warnHostPrerequisites = (
   });
 
 /** Prints the first line plain and the rest dimmed. */
-const printLines = (
-  lines: readonly string[],
-): Effect.Effect<void> =>
+const printLines = (lines: readonly string[]): Effect.Effect<void> =>
   Effect.gen(function* () {
     for (const [i, line] of lines.entries()) {
       yield* text(i === 0 ? line : styleText("dim", line));
@@ -282,7 +280,7 @@ const initCommand = Command.make(
   },
   (flags) =>
     Effect.gen(function* () {
-        const cwd = process.cwd();
+      const cwd = process.cwd();
       const selection = yield* decideInit(flags);
 
       const { mainFilename } = yield* spinner(

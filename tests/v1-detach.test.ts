@@ -9,7 +9,7 @@ import type {
   OutputMap,
   Sandbox,
   SucceededDetachedWork,
-} from "@ai-hero/sandcastle/v1";
+} from "@ai-hero/sandcastle";
 import {
   claudeCode,
   createSandbox,
@@ -19,9 +19,9 @@ import {
   Output,
   SandboxDetachedError,
   verifyFinishReport,
-} from "@ai-hero/sandcastle/v1";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
-import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
+} from "@ai-hero/sandcastle";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
+import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/testing";
 import type { FinishReportReceiver } from "./helpers/finishReportReceiver.js";
 import { localProviderSandbox } from "./helpers/localProviderSandbox.js";
 import {

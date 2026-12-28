@@ -9,15 +9,12 @@ import type {
   OutputMap,
   Sandbox,
   SucceededDetachedWork,
-} from "@ai-hero/sandcastle/v1";
-import { createSandbox, verifyFinishReport } from "@ai-hero/sandcastle/v1";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
-import { fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
-import type {
-  ImplementInput,
-  ReviewResult,
-} from "@ai-hero/sandcastle/v1/tasks";
-import { implement } from "@ai-hero/sandcastle/v1/tasks";
+} from "@ai-hero/sandcastle";
+import { createSandbox, verifyFinishReport } from "@ai-hero/sandcastle";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
+import { fakeSandbox } from "@ai-hero/sandcastle/testing";
+import type { ImplementInput, ReviewResult } from "@ai-hero/sandcastle/tasks";
+import { implement } from "@ai-hero/sandcastle/tasks";
 import type { FinishReportReceiver } from "./helpers/finishReportReceiver.js";
 import { finishReportReceiver } from "./helpers/finishReportReceiver.js";
 import {
@@ -28,7 +25,7 @@ import {
   stubClaude,
 } from "./helpers/taskWorld.js";
 
-// The bundled `implement` task through `/v1/tasks`, on the fake sandbox with a
+// The bundled `implement` task through `/tasks`, on the fake sandbox with a
 // local bare repo standing in for GitHub, cloned by the test's own setup, and
 // a stub `claude` on the sandbox's PATH that records its prompt and argv.
 // POSIX only, like the other task tests.

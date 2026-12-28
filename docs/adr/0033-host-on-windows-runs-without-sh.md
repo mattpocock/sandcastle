@@ -12,7 +12,7 @@ Windows has no `sh`. Git for Windows ships one, but not every Windows machine ha
 
 ## Decision
 
-Those rules move into v1 core (`src/v1/posixSimpleCommand.ts`, `src/v1/windowsCommand.ts`), behind one host command runner (`src/v1/hostCommand.ts`) that the supervisor uses for its agents and `host()` uses for its commands. On Linux and macOS a command is `sh -c` in a process group of its own, as before. On Windows:
+Those rules move into v1 core (`src/posixSimpleCommand.ts`, `src/windowsCommand.ts`), behind one host command runner (`src/hostCommand.ts`) that the supervisor uses for its agents and `host()` uses for its commands. On Linux and macOS a command is `sh -c` in a process group of its own, as before. On Windows:
 
 - **A simple command is spawned from its argv.** Simple means optional leading `export K=v;` statements, then words: bare, `'single'`-quoted, `"double"`-quoted with POSIX escapes, and the `\'` `shellEscape` emits. The exports join the command's env. The program is found on `PATH` with `PATHEXT`, the way Windows finds it.
 - **An `.exe` gets no shell at all**: Node's own argv quoting carries spaces, quotes, `%`, `^`, `&`, `|` and newlines.

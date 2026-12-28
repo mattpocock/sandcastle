@@ -1,5 +1,7 @@
 # Sync-out tracks its patch base in a sandbox-owned ref
 
+> **Superseded:** the 0.x local-checkout model this decision is about (`run()`, `createWorktree()`, worktrees, sync-in and sync-out, host git and the 0.x providers) was removed. See [mattpocock/sandcastle-decisions#38](https://github.com/mattpocock/sandcastle-decisions/issues/38).
+
 ## Context
 
 For an **isolated sandbox provider**, `syncOut` extracts the agent's commits by

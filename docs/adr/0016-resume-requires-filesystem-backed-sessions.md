@@ -1,5 +1,7 @@
 # Resume support requires filesystem-backed session storage
 
+> **Superseded:** the 0.x local-checkout model this decision is about (`run()`, `createWorktree()`, worktrees, sync-in and sync-out, host git and the 0.x providers) was removed. See [mattpocock/sandcastle-decisions#38](https://github.com/mattpocock/sandcastle-decisions/issues/38).
+
 > OpenCode is resumable since [ADR 0022](./0022-opencode-resume-via-export-import.md), through its CLI's own `export` / `import`. The rule below still holds for other database-backed agents.
 
 ## Context

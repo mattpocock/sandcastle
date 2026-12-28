@@ -156,7 +156,7 @@ describe("scaffold", () => {
     const main = await scaffoldedMain();
 
     expect(main).toContain(
-      'import { claudeCode, createSandbox } from "@ai-hero/sandcastle/v1";',
+      'import { claudeCode, createSandbox } from "@ai-hero/sandcastle";',
     );
     expect(main).toContain("await using sandbox = await createSandbox({");
     expect(main.match(/sandbox\.session\(/gu)).toHaveLength(1);
@@ -180,7 +180,7 @@ describe("scaffold", () => {
 
       expect(main).toContain(`agent: ${agent.factoryImport}("test-model"),`);
       expect(main).toContain(
-        `import { ${agent.factoryImport}, createSandbox } from "@ai-hero/sandcastle/v1";`,
+        `import { ${agent.factoryImport}, createSandbox } from "@ai-hero/sandcastle";`,
       );
     },
   );
@@ -201,7 +201,7 @@ describe("scaffold", () => {
       const main = await scaffoldedMain({ sandboxProvider: entry });
 
       expect(main).toContain(
-        `import { ${name} } from "@ai-hero/sandcastle/v1/sandboxes/${name}";`,
+        `import { ${name} } from "@ai-hero/sandcastle/sandboxes/${name}";`,
       );
       expect(main).toContain(`provider: ${entry.call},`);
     },
@@ -245,13 +245,13 @@ describe("scaffold", () => {
   });
 });
 
-/** The `<name>` of each `./v1/sandboxes/<name>` export in package.json. */
+/** The `<name>` of each `./sandboxes/<name>` export in package.json. */
 const v1SandboxFactories = (): string[] =>
   [
     ...readFileSync(
       join(import.meta.dirname, "..", "package.json"),
       "utf8",
-    ).matchAll(/"\.\/v1\/sandboxes\/(?<name>[^"]+)"/gu),
+    ).matchAll(/"\.\/sandboxes\/(?<name>[^"]+)"/gu),
   ].map((match) => match.groups?.name ?? "");
 
 describe("sandbox providers", () => {

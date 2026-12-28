@@ -4,21 +4,31 @@
 
 ```ts
 
-// Warning: (ae-forgotten-export) The symbol "BindMountSandboxProvider" needs to be exported by the entry point seatbelt.d.ts
+// Warning: (ae-forgotten-export) The symbol "SandboxProvider" needs to be exported by the entry point seatbelt.d.ts
 //
 // @public
-export const seatbelt: (options?: SeatbeltOptions) => BindMountSandboxProvider;
+export const seatbelt: (options?: SeatbeltOptions) => SandboxProvider<SeatbeltNative, true>;
 
 // @public
-export interface SeatbeltOptions {
-    readonly env?: Record<string, string>;
+export interface SeatbeltCreateOptions {
+    readonly fsevents?: boolean;
     readonly machServices?: {
         readonly register?: readonly string[];
         readonly lookup?: readonly string[];
     };
-    readonly maxOutputTailChars?: number;
-    // Warning: (ae-forgotten-export) The symbol "MountConfig" needs to be exported by the entry point seatbelt.d.ts
-    readonly mounts?: readonly MountConfig[];
+    readonly network?: "host" | "none";
+    readonly toolchainPaths?: readonly string[];
+    readonly unixSockets?: readonly string[];
+}
+
+// @public
+export interface SeatbeltNative {
+    readonly stateDirectory: string;
+}
+
+// @public
+export interface SeatbeltOptions {
+    readonly create?: SeatbeltCreateOptions;
 }
 
 // (No @packageDocumentation comment for this package)

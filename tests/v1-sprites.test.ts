@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DetachableSandbox } from "@ai-hero/sandcastle/v1";
+import type { DetachableSandbox } from "@ai-hero/sandcastle";
 import {
   CreateSandboxError,
   createSandbox,
@@ -7,13 +7,13 @@ import {
   reattachSandbox,
   SandboxUnavailableError,
   verifyFinishReport,
-} from "@ai-hero/sandcastle/v1";
+} from "@ai-hero/sandcastle";
 import {
   parseSpriteName,
   sprites,
-} from "@ai-hero/sandcastle/v1/sandboxes/sprites";
+} from "@ai-hero/sandcastle/sandboxes/sprites";
 import { z } from "zod";
-import { fakeAgent } from "@ai-hero/sandcastle/v1/testing";
+import { fakeAgent } from "@ai-hero/sandcastle/testing";
 import {
   destroyAllFakeSprites,
   fakeSprites,

@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { claudeCode, createSandbox, Output } from "@ai-hero/sandcastle/v1";
-import { fakeAgent } from "@ai-hero/sandcastle/v1/testing";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
+import { claudeCode, createSandbox, Output } from "@ai-hero/sandcastle";
+import { fakeAgent } from "@ai-hero/sandcastle/testing";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
 
 // v1 sessions on the machine the tests run on, through host(), whose
 // commands run with Sandcastle's own host command runner. It's here for

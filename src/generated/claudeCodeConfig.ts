@@ -3,7 +3,7 @@
 // Version: 0.3.334 (sha512-UfSIpsNBCW4f0/Fs4ibHrPGXEtV3IBjBlovWixYglr2I6l6VT3dl/5Dhz4Kb2xcslLTuSfgmoZf8tkV3UzC34Q==)
 // CLI: Claude Code 2.1.334
 
-/** Every key of Claude Code's `settings.json`, as an object. Generated from `interface Settings` in a pinned `@anthropic-ai/claude-agent-sdk`, which upstream generates from Claude Code's settings JSON schema. Keeps upstream's `[k: string]: unknown` index signature, so a key newer than the generated type still type-checks. The public `ClaudeCodeConfig` (`src/v1/agent/claudeCodeConfig.ts`) is this minus the keys Sandcastle sets itself. */
+/** Every key of Claude Code's `settings.json`, as an object. Generated from `interface Settings` in a pinned `@anthropic-ai/claude-agent-sdk`, which upstream generates from Claude Code's settings JSON schema. Keeps upstream's `[k: string]: unknown` index signature, so a key newer than the generated type still type-checks. The public `ClaudeCodeConfig` (`src/agent/claudeCodeConfig.ts`) is this minus the keys Sandcastle sets itself. */
 export interface ClaudeCodeSettingsJson {
   /**
    * JSON Schema reference for Claude Code settings

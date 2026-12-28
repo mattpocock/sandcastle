@@ -1,6 +1,6 @@
 # v1 testing entry point: a fake provider on real temp dirs and real processes
 
-Status: accepted (pre-alpha; may change without notice), POSIX only, for `@ai-hero/sandcastle/v1/testing`. Accepted by the maintainer on 2026-11-16: `fakeSandbox` and `fakeAgent` as shipped, with no failure-injection options. This is a decision for now, not a freeze: v1 is not yet at alpha, and any of it may change or break without notice before then.
+Status: accepted (pre-alpha; may change without notice), POSIX only, for `@ai-hero/sandcastle/testing`. Accepted by the maintainer on 2026-11-16: `fakeSandbox` and `fakeAgent` as shipped, with no failure-injection options. This is a decision for now, not a freeze: v1 is not yet at alpha, and any of it may change or break without notice before then.
 
 ## Context
 
@@ -10,7 +10,7 @@ Until now the test doubles (`testIsolated()`, `testBindMount()`) were internal f
 
 ## Decision
 
-Ship `@ai-hero/sandcastle/v1/testing` (moving to `@ai-hero/sandcastle/testing` when v1 takes over the root) with one export in this change:
+Ship `@ai-hero/sandcastle/testing` (moving to `@ai-hero/sandcastle/testing` when v1 takes over the root) with one export in this change:
 
 ```ts
 fakeSandbox(options?: {

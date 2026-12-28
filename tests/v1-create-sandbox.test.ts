@@ -7,14 +7,14 @@ import type {
   ProviderExecOptions,
   ProviderSandbox,
   SandboxProvider,
-} from "@ai-hero/sandcastle/v1";
+} from "@ai-hero/sandcastle";
 import { localProviderSandbox } from "./helpers/localProviderSandbox.js";
 import { providerContract } from "./helpers/providerContract.js";
 import {
   CreateSandboxError,
   createSandbox,
   createSandboxProvider,
-} from "@ai-hero/sandcastle/v1";
+} from "@ai-hero/sandcastle";
 
 // createSandbox() through a provider built with the public contract. The fake
 // provider's tests (v1-fakeSandbox.test.ts) cover real processes and files.

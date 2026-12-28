@@ -1,5 +1,5 @@
 // What scripts/check-skills-mirror.ts allows between the in-repo skills
-// (src/v1/skills/) and their upstream copies, and the comparison itself.
+// (src/skills/) and their upstream copies, and the comparison itself.
 
 /** An edit the mirror makes on purpose: `upstream` text replaced by `mirror`. */
 export interface IntendedEdit {

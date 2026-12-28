@@ -8,17 +8,17 @@ import type {
   OutputMap,
   Sandbox,
   SucceededDetachedWork,
-} from "@ai-hero/sandcastle/v1";
-import { createSandbox, verifyFinishReport } from "@ai-hero/sandcastle/v1";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
-import { fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
-import type { ReviewInput, ReviewResult } from "@ai-hero/sandcastle/v1/tasks";
-import { review } from "@ai-hero/sandcastle/v1/tasks";
+} from "@ai-hero/sandcastle";
+import { createSandbox, verifyFinishReport } from "@ai-hero/sandcastle";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
+import { fakeSandbox } from "@ai-hero/sandcastle/testing";
+import type { ReviewInput, ReviewResult } from "@ai-hero/sandcastle/tasks";
+import { review } from "@ai-hero/sandcastle/tasks";
 import type { FinishReportReceiver } from "./helpers/finishReportReceiver.js";
 import { finishReportReceiver } from "./helpers/finishReportReceiver.js";
 import { bareRepo, checkout, spied, stubClaude } from "./helpers/taskWorld.js";
 
-// The bundled `review` task through `/v1/tasks`, on the fake sandbox. A local
+// The bundled `review` task through `/tasks`, on the fake sandbox. A local
 // bare repo stands in for GitHub, cloned by the test's own setup, and a stub
 // `claude` records what it was run with. The caller gives the pull request's
 // base and linked tickets; the agent checks it out. The fake sandbox needs

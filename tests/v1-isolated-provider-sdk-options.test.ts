@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { daytona } from "@ai-hero/sandcastle/v1/sandboxes/daytona";
-import { e2b } from "@ai-hero/sandcastle/v1/sandboxes/e2b";
-import { modal } from "@ai-hero/sandcastle/v1/sandboxes/modal";
-import { sprites } from "@ai-hero/sandcastle/v1/sandboxes/sprites";
-import { vercel } from "@ai-hero/sandcastle/v1/sandboxes/vercel";
+import { daytona } from "@ai-hero/sandcastle/sandboxes/daytona";
+import { e2b } from "@ai-hero/sandcastle/sandboxes/e2b";
+import { modal } from "@ai-hero/sandcastle/sandboxes/modal";
+import { sprites } from "@ai-hero/sandcastle/sandboxes/sprites";
+import { vercel } from "@ai-hero/sandcastle/sandboxes/vercel";
 
 // The v1 isolated providers' `create` is the installed SDK's own create
 // params, minus the keys Sandcastle sets itself. Each omitted key is a type

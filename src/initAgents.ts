@@ -8,7 +8,7 @@ export interface AgentEntry {
   readonly name: string;
   readonly label: string;
   readonly defaultModel: string;
-  /** The agent factory the main file imports from `@ai-hero/sandcastle/v1`. */
+  /** The agent factory the main file imports from `@ai-hero/sandcastle`. */
   readonly factoryImport: string;
   /** Lines to include in the generated `.env.example` for this agent's API key. */
   readonly envExample: string;

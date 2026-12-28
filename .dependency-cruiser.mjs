@@ -1,5 +1,5 @@
-// Import boundaries for the end-to-end tests, and between v1 and the 0.x
-// code. Run by `npm run lint`, and held to scripts/test-baseline.json by the
+// Import boundaries for the end-to-end tests, and between the library and
+// the CLI. Run by `npm run lint`, and held to scripts/test-baseline.json by the
 // test ratchet (scripts/lint-ratchet.ts). See .sandcastle/CODING_STANDARDS.md,
 // "Where tests live".
 
@@ -10,7 +10,11 @@ import { fileURLToPath } from "node:url";
  * exports and tsup.config.ts `entry` (checked by scripts/entry-points.test.ts).
  */
 export const ENTRY_POINTS =
-  "^src/(index|sandboxes/(docker|vercel|podman|daytona|e2b|modal|no-sandbox|bwrap|seatbelt|sprites)|v1|v1/testing|v1/tasks|v1/sandboxes/(bwrap|daytona|docker|podman|e2b|host|modal|seatbelt|sprites|vercel))[.]ts$";
+  "^src/(index|testing|tasks|sandboxes/(bwrap|daytona|docker|podman|e2b|host|modal|seatbelt|sprites|vercel))[.]ts$";
+
+/** The `sandcastle` CLI: `init` and what it scaffolds with. */
+const CLI_FILES =
+  "^src/(main|cli|cliTerminal|InitService|InitError|init[A-Z][A-Za-z]*|terminalCleanup)[.]ts$";
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 const config = {
@@ -44,15 +48,15 @@ const config = {
       },
     },
     {
-      name: "v1-not-from-0x",
+      name: "library-not-from-cli",
       comment:
-        "v1 (src/v1.ts and src/v1/) runs on its own code: it never imports the 0.x modules elsewhere in src/, so they can go without touching v1. The 0.x code may import v1's. src/generated/ (the agent config types scripts/agent-config.ts writes) is shared.",
+        "The library never imports the CLI (src/main.ts, src/cli.ts, src/cliTerminal.ts, src/InitService.ts, src/InitError.ts, src/init*.ts, src/terminalCleanup.ts); the CLI may import the library.",
       severity: "error",
-      from: { path: "^src/(v1[.]ts$|v1/)" },
-      to: {
+      from: {
         path: "^src/",
-        pathNot: ["^src/v1[.]ts$", "^src/v1/", "^src/generated/"],
+        pathNot: [CLI_FILES, "[.]test[.]ts$"],
       },
+      to: { path: CLI_FILES },
     },
     {
       name: "src-not-from-tests",
