@@ -5,6 +5,7 @@ import pkg from "./package.json" with { type: "json" };
 import {
   E2E_TESTS,
   LOCAL_TESTS,
+  TEMPLATE_FILES,
   TOOLING_TESTS,
 } from "./scripts/lint-ratchet-config.ts";
 
@@ -17,6 +18,7 @@ import {
 //            part of the package, so out of scope for the e2e move.
 // - legacy:  the unit tests next to the code in src/. They move to tests/
 //            under the test ratchet (scripts/lint-ratchet.ts) and only shrink.
+//            The init templates' own tests are not among them.
 //
 // tests/local/ is left out of all three: it needs real Docker and Podman, so
 // `npm test` and CI never run it. vitest.local.config.ts runs it
@@ -46,7 +48,13 @@ export const entryAliases = await Promise.all(
 export const coverage = {
   provider: "v8" as const,
   include: ["src/**/*.ts"],
-  exclude: ["src/**/*.test.ts", "src/testSetup.ts", "src/testGlobalSetup.ts"],
+  exclude: [
+    "src/**/*.test.ts",
+    "src/testSetup.ts",
+    "src/testGlobalSetup.ts",
+    // Scaffolded by `sandcastle init`, not part of the package.
+    ...TEMPLATE_FILES,
+  ],
 };
 
 // The Windows CI runner is slow to start git, and can stall for 5 to 10 s.
@@ -88,7 +96,14 @@ export default defineConfig({
         },
       },
       {
-        test: { name: "legacy", include: ["src/**/*.test.ts"], setupFiles },
+        test: {
+          name: "legacy",
+          include: ["src/**/*.test.ts"],
+          // A template's own tests run in the app init scaffolds:
+          // tests/initInngestTemplate.test.ts runs them there.
+          exclude: [...configDefaults.exclude, ...TEMPLATE_FILES],
+          setupFiles,
+        },
       },
     ],
   },
