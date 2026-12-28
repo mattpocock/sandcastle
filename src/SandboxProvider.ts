@@ -5,6 +5,11 @@
  * handles worktree creation, git mount resolution, and commit extraction.
  */
 
+import type {
+  BindMountSandboxHandle,
+  ExecResult,
+} from "./v1/agent/BindMountSandboxHandle.js";
+
 export type {
   BindMountBranchStrategy,
   BranchStrategy,
@@ -19,14 +24,12 @@ export {
   createIsolatedSandboxProvider,
 } from "./createSandboxProvider.js";
 
-// The handle the 0.x agent session storage reads and writes through, so it
+// The handle the agent session storage reads and writes through, which
 // lives beside it.
-import type {
+export type {
   BindMountSandboxHandle,
   ExecResult,
 } from "./v1/agent/BindMountSandboxHandle.js";
-
-export type { BindMountSandboxHandle, ExecResult };
 
 /** Options passed to a bind-mount provider's `create` function. */
 export interface BindMountCreateOptions {

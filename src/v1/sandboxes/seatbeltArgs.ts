@@ -2,7 +2,6 @@ import { realpath } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { SANDBOX_EXEC } from "../native/seatbeltPreflight.js";
-import { sandboxExecArgs } from "../native/seatbeltProfile.js";
 import { LIFELINE_FD } from "./localKeeperServer.js";
 import type { LocalSetup } from "./localProviderSandbox.js";
 import type { LocalSandboxFolder } from "./localSandboxState.js";
@@ -15,7 +14,11 @@ import {
 } from "./localToolchain.js";
 import { hostDeveloperDirRoots } from "./seatbeltDeveloperDir.js";
 import type { SeatbeltPolicy } from "./seatbeltPolicy.js";
-import { SYSTEM_READ_ROOTS, sandboxPolicy } from "./seatbeltPolicy.js";
+import {
+  SYSTEM_READ_ROOTS,
+  sandboxExecArgs,
+  sandboxPolicy,
+} from "./seatbeltPolicy.js";
 
 // The argv and env of each seatbelt() command: `sandbox-exec` with the
 // sandbox's profile, run by its keeper. Seatbelt can't remap paths, so the
