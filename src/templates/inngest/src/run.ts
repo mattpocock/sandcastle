@@ -84,7 +84,8 @@ const close = async <Native>(
     await sandbox?.close();
     return { status: "finished", report: finished.report };
   }
-  const unsignedReport = (await sandbox?.status())?.detached?.finishReport;
+  const status = await sandbox?.status();
+  const unsignedReport = status?.detached?.finishReport;
   await sandbox?.close();
   return unsignedReport === undefined
     ? { status: "no-report" }

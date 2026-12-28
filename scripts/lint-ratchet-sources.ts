@@ -187,11 +187,7 @@ export const collectMatchObjectUndefined = async (): Promise<Violation[]> => {
 
 const TEST_FILE = /\.test\.[cm]?tsx?$/u;
 
-/**
- * Each test file outside tests/, the tooling tests and the init templates,
- * once. A template's own tests ship in the app it scaffolds, and an e2e test
- * runs them there.
- */
+/** Each test file outside tests/, the tooling tests and the init templates (their tests run in the scaffolded app), once. */
 export const collectLegacyTests = async (): Promise<Violation[]> => {
   const listed = await listFiles();
   return listed

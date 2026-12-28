@@ -91,7 +91,7 @@ if (built.output.pr !== undefined) {
 }
 ```
 
-To run the steps across a serverless or queue-driven workflow instead, detach after each `start`, verify the finish report with that task's `outputs`, and reattach for the next step.
+To run the steps across a serverless or queue-driven workflow instead, detach after each `start`, verify the finish report with that task's `outputs`, and reattach for the next step. [Run tasks from a serverless API with Inngest](./inngest.md) scaffolds an app that does it for one task.
 
 ## Options every task takes
 

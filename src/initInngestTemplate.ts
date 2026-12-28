@@ -1,5 +1,5 @@
 import { FileSystem } from "@effect/platform";
-import { Effect, Schema } from "effect";
+import { Effect, pipe, Schema } from "effect";
 import type { Option } from "effect";
 import { dirname, join } from "node:path";
 import { styleText } from "node:util";
@@ -76,12 +76,12 @@ const templateFiles = (
     const entries = yield* fs
       .readDirectory(templateDir, { recursive: true })
       .pipe(Effect.mapError(toInitError));
-    const files = yield* Effect.filter(entries, (entry) =>
+    const isFile = (entry: string) =>
       fs.stat(join(templateDir, entry)).pipe(
         Effect.map((info) => info.type === "File"),
         Effect.mapError(toInitError),
-      ),
-    );
+      );
+    const files = yield* pipe(entries, Effect.filter(isFile));
     return files.filter((file) => file !== MANIFEST);
   });
 

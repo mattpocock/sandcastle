@@ -12,8 +12,17 @@ export type Setup = (sandbox: Sandbox, repo: string) => Promise<string>;
 const CREDENTIAL_HELPER =
   '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f';
 
-/** The default setup: clone `repo` into `repo/` with the sandbox's `GH_TOKEN`. */
+// Installs Claude Code when the image has none. Bake it into your snapshot
+// instead, and this is a no-op that saves the start step the install.
+const INSTALL_CLAUDE_CODE =
+  "command -v claude >/dev/null || npm install --global --silent @anthropic-ai/claude-code";
+
+/**
+ * The default setup: install Claude Code if the image lacks it, then clone
+ * `repo` into `repo/` with the sandbox's `GH_TOKEN`.
+ */
 export const cloneRepo: Setup = async (sandbox, repo) => {
+  await sandbox.exec(INSTALL_CLAUDE_CODE);
   await sandbox.exec({
     command: `git -c credential.helper='${CREDENTIAL_HELPER}' clone --quiet -- "$REPO" repo`,
     env: { REPO: repo },

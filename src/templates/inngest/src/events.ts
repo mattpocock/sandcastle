@@ -1,21 +1,23 @@
 import type { FinishReport } from "@ai-hero/sandcastle";
 import { eventType, staticSchema } from "inngest";
 
+// Inngest wants event data to be a Record, so each interface extends one.
+
 /** What starts a run: the repo to clone and the prompt to run on it. */
-export type RunRequested = {
+export interface RunRequested extends Record<string, unknown> {
   /** The repo's clone URL, e.g. `https://github.com/acme/widgets.git`. */
   readonly repo: string;
   /** What the agent should do, in your words. */
   readonly prompt: string;
-};
+}
 
 /** What the webhook route sends once a run's finish report checks out. */
-export type RunFinished = {
+export interface RunFinished extends Record<string, unknown> {
   /** The sandbox the report came from: the wait matches on it. */
   readonly sandboxId: string;
   /** The verified report, minus its output tails if they made it too big. */
   readonly report: FinishReport;
-};
+}
 
 /** Send this event to start a run. */
 export const runRequested = eventType("sandcastle/run.requested", {
