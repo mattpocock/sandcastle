@@ -5,11 +5,7 @@ import { fileURLToPath } from "node:url";
 // self-contained file, dist/keeper.js. Built, this module sits in dist/ or
 // a directory below it; run from source (the repo's own tests), it's
 // src/sandboxes/ and the program comes from the last build.
-const CANDIDATES = [
-  "./keeper.js",
-  "../keeper.js",
-  "../../dist/keeper.js",
-];
+const CANDIDATES = ["./keeper.js", "../keeper.js", "../../dist/keeper.js"];
 
 /** The keeper program's path, for `node <path> <folder>`. */
 export const keeperProgram = async (): Promise<string> => {
