@@ -36,5 +36,5 @@ There is no package-manager flag. It is detected from `packageManager`, then the
 
 Fill in `.sandcastle/.env`, then `npx tsx .sandcastle/main.ts` from the world's project root. The sandbox starts empty, so add a clone `sandbox.exec` before the session if the prompt needs the repo. Proof: the agent's final message on stdout, and no sandbox left behind (`bwrap`/`host`: no process; docker/podman: no `sandcastle.` labelled container; remote: the vendor dashboard or CLI).
 
-- **docker/podman:** replace `my-agent-image` in the main file with an image that has Node, git and the agent CLI (see `docs/reference/docker.md`).
+- **docker/podman:** replace `my-agent-image` in the main file with an image that has Node, git and the agent CLI (see `docs/guide/sandboxes-docker.md`).
 - **Remote providers:** install the vendor SDK in the world first (init prints the command), and put the credentials in `.sandcastle/.env`.

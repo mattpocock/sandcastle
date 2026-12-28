@@ -167,4 +167,4 @@ For a new agent provider `foo`:
 - [ ] Public export from [`src/index.ts`](../../src/index.ts): the `foo` factory and the `FooOptions` type.
 - [ ] `AGENT_REGISTRY` entry in [`src/initAgents.ts`](../../src/initAgents.ts).
 - [ ] Changeset in `.changeset/` (patch, since pre-1.0). See [`CLAUDE.md`](../../CLAUDE.md).
-- [ ] `docs/reference/` and `README.md` updated if they mention the list of supported agents.
+- [ ] `docs/guide/` and `README.md` updated if they mention the list of supported agents.

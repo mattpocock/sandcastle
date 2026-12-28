@@ -1,0 +1,24 @@
+{
+  "start": "quick-start",
+  "groups": [
+    {
+      "title": "Guides",
+      "pages": ["agent-config", "bundled-tasks"]
+    },
+    {
+      "title": "Reference",
+      "pages": [
+        "sandboxes-bwrap",
+        "sandboxes-seatbelt",
+        "sandboxes-docker",
+        "sandboxes-podman",
+        "sandboxes-e2b",
+        "sandboxes-modal",
+        "sandboxes-sprites",
+        "sandboxes-vercel",
+        "sandboxes-host"
+      ]
+    }
+  ],
+  "offMenu": []
+}

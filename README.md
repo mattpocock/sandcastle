@@ -49,11 +49,12 @@ console.log(result.finalMessage);
 
 ## Documentation
 
-The docs live in [`docs/reference`](./docs/reference):
+The docs live in [`docs/guide`](./docs/guide):
 
-- Sandbox providers: [Bubblewrap](./docs/reference/bwrap.md), [Seatbelt](./docs/reference/seatbelt.md), [Docker](./docs/reference/docker.md), [Podman](./docs/reference/podman.md), [E2B](./docs/reference/e2b.md), [Fly.io Sprites](./docs/reference/sprites.md), [Modal](./docs/reference/modal.md), [Vercel](./docs/reference/vercel.md), [Host](./docs/reference/host.md)
-- Agents: [Typed agent configuration](./docs/reference/agent-config.md)
-- Tasks: [Bundled tasks](./docs/reference/bundled-tasks.md) (`@ai-hero/sandcastle/tasks`)
+- Start here: [Quick start](./docs/guide/quick-start.md)
+- Sandbox providers: [Bubblewrap](./docs/guide/sandboxes-bwrap.md), [Seatbelt](./docs/guide/sandboxes-seatbelt.md), [Docker](./docs/guide/sandboxes-docker.md), [Podman](./docs/guide/sandboxes-podman.md), [E2B](./docs/guide/sandboxes-e2b.md), [Fly.io Sprites](./docs/guide/sandboxes-sprites.md), [Modal](./docs/guide/sandboxes-modal.md), [Vercel](./docs/guide/sandboxes-vercel.md), [Host](./docs/guide/sandboxes-host.md)
+- Agents: [Typed agent configuration](./docs/guide/agent-config.md)
+- Tasks: [Bundled tasks](./docs/guide/bundled-tasks.md) (`@ai-hero/sandcastle/tasks`)
 - Testing: `fakeSandbox()` and `fakeAgent()` from `@ai-hero/sandcastle/testing`
 
 ## Development

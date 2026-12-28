@@ -86,7 +86,9 @@
     "preapi:report": "tsx scripts/ensure-build.ts",
     "api:report": "tsx scripts/api-report.ts",
     "skills:check-mirror": "tsx scripts/check-skills-mirror.ts",
-    "agent-config": "tsx scripts/agent-config.ts"
+    "agent-config": "tsx scripts/agent-config.ts",
+    "docs:links": "tsx scripts/docs-links.ts",
+    "docs:urls": "tsx scripts/docs-urls.ts"
   },
   "keywords": [
     "cli",
@@ -113,6 +115,7 @@
     "@effect/printer-ansi": "^0.48.0",
     "@fly/sprites": "^0.2.4",
     "@microsoft/api-extractor": "^7.60.1",
+    "@sindresorhus/slugify": "^2.2.1",
     "@types/node": "^25.5.0",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vercel/sandbox": "^4.1.0",

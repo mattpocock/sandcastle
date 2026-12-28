@@ -2,7 +2,7 @@
 
 > Pre-release: `@ai-hero/sandcastle/sandboxes/podman` may still change.
 
-`podman()` makes sandboxes that are Podman containers on your own machine, rootless by default. It's a drop-in for the remote providers, and works like [`docker()`](./docker.md): the same handle, the same empty working directory you clone into, and the same `detach`, `reattachSandbox` and `status()`. Nothing of the host is mounted into the container.
+`podman()` makes sandboxes that are Podman containers on your own machine, rootless by default. It's a drop-in for the remote providers, and works like [`docker()`](./sandboxes-docker.md): the same handle, the same empty working directory you clone into, and the same `detach`, `reattachSandbox` and `status()`. Nothing of the host is mounted into the container.
 
 ```ts
 import { createSandbox, claudeCode } from "@ai-hero/sandcastle";
@@ -58,7 +58,7 @@ Bring an image with:
 - the agent's CLI (`claude` for `claudeCode`, and so on);
 - `gh`, if your tasks open pull requests.
 
-Sandcastle has no command that builds an image. The minimal Dockerfile on the [Docker page](./docker.md#the-image), or the fuller one under [Building your own image](./docker.md#building-your-own-image), works as is: build it with `podman build -t my-agent-image .` and pass `image: "localhost/my-agent-image"`. Or install what's missing with a setup `exec` after create, with `sudo: true` for root.
+Sandcastle has no command that builds an image. The minimal Dockerfile on the [Docker page](./sandboxes-docker.md#the-image), or the fuller one under [Building your own image](./sandboxes-docker.md#building-your-own-image), works as is: build it with `podman build -t my-agent-image .` and pass `image: "localhost/my-agent-image"`. Or install what's missing with a setup `exec` after create, with `sudo: true` for root.
 
 Commands run as the image's user (or `create.user`), and `sudo: true` runs one as root (in a rootless container, root in its user namespace). The working directory is `$HOME/workspace` (for the `node` user, `/home/node/workspace`), or `/workspace` when the image runs as root. It's empty at create.
 

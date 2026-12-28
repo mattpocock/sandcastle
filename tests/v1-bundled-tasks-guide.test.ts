@@ -8,11 +8,11 @@ import { describe, expect, it } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "..");
 const page = readFileSync(
-  path.join(root, "docs/reference/bundled-tasks.md"),
+  path.join(root, "docs/guide/bundled-tasks.md"),
   "utf8",
 );
 
-describe("docs/reference/bundled-tasks.md: the examples", () => {
+describe("docs/guide/bundled-tasks.md: the examples", () => {
   it.each(["implementAndReview.ts", "sessionTranscript.ts"])(
     "shows tests/examples/%s as it is",
     (file) => {
