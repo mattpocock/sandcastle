@@ -6,14 +6,7 @@ import type { Sandbox } from "@ai-hero/sandcastle/v1";
 import { createSandbox } from "@ai-hero/sandcastle/v1";
 import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
 import { fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
-import {
-  general,
-  implement,
-  implementSpec,
-  merge,
-  review,
-} from "@ai-hero/sandcastle/v1/tasks";
-import { git, graphChooser } from "./helpers/specWorld.js";
+import { general, implement, review } from "@ai-hero/sandcastle/v1/tasks";
 import { bareRepo, pathWithout, stubClaude } from "./helpers/taskWorld.js";
 
 // The bundled tasks that read or open pull requests need the GitHub CLI in
@@ -42,7 +35,6 @@ describe.skipIf(process.platform === "win32")(
       rootDir = await mkdtemp(path.join(tmpdir(), "sandcastle-v1-gh-"));
       provider = fakeSandbox({ rootDir: path.join(rootDir, "sandboxes") });
       origin = await bareRepo(rootDir);
-      git(origin, "branch", "integration", "main");
     });
 
     afterEach(async () => {
@@ -58,30 +50,12 @@ describe.skipIf(process.platform === "win32")(
       return createSandbox({
         provider,
         env: { PATH: await pathWithout(rootDir, "gh", claude.env.PATH) },
-        timeLimitMinutes: implementSpec.limits.timeLimitMinutes,
+        timeLimitMinutes: implement.limits.timeLimitMinutes,
       });
     };
 
     const work = async (sandbox: Sandbox): Promise<string[]> =>
       readdir(path.join(provider.pathOf(sandbox.sandboxId), "work"));
-
-    it("implementSpec rejects before it pushes its integration branch", async () => {
-      const sandbox = await withoutGh();
-
-      await expect(
-        implementSpec.start(sandbox, {
-          repo: origin,
-          spec: "7",
-          githubToken: TOKEN,
-          skillsContext: GITHUB,
-          chooser: graphChooser({ A: [] }),
-        }),
-      ).rejects.toThrow(/^implementSpec: the sandbox has no `gh` on its PATH/u);
-      expect(git(origin, "branch", "--format=%(refname:short)")).toBe(
-        "integration\nmain",
-      );
-      await expect(work(sandbox)).resolves.toStrictEqual([]);
-    });
 
     it.each([
       {
@@ -104,17 +78,6 @@ describe.skipIf(process.platform === "win32")(
             pr: 5,
           }),
       },
-      {
-        name: "merge",
-        start: async (sandbox: Sandbox) =>
-          merge.start(sandbox, {
-            repo: origin,
-            githubToken: TOKEN,
-            skillsContext: GITHUB,
-            from: 5,
-            into: "integration",
-          }),
-      },
     ])("$name rejects before it clones", async ({ name, start }) => {
       const sandbox = await withoutGh();
 
@@ -124,18 +87,9 @@ describe.skipIf(process.platform === "win32")(
       await expect(work(sandbox)).resolves.toStrictEqual([]);
     });
 
-    it("merge from a branch and general start without gh", async () => {
+    it("general starts without gh", async () => {
       const sandbox = await withoutGh();
 
-      const merging = await merge.start(sandbox, {
-        repo: origin,
-        githubToken: TOKEN,
-        skillsContext: GITHUB,
-        from: "main",
-        into: "integration",
-        name: "merge-branch",
-      });
-      await merging.wait().catch(() => undefined);
       const generic = await general.start(sandbox, {
         prompt: "Say ok.",
         skillsContext: GITHUB,
