@@ -300,6 +300,48 @@ describe.skipIf(process.platform === "win32")("follow() (v1)", () => {
     expect(files).not.toContain(token);
   }, 30_000);
 
+  it("never shows a value the session's redact names, from the held handle or a reattached one", async () => {
+    const token = "tok-session-redact-secret";
+    const password = "hunter2-session-redact";
+    const sandbox = await createSandbox({ provider });
+    await sandbox.session({
+      name: "masked",
+      agent: fakeAgent({
+        lines: [
+          init("s-masked"),
+          toolUse(`curl -H "Authorization: ${token}" https://example.com`),
+          assistant(`The password is "${password}".`),
+        ],
+      }),
+      prompt: "Go.",
+      env: { API_TOKEN: token },
+      redact: { envVars: ["API_TOKEN"], values: [password] },
+    });
+    const masked = [
+      {
+        type: "toolCall",
+        name: "Bash",
+        args: 'curl -H "Authorization: [REDACTED]" https://example.com',
+      },
+      { type: "text", text: 'The password is "[REDACTED]".' },
+    ];
+
+    const held = await readAll(sandbox.follow({ session: "masked" }));
+    const later = await reattach({
+      provider: fakeSandbox({ rootDir }),
+      sandboxId: sandbox.sandboxId,
+    });
+    const reattached = await readAll(later.follow({ session: "masked" }));
+
+    expect(held.map((event) => withoutTime(event))).toStrictEqual(masked);
+    expect(reattached.map((event) => withoutTime(event))).toStrictEqual(masked);
+    const files = await readAllFiles(
+      supervisorDir(provider, sandbox.sandboxId),
+    );
+    expect(files).not.toContain(password);
+    expect(files).not.toContain(token);
+  }, 30_000);
+
   it("rejects a session it can't pick, a bad from, and a sandbox that has ended", async () => {
     const sandbox = await createSandbox({ provider });
     const done = fakeAgent({ lines: [init("s-done"), assistant("Done.")] });
