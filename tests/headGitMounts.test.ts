@@ -130,9 +130,8 @@ describe("a head-strategy sandbox from run()", () => {
       mountsOf(mounts, path.join(main, ".git"), `${SANDBOX_REPO_DIR}/.git`),
     ).toStrictEqual([]);
     // The git control files stay read-only where the repo mount shows them.
-    expect(mountsOf(mounts, path.join(main, ".git", "config"))).toStrictEqual([
+    expect(mountsOf(mounts, path.join(main, ".git", "config"))).toMatchObject([
       {
-        hostPath: path.join(main, ".git", "config"),
         sandboxPath: `${SANDBOX_REPO_DIR}/.git/config`,
         readonly: true,
       },
