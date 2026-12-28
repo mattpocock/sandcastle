@@ -36,7 +36,7 @@ import type { SandboxHooks } from "./SandboxLifecycle.js";
 import {
   reuseSandboxFactoryLayer,
   SANDBOX_REPO_DIR,
-  resolveGitMounts,
+  resolveHeadGitMounts,
   resolveNewWorktreeGitMounts,
 } from "./SandboxFactory.js";
 import type { MountEntry, SandboxService } from "./SandboxFactory.js";
@@ -929,7 +929,7 @@ interface StartProviderSandboxOptions {
 
 /**
  * The git mounts for a sandbox on `worktreePath`. Under head that is the host
- * repo itself, so its own `.git` is mounted, as `run()` does; a repo whose
+ * repo itself, whose `.git` comes with it, as `run()` does; a repo whose
  * `.git` can't be read fails, since the agent could commit nothing.
  */
 const resolveSandboxGitMounts = ({
@@ -938,7 +938,7 @@ const resolveSandboxGitMounts = ({
   branchStrategy,
 }: StartProviderSandboxOptions) =>
   branchStrategy?.type === "head"
-    ? resolveGitMounts(join(worktreePath, ".git")).pipe(
+    ? resolveHeadGitMounts(worktreePath).pipe(
         Effect.mapError(
           (e) =>
             new WorktreeError({
