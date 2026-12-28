@@ -97,6 +97,14 @@ export E2B_API_KEY=<key>
 
 The E2B API key `e2b()` creates sandboxes with, [read on the host](./kinds-of-sandbox.md#isolated-sandbox-provider) ([Run Sandcastle on E2B](./guide-e2b.md#2-set-your-api-key)). The `apiKey` option wins over it.
 
+## `E2B_DOMAIN`
+
+```bash
+export E2B_DOMAIN=<domain>
+```
+
+The domain of the E2B-compatible API that `e2b()` calls, [read on the host](./kinds-of-sandbox.md#isolated-sandbox-provider) by the E2B SDK ([Run Sandcastle on E2B](./guide-e2b.md#2-set-your-api-key)). The `domain` option wins over it. Leave it unset for E2B's hosted service (`e2b.app`).
+
 ## `DAYTONA_API_KEY`
 
 ```bash

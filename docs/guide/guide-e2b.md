@@ -27,6 +27,8 @@ export E2B_API_KEY=<key>
 
 Keep it out of `.sandcastle/.env`. [Environment variables](./environment-variables.md) says why. To pass the key in code instead, set the `apiKey` option of [`E2BOptions`](./sandboxes-e2b.md#e2boptions).
 
+If you use a self-hosted or E2B-compatible endpoint, also set [`E2B_DOMAIN`](./environment-variables.md#e2b-domain) in your shell (or the `domain` option of [`E2BOptions`](./sandboxes-e2b.md#e2boptions)).
+
 ## 3. Pick a template with your agent's CLI
 
 E2B's default template has no agent CLI. Pick a template that ships one: `"claude"` for [`claudeCode()`](./agent-provider-api.md#claudecode), or `"codex"` for [`codex()`](./agent-provider-api.md#codex). In your main file, pass the template to [`e2b()`](./sandboxes-e2b.md#e2b). Pass [`e2b()`](./sandboxes-e2b.md#e2b) as the `sandbox` option of [`run()`](./run.md#run):
