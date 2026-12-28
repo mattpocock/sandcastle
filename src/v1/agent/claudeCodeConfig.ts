@@ -1,6 +1,6 @@
 import type { OwnedConfigKey } from "./agentConfigOwnedKeys.js";
 import { assertNoOwnedConfigKeys } from "./agentConfigOwnedKeys.js";
-import type { ClaudeCodeSettingsJson } from "./generated/claudeCodeConfig.js";
+import type { ClaudeCodeSettingsJson } from "../../generated/claudeCodeConfig.js";
 
 /**
  * `T` without the keys `K`. Unlike `Omit`, it keeps an index signature next to

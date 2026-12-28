@@ -13,7 +13,7 @@ import {
   transferClaudeSession,
   transferCodexSession,
   transferPiSession,
-} from "./SessionStore.js";
+} from "./v1/agent/SessionStore.js";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";

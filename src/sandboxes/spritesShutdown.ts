@@ -5,7 +5,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { registerShutdown } from "../shutdownRegistry.js";
+import { registerShutdown } from "../v1/util/shutdownRegistry.js";
 
 /** Deletes the Sprite at `process.argv[1]`, with the token from the env. */
 const DELETE_SCRIPT =

@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { registerShutdown } from "./shutdownRegistry.js";
+import { registerShutdown } from "./v1/util/shutdownRegistry.js";
 
 /**
  * Run a shell command on the host and resolve with its output, like

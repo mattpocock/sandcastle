@@ -13,7 +13,7 @@ import { createBindMountSandboxProvider } from "./SandboxProvider.js";
 import type { BindMountSandboxHandle, ExecResult } from "./SandboxProvider.js";
 import { SANDBOX_REPO_DIR } from "./SandboxFactory.js";
 import type { MountEntry } from "./SandboxFactory.js";
-import { claudeCode } from "./AgentProvider.js";
+import { claudeCode } from "./v1/agent/AgentProvider.js";
 import { execAsync } from "./testExec.js";
 
 const mockPatchGitMountsForWindows = vi.fn<

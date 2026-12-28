@@ -20,7 +20,7 @@ import {
   nextPollMs,
   procStatFile,
   startTimeOf,
-} from "../bwrapProcess.js";
+} from "../v1/native/bwrapProcess.js";
 import type { BindMountSandboxHandle, ExecResult } from "../SandboxProvider.js";
 import { abortable } from "./abortableExec.js";
 import type { StartedCommand } from "./abortableExec.js";

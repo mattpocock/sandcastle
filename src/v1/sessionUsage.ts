@@ -2,8 +2,8 @@ import { readFile, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { Effect } from "effect";
-import type { AgentProvider, IterationUsage } from "../AgentProvider.js";
-import { encodeProjectPath } from "../SessionStore.js";
+import type { AgentProvider, IterationUsage } from "./agent/AgentProvider.js";
+import { encodeProjectPath } from "./agent/SessionStore.js";
 import type { StreamState } from "./sessionStream.js";
 
 // Inside the sandbox, after a session ends: its token usage. Claude Code's

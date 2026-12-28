@@ -1,4 +1,4 @@
-import type { AgentProvider } from "./AgentProvider.js";
+import type { AgentProvider } from "./v1/agent/AgentProvider.js";
 import { ForkNotSupportedError } from "./errors.js";
 import type { SandboxProvider } from "./SandboxProvider.js";
 

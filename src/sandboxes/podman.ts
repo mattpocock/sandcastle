@@ -9,7 +9,10 @@
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createBindMountSandboxProvider } from "../SandboxProvider.js";
-import { checkedRunArgs, PODMAN_OWNED_RUN_FLAGS } from "../engineRunArgs.js";
+import {
+  checkedRunArgs,
+  PODMAN_OWNED_RUN_FLAGS,
+} from "../v1/engine/engineRunArgs.js";
 import { engineExec } from "./engineExec.js";
 import { engineNotInstalled, inspectImage } from "./engineImage.js";
 import type {
@@ -18,17 +21,17 @@ import type {
   BindMountSandboxHandle,
 } from "../SandboxProvider.js";
 import type { MountConfig, SelinuxLabel } from "../mountUtils.js";
-import type { LinuxCapability } from "../LinuxCapability.js";
+import type { LinuxCapability } from "../v1/engine/LinuxCapability.js";
 import {
   defaultImageName,
   resolveUserMounts,
   formatVolumeMount,
   processFileMountParents,
 } from "../mountUtils.js";
-import { registerShutdown } from "../shutdownRegistry.js";
+import { registerShutdown } from "../v1/util/shutdownRegistry.js";
 import { runWatchedContainer } from "./containerWatcher.js";
 
-export type { LinuxCapability } from "../LinuxCapability.js";
+export type { LinuxCapability } from "../v1/engine/LinuxCapability.js";
 
 export interface PodmanOptions {
   /** Podman image name (default: derived from repo directory name). */

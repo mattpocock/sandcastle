@@ -2,12 +2,12 @@ import { posix } from "node:path";
 import type {
   SeatbeltPolicy,
   SeatbeltPolicyInput,
-} from "../../seatbeltProfile.js";
-import { containerEngineFilters } from "../../seatbeltContainerEngines.js";
-import { buildSeatbeltPolicy } from "../../seatbeltProfile.js";
+} from "../native/seatbeltProfile.js";
+import { containerEngineFilters } from "../native/seatbeltContainerEngines.js";
+import { buildSeatbeltPolicy } from "../native/seatbeltProfile.js";
 
-export type { SeatbeltPolicy } from "../../seatbeltProfile.js";
-export { SYSTEM_READ_ROOTS } from "../../seatbeltProfile.js";
+export type { SeatbeltPolicy } from "../native/seatbeltProfile.js";
+export { SYSTEM_READ_ROOTS } from "../native/seatbeltProfile.js";
 
 // The Seatbelt profile of a v1 seatbelt() sandbox: 0.x's deny-by-default
 // profile (seatbeltProfile.ts), re-scoped from a worktree to the sandbox's

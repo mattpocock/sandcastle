@@ -2,7 +2,7 @@ import type { ChildProcessByStdio } from "node:child_process";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import type { Readable, Writable } from "node:stream";
-import { BoundedTail, MAX_TAIL_CHARS } from "../../boundedTail.js";
+import { BoundedTail, MAX_TAIL_CHARS } from "../util/boundedTail.js";
 
 // Running a container engine's CLI (`docker`, `podman`) on the host. Nothing
 // here knows which engine it is: the engine is only the CLI's name and what

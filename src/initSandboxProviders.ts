@@ -1,5 +1,5 @@
-import { assertBwrapUsable } from "./bwrapPreflight.js";
-import { assertSeatbeltUsable } from "./seatbeltPreflight.js";
+import { assertBwrapUsable } from "./v1/native/bwrapPreflight.js";
+import { assertSeatbeltUsable } from "./v1/native/seatbeltPreflight.js";
 import { bwrapRunsHostCommand } from "./v1/sandboxes/bwrapArgs.js";
 import { seatbeltRunsHostCommand } from "./v1/sandboxes/seatbeltArgs.js";
 

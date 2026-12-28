@@ -3,9 +3,9 @@
 import type { Sandbox as E2BSandbox } from "e2b";
 import type { SandboxProvider } from "../SandboxProvider.js";
 import { createSandboxProvider } from "../SandboxProvider.js";
-import { assertNoOwnedOptions } from "../../agentConfigOwnedKeys.js";
-import { VERSION } from "../../version.js";
-import type { OwnedConfigKey } from "../../agentConfigOwnedKeys.js";
+import { assertNoOwnedOptions } from "../agent/agentConfigOwnedKeys.js";
+import { VERSION } from "../util/version.js";
+import type { OwnedConfigKey } from "../agent/agentConfigOwnedKeys.js";
 import type { E2BConnection, E2BCreateOptions } from "./e2bSandbox.js";
 import {
   createE2BSandbox,

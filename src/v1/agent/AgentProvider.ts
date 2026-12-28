@@ -29,9 +29,9 @@ import {
   transferPiSession,
 } from "./SessionStore.js";
 import type { HostSessionLookup, SessionInterchange } from "./SessionStore.js";
-import type { BindMountSandboxHandle } from "./SandboxProvider.js";
+import type { BindMountSandboxHandle } from "./BindMountSandboxHandle.js";
 import type { ContextWindow } from "./ContextWindow.js";
-import { ForkNotSupportedError } from "./errors.js";
+import { ForkNotSupportedError } from "./ForkNotSupportedError.js";
 import type { CodexConfig } from "./codexConfig.js";
 import { assertNoOwnedCodexKeys, codexConfigOverrides } from "./codexConfig.js";
 import type { ClaudeCodeConfig } from "./claudeCodeConfig.js";

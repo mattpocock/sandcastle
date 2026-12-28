@@ -1,6 +1,7 @@
-// Import boundaries for the end-to-end tests. Run by `npm run lint`, and held
-// to scripts/test-baseline.json by the test ratchet (scripts/lint-ratchet.ts).
-// See .sandcastle/CODING_STANDARDS.md, "Where tests live".
+// Import boundaries for the end-to-end tests, and between v1 and the 0.x
+// code. Run by `npm run lint`, and held to scripts/test-baseline.json by the
+// test ratchet (scripts/lint-ratchet.ts). See .sandcastle/CODING_STANDARDS.md,
+// "Where tests live".
 
 import { fileURLToPath } from "node:url";
 
@@ -40,6 +41,17 @@ const config = {
       to: {
         path: ENTRY_POINTS,
         dependencyTypesNot: ["aliased-tsconfig-paths"],
+      },
+    },
+    {
+      name: "v1-not-from-0x",
+      comment:
+        "v1 (src/v1.ts and src/v1/) runs on its own code: it never imports the 0.x modules elsewhere in src/, so they can go without touching v1. The 0.x code may import v1's. src/generated/ (the agent config types scripts/agent-config.ts writes) is shared.",
+      severity: "error",
+      from: { path: "^src/(v1[.]ts$|v1/)" },
+      to: {
+        path: "^src/",
+        pathNot: ["^src/v1[.]ts$", "^src/v1/", "^src/generated/"],
       },
     },
     {

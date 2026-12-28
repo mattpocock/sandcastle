@@ -11,8 +11,8 @@ import type {
   IsolatedSandboxHandle,
   IsolatedSandboxProvider,
 } from "../SandboxProvider.js";
-import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
-import { MAX_TAIL_CHARS } from "../boundedTail.js";
+import { assertNoOwnedOptions } from "../v1/agent/agentConfigOwnedKeys.js";
+import { MAX_TAIL_CHARS } from "../v1/util/boundedTail.js";
 import { copyInToSandbox, createWorkspaceFolder } from "./daytonaFiles.js";
 import {
   cancellable,

@@ -22,7 +22,7 @@ const TYPES_FILE = "package/dist/v2/gen/types.gen.d.ts";
 const UPSTREAM_ROOT = "Config";
 /** The root type's name and doc comment in the generated file. */
 const ROOT_TYPE = "OpenCodeConfigJson";
-const ROOT_DOC = `Every key of OpenCode's \`opencode.json\`, as an object. Generated from the \`v2\` \`${UPSTREAM_ROOT}\` type of a pinned \`${PACKAGE}\`, the same schema \`opencode.ai/config.json\` serves. Strict at the top level, so an unknown key there is a type error. The public \`OpenCodeConfig\` (\`src/openCodeConfig.ts\`) is this minus the keys Sandcastle sets itself.`;
+const ROOT_DOC = `Every key of OpenCode's \`opencode.json\`, as an object. Generated from the \`v2\` \`${UPSTREAM_ROOT}\` type of a pinned \`${PACKAGE}\`, the same schema \`opencode.ai/config.json\` serves. Strict at the top level, so an unknown key there is a type error. The public \`OpenCodeConfig\` (\`src/v1/agent/openCodeConfig.ts\`) is this minus the keys Sandcastle sets itself.`;
 
 export const opencodeSource: AgentConfigSource = {
   id: "opencode",

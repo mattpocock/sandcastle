@@ -4,7 +4,7 @@
  */
 
 import type { ExecResult } from "../SandboxProvider.js";
-import { BoundedTail } from "../boundedTail.js";
+import { BoundedTail } from "../v1/util/boundedTail.js";
 import type { ContainerProcess } from "modal";
 
 /** Read a text stream to its end, handing each line to `onLine`. */

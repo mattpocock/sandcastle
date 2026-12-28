@@ -11,8 +11,11 @@ import {
   cursor,
   opencode,
   pi,
-} from "./AgentProvider.js";
-import type { AgentCommandOptions, AgentProvider } from "./AgentProvider.js";
+} from "./v1/agent/AgentProvider.js";
+import type {
+  AgentCommandOptions,
+  AgentProvider,
+} from "./v1/agent/AgentProvider.js";
 import { ForkNotSupportedError } from "./errors.js";
 import type { BindMountSandboxHandle } from "./SandboxProvider.js";
 

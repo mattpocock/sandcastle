@@ -28,7 +28,7 @@ import {
 import type { SandboxProviderEntry } from "./initSandboxProviders.js";
 import { defaultImageName } from "./sandboxes/docker.js";
 import { ConfigDirError, InitError } from "./errors.js";
-import { VERSION } from "./version.js";
+import { VERSION } from "./v1/util/version.js";
 
 // --- Shared options ---
 

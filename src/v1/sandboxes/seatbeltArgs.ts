@@ -1,7 +1,8 @@
 import { realpath } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { SANDBOX_EXEC, sandboxExecArgs } from "../../seatbeltSandbox.js";
+import { SANDBOX_EXEC } from "../native/seatbeltPreflight.js";
+import { sandboxExecArgs } from "../native/seatbeltProfile.js";
 import { LIFELINE_FD } from "./localKeeperServer.js";
 import type { LocalSetup } from "./localProviderSandbox.js";
 import type { LocalSandboxFolder } from "./localSandboxState.js";

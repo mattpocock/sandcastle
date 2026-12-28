@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { DateTime } from "effect";
-import { registerShutdown } from "../../shutdownRegistry.js";
+import { registerShutdown } from "../util/shutdownRegistry.js";
 import type { HostCommand } from "../hostCommand.js";
 import { startHostCommand, taskkill } from "../hostCommand.js";
 import type {
@@ -13,7 +13,7 @@ import type {
   ProviderSandbox,
 } from "../SandboxProvider.js";
 import { commandEnv, hostBaseEnv } from "./hostEnv.js";
-import { forEachLine } from "../../streamLines.js";
+import { forEachLine } from "../util/streamLines.js";
 
 // A host() sandbox: a private folder on this machine, `<rootDir>/<id>/`,
 // holding `workspace/` (the working directory, empty at create), `home/` and

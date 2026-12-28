@@ -23,7 +23,7 @@ import {
 } from "./startSandbox.js";
 import { syncOut } from "./syncOut.js";
 import { patchGitMountsForWindows, removeMountTempDirs } from "./mountUtils.js";
-import { registerShutdown } from "./shutdownRegistry.js";
+import { registerShutdown } from "./v1/util/shutdownRegistry.js";
 import { SANDBOX_REPO_DIR } from "./sandboxService.js";
 import type { MountEntry, SandboxService } from "./sandboxService.js";
 

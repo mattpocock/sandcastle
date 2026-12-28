@@ -24,7 +24,7 @@ const PackageJson = z.object({ claudeCodeVersion: z.string().min(1) });
 /** The upstream interface, and its name in the generated file. */
 const UPSTREAM_TYPE = "Settings";
 const ROOT_TYPE = "ClaudeCodeSettingsJson";
-const ROOT_DOC = `Every key of Claude Code's \`settings.json\`, as an object. Generated from \`interface ${UPSTREAM_TYPE}\` in a pinned \`${PACKAGE}\`, which upstream generates from Claude Code's settings JSON schema. Keeps upstream's \`[k: string]: unknown\` index signature, so a key newer than the generated type still type-checks. The public \`ClaudeCodeConfig\` (\`src/claudeCodeConfig.ts\`) is this minus the keys Sandcastle sets itself.`;
+const ROOT_DOC = `Every key of Claude Code's \`settings.json\`, as an object. Generated from \`interface ${UPSTREAM_TYPE}\` in a pinned \`${PACKAGE}\`, which upstream generates from Claude Code's settings JSON schema. Keeps upstream's \`[k: string]: unknown\` index signature, so a key newer than the generated type still type-checks. The public \`ClaudeCodeConfig\` (\`src/v1/agent/claudeCodeConfig.ts\`) is this minus the keys Sandcastle sets itself.`;
 
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 

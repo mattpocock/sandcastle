@@ -1,6 +1,6 @@
 # Agents
 
-Each is a factory `(model, options?) => AgentProvider` exported from `@ai-hero/sandcastle` (`src/AgentProvider.ts`).
+Each is a factory `(model, options?) => AgentProvider` exported from `@ai-hero/sandcastle` (`src/v1/agent/AgentProvider.ts`).
 
 - **Model:** every run uses the cheapest model. `doctor` prints the whole factory call for it, options included, and `VERIFY_MODEL` overrides the model.
   - Write that call into the main file exactly as printed. `init --model` sets only the model, so after `init`, add any options by hand.
@@ -28,11 +28,11 @@ Declare the agent's key empty (`KEY=`) so the value comes from the shell, and de
 
 - **The run:** exits 0, and the fixed artefact is committed where the strategy says it should be.
 - **The model:** the agent really ran the cheap model. Read it from its own record:
-  - claudeCode writes a session to `~/.claude/projects/<encoded cwd>/` on the host after each run (`src/SessionStore.ts`). In a world that HOME is the world's, so `grep -o '"model":"[^"]*"' <world>/home/.claude/projects/*/*.jsonl` shows the model.
+  - claudeCode writes a session to `~/.claude/projects/<encoded cwd>/` on the host after each run (`src/v1/agent/SessionStore.ts`). In a world that HOME is the world's, so `grep -o '"model":"[^"]*"' <world>/home/.claude/projects/*/*.jsonl` shows the model.
   - pi and codex keep sessions in their own stores.
   - For the others, quote the stream.
 - **Failure:** a non-zero agent exit fails the run with `<provider> exited with code <n>` (`src/Orchestrator.ts:191-204`). Quote it as the evidence.
-- **The success signal in each stream** (`src/AgentProvider.ts`):
+- **The success signal in each stream** (`src/v1/agent/AgentProvider.ts`):
 
   | Agent      | Result event                   |
   | ---------- | ------------------------------ |

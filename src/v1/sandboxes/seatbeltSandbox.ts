@@ -1,5 +1,5 @@
 import { Either, Schema } from "effect";
-import { assertSeatbeltUsable } from "../../seatbeltPreflight.js";
+import { assertSeatbeltUsable } from "../native/seatbeltPreflight.js";
 import type {
   ProviderCreateOptions,
   ProviderSandbox,

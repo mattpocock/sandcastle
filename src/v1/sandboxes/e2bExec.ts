@@ -1,5 +1,5 @@
 import type { CommandHandle, Sandbox as E2BSandbox } from "e2b";
-import { BoundedTail, MAX_TAIL_CHARS } from "../../boundedTail.js";
+import { BoundedTail, MAX_TAIL_CHARS } from "../util/boundedTail.js";
 import type {
   ProviderExecOptions,
   ProviderExecResult,

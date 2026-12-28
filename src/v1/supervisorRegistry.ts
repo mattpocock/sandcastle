@@ -2,7 +2,7 @@ import { createWriteStream } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Effect } from "effect";
-import { shellEscape } from "../AgentProvider.js";
+import { shellEscape } from "./agent/AgentProvider.js";
 import { agentFromDescriptor } from "./agentFromDescriptor.js";
 import type { ReplayFile } from "./fakeAgentReplay.js";
 import type { CarriedSession } from "./supervisorDetach.js";

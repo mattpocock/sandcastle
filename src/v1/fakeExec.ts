@@ -7,7 +7,7 @@ import type {
   ProviderExecResult,
 } from "./SandboxProvider.js";
 import { killGroup, recordGroup } from "./fakeSandboxState.js";
-import { forEachLine } from "../streamLines.js";
+import { forEachLine } from "./util/streamLines.js";
 
 /** Where a fake sandbox's commands run, and with what env. */
 export interface FakeProcessContext {

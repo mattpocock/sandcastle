@@ -5,8 +5,8 @@
  */
 
 import type { Sandbox } from "@vercel/sandbox";
-import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
-import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
+import { assertNoOwnedOptions } from "../v1/agent/agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../v1/agent/agentConfigOwnedKeys.js";
 import { resolveVercelAuth } from "../v1/sandboxes/vercelAuth.js";
 
 /**

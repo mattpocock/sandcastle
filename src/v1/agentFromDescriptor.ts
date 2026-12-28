@@ -1,4 +1,4 @@
-import type { AgentProvider } from "../AgentProvider.js";
+import type { AgentProvider } from "./agent/AgentProvider.js";
 import {
   claudeCode,
   codex,
@@ -6,7 +6,7 @@ import {
   cursor,
   opencode,
   pi,
-} from "../AgentProvider.js";
+} from "./agent/AgentProvider.js";
 import type { AgentDescriptor } from "./supervisorProtocol.js";
 
 // Inside the sandbox: the supervisor rebuilds a session's agent from the

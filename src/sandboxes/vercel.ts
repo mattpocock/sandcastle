@@ -17,7 +17,7 @@ import type {
   IsolatedSandboxProvider,
 } from "../SandboxProvider.js";
 import type { Sandbox as SandboxInstance } from "@vercel/sandbox";
-import { MAX_TAIL_CHARS } from "../boundedTail.js";
+import { MAX_TAIL_CHARS } from "../v1/util/boundedTail.js";
 import {
   assertNoRemovedVercelOptions,
   toCreateParams,

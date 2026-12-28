@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-export type { LinuxCapability } from "../../LinuxCapability.js";
+export type { LinuxCapability } from "../engine/LinuxCapability.js";
 export type { EngineContainer } from "./containerEngine.js";
 export { podman } from "./podmanProvider.js";
 export type { PodmanCreateOptions, PodmanOptions } from "./podmanProvider.js";

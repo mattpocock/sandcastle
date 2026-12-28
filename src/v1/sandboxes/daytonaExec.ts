@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Sandbox as DaytonaSandbox } from "@daytona/sdk";
 import { Data, Effect } from "effect";
-import { shellEscape } from "../../AgentProvider.js";
-import { BoundedTail, MAX_TAIL_CHARS } from "../../boundedTail.js";
+import { shellEscape } from "../agent/AgentProvider.js";
+import { BoundedTail, MAX_TAIL_CHARS } from "../util/boundedTail.js";
 import type {
   ProviderExecOptions,
   ProviderExecResult,

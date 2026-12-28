@@ -1,5 +1,5 @@
 import { Either, Schema } from "effect";
-import { assertBwrapUsable } from "../../bwrapPreflight.js";
+import { assertBwrapUsable } from "../native/bwrapPreflight.js";
 import type {
   ProviderCreateOptions,
   ProviderSandbox,

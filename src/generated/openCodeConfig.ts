@@ -292,7 +292,7 @@ export type AttachmentConfig = {
   image?: ImageAttachmentConfig;
 };
 
-/** Every key of OpenCode's `opencode.json`, as an object. Generated from the `v2` `Config` type of a pinned `@opencode-ai/sdk`, the same schema `opencode.ai/config.json` serves. Strict at the top level, so an unknown key there is a type error. The public `OpenCodeConfig` (`src/openCodeConfig.ts`) is this minus the keys Sandcastle sets itself. */
+/** Every key of OpenCode's `opencode.json`, as an object. Generated from the `v2` `Config` type of a pinned `@opencode-ai/sdk`, the same schema `opencode.ai/config.json` serves. Strict at the top level, so an unknown key there is a type error. The public `OpenCodeConfig` (`src/v1/agent/openCodeConfig.ts`) is this minus the keys Sandcastle sets itself. */
 export type OpenCodeConfigJson = {
   $schema?: string;
   shell?: string;

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Effect, Either, Schema } from "effect";
-import { shellEscape } from "../AgentProvider.js";
+import { shellEscape } from "./agent/AgentProvider.js";
 import { joinInSandbox } from "./sandboxPath.js";
 import { supervisorBundle } from "./supervisorBundle.js";
 import type { Reply, Request } from "./supervisorProtocol.js";

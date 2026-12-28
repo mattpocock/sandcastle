@@ -6,8 +6,8 @@ import type {
 } from "@daytona/sdk";
 import type { SandboxProvider } from "../SandboxProvider.js";
 import { createSandboxProvider } from "../SandboxProvider.js";
-import { assertNoOwnedOptions } from "../../agentConfigOwnedKeys.js";
-import type { OwnedConfigKey } from "../../agentConfigOwnedKeys.js";
+import { assertNoOwnedOptions } from "../agent/agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../agent/agentConfigOwnedKeys.js";
 import type { DaytonaCreateOptions } from "./daytonaSandbox.js";
 import {
   createDaytonaSandbox,

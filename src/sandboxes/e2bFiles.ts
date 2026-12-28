@@ -10,7 +10,7 @@ import { readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Sandbox } from "e2b";
-import { shellEscape } from "../AgentProvider.js";
+import { shellEscape } from "../v1/agent/AgentProvider.js";
 
 /** Upload as a raw body, not multipart (the SDK falls back on an old envd). */
 const OCTET = { useOctetStream: true } as const;

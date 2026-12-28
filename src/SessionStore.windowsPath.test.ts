@@ -1,6 +1,6 @@
 import type * as NodePath from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { claudeSandboxSessionPath } from "./SessionStore.js";
+import { claudeSandboxSessionPath } from "./v1/agent/SessionStore.js";
 
 // Simulate a Windows host: route the bare `join` export to `path.win32.join`,
 // while leaving `posix` untouched. The fix must use `posix.join` for any path

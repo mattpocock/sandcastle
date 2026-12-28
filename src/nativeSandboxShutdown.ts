@@ -1,5 +1,5 @@
 /**
- * A native sandbox's shutdown teardown (src/shutdownRegistry.ts). On
+ * A native sandbox's shutdown teardown (src/v1/util/shutdownRegistry.ts). On
  * SIGINT/SIGTERM nothing calls `close()`, and the registry exits as soon as
  * its teardowns return, so the private dirs are removed synchronously: async
  * removal would never finish. Each does what its provider's `close()` does.
@@ -8,16 +8,16 @@
 /* oxlint-disable node/no-sync -- a shutdown teardown is synchronous (allowlisted in scripts/lint-ratchet-config.ts). */
 
 import { readFileSync, renameSync, rmSync } from "node:fs";
-import type { SandboxProcess } from "./bwrapProcess.js";
+import type { SandboxProcess } from "./v1/native/bwrapProcess.js";
 import {
   isGone,
   nextPollMs,
   procChildrenFile,
   procStatFile,
   startTimeOf,
-} from "./bwrapProcess.js";
+} from "./v1/native/bwrapProcess.js";
 import { movedRoot } from "./seatbeltPrivateDirs.js";
-import { registerShutdown } from "./shutdownRegistry.js";
+import { registerShutdown } from "./v1/util/shutdownRegistry.js";
 
 /** How long a shutdown waits for a killed sandbox's processes to go. */
 const SHUTDOWN_WAIT_MS = 5000;

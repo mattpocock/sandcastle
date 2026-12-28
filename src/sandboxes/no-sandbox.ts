@@ -21,10 +21,10 @@ import type {
 } from "../SandboxProvider.js";
 import { abortable } from "./abortableExec.js";
 import type { StartedCommand } from "./abortableExec.js";
-import { BoundedTail, MAX_TAIL_CHARS } from "../boundedTail.js";
+import { BoundedTail, MAX_TAIL_CHARS } from "../v1/util/boundedTail.js";
 import { planWindowsExec } from "../v1/windowsCommand.js";
 import type { SpawnPlan } from "../v1/windowsCommand.js";
-import { forEachLine } from "../streamLines.js";
+import { forEachLine } from "../v1/util/streamLines.js";
 import { watchProcessTree } from "./hostProcessTree.js";
 import { endStdin } from "./stdinPipe.js";
 

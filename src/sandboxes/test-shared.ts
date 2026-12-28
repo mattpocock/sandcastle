@@ -18,8 +18,8 @@ import type {
   BindMountSandboxProvider,
   ExecResult,
 } from "../SandboxProvider.js";
-import { BoundedTail, MAX_TAIL_CHARS } from "../boundedTail.js";
-import { forEachLine } from "../streamLines.js";
+import { BoundedTail, MAX_TAIL_CHARS } from "../v1/util/boundedTail.js";
+import { forEachLine } from "../v1/util/streamLines.js";
 
 export interface TempSandbox {
   readonly worktreePath: string;

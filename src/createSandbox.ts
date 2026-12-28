@@ -3,8 +3,8 @@ import { NodeContext, NodeFileSystem } from "@effect/platform-node";
 import { join } from "node:path";
 import { Effect, Layer, Ref } from "effect";
 import { unwrapping } from "./unwrapped.js";
-import { shellEscape } from "./AgentProvider.js";
-import type { AgentProvider } from "./AgentProvider.js";
+import { shellEscape } from "./v1/agent/AgentProvider.js";
+import type { AgentProvider } from "./v1/agent/AgentProvider.js";
 import {
   ClackDisplay,
   Display,
@@ -58,7 +58,7 @@ import {
   assertForkSupported,
   assertResumeSessionExists,
 } from "./resumePrecheck.js";
-import { registerShutdown } from "./shutdownRegistry.js";
+import { registerShutdown } from "./v1/util/shutdownRegistry.js";
 import { validateTimeoutOptions } from "./validateTimeouts.js";
 
 /** Runs an Effect, rejecting with its own error (not a `FiberFailure`). */

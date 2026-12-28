@@ -1,6 +1,7 @@
 /**
  * The processes behind one `bwrap()` exec, and how to kill all of them. Used
- * only by `bwrap()`, through src/bwrapSandbox.ts.
+ * by the 0.x `bwrap()` (through src/bwrapSandbox.ts), and its watched command
+ * by v1's `bwrap()` too (src/v1/sandboxes/bwrapArgs.ts).
  */
 
 import type { ChildProcess } from "node:child_process";

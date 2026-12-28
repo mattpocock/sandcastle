@@ -1,23 +1,31 @@
 /**
  * The pieces of the `bwrap()` provider (src/sandboxes/bwrap.ts) that don't
  * run processes: the Bubblewrap arguments for a sandbox, its private dirs,
- * and the in-sandbox to host path mapping. Used by `bwrap()`, and the system
- * dir, toolchain and watcher pieces by v1's `bwrap()` too
- * (src/v1/sandboxes/bwrapArgs.ts).
+ * and the in-sandbox to host path mapping. Used by `bwrap()`. The system dir
+ * and toolchain pieces it shares with v1's `bwrap()` live in
+ * src/v1/native/bwrapSystem.ts.
  */
 
 import { join, posix } from "node:path";
 import { FileSystem } from "@effect/platform";
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import type { BindMountCreateOptions } from "./SandboxProvider.js";
-import { hostPathToolchainFromEnv } from "./hostPathToolchain.js";
-import type { HostPathToolchain } from "./hostPathToolchain.js";
+import { hostPathToolchainFromEnv } from "./v1/native/hostPathToolchain.js";
 import { resolveIdentityMounts } from "./identityMounts.js";
 import type { IdentityMount, MountConfig } from "./identityMounts.js";
 import { BwrapError } from "./errors.js";
+import {
+  DENIED_ROOTS,
+  FALLBACK_PATH,
+  SANDBOX_HOME,
+  SYSTEM_DIRS,
+  resolvConfArgs,
+  systemDirArgs,
+  toolchainArgs,
+} from "./v1/native/bwrapSystem.js";
 
 /** The construction check, from its own module (it runs a process, synchronously). */
-export { assertBwrapUsable } from "./bwrapPreflight.js";
+export { assertBwrapUsable } from "./v1/native/bwrapPreflight.js";
 export type { IdentityMount, MountConfig } from "./identityMounts.js";
 /** Tracking and killing each exec's processes, from their own module. */
 export {
@@ -26,78 +34,16 @@ export {
   killSandboxProcess,
   parseChildPid,
   watchedCommand,
-} from "./bwrapProcess.js";
-export type { SandboxProcess } from "./bwrapProcess.js";
+} from "./v1/native/bwrapProcess.js";
+export type { SandboxProcess } from "./v1/native/bwrapProcess.js";
 /** Output collection and file copies, shared by the native sandbox providers. */
 export { collectOutput, sandboxCopies } from "./nativeSandboxIo.js";
+export { SANDBOX_HOME } from "./v1/native/bwrapSystem.js";
 
-/** The private home's path inside the sandbox. */
-export const SANDBOX_HOME = "/home/agent";
 const SANDBOX_TMP = "/tmp";
-
-/** Host dirs every sandbox sees read-only: the system toolchain. */
-export const SYSTEM_DIRS = [
-  "/usr",
-  "/etc",
-  "/bin",
-  "/sbin",
-  "/lib",
-  "/lib32",
-  "/lib64",
-  "/libx32",
-  "/opt",
-];
-
-/**
- * Host dirs that stay hidden even when the host PATH names them: WSL2's
- * Windows drives and interop, so a planted `.exe` can't run.
- */
-export const DENIED_ROOTS = ["/mnt", "/run/WSL"];
-export const FALLBACK_PATH = "/usr/local/bin:/usr/bin:/bin";
 
 const isWithin = (path: string, root: string): boolean =>
   path === root || path.startsWith(`${root}/`);
-
-/** `--ro-bind` each system dir, or recreate it as a symlink (merged-/usr layouts). */
-export const systemDirArgs: Effect.Effect<
-  string[],
-  never,
-  FileSystem.FileSystem
-> = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const args = yield* Effect.all(
-    SYSTEM_DIRS.map((dir) =>
-      Effect.gen(function* () {
-        const link = yield* Effect.option(fs.readLink(dir));
-        if (Option.isSome(link)) {
-          return ["--symlink", link.value, dir];
-        }
-        const exists = yield* fs
-          .exists(dir)
-          .pipe(Effect.orElseSucceed(() => false));
-        return exists ? ["--ro-bind", dir, dir] : [];
-      }),
-    ),
-  );
-  return args.flat();
-});
-
-/**
- * `/etc/resolv.conf` may point outside the system dirs (WSL2 links it into
- * `/mnt/wsl`). Mount just that file, read-only, so DNS works.
- */
-export const resolvConfArgs: Effect.Effect<
-  string[],
-  never,
-  FileSystem.FileSystem
-> = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const target = yield* Effect.option(fs.realPath("/etc/resolv.conf"));
-  return Option.isNone(target) ||
-    SYSTEM_DIRS.some((d) => isWithin(target.value, d))
-    ? []
-    : ["--ro-bind", target.value, target.value];
-});
 
 interface Mount {
   readonly hostPath: string;
@@ -157,16 +103,6 @@ const anchorArgs = (mounts: readonly Mount[]): string[] => {
  */
 export const bwrapMounts = (mounts: readonly MountConfig[]): IdentityMount[] =>
   resolveIdentityMounts("bwrap", mounts, SANDBOX_HOME);
-
-/** The host PATH toolchain: each readable dir `--ro-bind`, each symlinked PATH dir recreated. */
-export const toolchainArgs = (toolchain: HostPathToolchain): string[] => [
-  ...toolchain.readableDirs.flatMap((dir) => ["--ro-bind", dir, dir]),
-  ...toolchain.symlinks.flatMap((link) => [
-    "--symlink",
-    link.target,
-    link.path,
-  ]),
-];
 
 const envArgs = (env: Record<string, string>): string[] =>
   Object.entries(env).flatMap(([key, value]) => ["--setenv", key, value]);

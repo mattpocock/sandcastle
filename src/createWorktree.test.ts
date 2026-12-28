@@ -19,7 +19,7 @@ import type {
   WorktreeRunOptions,
   WorktreeCreateSandboxOptions,
 } from "./createWorktree.js";
-import { claudeCode, codex } from "./AgentProvider.js";
+import { claudeCode, codex } from "./v1/agent/AgentProvider.js";
 import {
   createBindMountSandboxProvider,
   createIsolatedSandboxProvider,
@@ -29,7 +29,7 @@ import type {
   ExecResult,
   SandboxProvider,
 } from "./SandboxProvider.js";
-import { encodeProjectPath } from "./SessionStore.js";
+import { encodeProjectPath } from "./v1/agent/SessionStore.js";
 import { makeLocalSandbox } from "./testSandbox.js";
 import { testIsolated } from "./sandboxes/test-isolated.js";
 import { execAsync } from "./testExec.js";

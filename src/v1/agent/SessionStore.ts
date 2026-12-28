@@ -12,7 +12,10 @@ import { createHash } from "node:crypto";
 import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, posix } from "node:path";
-import type { BindMountSandboxHandle, ExecResult } from "./SandboxProvider.js";
+import type {
+  BindMountSandboxHandle,
+  ExecResult,
+} from "./BindMountSandboxHandle.js";
 
 /**
  * The host user's home directory, where every agent keeps its sessions.

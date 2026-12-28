@@ -1,4 +1,4 @@
-import type { LinuxCapability } from "../../LinuxCapability.js";
+import type { LinuxCapability } from "../engine/LinuxCapability.js";
 
 // The `<engine> run` settings Docker and Podman share, as their flags. Each
 // provider documents them in its own terms (DockerCreateOptions,

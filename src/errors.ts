@@ -63,19 +63,6 @@ export class SyncOutPathError extends Data.TaggedError("SyncOutPathError")<{
 }> {}
 
 /**
- * A native sandbox provider's OS mechanism isn't usable on this host (wrong
- * OS, tool not installed, or blocked by the kernel). Thrown when the provider
- * is constructed, so it never runs unsandboxed.
- */
-export class NativeSandboxUnavailableError extends Data.TaggedError(
-  "NativeSandboxUnavailableError",
-)<{
-  readonly message: string;
-  /** A shell command that fixes the host, when there is one. */
-  readonly fixCommand?: string;
-}> {}
-
-/**
  * A host-side git command failed, or was refused because the repository's
  * `.git` did not lead where it should.
  */
@@ -233,16 +220,8 @@ export const withTimeout =
       }),
     );
 
-/**
- * `.fork()` was called on an agent provider whose CLI resumes a session but
- * has no native fork. Thrown before any sandbox starts.
- */
-export class ForkNotSupportedError extends Data.TaggedError(
-  "ForkNotSupportedError",
-)<{
-  readonly message: string;
-  readonly agentProvider: string;
-}> {}
+/** `.fork()` on an agent whose CLI has no native fork: see the class. */
+export { ForkNotSupportedError } from "./v1/agent/ForkNotSupportedError.js";
 
 /** Session capture (read, rewrite, or write) failed */
 export class SessionCaptureError extends Data.TaggedError(

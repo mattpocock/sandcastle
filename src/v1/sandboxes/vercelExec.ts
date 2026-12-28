@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Writable } from "node:stream";
 import type { Sandbox as VercelSandbox } from "@vercel/sandbox";
-import { shellEscape } from "../../AgentProvider.js";
-import { BoundedTail, MAX_TAIL_CHARS } from "../../boundedTail.js";
+import { shellEscape } from "../agent/AgentProvider.js";
+import { BoundedTail, MAX_TAIL_CHARS } from "../util/boundedTail.js";
 import type {
   ProviderExecOptions,
   ProviderExecResult,

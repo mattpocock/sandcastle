@@ -1,5 +1,5 @@
 import { DateTime, Duration, Effect, Option, Queue } from "effect";
-import type { AgentProvider } from "../AgentProvider.js";
+import type { AgentProvider } from "./agent/AgentProvider.js";
 import type { AgentItem, AgentProcess } from "./agentProcess.js";
 import type { SessionEvent } from "./SessionEvent.js";
 import type { StreamState } from "./sessionStream.js";

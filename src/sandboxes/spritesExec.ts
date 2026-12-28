@@ -5,7 +5,7 @@
 
 import { once } from "node:events";
 import type { ExecResult, IsolatedSandboxHandle } from "../SandboxProvider.js";
-import { BoundedTail } from "../boundedTail.js";
+import { BoundedTail } from "../v1/util/boundedTail.js";
 import { abortableInSandbox, markedCommand } from "./abortableExec.js";
 import type { Sprite } from "@fly/sprites";
 
