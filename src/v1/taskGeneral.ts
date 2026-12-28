@@ -2,8 +2,11 @@ import type { OutputDefinition } from "./Output.js";
 import { claudeCode } from "./agents.js";
 import type { OutputMap } from "./FinishReport.js";
 import type { Sandbox } from "./Sandbox.js";
-import type { OutputType, SessionProcess } from "./Session.js";
-import type { SessionRecordOptions } from "./SessionRecord.js";
+import type {
+  OutputType,
+  SessionProcess,
+  SessionRedaction,
+} from "./Session.js";
 import type {
   TaskAgentOptions,
   TaskLimits,
@@ -33,10 +36,10 @@ export interface GeneralInput<
   readonly output?: O;
   /** Commands run in the clone, in order, before the session; the first failure rejects. */
   readonly setup?: readonly string[];
-  /** Where the session's record goes when it ends. */
-  readonly record?: SessionRecordOptions;
+  /** What to mask in the session's events, which `follow()` reads. Default none. */
+  readonly redact?: SessionRedaction;
   /**
-   * The session's name, its record's and its key in the finish report.
+   * The session's name and its key in the finish report.
    * Default `"general"`. Give each of several tasks on one handle its own: a
    * start rejects a name already running before it clones anything. A name
    * other than `"general"` is also the directory the repo is cloned into, so it
@@ -118,7 +121,7 @@ export const general: GeneralTask = {
       gh: undefined,
       skillsContext: input.skillsContext,
       setup: input.setup ?? [],
-      record: input.record,
+      redact: input.redact,
       completionTimeoutSeconds: input.completionTimeoutSeconds,
     }),
 };

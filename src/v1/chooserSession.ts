@@ -58,7 +58,7 @@ export const sessionChooser = (
       }),
       output: CHOICE,
       env: { GH_TOKEN: context.githubToken, GH_REPO: context.repo },
-      ...(context.record === undefined ? {} : { record: context.record }),
+      ...(context.redact === undefined ? {} : { redact: context.redact }),
     });
     return keepChoosable(done.output, context);
   };

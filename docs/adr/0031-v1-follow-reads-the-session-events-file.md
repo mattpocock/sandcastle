@@ -25,3 +25,7 @@ An orchestrator or agent watching a detached run wants to see what the agent is 
 - `from` counts events, not bytes: a watcher that dropped resumes by how many it saw.
 - The events file stays in the sandbox until it ends, like the raw log.
 - Redaction of followed events is the record's, applied per event as the agent goes, so a secret split across two events is not masked; the record has the same limit.
+
+## Amended 2026-12-28: redaction is the session's
+
+Session records are gone ([ADR 0029](0029-v1-session-records-leave-from-inside-the-sandbox.md), superseded), so the events file is masked with the session's own `redact: { values?, envVars? }`, the shape the record's redaction had. A session with no `redact` has nothing to mask. The event type is `SessionEvent` (it was the record's `RecordedEvent`). Mentions of "the record" above read as the session's `redact`; the split-secret limit stands.

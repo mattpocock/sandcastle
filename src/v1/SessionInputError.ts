@@ -24,7 +24,7 @@ class SessionInputErrorImpl extends Data.TaggedError(
 export interface SessionInputError extends Error {
   readonly _tag: "SessionInputError";
   /**
-   * - `no-such-session`: no session by that name is running (or none is, or the session supervisor has exited). Read its result or record instead.
+   * - `no-such-session`: no session by that name is running (or none is, or the session supervisor has exited). Read its result or `follow()` it instead.
    * - `ambiguous-session`: no name was given and several sessions are running. Pass `session`.
    * - `stopped-taking-input`: the agent has finished its last turn and is exiting, or the session has just ended.
    * - `agent-takes-no-input`: the session's agent can't take messages while it runs (see `acceptsInput`).

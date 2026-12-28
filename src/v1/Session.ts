@@ -4,7 +4,6 @@ import type {
   OutputStringDefinition,
 } from "./Output.js";
 import type { AgentProvider } from "./agents.js";
-import type { SessionRecordOptions } from "./SessionRecord.js";
 
 /** The value a session's `output` definition produces. */
 export type OutputType<O extends OutputDefinition | undefined> =
@@ -13,6 +12,18 @@ export type OutputType<O extends OutputDefinition | undefined> =
     : O extends OutputStringDefinition
       ? string
       : undefined;
+
+/**
+ * What to mask in a session's events: every occurrence of each string is
+ * replaced with `[REDACTED]`, as written and as it appears inside a JSON
+ * string. Data, not a function, so it works inside a detached sandbox.
+ */
+export interface SessionRedaction {
+  /** Literal strings to mask (not regular expressions). */
+  readonly values?: readonly string[];
+  /** Env var names whose values, as the session saw them, are masked. */
+  readonly envVars?: readonly string[];
+}
 
 /** Options for `session` and `spawnSession`: one agent working on one prompt. */
 export interface SessionOptions<
@@ -55,10 +66,10 @@ export interface SessionOptions<
   /** Extra env for this session only, on top of the sandbox's env. */
   readonly env?: Readonly<Record<string, string>>;
   /**
-   * Send the session's record (its native transcript plus its events) to
-   * these sinks when it ends, redacted inside the sandbox first. Default none.
+   * What to mask in the session's events before they're written to its
+   * events file, which `follow()` reads. Default none.
    */
-  readonly record?: SessionRecordOptions;
+  readonly redact?: SessionRedaction;
   /** Stops the agent. `session()` and `wait()` then reject with `SessionFailedError` (`aborted`). */
   readonly abortSignal?: AbortSignal;
 }
@@ -156,8 +167,8 @@ export interface SessionSendOptions {
   readonly interrupt?: boolean;
   /**
    * Who is sending it, e.g. `"Ada"` or `"monitor"`. The agent reads the
-   * message as `[from <from>] <text>`, so it can weigh who said it, and the
-   * session's record keeps it. Left out, the text goes as it is.
+   * message as `[from <from>] <text>`, so it can weigh who said it, and
+   * `follow()` shows it. Left out, the text goes as it is.
    */
   readonly from?: string;
 }
@@ -170,8 +181,8 @@ export interface SessionSendOptions {
  * next. The session carries on and ends as it would have, its result from
  * its last turn. `send()` works on a held handle, after a detach, and on a
  * reattached one, while the session supervisor runs. It resolves once the
- * message is written to the agent's input; `follow()` and the session's
- * record show it as an `input` event. It rejects with `SessionInputError`
+ * message is written to the agent's input; `follow()` shows it
+ * as an `input` event. It rejects with `SessionInputError`
  * when no such session is running, when several are and `session` is left
  * out, when the agent has finished its last turn, or when its agent takes no
  * input (`acceptsInput`).

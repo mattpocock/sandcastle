@@ -4,7 +4,7 @@ import { redactor } from "./redaction.js";
 // What a failed command's error says: its exit code and command, then the
 // tail of its stderr, so the message alone says why it failed. The tail is
 // bounded, and every env value the command ran with is masked in it first,
-// as a session record masks its secrets.
+// as a session's `redact` masks its events.
 
 /** How many of stderr's last non-blank lines the message keeps. */
 const TAIL_LINES = 20;

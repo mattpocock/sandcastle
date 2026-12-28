@@ -3,9 +3,8 @@ import type { HttpClientResponse } from "@effect/platform";
 import { Clock, Duration, Effect } from "effect";
 import { signMessage } from "./webhookSignature.js";
 
-// Inside the sandbox: sends a JSON body over HTTP, the finish report and
-// session records alike. A Standard Webhook POST is signed afresh for each
-// attempt; an upload is a plain PUT. Any answer but 2xx is retried with
+// Inside the sandbox: sends a JSON body (the finish report) over HTTP, as a
+// Standard Webhook POST signed afresh for each attempt. Any answer but 2xx is retried with
 // backoff (or after the receiver's `Retry-After`), except 410 Gone, which
 // stops it. It gives up once the next attempt could still be running at
 // `giveUpMs`, its timeout included.
@@ -13,19 +12,14 @@ import { signMessage } from "./webhookSignature.js";
 /** What delivery came to. */
 export type DeliveryResult = "delivered" | "gone" | "gave-up";
 
-/** How a body is sent: a signed Standard Webhook POST, or a plain PUT. */
-export type DeliveryMethod =
-  | {
-      readonly kind: "webhook";
-      /** The HMAC key from the secret. */
-      readonly key: Buffer;
-      /** The `webhook-id`. */
-      readonly id: string;
-    }
-  | {
-      readonly kind: "upload";
-      readonly headers: Readonly<Record<string, string>>;
-    };
+/** How a body is sent: a signed Standard Webhook POST. */
+export interface DeliveryMethod {
+  readonly kind: "webhook";
+  /** The HMAC key from the secret. */
+  readonly key: Buffer;
+  /** The `webhook-id`. */
+  readonly id: string;
+}
 
 /** What to deliver, and where. */
 export interface Delivery {
@@ -66,18 +60,12 @@ const answerOf = (response: HttpClientResponse.HttpClientResponse): Answer => {
   return afterMs === undefined ? { kind: "retry" } : { kind: "retry", afterMs };
 };
 
-/** The request for one attempt, signed with `timestamp` when it's a webhook. */
+/** The request for one attempt, signed with `timestamp`. */
 const requestFor = (
   delivery: Delivery,
   timestamp: string,
 ): HttpClientRequest.HttpClientRequest => {
   const { method, body } = delivery;
-  if (method.kind === "upload") {
-    return HttpClientRequest.put(delivery.url).pipe(
-      HttpClientRequest.bodyText(body, "application/json"),
-      HttpClientRequest.setHeaders(method.headers),
-    );
-  }
   const { id, key } = method;
   return HttpClientRequest.post(delivery.url).pipe(
     HttpClientRequest.setHeaders({

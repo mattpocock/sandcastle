@@ -45,15 +45,11 @@ export const spawnSessionOn = (
   return run;
 };
 
-/** Runs the sandbox's sessions, and their records, through its supervisor. */
+/** Runs the sandbox's sessions through its supervisor. */
 export const sessionsOn = (
   sandbox: ProviderSandbox,
   supervisor: SupervisorLink,
 ): Sessions =>
   sessionHost(supervisor, {
     workingDirectory: sandbox.workingDirectory,
-    record: {
-      sandboxId: sandbox.sandboxId,
-      killTime: sandbox.killTime,
-    },
   });

@@ -3,8 +3,7 @@ import { claudeCode } from "./agents.js";
 import type { ImplementOutputs, ImplementResult } from "./implementResult.js";
 import { IMPLEMENT_RESULT } from "./implementResult.js";
 import type { Sandbox } from "./Sandbox.js";
-import type { SessionProcess } from "./Session.js";
-import type { SessionRecordOptions } from "./SessionRecord.js";
+import type { SessionProcess, SessionRedaction } from "./Session.js";
 import { MIRRORED_SKILLS } from "./skills/mirroredSkills.js";
 import type {
   TaskAgentOptions,
@@ -28,10 +27,10 @@ export interface ImplementCommon extends TaskAgentOptions {
   readonly skillsContext: TaskSkillsContext;
   /** Commands run in the clone, in order, before the session; the first failure rejects. */
   readonly setup?: readonly string[];
-  /** Where the session's record goes when it ends. */
-  readonly record?: SessionRecordOptions;
+  /** What to mask in the session's events, which `follow()` reads. Default none. */
+  readonly redact?: SessionRedaction;
   /**
-   * The session's name, its record's and its key in the finish report.
+   * The session's name and its key in the finish report.
    * Default `"implement"`. Give each of several tasks on one handle its own: a
    * start rejects a name already running before it clones anything. A name
    * other than `"implement"` is also the directory the repo is cloned into, so it
@@ -155,7 +154,7 @@ const start: ImplementTask["start"] = async (sandbox, input) => {
     gh: "the agent opens its pull request with the GitHub CLI",
     skillsContext: input.skillsContext,
     setup: input.setup ?? [],
-    record: input.record,
+    redact: input.redact,
     completionTimeoutSeconds: input.completionTimeoutSeconds,
   });
 };

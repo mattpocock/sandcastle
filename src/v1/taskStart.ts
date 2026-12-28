@@ -125,7 +125,7 @@ const spawnInClone = async <O extends OutputDefinition | undefined>(
     ...(run.githubToken === undefined
       ? {}
       : { env: { GH_TOKEN: run.githubToken } }),
-    ...(run.record === undefined ? {} : { record: run.record }),
+    ...(run.redact === undefined ? {} : { redact: run.redact }),
     ...(run.completionTimeoutSeconds === undefined
       ? {}
       : { completionTimeoutSeconds: run.completionTimeoutSeconds }),

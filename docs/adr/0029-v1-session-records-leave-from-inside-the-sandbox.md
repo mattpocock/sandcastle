@@ -1,6 +1,6 @@
 # v1 session records leave from inside the sandbox
 
-Status: accepted for the v1 pre-release line.
+Status: superseded (2026-12-28). The session-record sinks are dropped: a detached run reports through the signed finish report alone ([ADR 0028](0028-v1-detach-deadline-and-finish-report.md)), a session's `redact` moved onto its own options ([ADR 0031](0031-v1-follow-reads-the-session-events-file.md), amended), and a caller who wants the transcript reads it from the sandbox with `readTextFile` before closing it. Decided in mattpocock/sandcastle-decisions#34 and #41.
 
 ## Context
 

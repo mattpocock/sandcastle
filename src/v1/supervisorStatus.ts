@@ -77,7 +77,7 @@ export class StatusBoard implements WorkBoard {
     await this.write();
   }
 
-  /** A session has ended, its record (if any) sent. */
+  /** A session has ended. */
   async finished(
     id: string,
     request: SessionRequest,
@@ -87,7 +87,6 @@ export class StatusBoard implements WorkBoard {
     this.ended.push({
       ...workOf(request),
       exitReason: outcome.exitReason,
-      ...(outcome.record === undefined ? {} : { record: outcome.record }),
     });
     await this.write();
   }

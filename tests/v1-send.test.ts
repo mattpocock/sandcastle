@@ -189,13 +189,13 @@ describe.skipIf(process.platform === "win32")("send() (v1)", () => {
     });
   }, 15_000);
 
-  it("reaches a session from a reattached handle after a detach; follow() and the record show each message, redacted", async () => {
+  it("reaches a session from a reattached handle after a detach; follow() shows each message, redacted", async () => {
     const sandbox = await createSandbox({ provider });
     const spawned = await sandbox.spawnSession({
       name: "implement",
       agent: working("s-detached"),
       prompt: "Fix the bug.",
-      record: { redact: { values: ["hunter2"] } },
+      redact: { values: ["hunter2"] },
     });
     await sandbox.detach();
     const later = await reattach({

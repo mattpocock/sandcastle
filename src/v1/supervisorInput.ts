@@ -106,8 +106,8 @@ export interface InputTarget {
   readonly state: InputState;
   readonly process: AgentProcess;
   readonly request: SessionRequest;
-  /** Adds an event to the session's record and events file. */
-  readonly record: (event: RecordedEvent) => void;
+  /** Adds an event to the session's events file. */
+  readonly follow: (event: RecordedEvent) => void;
 }
 
 const refused = (
@@ -166,7 +166,7 @@ export const sendInput = (
     const at = DateTime.formatIso(DateTime.unsafeNow());
     process.write(userLine(messageText(request.text, request.from)));
     yield* Queue.offer(process.items, { _tag: "input" });
-    target.record({
+    target.follow({
       type: "input",
       text: request.text,
       ...(request.from === undefined ? {} : { from: request.from }),

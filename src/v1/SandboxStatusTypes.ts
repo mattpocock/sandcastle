@@ -1,5 +1,4 @@
 import type { FinishReport } from "./FinishReport.js";
-import type { SessionRecordPointer } from "./SessionRecord.js";
 
 // What `status()` reads from a sandbox, and the work it lists.
 
@@ -41,8 +40,6 @@ export interface EndedWork {
     | "idle-timeout"
     | "aborted"
     | "time-limit";
-  /** Where its record went from inside the sandbox, and how delivery went, when it had in-sandbox sinks. */
-  readonly record?: SessionRecordPointer;
 }
 
 /** Options for `status()`. */

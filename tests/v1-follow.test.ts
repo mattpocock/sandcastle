@@ -262,44 +262,6 @@ describe.skipIf(process.platform === "win32")("follow() (v1)", () => {
     expect(replayed).toStrictEqual([...first, ...rest]);
   }, 30_000);
 
-  it("never shows a value the session's record would redact", async () => {
-    const token = "tok-follow-very-secret";
-    const password = "hunter2-follow";
-    const sandbox = await createSandbox({ provider });
-    await sandbox.session({
-      name: "leaky",
-      agent: fakeAgent({
-        lines: [
-          init("s-leaky"),
-          toolUse(`curl -H "Authorization: ${token}" https://example.com`),
-          assistant(`The password is "${password}".`),
-        ],
-      }),
-      prompt: "Go.",
-      env: { API_TOKEN: token },
-      record: {
-        onRecord: () => undefined,
-        redact: { envVars: ["API_TOKEN"], values: [password] },
-      },
-    });
-
-    const followed = await readAll(sandbox.follow({ session: "leaky" }));
-
-    expect(followed.map((event) => withoutTime(event))).toStrictEqual([
-      {
-        type: "toolCall",
-        name: "Bash",
-        args: 'curl -H "Authorization: [REDACTED]" https://example.com',
-      },
-      { type: "text", text: 'The password is "[REDACTED]".' },
-    ]);
-    const files = await readAllFiles(
-      supervisorDir(provider, sandbox.sandboxId),
-    );
-    expect(files).not.toContain(password);
-    expect(files).not.toContain(token);
-  }, 30_000);
-
   it("never shows a value the session's redact names, from the held handle or a reattached one", async () => {
     const token = "tok-session-redact-secret";
     const password = "hunter2-session-redact";
@@ -341,6 +303,63 @@ describe.skipIf(process.platform === "win32")("follow() (v1)", () => {
     expect(files).not.toContain(password);
     expect(files).not.toContain(token);
   }, 30_000);
+
+  it.each([
+    ["a double quote", 'pa"ss-word-1'],
+    ["a backslash", String.raw`pa\ss-word-2`],
+    ["a newline", "pa\nss-word-3"],
+  ])(
+    "masks a secret containing %s in tool-call args, where it appears JSON-escaped",
+    async (_label, secret) => {
+      const sandbox = await createSandbox({ provider });
+      await sandbox.session({
+        name: "escaped",
+        agent: fakeAgent({
+          lines: [
+            init("s-escaped"),
+            toolUse(`echo ${secret}`),
+            assistant(`It was ${secret}.`),
+          ],
+        }),
+        prompt: "Go.",
+        redact: { values: [secret] },
+      });
+
+      const followed = await readAll(sandbox.follow({ session: "escaped" }));
+
+      expect(followed.map((event) => withoutTime(event))).toStrictEqual([
+        { type: "toolCall", name: "Bash", args: "echo [REDACTED]" },
+        { type: "text", text: "It was [REDACTED]." },
+      ]);
+      const files = await readAllFiles(
+        supervisorDir(provider, sandbox.sandboxId),
+      );
+      expect(files).not.toContain(JSON.stringify(secret).slice(1, -1));
+    },
+  );
+
+  it("rejects a redact that holds anything but strings before the session starts", async () => {
+    const sandbox = await createSandbox({ provider });
+    const agent = fakeAgent({ lines: [init("s-bad"), assistant("Done.")] });
+    // Arrays typed as strings that hold something else, as plain JS could pass.
+    const values = Object.assign(["fine"], { 1: 42 });
+    const envVars = Object.assign(["HOME"], { 0: null });
+
+    await expect(
+      sandbox.session({
+        agent,
+        prompt: "Go.",
+        redact: { values },
+      }),
+    ).rejects.toThrow("session: redact.values must hold only strings");
+    await expect(
+      sandbox.session({
+        agent,
+        prompt: "Go.",
+        redact: { envVars },
+      }),
+    ).rejects.toThrow("session: redact.envVars must hold only strings");
+  });
 
   it("rejects a session it can't pick, a bad from, and a sandbox that has ended", async () => {
     const sandbox = await createSandbox({ provider });

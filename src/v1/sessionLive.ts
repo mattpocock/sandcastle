@@ -3,7 +3,6 @@ import type { Exit, Queue } from "effect";
 import type { OutputDefinition } from "./Output.js";
 import type {
   AgentStreamEvent,
-  SessionOptions,
   SessionProcess,
   SessionResult,
 } from "./Session.js";
@@ -21,24 +20,16 @@ export class SupervisorLost extends Data.TaggedError("SupervisorLost")<{
   readonly cause: unknown;
 }> {}
 
-/** A host sink (directory or function) failed on the session's record. */
-export class RecordSinkFailed extends Data.TaggedError("RecordSinkFailed")<{
-  readonly cause: unknown;
-}> {}
-
-export type Ended = SupervisorLost | RecordSinkFailed | SandboxDetachedError;
+export type Ended = SupervisorLost | SandboxDetachedError;
 
 export const END = Symbol("end");
 
 /** One session as the host follows it. */
 export interface Live {
   readonly request: SessionRequest;
-  readonly options: SessionOptions;
   readonly queue: Queue.Queue<AgentStreamEvent | typeof END>;
   readonly started: Deferred.Deferred<true>;
   readonly ended: Deferred.Deferred<SessionOutcome, Ended>;
-  /** The host sinks running on the session's record, once it has arrived. */
-  sinking?: Promise<void>;
   /** Set once `ended` is: the session has ended for its caller. */
   over: boolean;
 }
@@ -83,9 +74,6 @@ export const sessionProcess = (
             return ended.right;
           }
           const error = ended.left;
-          if (error._tag === "RecordSinkFailed") {
-            throw error.cause;
-          }
           throw error._tag === "SupervisorLost"
             ? lostSession(request, error.cause)
             : error;

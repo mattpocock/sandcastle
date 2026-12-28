@@ -22,3 +22,13 @@ describe("docs/v1/bundled-tasks.md: the implementSpec examples", () => {
     expect(page).toContain(`\`\`\`ts\n${example}\`\`\``);
   });
 });
+
+describe("docs/v1/bundled-tasks.md: the transcript recipe", () => {
+  it("shows tests/examples/sessionTranscript.ts as it is", () => {
+    const example = readFileSync(
+      path.join(root, "tests/examples/sessionTranscript.ts"),
+      "utf8",
+    );
+    expect(page).toContain(`\`\`\`ts\n${example}\`\`\``);
+  });
+});

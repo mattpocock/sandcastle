@@ -4,7 +4,7 @@
  * input)`, which sets the repo up and resolves once its one session runs,
  * `outputs` for `verifyFinishReport`, and `limits`, its own time-limit
  * assumptions. Several tasks run side by side on one handle: give each
- * start its own `name`, which names its session, its record and its key in
+ * start its own `name`, which names its session and its key in
  * the finish report (pass the same name to `outputs`), and each start clones
  * into a directory of that name. The types they take and return are
  * re-exported here too;
@@ -90,14 +90,7 @@ export type {
   SessionExitReason,
   SessionOptions,
   SessionProcess,
+  SessionRedaction,
   SessionResult,
   SessionUsage,
 } from "./Session.js";
-export type {
-  NativeSessionFile,
-  NativeSessionFormat,
-  RecordedEvent,
-  RecordRedaction,
-  SessionRecord,
-  SessionRecordOptions,
-} from "./SessionRecord.js";

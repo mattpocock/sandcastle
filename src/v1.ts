@@ -74,6 +74,7 @@ export type {
   SessionExitReason,
   SessionOptions,
   SessionProcess,
+  SessionRedaction,
   SessionResult,
   SessionSendOptions,
   SessionUsage,
@@ -102,13 +103,4 @@ export type {
   SucceededDetachedWork,
   VerifyFinishReportOptions,
 } from "./v1/FinishReport.js";
-export type {
-  NativeSessionFile,
-  NativeSessionFormat,
-  RecordDeliveryStatus,
-  RecordedEvent,
-  RecordRedaction,
-  SessionRecord,
-  SessionRecordOptions,
-  SessionRecordPointer,
-} from "./v1/SessionRecord.js";
+export type { RecordedEvent } from "./v1/SessionRecord.js";

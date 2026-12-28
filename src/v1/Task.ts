@@ -1,6 +1,6 @@
 import type { OutputDefinition } from "./Output.js";
 import type { AgentProvider } from "./agents.js";
-import type { SessionRecordOptions } from "./SessionRecord.js";
+import type { SessionRedaction } from "./Session.js";
 import type { Skill, Tracker } from "./skills/Skill.js";
 import type { TaskBranch } from "./taskBranch.js";
 
@@ -59,7 +59,7 @@ export interface TaskRun<O extends OutputDefinition | undefined> {
   /** The task's name, in its errors. */
   readonly name: string;
   /**
-   * The session's name, its record's and its key in the finish report, from
+   * The session's name and its key in the finish report, from
    * the input's `name`; `undefined` is the task's name. A name other than
    * the task's is also the clone's directory.
    */
@@ -86,6 +86,6 @@ export interface TaskRun<O extends OutputDefinition | undefined> {
   readonly gh: string | undefined;
   readonly skillsContext: TaskSkillsContext;
   readonly setup: readonly string[];
-  readonly record: SessionRecordOptions | undefined;
+  readonly redact: SessionRedaction | undefined;
   readonly completionTimeoutSeconds: number | undefined;
 }

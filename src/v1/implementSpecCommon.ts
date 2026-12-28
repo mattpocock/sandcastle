@@ -33,7 +33,7 @@ export const common = (input: ImplementSpecInput) => ({
   githubToken: input.githubToken,
   skillsContext: input.skillsContext,
   ...(input.setup === undefined ? {} : { setup: input.setup }),
-  ...(input.record === undefined ? {} : { record: input.record }),
+  ...(input.redact === undefined ? {} : { redact: input.redact }),
   ...(input.agent === undefined ? {} : { agent: input.agent }),
 });
 

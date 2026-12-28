@@ -41,7 +41,7 @@ export type Chooser = (context: ChooserContext) => Promise<Choice>;
 export interface ChooserContext {
     readonly githubToken: string;
     readonly merged: readonly string[];
-    readonly record?: SessionRecordOptions;
+    readonly redact?: SessionRedaction;
     readonly repo: string;
     readonly round: number;
     readonly sandbox: Sandbox;
@@ -77,7 +77,7 @@ export interface GeneralInput<O extends OutputDefinition | undefined = undefined
     readonly name?: string;
     readonly output?: O;
     readonly prompt: string;
-    readonly record?: SessionRecordOptions;
+    readonly redact?: SessionRedaction;
     readonly repo?: string;
     readonly setup?: readonly string[];
     readonly skillsContext: TaskSkillsContext;
@@ -105,7 +105,7 @@ export const implement: ImplementTask;
 export interface ImplementCommon extends TaskAgentOptions {
     readonly githubToken: string;
     readonly name?: string;
-    readonly record?: SessionRecordOptions;
+    readonly redact?: SessionRedaction;
     readonly repo: string;
     readonly setup?: readonly string[];
     readonly skillsContext: TaskSkillsContext;
@@ -148,7 +148,7 @@ export interface ImplementSpecInput {
     readonly chooser?: Chooser;
     readonly githubToken: string;
     readonly maxConcurrent?: number;
-    readonly record?: SessionRecordOptions;
+    readonly redact?: SessionRedaction;
     readonly repo: string;
     readonly setup?: readonly string[];
     readonly skillsContext: TaskSkillsContext;
@@ -305,7 +305,7 @@ export interface MergeInput extends TaskAgentOptions {
     readonly githubToken: string;
     readonly into: string;
     readonly name?: string;
-    readonly record?: SessionRecordOptions;
+    readonly redact?: SessionRedaction;
     readonly repo: string;
     readonly setup?: readonly string[];
     readonly skillsContext: TaskSkillsContext;
@@ -334,16 +334,6 @@ export interface MergeTask {
 }
 
 // @public
-export interface NativeSessionFile {
-    readonly content: string;
-    readonly fileName: string;
-    readonly format: NativeSessionFormat;
-}
-
-// @public
-export type NativeSessionFormat = "claude-code-jsonl";
-
-// @public
 export type OutputDefinition = OutputObjectDefinition<unknown> | OutputStringDefinition;
 
 // @public
@@ -369,30 +359,6 @@ export interface OutputStringDefinition {
 export type OutputType<O extends OutputDefinition | undefined> = O extends OutputObjectDefinition<infer T> ? T : O extends OutputStringDefinition ? string : undefined;
 
 // @public
-export type RecordedEvent = {
-    readonly type: "text";
-    readonly text: string;
-    readonly at: string;
-} | {
-    readonly type: "toolCall";
-    readonly name: string;
-    readonly args: string;
-    readonly at: string;
-} | {
-    readonly type: "input";
-    readonly text: string;
-    readonly from?: string;
-    readonly interrupt: boolean;
-    readonly at: string;
-};
-
-// @public
-export interface RecordRedaction {
-    readonly envVars?: readonly string[];
-    readonly values?: readonly string[];
-}
-
-// @public
 export const review: ReviewTask;
 
 // @public
@@ -400,7 +366,7 @@ export interface ReviewInput extends TaskAgentOptions {
     readonly githubToken: string;
     readonly name?: string;
     readonly pr: number;
-    readonly record?: SessionRecordOptions;
+    readonly redact?: SessionRedaction;
     readonly repo: string;
     readonly setup?: readonly string[];
     readonly skillsContext: TaskSkillsContext;
@@ -482,7 +448,7 @@ export interface SessionOptions<O extends OutputDefinition | undefined = OutputD
     readonly name?: string;
     readonly output?: O;
     readonly prompt: string;
-    readonly record?: SessionRecordOptions;
+    readonly redact?: SessionRedaction;
     readonly workingDirectory?: string;
 }
 
@@ -498,42 +464,9 @@ export interface SessionProcess<O = unknown> {
 }
 
 // @public
-export interface SessionRecord {
-    readonly agent: string;
-    readonly detachId?: string;
-    readonly endedAt: string;
-    readonly events: readonly RecordedEvent[];
-    readonly eventsVersion: 1;
-    readonly exitReason: SessionExitReason;
-    readonly id: string;
-    readonly labels: Readonly<Record<string, string>>;
-    readonly model: string;
-    readonly name: string;
-    readonly native?: NativeSessionFile;
-    readonly sandboxId: string;
-    readonly sessionId?: string;
-    readonly startedAt: string;
-    readonly type: "sandcastle.session-record";
-    readonly usage?: SessionUsage;
-    readonly version: 1;
-}
-
-// @public
-export interface SessionRecordOptions {
-    readonly directory?: {
-        readonly path: string;
-    };
-    readonly labels?: Readonly<Record<string, string>>;
-    readonly onRecord?: (record: SessionRecord) => void | Promise<void>;
-    readonly redact?: RecordRedaction;
-    readonly upload?: {
-        readonly url: string;
-        readonly headers?: Readonly<Record<string, string>>;
-    };
-    readonly webhook?: {
-        readonly url: string;
-        readonly secret: string;
-    };
+export interface SessionRedaction {
+    readonly envVars?: readonly string[];
+    readonly values?: readonly string[];
 }
 
 // @public

@@ -206,8 +206,8 @@ export interface DetachableSandbox<Native = unknown> extends Sandbox<Native> {
    */
   readonly status: (options?: StatusOptions) => Promise<SandboxStatus>;
   /**
-   * A session's events (what its `events` show, timestamped, redacted as its
-   * record would be), polled from the supervisor's files: works held, after
+   * A session's events (what its `events` show, timestamped, masked with its
+   * `redact`), polled from the supervisor's files: works held, after
    * a detach, and reattached, with or without a live supervisor. Yields what
    * has happened so far, then each event as it comes, and ends with the
    * session. Rejects with `SandboxUnavailableError` once the sandbox has

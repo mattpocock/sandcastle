@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import type { OutputObjectDefinition } from "./Output.js";
 import { Output } from "./Output.js";
 import type { Sandbox } from "./Sandbox.js";
-import type { SessionRecordOptions } from "./SessionRecord.js";
+import type { SessionRedaction } from "./Session.js";
 import type { TaskSkillsContext } from "./Task.js";
 
 // The chooser: the primitive that picks which of a spec's tickets to build
@@ -45,8 +45,8 @@ export interface ChooserContext {
   readonly stuck: readonly string[];
   /** Tickets left out because a ticket they're blocked by is stuck. Never chosen. */
   readonly skipped: readonly string[];
-  /** Where a session chooser's record goes when it ends. Default none. */
-  readonly record?: SessionRecordOptions;
+  /** What to mask in a session chooser's events, which `follow()` reads. Default none. */
+  readonly redact?: SessionRedaction;
 }
 
 /**
