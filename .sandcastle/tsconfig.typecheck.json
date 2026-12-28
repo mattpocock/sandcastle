@@ -1,7 +1,7 @@
 {
-  // The repo's own tooling: agent workflows, the verify harness, the test
-  // drivers. `npm run lint` type-checks it and holds the errors, per file ×
-  // TS code, to scripts/typecheck-baseline.json (scripts/lint-ratchet.ts).
+  // The repo's own tooling: the verify harness, the test drivers. `npm run
+  // lint` type-checks it and holds the errors, per file × TS code, to
+  // scripts/typecheck-baseline.json (scripts/lint-ratchet.ts).
   //
   // - Bundler resolution: the scripts run through tsx, which takes
   //   extensionless relative imports. NodeNext rejects them, and each
