@@ -1,5 +1,4 @@
 import { NodeContext, NodeFileSystem } from "@effect/platform-node";
-import { join } from "node:path";
 import { assertInteractiveSupported } from "./nativeSandboxProvider.js";
 import * as clack from "@clack/prompts";
 import { Effect, Layer } from "effect";
@@ -10,7 +9,7 @@ import { preprocessPrompt } from "./PromptPreprocessor.js";
 import { resolvePrompt } from "./PromptResolver.js";
 import {
   makeSandboxFromHandle,
-  resolveGitMounts,
+  resolveHeadGitMounts,
   resolveNewWorktreeGitMounts,
   SANDBOX_REPO_DIR,
 } from "./SandboxFactory.js";
@@ -353,7 +352,7 @@ export const interactive = async (
         return startResult.handle;
       }
       const rawGitMounts = yield* isHeadMode
-        ? resolveGitMounts(join(hostRepoDir, ".git"))
+        ? resolveHeadGitMounts(hostRepoDir)
         : resolveNewWorktreeGitMounts(hostRepoDir);
       const gitMounts = yield* patchGitMountsForWindows(
         rawGitMounts,
