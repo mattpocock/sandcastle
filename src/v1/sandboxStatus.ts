@@ -110,11 +110,12 @@ const endedWork = ({
   name,
   agent,
   exitReason,
-  record,
-}: SupervisorStatus["ended"][number]): EndedWork => {
-  const work: EndedWork = { kind: "session", name, agent, exitReason };
-  return record === undefined ? work : { ...work, record };
-};
+}: SupervisorStatus["ended"][number]): EndedWork => ({
+  kind: "session",
+  name,
+  agent,
+  exitReason,
+});
 
 /** `status()` for a sandbox whose supervisor lives in `directory`. */
 export const readStatus = async (

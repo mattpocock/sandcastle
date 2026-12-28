@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { ExitReason, RecordPointer } from "./sessionRecordSchema.js";
+import { ExitReason } from "./sessionSchema.js";
 
 // The session supervisor's status file, shared by both sides. The supervisor
 // rewrites it (whole, by rename) whenever its work changes; the host's
@@ -58,7 +58,6 @@ export const SupervisorStatus = Schema.Struct({
     Schema.Struct({
       ...Work.fields,
       exitReason: ExitReason,
-      record: Schema.optional(RecordPointer),
     }),
   ),
   /** The last detach, if there was one. */

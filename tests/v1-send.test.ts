@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { DetachableSandbox, RecordedEvent } from "@ai-hero/sandcastle/v1";
+import type { DetachableSandbox, SessionEvent } from "@ai-hero/sandcastle/v1";
 import {
   claudeCode,
   codex,
@@ -51,7 +51,7 @@ const working = (sessionId: string) =>
     hang: true,
   });
 
-const withoutTime = ({ at: _at, ...event }: RecordedEvent) => event;
+const withoutTime = ({ at: _at, ...event }: SessionEvent) => event;
 
 /** Reattaches, failing the test when the supervisor isn't there. */
 const reattach = async (
@@ -65,9 +65,9 @@ const reattach = async (
 };
 
 const readAll = async (
-  events: AsyncIterable<RecordedEvent>,
-): Promise<RecordedEvent[]> => {
-  const seen: RecordedEvent[] = [];
+  events: AsyncIterable<SessionEvent>,
+): Promise<SessionEvent[]> => {
+  const seen: SessionEvent[] = [];
   for await (const event of events) {
     seen.push(event);
   }
@@ -189,13 +189,13 @@ describe.skipIf(process.platform === "win32")("send() (v1)", () => {
     });
   }, 15_000);
 
-  it("reaches a session from a reattached handle after a detach; follow() and the record show each message, redacted", async () => {
+  it("reaches a session from a reattached handle after a detach; follow() shows each message, redacted", async () => {
     const sandbox = await createSandbox({ provider });
     const spawned = await sandbox.spawnSession({
       name: "implement",
       agent: working("s-detached"),
       prompt: "Fix the bug.",
-      record: { redact: { values: ["hunter2"] } },
+      redact: { values: ["hunter2"] },
     });
     await sandbox.detach();
     const later = await reattach({

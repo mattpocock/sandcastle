@@ -1,7 +1,8 @@
 import { Array as Arr, Order } from "effect";
 
-// Inside the sandbox, before a record leaves it: masks literal strings and
-// the values of named env vars. Pure, so it's the same everywhere.
+// Masks literal strings and the values of named env vars: a session's events
+// inside the sandbox, and a failed command's stderr. Pure, so it's the same
+// everywhere.
 
 /** What every masked occurrence becomes. */
 export const REDACTED = "[REDACTED]";

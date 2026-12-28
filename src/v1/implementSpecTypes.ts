@@ -1,8 +1,4 @@
-import type {
-  AgentProvider,
-  SessionProcess,
-  SessionRecordOptions,
-} from "../v1.js";
+import type { AgentProvider, SessionProcess, SessionRedaction } from "../v1.js";
 import type { Chooser } from "./chooser.js";
 import type { ImplementResult } from "./implementResult.js";
 import type { TaskSkillsContext } from "./Task.js";
@@ -28,8 +24,8 @@ export interface ImplementSpecInput {
   readonly skillsContext: TaskSkillsContext;
   /** Commands run in each new clone, in order, before its session. */
   readonly setup?: readonly string[];
-  /** Where every session's record goes when it ends. */
-  readonly record?: SessionRecordOptions;
+  /** What to mask in every session's events, which `follow()` reads. Default none. */
+  readonly redact?: SessionRedaction;
   /**
    * The agent every session runs, the chooser's too. Default each task's
    * own: Opus for `implement`, Sonnet for `merge`, Haiku for the default

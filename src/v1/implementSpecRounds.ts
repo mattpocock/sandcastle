@@ -111,7 +111,7 @@ const choose = async (
     merged: ticketsWith(state, "merged"),
     stuck: ticketsWith(state, "stuck"),
     skipped: ticketsWith(state, "skipped"),
-    ...(input.record === undefined ? {} : { record: input.record }),
+    ...(input.redact === undefined ? {} : { redact: input.redact }),
   });
 };
 

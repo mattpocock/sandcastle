@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { DetachableSandbox, RecordedEvent } from "@ai-hero/sandcastle/v1";
+import type { DetachableSandbox, SessionEvent } from "@ai-hero/sandcastle/v1";
 import {
   createSandbox,
   reattachSandbox,
@@ -85,13 +85,13 @@ const reattach = async (
   return handle;
 };
 
-const withoutTime = ({ at: _at, ...event }: RecordedEvent) => event;
+const withoutTime = ({ at: _at, ...event }: SessionEvent) => event;
 
 /** Reads a follow to its end. */
 const readAll = async (
-  events: AsyncIterable<RecordedEvent>,
-): Promise<RecordedEvent[]> => {
-  const seen: RecordedEvent[] = [];
+  events: AsyncIterable<SessionEvent>,
+): Promise<SessionEvent[]> => {
+  const seen: SessionEvent[] = [];
   for await (const event of events) {
     seen.push(event);
   }
@@ -100,11 +100,11 @@ const readAll = async (
 
 /** Reads a follow to its end, calling `then` once `count` events are in. */
 const readAllThen = async (
-  events: AsyncIterable<RecordedEvent>,
+  events: AsyncIterable<SessionEvent>,
   count: number,
   then: () => Promise<void>,
-): Promise<RecordedEvent[]> => {
-  const seen: RecordedEvent[] = [];
+): Promise<SessionEvent[]> => {
+  const seen: SessionEvent[] = [];
   for await (const event of events) {
     seen.push(event);
     if (seen.length === count) {
@@ -116,10 +116,10 @@ const readAllThen = async (
 
 /** The first `count` events of a follow, then stops following. */
 const take = async (
-  events: AsyncIterable<RecordedEvent>,
+  events: AsyncIterable<SessionEvent>,
   count: number,
-): Promise<RecordedEvent[]> => {
-  const seen: RecordedEvent[] = [];
+): Promise<SessionEvent[]> => {
+  const seen: SessionEvent[] = [];
   for await (const event of events) {
     seen.push(event);
     if (seen.length === count) {
@@ -262,43 +262,104 @@ describe.skipIf(process.platform === "win32")("follow() (v1)", () => {
     expect(replayed).toStrictEqual([...first, ...rest]);
   }, 30_000);
 
-  it("never shows a value the session's record would redact", async () => {
-    const token = "tok-follow-very-secret";
-    const password = "hunter2-follow";
+  it("never shows a value the session's redact names, from the held handle or a reattached one", async () => {
+    const token = "tok-session-redact-secret";
+    const password = "hunter2-session-redact";
     const sandbox = await createSandbox({ provider });
     await sandbox.session({
-      name: "leaky",
+      name: "masked",
       agent: fakeAgent({
         lines: [
-          init("s-leaky"),
+          init("s-masked"),
           toolUse(`curl -H "Authorization: ${token}" https://example.com`),
           assistant(`The password is "${password}".`),
         ],
       }),
       prompt: "Go.",
       env: { API_TOKEN: token },
-      record: {
-        onRecord: () => undefined,
-        redact: { envVars: ["API_TOKEN"], values: [password] },
-      },
+      redact: { envVars: ["API_TOKEN"], values: [password] },
     });
-
-    const followed = await readAll(sandbox.follow({ session: "leaky" }));
-
-    expect(followed.map((event) => withoutTime(event))).toStrictEqual([
+    const masked = [
       {
         type: "toolCall",
         name: "Bash",
         args: 'curl -H "Authorization: [REDACTED]" https://example.com',
       },
       { type: "text", text: 'The password is "[REDACTED]".' },
-    ]);
+    ];
+
+    const held = await readAll(sandbox.follow({ session: "masked" }));
+    const later = await reattach({
+      provider: fakeSandbox({ rootDir }),
+      sandboxId: sandbox.sandboxId,
+    });
+    const reattached = await readAll(later.follow({ session: "masked" }));
+
+    expect(held.map((event) => withoutTime(event))).toStrictEqual(masked);
+    expect(reattached.map((event) => withoutTime(event))).toStrictEqual(masked);
     const files = await readAllFiles(
       supervisorDir(provider, sandbox.sandboxId),
     );
     expect(files).not.toContain(password);
     expect(files).not.toContain(token);
   }, 30_000);
+
+  it.each([
+    ["a double quote", 'pa"ss-word-1'],
+    ["a backslash", String.raw`pa\ss-word-2`],
+    ["a newline", "pa\nss-word-3"],
+  ])(
+    "masks a secret containing %s in tool-call args, where it appears JSON-escaped",
+    async (_label, secret) => {
+      const sandbox = await createSandbox({ provider });
+      await sandbox.session({
+        name: "escaped",
+        agent: fakeAgent({
+          lines: [
+            init("s-escaped"),
+            toolUse(`echo ${secret}`),
+            assistant(`It was ${secret}.`),
+          ],
+        }),
+        prompt: "Go.",
+        redact: { values: [secret] },
+      });
+
+      const followed = await readAll(sandbox.follow({ session: "escaped" }));
+
+      expect(followed.map((event) => withoutTime(event))).toStrictEqual([
+        { type: "toolCall", name: "Bash", args: "echo [REDACTED]" },
+        { type: "text", text: "It was [REDACTED]." },
+      ]);
+      const files = await readAllFiles(
+        supervisorDir(provider, sandbox.sandboxId),
+      );
+      expect(files).not.toContain(JSON.stringify(secret).slice(1, -1));
+    },
+  );
+
+  it("rejects a redact that holds anything but strings before the session starts", async () => {
+    const sandbox = await createSandbox({ provider });
+    const agent = fakeAgent({ lines: [init("s-bad"), assistant("Done.")] });
+    // Arrays typed as strings that hold something else, as plain JS could pass.
+    const values = Object.assign(["fine"], { 1: 42 });
+    const envVars = Object.assign(["HOME"], { 0: null });
+
+    await expect(
+      sandbox.session({
+        agent,
+        prompt: "Go.",
+        redact: { values },
+      }),
+    ).rejects.toThrow("session: redact.values must hold only strings");
+    await expect(
+      sandbox.session({
+        agent,
+        prompt: "Go.",
+        redact: { envVars },
+      }),
+    ).rejects.toThrow("session: redact.envVars must hold only strings");
+  });
 
   it("rejects a session it can't pick, a bad from, and a sandbox that has ended", async () => {
     const sandbox = await createSandbox({ provider });

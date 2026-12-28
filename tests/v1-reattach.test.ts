@@ -346,8 +346,7 @@ describe.skipIf(process.platform === "win32")(
       ).resolves.toBeUndefined();
     });
 
-    it("a reattached handle is a full handle: exec with the env passed again, sessions with their records' delivery in status(), and close() ends the sandbox", async () => {
-      const hook = await listening();
+    it("a reattached handle is a full handle: exec with the env passed again, sessions that end in status(), and close() ends the sandbox", async () => {
       const sandbox = await createSandbox({
         provider,
         env: { FROM_CREATE: "created" },
@@ -373,12 +372,6 @@ describe.skipIf(process.platform === "win32")(
           lines: [init("s-again"), result("hello")],
         }),
         prompt: "Say hello.",
-        record: {
-          webhook: {
-            url: hook.url,
-            secret: "whsec_c2FuZGNhc3RsZS1yZWF0dGFjaC10ZXN0",
-          },
-        },
       });
       expect(answered.finalMessage).toBe("hello");
       await expect(reattached.status()).resolves.toMatchObject({
@@ -388,7 +381,6 @@ describe.skipIf(process.platform === "win32")(
             kind: "session",
             name: "again",
             exitReason: "completed",
-            record: { webhook: { url: hook.url, status: "delivered" } },
           },
         ],
       });

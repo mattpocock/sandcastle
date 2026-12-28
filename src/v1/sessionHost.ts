@@ -6,17 +6,10 @@ import type {
   SessionResult,
 } from "./Session.js";
 import type { SandboxDetachedError } from "./SandboxDetachedError.js";
-import { startHostSinks, whenSunk } from "./recordHostSinks.js";
 import { sessionRequest } from "./sessionRequest.js";
 import { abortedBeforeStart } from "./sessionResult.js";
 import type { Ended, Live, Shared } from "./sessionLive.js";
-import {
-  END,
-  endLive,
-  RecordSinkFailed,
-  sessionProcess,
-  SupervisorLost,
-} from "./sessionLive.js";
+import { END, endLive, sessionProcess, SupervisorLost } from "./sessionLive.js";
 import type { SupervisorLink } from "./supervisorHost.js";
 import type {
   Reply,
@@ -35,19 +28,8 @@ const onReply =
       Deferred.unsafeDone(live.started, Exit.succeed(true));
     } else if (reply.type === "event") {
       Queue.unsafeOffer(live.queue, reply.event);
-    } else if (reply.type === "record") {
-      live.sinking = startHostSinks(live.options.record, reply.record);
     } else if (reply.type === "ended") {
-      // The session ends for the host once its host sinks are done.
-      const { outcome } = reply;
-      whenSunk(live.sinking, (failure) => {
-        endLive(
-          live,
-          failure === undefined
-            ? Exit.succeed(outcome)
-            : Exit.fail(new RecordSinkFailed(failure)),
-        );
-      });
+      endLive(live, Exit.succeed(reply.outcome));
     } else if (reply.type === "error") {
       const cause = new Error(reply.message);
       endLive(live, Exit.fail(new SupervisorLost({ cause })));
@@ -64,20 +46,14 @@ const follow = async (shared: Shared, live: Live): Promise<void> => {
   } catch (error) {
     cause = error;
   }
-  // The host sinks settle `ended` themselves.
-  await live.sinking?.catch(() => undefined);
   // A no-op when the session has already ended.
   endLive(live, Exit.fail(new SupervisorLost({ cause })));
   Queue.unsafeOffer(live.queue, END);
 };
 
-const start = (
-  request: SessionRequest,
-  options: SessionOptions,
-): Effect.Effect<Live> =>
+const start = (request: SessionRequest): Effect.Effect<Live> =>
   Effect.map(Queue.unbounded<AgentStreamEvent | typeof END>(), (queue) => ({
     request,
-    options,
     queue,
     started: Deferred.unsafeMake<true>(FiberId.none),
     ended: Deferred.unsafeMake<SessionOutcome, Ended>(FiberId.none),
@@ -126,13 +102,9 @@ const killOnAbort = (
   );
 };
 
-/** Where the sandbox's sessions run; the supervisor's key comes from its link. */
+/** Where the sandbox's sessions run. */
 interface SessionContext {
   readonly workingDirectory: string;
-  readonly record: Omit<
-    Parameters<typeof sessionRequest>[1]["record"],
-    "publicKey"
-  >;
 }
 
 /** A session's name is taken from the moment its spawn is accepted ("starting") until the supervisor's answer for it is over, or its spawn fails. */
@@ -150,18 +122,16 @@ const spawner = (shared: Shared, running: Running, context: SessionContext) => {
   return async (options: SessionOptions): Promise<SessionProcess> => {
     count += 1;
     const name = options.name ?? `session-${count}`;
-    // Before the name is checked and taken, so no await comes between them.
-    const publicKey = await shared.link.publicKey();
+    // Reaches the supervisor (on a reattached handle, starting it again if it
+    // has exited), so one that can't start fails the spawn itself. Before the
+    // name is checked and taken, so no await comes between them.
+    await shared.link.publicKey();
     if (running.has(name)) {
       throw new TypeError(
         `session: a session named "${name}" is already running`,
       );
     }
-    const request = sessionRequest(options, {
-      ...context,
-      name,
-      record: { ...context.record, publicKey },
-    });
+    const request = sessionRequest(options, { ...context, name });
     if (options.abortSignal?.aborted === true) {
       throw abortedBeforeStart(name);
     }
@@ -170,7 +140,7 @@ const spawner = (shared: Shared, running: Running, context: SessionContext) => {
     running.set(name, slot);
     try {
       const { spawned, how } = await Effect.gen(function* () {
-        const live = yield* start(request, options);
+        const live = yield* start(request);
         slot = live;
         running.set(name, live);
         void follow(shared, live).finally(() => {

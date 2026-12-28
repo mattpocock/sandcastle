@@ -12,11 +12,11 @@ import {
 import type { FollowOptions } from "./Sandbox.js";
 import type { ProviderSandbox } from "./SandboxProvider.js";
 import { SandboxUnavailableError } from "./SandboxUnavailableError.js";
-import type { RecordedEvent } from "./SessionRecord.js";
+import type { SessionEvent } from "./SessionEvent.js";
 import { readSupervisorStatus } from "./sandboxStatus.js";
 import type { SupervisorStatus } from "./supervisorStatusSchema.js";
 import { eventsFile } from "./supervisorStatusSchema.js";
-import { RecordedEvent as RecordedEventSchema } from "./sessionRecordSchema.js";
+import { SessionEvent as SessionEventSchema } from "./sessionSchema.js";
 
 // The host's side of `follow()`: polls a session's events file through the
 // provider's file reads, from where the last read stopped, until the status
@@ -25,7 +25,7 @@ import { RecordedEvent as RecordedEventSchema } from "./sessionRecordSchema.js";
 /** How long to wait between reads while the session runs. */
 const POLL_MS = 500;
 
-const EventJson = Schema.parseJson(RecordedEventSchema);
+const EventJson = Schema.parseJson(SessionEventSchema);
 
 const decodeEvent = Schema.decodeUnknownEither(EventJson);
 
@@ -68,7 +68,7 @@ const pick = (status: SupervisorStatus, name: string | undefined): Work => {
 const newEvents = (
   text: string,
   offset: number,
-): { readonly events: RecordedEvent[]; readonly offset: number } => {
+): { readonly events: SessionEvent[]; readonly offset: number } => {
   const end = text.lastIndexOf("\n") + 1;
   if (end <= offset) {
     return { events: [], offset };
@@ -133,7 +133,7 @@ export const followSession = (
   sandbox: ProviderSandbox,
   directory: string,
   options: FollowOptions = {},
-): AsyncIterable<RecordedEvent> => {
+): AsyncIterable<SessionEvent> => {
   const { from = 0 } = options;
   const start: Cursor = { offset: 0, polled: false };
   const events =

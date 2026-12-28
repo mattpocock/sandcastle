@@ -16,10 +16,7 @@ import type {
   SessionOutcome,
   SessionRequest,
 } from "./supervisorProtocol.js";
-import type { StartOptions } from "./supervisorSession.js";
 import { startSession } from "./supervisorSession.js";
-
-type RecordSecrets = StartOptions["secrets"];
 
 // The sessions the supervisor is running, by request id.
 
@@ -62,11 +59,9 @@ export interface WorkBoard {
 /** One session, from its start on the board to its `ended` reply. */
 const runSession = (options: {
   readonly request: SessionRequest;
-  readonly secrets: RecordSecrets;
   readonly send: (reply: Reply) => void;
   readonly running: Map<string, CarriedSession>;
   readonly board: WorkBoard;
-  readonly detachId: () => string | undefined;
 }): Effect.Effect<void> => {
   const { request, send, running, board } = options;
   return Effect.gen(function* () {
@@ -81,8 +76,6 @@ const runSession = (options: {
       log,
       eventsLog,
       emit: send,
-      secrets: options.secrets,
-      detachId: options.detachId,
     });
     running.set(request.id, { request, session });
     const outcome = yield* session.outcome;
@@ -153,18 +146,13 @@ export class SessionRegistry {
     this.board = board;
   }
 
-  /**
-   * Starts a session, sending its replies; calls `done` once it has ended.
-   * `secrets` are its record's upload URL and webhook secret, opened.
-   */
+  /** Starts a session, sending its replies; calls `done` once it has ended. */
   start({
     request,
-    secrets,
     send,
     done,
   }: {
     readonly request: SessionRequest;
-    readonly secrets: RecordSecrets;
     readonly send: (reply: Reply) => void;
     readonly done: () => void;
   }): void {
@@ -176,11 +164,9 @@ export class SessionRegistry {
     }
     const program = runSession({
       request,
-      secrets,
       send,
       running: this.running,
       board: this.board,
-      detachId: () => this.detachId,
     }).pipe(Effect.ensuring(Effect.sync(done)));
     Effect.runFork(program);
   }

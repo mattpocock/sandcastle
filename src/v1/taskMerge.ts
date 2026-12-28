@@ -1,7 +1,6 @@
 import { claudeCode } from "./agents.js";
 import type { Sandbox } from "./Sandbox.js";
-import type { SessionProcess } from "./Session.js";
-import type { SessionRecordOptions } from "./SessionRecord.js";
+import type { SessionProcess, SessionRedaction } from "./Session.js";
 import type {
   TaskAgentOptions,
   TaskLimits,
@@ -39,10 +38,10 @@ export interface MergeInput extends TaskAgentOptions {
   readonly skillsContext: TaskSkillsContext;
   /** Commands run in the clone, in order, before the session; the first failure rejects. */
   readonly setup?: readonly string[];
-  /** Where the session's record goes when it ends. */
-  readonly record?: SessionRecordOptions;
+  /** What to mask in the session's events, which `follow()` reads. Default none. */
+  readonly redact?: SessionRedaction;
   /**
-   * The session's name, its record's and its key in the finish report.
+   * The session's name and its key in the finish report.
    * Default `"merge"`. Give each of several tasks on one handle its own: a
    * start rejects a name already running before it clones anything. A name
    * other than `"merge"` is also the directory the repo is cloned into, so it
@@ -112,7 +111,7 @@ const start: MergeTask["start"] = async (sandbox, input) => {
         : undefined,
     skillsContext: input.skillsContext,
     setup: input.setup ?? [],
-    record: input.record,
+    redact: input.redact,
     completionTimeoutSeconds: input.completionTimeoutSeconds,
   });
 };

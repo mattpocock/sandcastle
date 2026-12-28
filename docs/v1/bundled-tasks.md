@@ -16,7 +16,7 @@ The sandbox needs `node` (for the session supervisor), `git`, the agent's CLI, a
 4. One `review` session, named `review`, reviews that PR. After `changes-requested`, one `implement` round 2, named `implement-review-fixes`, addresses its comments on the integration branch. There's no second review.
 5. `next` returns `done` with the result: `status` is `complete` (every ticket merged), `partial` (some stuck or skipped) or `blocked` (the chooser said so, or nothing merged, in which case no PR is opened). It also has the `branch`, the `pr`, the `merged`, `stuck` and `skipped` tickets, the `review` verdict with whether it was `fixed`, and a `summary`.
 
-Every session is an ordinary bundled-task session, so `follow()`, `send()`, `status()` and the records show a spec's progress ticket by ticket.
+Every session is an ordinary bundled-task session, so `follow()`, `send()` and `status()` show a spec's progress ticket by ticket.
 
 The integration PR's body gives each merged ticket's `implement` summary: what the ticket built. How its merge went is kept beside it in `state.tickets[<ticket>].merge`.
 
@@ -281,4 +281,48 @@ console.log(result.status, result.pr?.url, result.summary);
 - `maxConcurrent`: the most `implement` sessions one round runs at once. Default 3.
 - `agent`: the agent every session runs. By default each task's own: Opus for `implement`, Sonnet for `merge` and `review`, Haiku for the chooser.
 - `setup`: commands run in each new clone, before its session.
-- `record`: where every session's record goes when it ends.
+- `redact`: what to mask in every session's events, which `follow()` reads.
+
+## Reading a session's transcript
+
+Sandcastle doesn't send a session's transcript anywhere. The agent's own transcript is a file in the sandbox, there until the sandbox closes, so read it with `readTextFile` before you close it. Claude Code writes one JSONL file per session, named by the `sessionId` on the session's result:
+
+```ts
+import type { Sandbox } from "@ai-hero/sandcastle/v1";
+import { claudeCode, createSandbox } from "@ai-hero/sandcastle/v1";
+import { daytona } from "@ai-hero/sandcastle/v1/sandboxes/daytona";
+
+/** Claude Code's transcript of a session, read from the sandbox; `null` when it isn't there. */
+export const readTranscript = async (
+  sandbox: Sandbox,
+  sessionId: string,
+): Promise<string | null> => {
+  // Claude Code writes ~/.claude/projects/<its directory, encoded>/<sessionId>.jsonl.
+  const { stdout } = await sandbox.exec({
+    command: `ls "$HOME"/.claude/projects/*/${sessionId}.jsonl`,
+    allowFailure: true,
+  });
+  const file = stdout.split("\n")[0] ?? "";
+  return file === "" ? null : sandbox.readTextFile({ path: file });
+};
+
+const sandbox = await createSandbox({
+  provider: daytona(),
+  env: { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY ?? "" },
+});
+const result = await sandbox.session({
+  agent: claudeCode("opus"),
+  prompt: "Fix the failing test.",
+});
+const transcript =
+  result.sessionId === undefined
+    ? null
+    : await readTranscript(sandbox, result.sessionId);
+await sandbox.close();
+
+console.log(transcript?.split("\n").length);
+```
+
+- **After a detach**, the finish report has the id: reattach, pass `readTranscript` the `sessionId` in `report.data.sessions[<name>]`, then close the sandbox.
+- **It isn't redacted.** A session's `redact` masks only the events `follow()` reads, so mask the transcript yourself before you store it.
+- **Other agents** keep their transcripts where their own CLI puts them (Codex under `~/.codex/sessions/`, for example). Read those the same way.

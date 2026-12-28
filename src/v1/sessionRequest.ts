@@ -2,9 +2,7 @@ import { randomUUID } from "node:crypto";
 import { resolveInSandbox } from "./sandboxPath.js";
 import { isPlainSessionId } from "../AgentProvider.js";
 import { agentDescriptor } from "./agents.js";
-import type { RecordTarget } from "./recordRequest.js";
-import { recordRequest } from "./recordRequest.js";
-import type { SessionOptions } from "./Session.js";
+import type { SessionOptions, SessionRedaction } from "./Session.js";
 import type { SessionRequest } from "./supervisorProtocol.js";
 
 // Host side, before a session starts: checks its options and builds the
@@ -84,6 +82,23 @@ const checkEnv = (env: Readonly<Record<string, string>>): void => {
   }
 };
 
+/** The values to mask, as the supervisor takes them; throws on any that isn't a string. */
+const redactRequest = (
+  redact: SessionRedaction,
+): NonNullable<SessionRequest["redact"]> => {
+  const values = [...(redact.values ?? [])];
+  const envVars = [...(redact.envVars ?? [])];
+  for (const [name, list] of [
+    ["values", values],
+    ["envVars", envVars],
+  ] as const) {
+    if (list.some((value) => typeof value !== "string")) {
+      throw new TypeError(`session: redact.${name} must hold only strings`);
+    }
+  }
+  return { values, envVars };
+};
+
 /**
  * Checks a session's agent and completion timeout on their own, so a caller
  * that does work before spawning the session (a bundled task) fails first.
@@ -105,7 +120,6 @@ export const sessionRequest = (
   context: {
     readonly name: string;
     readonly workingDirectory: string;
-    readonly record: RecordTarget;
   },
 ): SessionRequest => {
   checkPrompt(options);
@@ -134,8 +148,8 @@ export const sessionRequest = (
     ...(output === undefined
       ? {}
       : { output: { kind: output._tag, tag: output.tag } }),
-    ...(options.record === undefined
+    ...(options.redact === undefined
       ? {}
-      : { record: recordRequest(options.record, context.record) }),
+      : { redact: redactRequest(options.redact) }),
   };
 };

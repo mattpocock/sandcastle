@@ -1,13 +1,7 @@
 import { Schema } from "effect";
-import {
-  ExitReason,
-  RecordPointer,
-  RecordRequest,
-  SessionRecordSchema,
-  Usage,
-} from "./sessionRecordSchema.js";
+import { ExitReason, Usage } from "./sessionSchema.js";
 
-export { ExitReason } from "./sessionRecordSchema.js";
+export { ExitReason } from "./sessionSchema.js";
 export type { FinishReportDelivery } from "./supervisorStatusSchema.js";
 export { eventsFile } from "./supervisorStatusSchema.js";
 
@@ -70,7 +64,13 @@ export const SessionRequest = Schema.Struct({
     }),
   ),
   resumeSessionId: Schema.optional(Schema.String),
-  record: Schema.optional(RecordRequest),
+  /** What to mask in the events file, from the session's `redact`. */
+  redact: Schema.optional(
+    Schema.Struct({
+      values: Schema.Array(Schema.String),
+      envVars: Schema.Array(Schema.String),
+    }),
+  ),
 });
 
 /** Start one agent session. */
@@ -183,8 +183,6 @@ export const SessionOutcome = Schema.Struct({
     }),
   ),
   output: Schema.optional(ExtractedOutput),
-  /** Where its record went from inside the sandbox, when it had one. */
-  record: Schema.optional(RecordPointer),
 });
 
 /** Everything the supervisor knows about a session once it has ended. */
@@ -222,11 +220,6 @@ export const Reply = Schema.Union(
   }),
   Schema.Struct({ type: Schema.Literal("started") }),
   Schema.Struct({ type: Schema.Literal("event"), event: StreamEvent }),
-  /** The session's record, before `ended`, when the host has sinks of its own. */
-  Schema.Struct({
-    type: Schema.Literal("record"),
-    record: SessionRecordSchema,
-  }),
   Schema.Struct({ type: Schema.Literal("ended"), outcome: SessionOutcome }),
 );
 

@@ -1,7 +1,6 @@
 import { claudeCode } from "./agents.js";
 import type { Sandbox } from "./Sandbox.js";
-import type { SessionProcess } from "./Session.js";
-import type { SessionRecordOptions } from "./SessionRecord.js";
+import type { SessionProcess, SessionRedaction } from "./Session.js";
 import { codeReview } from "./skills/codeReview.js";
 import type {
   TaskAgentOptions,
@@ -30,10 +29,10 @@ export interface ReviewInput extends TaskAgentOptions {
   readonly skillsContext: TaskSkillsContext;
   /** Commands run in the clone, on the pull request's branch, before the session; the first failure rejects. */
   readonly setup?: readonly string[];
-  /** Where the session's record goes when it ends. */
-  readonly record?: SessionRecordOptions;
+  /** What to mask in the session's events, which `follow()` reads. Default none. */
+  readonly redact?: SessionRedaction;
   /**
-   * The session's name, its record's and its key in the finish report.
+   * The session's name and its key in the finish report.
    * Default `"review"`. Give each of several tasks on one handle its own: a
    * start rejects a name already running before it clones anything. A name
    * other than `"review"` is also the directory the repo is cloned into, so it
@@ -105,7 +104,7 @@ export const review: ReviewTask = {
       gh: "it reads the pull request, and the agent posts the review, with the GitHub CLI",
       skillsContext: input.skillsContext,
       setup: input.setup ?? [],
-      record: input.record,
+      redact: input.redact,
       completionTimeoutSeconds: input.completionTimeoutSeconds,
     }),
 };
