@@ -11,15 +11,15 @@ By the end of this page, your agent runs in a [Cloudflare Sandbox](https://devel
 
 ## 1. Copy the bridge
 
-The bridge lives in the `cloudflare-bridge/` folder of the Sandcastle repo. It isn't part of the npm package. Copy it into a folder of its own, and install its dependencies:
+The bridge lives in the `cloudflare-bridge/` folder of the Sandcastle repo. It isn't part of the npm package. Copy it from the release tag matching your installed `@ai-hero/sandcastle` version, then install its dependencies:
 
 ```bash
-npx degit mattpocock/sandcastle/cloudflare-bridge sandcastle-bridge
+npx degit mattpocock/sandcastle/cloudflare-bridge#v<version> sandcastle-bridge
 cd sandcastle-bridge
 npm install
 ```
 
-Deploy the bridge from the same Sandcastle version as the `@ai-hero/sandcastle` you install. [`cloudflare()`](./sandboxes-cloudflare.md#cloudflare) rejects a bridge that speaks another protocol.
+Replace `<version>` with your installed version of `@ai-hero/sandcastle` (for example, `0.20.0`). Release tags from `v0.20.0` onward include `cloudflare-bridge/`. [`cloudflare()`](./sandboxes-cloudflare.md#cloudflare) rejects a bridge that speaks another protocol.
 
 ## 2. Log wrangler in to your account
 
