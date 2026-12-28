@@ -1,20 +1,23 @@
 #!/usr/bin/env node
 import { NodeContext, NodeRuntime } from "@effect/platform-node";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { cli } from "./cli.js";
-import { ClackDisplay } from "./Display.js";
-import { withFriendlyErrors } from "./ErrorHandler.js";
+import { status } from "./cliTerminal.js";
 import { setupTerminalCleanup } from "./terminalCleanup.js";
 
 // Restore terminal state on any exit.
-// @clack/prompts' spinner/taskLog set stdin to raw mode and hide the cursor.
-// If the process exits via a signal handler that calls process.exit() directly
-// (e.g. the Ctrl-C handler in SandboxFactory), clack's own cleanup is
-// bypassed, leaving the terminal broken. This exit hook fixes that.
+// @clack/prompts' spinner sets stdin to raw mode and hides the cursor. If the
+// process exits before clack's own cleanup runs, the terminal is left broken.
+// This exit hook fixes that.
 setupTerminalCleanup();
 
-const mainLayer = Layer.merge(NodeContext.layer, ClackDisplay.layer);
-
 NodeRuntime.runMain(
-  cli(process.argv).pipe(withFriendlyErrors, Effect.provide(mainLayer)),
+  cli(process.argv).pipe(
+    Effect.catchTag("InitError", (error) =>
+      status(error.message, "error").pipe(
+        Effect.andThen(Effect.sync(() => process.exit(1))),
+      ),
+    ),
+    Effect.provide(NodeContext.layer),
+  ),
 );

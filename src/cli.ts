@@ -1,17 +1,11 @@
 import { Command, Options } from "@effect/cli";
-import { FileSystem } from "@effect/platform";
+import type { FileSystem } from "@effect/platform";
 import { Effect } from "effect";
 import type { Option } from "effect";
 import * as clack from "@clack/prompts";
-import { join, resolve } from "node:path";
 import { styleText } from "node:util";
 
-import { Display } from "./Display.js";
-import { buildImage, removeImage } from "./DockerLifecycle.js";
-import {
-  buildImage as podmanBuildImage,
-  removeImage as podmanRemoveImage,
-} from "./PodmanLifecycle.js";
+import { spinner, status, text } from "./cliTerminal.js";
 import { scaffold, templateError, getNextStepsLines } from "./InitService.js";
 import {
   detectPackageManager,
@@ -26,98 +20,8 @@ import {
   sandboxProviderPreflightWarning,
 } from "./initSandboxProviders.js";
 import type { SandboxProviderEntry } from "./initSandboxProviders.js";
-import { defaultImageName } from "./sandboxes/docker.js";
-import { ConfigDirError, InitError } from "./errors.js";
+import { InitError } from "./InitError.js";
 import { VERSION } from "./v1/util/version.js";
-
-// --- Shared options ---
-
-const imageNameOption = Options.text("image-name").pipe(
-  Options.withDescription("Docker image name"),
-  Options.optional,
-);
-
-const resolveImageName = (
-  cliFlag: Option.Option<string>,
-  cwd: string,
-): string => (cliFlag._tag === "Some" ? cliFlag.value : defaultImageName(cwd));
-
-// --- UID build-args ---
-
-/** Build-args that align the image UID/GID to the host (Linux/macOS). No-op on Windows. */
-const defaultUidBuildArgs = (): Record<string, string> => {
-  const args: Record<string, string> = {};
-  const uid = process.getuid?.();
-  const gid = process.getgid?.();
-  if (uid !== undefined) {
-    args.AGENT_UID = String(uid);
-  }
-  if (gid !== undefined) {
-    args.AGENT_GID = String(gid);
-  }
-  return args;
-};
-
-// --- Config directory check ---
-
-const CONFIG_DIR = ".sandcastle";
-
-const requireConfigDir = (
-  cwd: string,
-): Effect.Effect<void, ConfigDirError, FileSystem.FileSystem> =>
-  FileSystem.FileSystem.pipe(
-    Effect.flatMap((fs) => fs.exists(join(cwd, CONFIG_DIR))),
-    Effect.catchAll(() => Effect.succeed(false)),
-    Effect.filterOrFail(
-      (exists) => exists,
-      () =>
-        new ConfigDirError({
-          message: "No .sandcastle/ found. Run `sandcastle init` first.",
-        }),
-    ),
-    Effect.asVoid,
-  );
-
-const NATIVE_SANDBOX_HINT =
-  "Native sandboxes (bwrap(), seatbelt(), noSandbox()) run without an image, so you only need one for a container sandbox.";
-
-/**
- * Fails with a clear message when none of `candidates` exists, so a missing
- * build file is not reported as the container runtime being down.
- */
-const requireBuildFile = (
-  candidates: readonly string[],
-  message: string,
-): Effect.Effect<void, ConfigDirError, FileSystem.FileSystem> =>
-  FileSystem.FileSystem.pipe(
-    Effect.flatMap((fs) =>
-      Effect.all(candidates.map((candidate) => fs.exists(candidate))),
-    ),
-    Effect.catchAll(() => Effect.succeed([false])),
-    Effect.filterOrFail(
-      (found) => found.some(Boolean),
-      () => new ConfigDirError({ message }),
-    ),
-    Effect.asVoid,
-  );
-
-/**
- * Why `docker build-image` found no `.sandcastle/Dockerfile`. A project
- * scaffolded for podman has a Containerfile instead, so point at the podman
- * command rather than at native sandboxes.
- */
-const missingDockerfileMessage = (
-  dockerfileDir: string,
-): Effect.Effect<string, never, FileSystem.FileSystem> =>
-  FileSystem.FileSystem.pipe(
-    Effect.flatMap((fs) => fs.exists(join(dockerfileDir, "Containerfile"))),
-    Effect.orElseSucceed(() => false),
-    Effect.map((hasContainerfile) =>
-      hasContainerfile
-        ? `No Dockerfile found at ${CONFIG_DIR}/Dockerfile, but found ${CONFIG_DIR}/Containerfile: this project was scaffolded for podman. Run \`sandcastle podman build-image\`, or pass --dockerfile ${CONFIG_DIR}/Containerfile.`
-        : `No Dockerfile found at ${CONFIG_DIR}/Dockerfile. ${NATIVE_SANDBOX_HINT} To build one, add ${CONFIG_DIR}/Dockerfile or pass --dockerfile <path>.`,
-    ),
-  );
 
 // --- Init command ---
 
@@ -340,13 +244,12 @@ const decideInit = (
  */
 const warnHostPrerequisites = (
   selection: InitSelection,
-): Effect.Effect<void, never, Display | FileSystem.FileSystem> =>
+): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
-    const d = yield* Display;
     const { sandboxProvider } = selection;
     const preflightWarning = sandboxProviderPreflightWarning(sandboxProvider);
     if (preflightWarning !== undefined) {
-      yield* d.status(preflightWarning, "warn");
+      yield* status(preflightWarning, "warn");
     }
     if (sandboxProvider.runsHostPrograms) {
       const agentWarning = yield* agentCliWarning(
@@ -354,7 +257,7 @@ const warnHostPrerequisites = (
         sandboxProvider,
       );
       if (agentWarning !== undefined) {
-        yield* d.status(agentWarning, "warn");
+        yield* status(agentWarning, "warn");
       }
     }
   });
@@ -362,11 +265,10 @@ const warnHostPrerequisites = (
 /** Prints the first line plain and the rest dimmed. */
 const printLines = (
   lines: readonly string[],
-): Effect.Effect<void, never, Display> =>
+): Effect.Effect<void> =>
   Effect.gen(function* () {
-    const d = yield* Display;
     for (const [i, line] of lines.entries()) {
-      yield* d.text(i === 0 ? line : styleText("dim", line));
+      yield* text(i === 0 ? line : styleText("dim", line));
     }
   });
 
@@ -380,17 +282,16 @@ const initCommand = Command.make(
   },
   (flags) =>
     Effect.gen(function* () {
-      const d = yield* Display;
-      const cwd = process.cwd();
+        const cwd = process.cwd();
       const selection = yield* decideInit(flags);
 
-      const { mainFilename } = yield* d.spinner(
+      const { mainFilename } = yield* spinner(
         "Scaffolding .sandcastle/ config directory...",
         scaffold(cwd, selection),
       );
 
       yield* warnHostPrerequisites(selection);
-      yield* d.status("Init complete!", "success");
+      yield* status("Init complete!", "success");
 
       const { peerDependency } = selection.sandboxProvider;
       yield* printLines(
@@ -407,185 +308,17 @@ const initCommand = Command.make(
     }),
 );
 
-// --- Build-image command ---
-
-const dockerfileOption = Options.file("dockerfile").pipe(
-  Options.withDescription(
-    "Path to a custom Dockerfile (build context will be the current working directory)",
-  ),
-  Options.optional,
-);
-
-const buildImageCommand = Command.make(
-  "build-image",
-  {
-    imageName: imageNameOption,
-    dockerfile: dockerfileOption,
-  },
-  ({ imageName: imageNameFlag, dockerfile }) =>
-    Effect.gen(function* () {
-      const d = yield* Display;
-      const cwd = process.cwd();
-      yield* requireConfigDir(cwd);
-
-      const imageName = resolveImageName(imageNameFlag, cwd);
-
-      const dockerfileDir = join(cwd, CONFIG_DIR);
-      const dockerfilePath =
-        dockerfile._tag === "Some" ? dockerfile.value : undefined;
-      yield* dockerfilePath === undefined
-        ? requireBuildFile(
-            [join(dockerfileDir, "Dockerfile")],
-            yield* missingDockerfileMessage(dockerfileDir),
-          )
-        : requireBuildFile(
-            [resolve(dockerfilePath)],
-            `Dockerfile not found: ${dockerfilePath}`,
-          );
-
-      yield* d.spinner(
-        `Building Docker image '${imageName}'...`,
-        buildImage(imageName, dockerfileDir, {
-          dockerfile: dockerfilePath,
-          buildArgs: defaultUidBuildArgs(),
-        }),
-      );
-
-      yield* d.status("Build complete!", "success");
-    }),
-);
-
-// --- Remove-image command ---
-
-const removeImageCommand = Command.make(
-  "remove-image",
-  {
-    imageName: imageNameOption,
-  },
-  ({ imageName: imageNameFlag }) =>
-    Effect.gen(function* () {
-      const d = yield* Display;
-      const cwd = process.cwd();
-
-      const imageName = resolveImageName(imageNameFlag, cwd);
-
-      yield* d.spinner(
-        `Removing Docker image '${imageName}'...`,
-        removeImage(imageName),
-      );
-      yield* d.status("Image removed.", "success");
-    }),
-);
-
-// --- Docker namespace command ---
-
-const dockerCommand = Command.make("docker", {}, () =>
-  Effect.gen(function* () {
-    const d = yield* Display;
-    yield* d.status(
-      "Docker sandbox commands. Use --help to see available subcommands.",
-      "info",
-    );
-  }),
-).pipe(Command.withSubcommands([buildImageCommand, removeImageCommand]));
-
-// --- Podman build-image command ---
-
-const containerfileOption = Options.file("containerfile").pipe(
-  Options.withDescription(
-    "Path to a custom Containerfile (build context will be the current working directory)",
-  ),
-  Options.optional,
-);
-
-const podmanBuildImageCommand = Command.make(
-  "build-image",
-  {
-    imageName: imageNameOption,
-    containerfile: containerfileOption,
-  },
-  ({ imageName: imageNameFlag, containerfile }) =>
-    Effect.gen(function* () {
-      const d = yield* Display;
-      const cwd = process.cwd();
-      yield* requireConfigDir(cwd);
-
-      const imageName = resolveImageName(imageNameFlag, cwd);
-
-      const containerfileDir = join(cwd, CONFIG_DIR);
-      const containerfilePath =
-        containerfile._tag === "Some" ? containerfile.value : undefined;
-      yield* containerfilePath === undefined
-        ? requireBuildFile(
-            [
-              join(containerfileDir, "Containerfile"),
-              join(containerfileDir, "Dockerfile"),
-            ],
-            `No Containerfile or Dockerfile found in ${CONFIG_DIR}/. ${NATIVE_SANDBOX_HINT} To build one, add ${CONFIG_DIR}/Containerfile or pass --containerfile <path>.`,
-          )
-        : requireBuildFile(
-            [resolve(containerfilePath)],
-            `Containerfile not found: ${containerfilePath}`,
-          );
-      yield* d.spinner(
-        `Building Podman image '${imageName}'...`,
-        podmanBuildImage(imageName, containerfileDir, {
-          containerfile: containerfilePath,
-        }),
-      );
-
-      yield* d.status("Build complete!", "success");
-    }),
-);
-
-// --- Podman remove-image command ---
-
-const podmanRemoveImageCommand = Command.make(
-  "remove-image",
-  {
-    imageName: imageNameOption,
-  },
-  ({ imageName: imageNameFlag }) =>
-    Effect.gen(function* () {
-      const d = yield* Display;
-      const cwd = process.cwd();
-
-      const imageName = resolveImageName(imageNameFlag, cwd);
-
-      yield* d.spinner(
-        `Removing Podman image '${imageName}'...`,
-        podmanRemoveImage(imageName),
-      );
-      yield* d.status("Image removed.", "success");
-    }),
-);
-
-// --- Podman namespace command ---
-
-const podmanCommand = Command.make("podman", {}, () =>
-  Effect.gen(function* () {
-    const d = yield* Display;
-    yield* d.status(
-      "Podman sandbox commands. Use --help to see available subcommands.",
-      "info",
-    );
-  }),
-).pipe(
-  Command.withSubcommands([podmanBuildImageCommand, podmanRemoveImageCommand]),
-);
-
 // --- Root command ---
 
 const rootCommand = Command.make("sandcastle", {}, () =>
   Effect.gen(function* () {
-    const d = yield* Display;
-    yield* d.status(`Sandcastle v${VERSION}`, "info");
-    yield* d.status("Use --help to see available commands.", "info");
+    yield* status(`Sandcastle v${VERSION}`, "info");
+    yield* status("Use --help to see available commands.", "info");
   }),
 );
 
 export const sandcastle = rootCommand.pipe(
-  Command.withSubcommands([initCommand, dockerCommand, podmanCommand]),
+  Command.withSubcommands([initCommand]),
 );
 
 export const cli = Command.run(sandcastle, {

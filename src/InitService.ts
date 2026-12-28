@@ -1,7 +1,7 @@
 import { FileSystem } from "@effect/platform";
 import { Effect, Option } from "effect";
 import { join } from "node:path";
-import { InitError } from "./errors.js";
+import { InitError } from "./InitError.js";
 import type { AgentEntry } from "./initAgents.js";
 import type { PackageManager } from "./initPackageManager.js";
 import {
