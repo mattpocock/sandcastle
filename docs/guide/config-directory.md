@@ -2,7 +2,7 @@
 
 The [config directory](./pieces-of-a-run.md#config-directory) is `.sandcastle/`, at the root of your repo. [`sandcastle init`](./cli.md#sandcastle-init) writes it, and the [Quick start](./quick-start.md#2-run-init) shows it being written. Which files you get depends on the [init template](./loops-tasks-and-timeouts.md#init-templates), [sandbox provider](./pieces-of-a-run.md#sandbox-provider) and [issue tracker](./loops-tasks-and-timeouts.md#issue-tracker) you choose.
 
-Every file init writes is yours to edit. Sandcastle reads `.env` on its own. It reads the other files only where your main file or a [CLI](./cli.md) command names them. It writes `locks/`, `logs/` and `worktrees/`.
+Every file init writes is yours to edit. Sandcastle reads `.env` on its own. It reads the other files only where your main file or a [CLI](./cli.md) command names them. It writes `locks/`, `logs/` and `worktrees/`, and an empty [`.env`](#sandcastleenv) when a sandbox needs one mounted read-only.
 
 ## `.sandcastle/.env`
 
@@ -23,6 +23,8 @@ The [environment variables](./environment-variables.md) the agent gets inside th
 - A variable your shell sets but this file doesn't declare never reaches the sandbox.
 - A `.env` at your repo's root is not read.
 - It must be a plain file: a symlink, a file with another hard link, or a `.sandcastle` that is a symlink fails the run.
+
+Under the `head` [branch strategy](./where-commits-land.md#branch-strategy), a [bind-mount sandbox provider](./kinds-of-sandbox.md#bind-mount-sandbox-provider) mounts `.sandcastle/.env` read-only: the agent can read it, but can't write, remove, rename or replace it or the `.sandcastle` directory. The rest of `.sandcastle/` stays writable. When there is no `.sandcastle/.env`, Sandcastle first creates an empty one that only its owner can read, and leaves it in place; an empty file declares no variables.
 
 ## `.sandcastle/.env.example`
 
