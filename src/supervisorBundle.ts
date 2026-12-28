@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const CANDIDATES = [
   "./supervisor.js",
   "../supervisor.js",
-  "../../dist/supervisor.js",
+  "../dist/supervisor.js",
 ];
 
 let cached: Promise<string> | undefined;

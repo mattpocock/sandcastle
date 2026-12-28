@@ -8,8 +8,7 @@ import { fileURLToPath } from "node:url";
 const CANDIDATES = [
   "./keeper.js",
   "../keeper.js",
-  "../../keeper.js",
-  "../../../dist/keeper.js",
+  "../../dist/keeper.js",
 ];
 
 /** The keeper program's path, for `node <path> <folder>`. */

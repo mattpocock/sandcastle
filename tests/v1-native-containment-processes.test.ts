@@ -236,7 +236,7 @@ describe.each(V1_NATIVE_PROVIDERS)(
         }, 30_000);
       });
 
-      // docs/v1/bwrap.md and seatbelt.md: if the keeper is killed with
+      // docs/reference/bwrap.md and seatbelt.md: if the keeper is killed with
       // `kill -9`, the sandbox's commands die with it (its folder stays).
       it("kills the sandbox's commands when its keeper is SIGKILLed", async () => {
         const sandbox = await provider.open();
