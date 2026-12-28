@@ -354,6 +354,22 @@ export const resolveNewWorktreeGitMounts = (
   );
 };
 
+/**
+ * The git mounts for a head-strategy sandbox on the repo at `hostRepoDir`.
+ * The repo mount already carries its `.git`, so it is not mounted again at
+ * its host path: the same dir at two paths hangs Claude Code at startup on
+ * Docker 29.4.3 (#868). When the repo is a linked worktree, the main repo's
+ * `.git`, which its `.git` file points at by host path, is still mounted.
+ */
+export const resolveHeadGitMounts = (
+  hostRepoDir: string,
+): Effect.Effect<MountEntry[], PlatformError, FileSystem.FileSystem> => {
+  const gitPath = join(hostRepoDir, ".git");
+  return resolveGitMounts(gitPath).pipe(
+    Effect.map((mounts) => mounts.filter((m) => m.hostPath !== gitPath)),
+  );
+};
+
 export const WorktreeDockerSandboxFactory = {
   layer: Layer.effect(
     SandboxFactory,
@@ -662,13 +678,12 @@ export const WorktreeDockerSandboxFactory = {
 
           if (isHeadMode) {
             // Head mode: bind-mount host directory directly, no worktree
-            const gitPath = join(hostRepoDir, ".git");
             return (
               onWorktreeReady.length > 0
                 ? runHostHooks(onWorktreeReady, hostRepoDir, signal)
                 : Effect.void
             ).pipe(
-              Effect.andThen(resolveGitMounts(gitPath)),
+              Effect.andThen(resolveHeadGitMounts(hostRepoDir)),
               Effect.provideService(FileSystem.FileSystem, fileSystem),
               Effect.mapError(
                 (e) =>
