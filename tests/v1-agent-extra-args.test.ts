@@ -50,6 +50,7 @@ const installStubs = async (dir: string): Promise<void> => {
 const ARGV = z.array(z.string());
 const PROMPT = "Fix the bug.";
 const EXTRA = ["--flag", `it's "two" words & $HOME`];
+const SESSION = "0b6c1f0e-1d2a-4c3b-9e8f-7a6b5c4d3e2f";
 
 describe("v1 agents: extraArgs", () => {
   let rootDir = "";
@@ -67,13 +68,28 @@ describe("v1 agents: extraArgs", () => {
   });
 
   /** The argv the agent's CLI gets in a session. */
-  const argvOf = async (agent: AgentProvider): Promise<readonly string[]> => {
+  const argvOf = async (
+    agent: AgentProvider,
+    continued = false,
+  ): Promise<readonly string[]> => {
     const sandbox = await createSandbox({
       provider: host({ create: { rootDir } }),
       env: { PATH: `${bin}${path.delimiter}${process.env["PATH"] ?? ""}` },
     });
     try {
-      await sandbox.session({ agent, prompt: PROMPT });
+      await sandbox.session({
+        agent,
+        prompt: PROMPT,
+        ...(continued
+          ? {
+              continueSession: {
+                agent: agent.name,
+                sessionId: SESSION,
+                workingDirectory: sandbox.workingDirectory,
+              },
+            }
+          : {}),
+      });
       const written = await readFile(
         path.join(sandbox.workingDirectory, "argv.json"),
         "utf8",
@@ -111,6 +127,81 @@ describe("v1 agents: extraArgs", () => {
     },
   );
 
+  it.each([
+    {
+      name: "codex",
+      agent: codex("m", { extraArgs: EXTRA }),
+      // `codex exec resume` reads the prompt from stdin only after a `-`.
+      resume: ["exec", "resume", SESSION],
+      after: ["-"],
+    },
+    {
+      name: "opencode",
+      agent: opencode("m", { extraArgs: EXTRA }),
+      resume: ["--session", SESSION],
+      after: [],
+    },
+    {
+      name: "copilot",
+      agent: copilot("m", { extraArgs: EXTRA }),
+      resume: [`--resume=${SESSION}`],
+      after: [],
+    },
+    {
+      name: "cursor",
+      agent: cursor("m", { extraArgs: EXTRA }),
+      resume: [`--resume=${SESSION}`],
+      after: [],
+    },
+    {
+      name: "pi",
+      agent: pi("m", { extraArgs: EXTRA }),
+      resume: ["--session", SESSION],
+      after: [],
+    },
+  ])(
+    "$name: a continued session gets them after its resume flags",
+    async ({ agent, resume, after }) => {
+      const argv = await argvOf(agent, true);
+
+      const tail = [...EXTRA, ...after];
+      expect(argv.slice(-tail.length)).toStrictEqual(tail);
+      const at = argv.indexOf(String(resume[0]));
+      expect(argv.slice(at, at + resume.length)).toStrictEqual(resume);
+      expect(at).toBeLessThan(argv.length - tail.length);
+    },
+  );
+
+  // cmd.exe, which runs npm's `.cmd` shims, re-parses each argument.
+  it.skipIf(isWindows)(
+    "each one reaches the agent verbatim, however it is quoted",
+    async () => {
+      const nasty = [
+        "has spaces",
+        "",
+        "single ' quote",
+        'double " quote',
+        "$HOME `whoami` $(id)",
+        "semi; amp & pipe |",
+      ];
+      const argv = await argvOf(claudeCode("m", { extraArgs: nasty }));
+      const tail = [
+        ...nasty,
+        "--input-format",
+        "stream-json",
+        "--replay-user-messages",
+      ];
+      expect(argv.slice(-tail.length)).toStrictEqual(tail);
+    },
+  );
+
+  it("claudeCode passes neither cap by default", async () => {
+    const argv = await argvOf(claudeCode("m"));
+
+    expect(argv).not.toContain("--max-budget-usd");
+    expect(argv).not.toContain("--max-turns");
+  });
+
   it("claudeCode's maxBudgetUsd and maxTurns cap the session", async () => {
     const argv = await argvOf(
       claudeCode("m", { maxBudgetUsd: 2.5, maxTurns: 40 }),
@@ -122,14 +213,23 @@ describe("v1 agents: extraArgs", () => {
 });
 
 describe("v1 agents: options that can't work throw when the agent is made", () => {
-  it("claudeCode's limits must be positive", () => {
-    expect(() => claudeCode("m", { maxBudgetUsd: 0 })).toThrow(
-      /maxBudgetUsd must be a positive, finite number/u,
-    );
-    expect(() => claudeCode("m", { maxTurns: 1.5 })).toThrow(
-      /maxTurns must be a positive integer/u,
-    );
-  });
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    "claudeCode rejects maxBudgetUsd %s",
+    (maxBudgetUsd) => {
+      expect(() => claudeCode("m", { maxBudgetUsd })).toThrow(
+        /maxBudgetUsd must be a positive, finite number/u,
+      );
+    },
+  );
+
+  it.each([0, -3, 1.5, Number.NaN])(
+    "claudeCode rejects maxTurns %s",
+    (maxTurns) => {
+      expect(() => claudeCode("m", { maxTurns })).toThrow(
+        /maxTurns must be a positive integer/u,
+      );
+    },
+  );
 
   it("extraArgs can't be a function, which couldn't cross into the sandbox", () => {
     expect(() =>

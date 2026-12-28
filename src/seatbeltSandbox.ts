@@ -10,18 +10,30 @@ import { join, posix } from "node:path";
 import { FileSystem } from "@effect/platform";
 import { Config, Effect, Option } from "effect";
 import type { BindMountCreateOptions } from "./SandboxProvider.js";
-import { hostPathToolchainFromEnv } from "./hostPathToolchain.js";
+import { hostPathToolchainFromEnv } from "./v1/native/hostPathToolchain.js";
 import { resolveIdentityMounts } from "./identityMounts.js";
 import type { IdentityMount, MountConfig } from "./identityMounts.js";
-import { developerDirReadRoot } from "./seatbeltDeveloperDir.js";
-import { SYSTEM_READ_ROOTS, buildSeatbeltPolicy } from "./seatbeltProfile.js";
-import type { SeatbeltPolicy, SeatbeltPolicyInput } from "./seatbeltProfile.js";
+import { developerDirReadRoot } from "./v1/native/seatbeltDeveloperDir.js";
+import {
+  SYSTEM_READ_ROOTS,
+  buildSeatbeltPolicy,
+} from "./v1/native/seatbeltProfile.js";
+import type {
+  SeatbeltPolicy,
+  SeatbeltPolicyInput,
+} from "./v1/native/seatbeltProfile.js";
 import type { PrivateDirs } from "./seatbeltPrivateDirs.js";
 
 /** Checks `seatbelt()`'s `machServices` names, at construction. */
-export { checkMachServices } from "./seatbeltProfile.js";
+export {
+  checkMachServices,
+  sandboxExecArgs,
+} from "./v1/native/seatbeltProfile.js";
 /** The construction check, from its own module (it runs a process, synchronously). */
-export { SANDBOX_EXEC, assertSeatbeltUsable } from "./seatbeltPreflight.js";
+export {
+  SANDBOX_EXEC,
+  assertSeatbeltUsable,
+} from "./v1/native/seatbeltPreflight.js";
 export type { IdentityMount, MountConfig } from "./identityMounts.js";
 /** A sandbox's private dirs, from their own module. */
 export { makePrivateDirs, removePrivateDirs } from "./seatbeltPrivateDirs.js";
@@ -164,20 +176,6 @@ export const sandboxSetup = (
       env: sandboxEnv(options.env, dirs, toolchain.pathEntries),
     };
   });
-
-/** The `sandbox-exec` arguments that run `sh -c command` under `policy`. */
-export const sandboxExecArgs = (
-  policy: SeatbeltPolicy,
-  command: string,
-): string[] => [
-  "-p",
-  policy.profile,
-  ...policy.params.map(([key, value]) => `-D${key}=${value}`),
-  "--",
-  "/bin/sh",
-  "-c",
-  command,
-];
 
 /**
  * Maps an in-sandbox path to the host file behind it. Paths are host paths,

@@ -5,7 +5,7 @@
 
 import type { Sandbox as DaytonaSandbox } from "@daytona/sdk";
 import type { ExecResult } from "../SandboxProvider.js";
-import { BoundedTail } from "../boundedTail.js";
+import { BoundedTail } from "../v1/util/boundedTail.js";
 import { abortableInSandbox, markedCommand } from "./abortableExec.js";
 
 const shellEscape = (s: string): string =>

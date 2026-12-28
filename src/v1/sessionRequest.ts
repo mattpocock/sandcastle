@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { resolveInSandbox } from "./sandboxPath.js";
-import { isPlainSessionId } from "../AgentProvider.js";
+import { isPlainSessionId } from "./agent/AgentProvider.js";
 import { agentDescriptor } from "./agents.js";
 import type { SessionOptions, SessionRedaction } from "./Session.js";
 import type { SessionRequest } from "./supervisorProtocol.js";

@@ -30,7 +30,7 @@ import {
   resolveUserMounts,
   processFileMountParents,
 } from "../mountUtils.js";
-import { registerShutdown } from "../shutdownRegistry.js";
+import { registerShutdown } from "../v1/util/shutdownRegistry.js";
 
 export interface DockerOptions {
   /** Docker image name (default: derived from repo directory name). */

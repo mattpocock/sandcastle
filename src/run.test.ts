@@ -30,11 +30,11 @@ import {
   sanitizeBranchForFilename,
 } from "./run.js";
 import type { RunOptions, RunResult } from "./run.js";
-import { claudeCode, copilot, cursor } from "./AgentProvider.js";
-import type { AgentProvider } from "./AgentProvider.js";
+import { claudeCode, copilot, cursor } from "./v1/agent/AgentProvider.js";
+import type { AgentProvider } from "./v1/agent/AgentProvider.js";
 import { ForkNotSupportedError } from "./errors.js";
 import { Output, StructuredOutputError } from "./Output.js";
-import { claudeHostSessionPath } from "./SessionStore.js";
+import { claudeHostSessionPath } from "./v1/agent/SessionStore.js";
 import { defaultImageName } from "./sandboxes/docker.js";
 import * as sandcastle from "./SandboxProvider.js";
 import { createBindMountSandboxProvider } from "./SandboxProvider.js";

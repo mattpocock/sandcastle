@@ -12,24 +12,6 @@
     "typescript(unbound-method)": 4,
     "vitest(prefer-strict-equal)": 2
   },
-  "src/AgentProvider.ts": {
-    "effect/asyncFunction": 14,
-    "effect/globalConsole": 1,
-    "effect/globalDate": 2,
-    "effect/globalRandom": 2,
-    "eslint(complexity)": 4,
-    "eslint(max-lines-per-function)": 4,
-    "eslint(max-lines)": 1,
-    "eslint(max-statements)": 3,
-    "eslint(no-await-in-loop)": 1,
-    "eslint(no-empty-function)": 2,
-    "typescript(method-signature-style)": 10,
-    "typescript(no-non-null-assertion)": 2,
-    "typescript(no-unsafe-assignment)": 38,
-    "typescript(no-unsafe-member-access)": 108,
-    "typescript(no-unsafe-type-assertion)": 8,
-    "typescript(strict-boolean-expressions)": 20
-  },
   "src/cli.ts": {
     "eslint(max-lines)": 1,
     "import(max-dependencies)": 1
@@ -85,13 +67,9 @@
     "typescript(no-deprecated)": 1
   },
   "src/InitService.test.ts": {
-    "eslint(max-params)": 1,
-    "eslint(no-await-in-loop)": 6,
     "vitest(valid-expect)": 1
   },
   "src/InitService.ts": {
-    "eslint(max-lines)": 1,
-    "eslint(max-params)": 1,
     "unicorn(prefer-import-meta-properties)": 2
   },
   "src/logFileLines.ts": {
@@ -189,8 +167,7 @@
     "promise(avoid-new)": 1
   },
   "src/sandboxes/vercel.ts": {
-    "effect/globalDate": 2,
-    "eslint(max-lines)": 1
+    "effect/globalDate": 2
   },
   "src/SandboxFactory.test.ts": {
     "import(max-dependencies)": 1,
@@ -198,7 +175,7 @@
   },
   "src/SandboxFactory.ts": {
     "effect/effectMapVoid": 1,
-    "effect/globalConsole": 3,
+    "effect/globalConsole": 2,
     "eslint(max-lines-per-function)": 2,
     "eslint(max-lines)": 1,
     "import(max-dependencies)": 1
@@ -208,17 +185,13 @@
     "import(max-dependencies)": 1
   },
   "src/SandboxProvider.ts": {
-    "typescript(method-signature-style)": 10
+    "typescript(method-signature-style)": 6
   },
   "src/SessionStore.test.ts": {
     "unicorn(no-array-sort)": 2
   },
   "src/SessionStore.ts": {
-    "effect/asyncFunction": 12,
-    "effect/processEnv": 1,
-    "eslint(max-lines)": 1,
-    "eslint(max-params)": 1,
-    "eslint(no-await-in-loop)": 2
+    "effect/processEnv": 1
   },
   "src/startSandbox.test.ts": {
     "effect/anyUnknownInErrorContext": 1,
@@ -246,6 +219,33 @@
   },
   "src/TextDeltaBuffer.ts": {
     "effect/globalTimers": 1
+  },
+  "src/v1/agent/AgentProvider.ts": {
+    "effect/asyncFunction": 14,
+    "effect/globalConsole": 1,
+    "effect/globalDate": 2,
+    "effect/globalRandom": 2,
+    "eslint(complexity)": 4,
+    "eslint(max-lines-per-function)": 4,
+    "eslint(max-lines)": 1,
+    "eslint(max-statements)": 3,
+    "eslint(no-await-in-loop)": 1,
+    "eslint(no-empty-function)": 2,
+    "typescript(method-signature-style)": 10,
+    "typescript(no-non-null-assertion)": 2,
+    "typescript(no-unsafe-assignment)": 31,
+    "typescript(no-unsafe-member-access)": 104,
+    "typescript(no-unsafe-type-assertion)": 8,
+    "typescript(strict-boolean-expressions)": 20
+  },
+  "src/v1/agent/BindMountSandboxHandle.ts": {
+    "typescript(method-signature-style)": 4
+  },
+  "src/v1/agent/SessionStore.ts": {
+    "effect/asyncFunction": 12,
+    "eslint(max-lines)": 1,
+    "eslint(max-params)": 1,
+    "eslint(no-await-in-loop)": 2
   },
   "src/WorktreeManager.ts": {
     "effect/globalDate": 1,

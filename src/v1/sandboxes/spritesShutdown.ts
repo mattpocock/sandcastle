@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { registerShutdown } from "../../shutdownRegistry.js";
+import { registerShutdown } from "../util/shutdownRegistry.js";
 
 // Deleting a sprite whose create was cut short by the host exiting. Sprites
 // persist until deleted, and until `create` hands out a handle nothing else

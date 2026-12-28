@@ -4,8 +4,9 @@
  * before any sandbox starts. Use `.resume()` instead, which continues the
  * session in place.
  *
- * Public-facing shape of the internal `ForkNotSupportedError` in `errors.ts`,
- * declared here so Effect's types stay out of the published `.d.ts` files.
+ * Public-facing shape of the internal `ForkNotSupportedError`
+ * (src/v1/agent/ForkNotSupportedError.ts), declared here so Effect's types
+ * stay out of the published `.d.ts` files.
  * Match it on `_tag` (or `name`), both `"ForkNotSupportedError"`.
  */
 export interface ForkNotSupportedError extends Error {

@@ -11,9 +11,9 @@
 
 import type { ChildProcessByStdio } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
-import { BoundedTail } from "../boundedTail.js";
+import { BoundedTail } from "../v1/util/boundedTail.js";
 import type { ExecResult } from "../SandboxProvider.js";
-import { forEachLine } from "../streamLines.js";
+import { forEachLine } from "../v1/util/streamLines.js";
 
 const SENTINEL = "__SANDCASTLE_EXIT_STATUS=";
 

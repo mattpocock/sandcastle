@@ -1,9 +1,12 @@
-import type { IterationUsage, ParsedStreamEvent } from "../AgentProvider.js";
-import type { ContextWindow } from "../ContextWindow.js";
+import type {
+  IterationUsage,
+  ParsedStreamEvent,
+} from "./agent/AgentProvider.js";
+import type { ContextWindow } from "./agent/ContextWindow.js";
 import {
   findLastTagContent,
   unwrapFences,
-} from "../extractStructuredOutput.js";
+} from "./agent/structuredOutputTags.js";
 import type { ExtractedOutput, SessionRequest } from "./supervisorProtocol.js";
 
 // What the supervisor has learnt from an agent's stream so far. Pure: the

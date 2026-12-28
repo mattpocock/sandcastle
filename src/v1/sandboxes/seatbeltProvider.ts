@@ -2,7 +2,7 @@
 
 import type { SandboxProvider } from "../SandboxProvider.js";
 import { createSandboxProvider } from "../SandboxProvider.js";
-import { checkMachServices } from "../../seatbeltMachServices.js";
+import { checkMachServices } from "../native/seatbeltMachServices.js";
 import { localSettings } from "./localToolchain.js";
 import type { SeatbeltNative } from "./seatbeltSandbox.js";
 import {

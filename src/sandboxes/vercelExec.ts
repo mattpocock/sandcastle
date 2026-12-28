@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { Writable } from "node:stream";
 import type { Sandbox as SandboxInstance } from "@vercel/sandbox";
 import type { ExecResult, IsolatedSandboxHandle } from "../SandboxProvider.js";
-import { BoundedTail } from "../boundedTail.js";
+import { BoundedTail } from "../v1/util/boundedTail.js";
 import { abortableInSandbox, markedCommand } from "./abortableExec.js";
 
 export type RunCommandParams = Parameters<SandboxInstance["runCommand"]>[0];

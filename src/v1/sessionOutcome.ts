@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { AgentProvider } from "../AgentProvider.js";
+import type { AgentProvider } from "./agent/AgentProvider.js";
 import type { StreamState } from "./sessionStream.js";
 import { extractOutput, finalMessage } from "./sessionStream.js";
 import { sessionUsage } from "./sessionUsage.js";

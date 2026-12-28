@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { DateTime } from "effect";
-import { shellEscape } from "../../AgentProvider.js";
+import { shellEscape } from "../agent/AgentProvider.js";
 import type { ProviderExecOptions } from "../SandboxProvider.js";
 import type { SpritesExecContext } from "./spritesExec.js";
 import { discard, prepare } from "./spritesExec.js";

@@ -25,7 +25,7 @@ Before implementing, confirm the agent's CLI satisfies the must-haves below. If 
 ### Must-have output capabilities
 
 - **Streaming output.** The CLI must stream output to stdout as the agent runs; we surface it live in [`Display`](../../src/Display.ts).
-- **Structured (JSON) stream events.** Required — line-delimited JSON (one event per line). This is what `parseStreamLine` in [`AgentProvider.ts`](../../src/AgentProvider.ts) consumes; without it, tool calls and partial text cannot render in the UI.
+- **Structured (JSON) stream events.** Required — line-delimited JSON (one event per line). This is what `parseStreamLine` in [`AgentProvider.ts`](../../src/v1/agent/AgentProvider.ts) consumes; without it, tool calls and partial text cannot render in the UI.
 
 For a JSON stream, we want to extract:
 
@@ -62,7 +62,7 @@ For `sandcastle init` to offer the agent:
 
 ## The `AgentProvider` interface
 
-Defined in [`src/AgentProvider.ts`](../../src/AgentProvider.ts).
+Defined in [`src/v1/agent/AgentProvider.ts`](../../src/v1/agent/AgentProvider.ts).
 
 ```ts
 interface AgentProvider {
@@ -89,7 +89,7 @@ Field by field:
 
 ### `AgentSessionStorage`
 
-Defined in [`src/AgentProvider.ts`](../../src/AgentProvider.ts).
+Defined in [`src/v1/agent/AgentProvider.ts`](../../src/v1/agent/AgentProvider.ts).
 
 ```ts
 interface AgentSessionStorage {
@@ -112,7 +112,7 @@ interface AgentSessionStorage {
 }
 ```
 
-- `captureToHost` — transfer a session JSONL from the **sandbox** into the **host** store, applying any format-specific content rewriting (e.g. Claude Code rewrites the `cwd` field in each JSONL entry from sandbox-cwd to host-cwd). The session JSONL transfer helpers `transferClaudeSession` / `transferCodexSession` in [`src/SessionStore.ts`](../../src/SessionStore.ts) are pure string functions you can call from here.
+- `captureToHost` — transfer a session JSONL from the **sandbox** into the **host** store, applying any format-specific content rewriting (e.g. Claude Code rewrites the `cwd` field in each JSONL entry from sandbox-cwd to host-cwd). The session JSONL transfer helpers `transferClaudeSession` / `transferCodexSession` in [`src/v1/agent/SessionStore.ts`](../../src/v1/agent/SessionStore.ts) are pure string functions you can call from here.
 - `resumeIntoSandbox` — the reverse: transfer a session JSONL from the host store into the sandbox before resuming.
 - `readHostSession` — read a captured session JSONL from the host. Returns `undefined` when no session with that id exists. Used to parse per-iteration token usage.
 - `existsOnHost` — pre-flight check used by `run()` and `createWorktree()` to validate `resumeSession` before launching.
@@ -158,7 +158,7 @@ GOOGLE_API_KEY=`,
 For a new agent provider `foo`:
 
 - [ ] Verify session-ID round-trip stability empirically (see [Resume support](#resume-support-required)).
-- [ ] Factory `foo()` in [`src/AgentProvider.ts`](../../src/AgentProvider.ts), with options interface `FooOptions` (including `captureSessions?: boolean`).
+- [ ] Factory `foo()` in [`src/v1/agent/AgentProvider.ts`](../../src/v1/agent/AgentProvider.ts), with options interface `FooOptions` (including `captureSessions?: boolean`).
 - [ ] Stream-parsing helper `parseFooStreamLine` that emits `session_id` events alongside `text` / `result` / `tool_call`.
 - [ ] `sessionStorage` sub-object on the factory's return value, implementing `captureToHost`, `resumeIntoSandbox`, `readHostSession`, `existsOnHost`, `hostSessionFilePath`, and `findByIdOnHost` for `foo`'s on-disk layout.
 - [ ] `buildPrintCommand` honours `resumeSession` by appending `foo`'s native resume CLI flag.

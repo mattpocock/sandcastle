@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import { DateTime } from "effect";
-import { shellEscape } from "../../AgentProvider.js";
+import { shellEscape } from "../agent/AgentProvider.js";
 import type {
   ProviderCreateOptions,
   ProviderExecOptions,

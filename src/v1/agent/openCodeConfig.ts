@@ -1,6 +1,6 @@
 import type { OwnedConfigKey } from "./agentConfigOwnedKeys.js";
 import { assertNoOwnedConfigKeys } from "./agentConfigOwnedKeys.js";
-import type { OpenCodeConfigJson } from "./generated/openCodeConfig.js";
+import type { OpenCodeConfigJson } from "../../generated/openCodeConfig.js";
 
 /**
  * The top-level OpenCode config keys Sandcastle sets itself, and the option

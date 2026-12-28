@@ -1,5 +1,5 @@
-import type { OwnedRunFlag } from "../../engineRunArgs.js";
-import { assertNoOwnedRunFlags } from "../../engineRunArgs.js";
+import type { OwnedRunFlag } from "../engine/engineRunArgs.js";
+import { assertNoOwnedRunFlags } from "../engine/engineRunArgs.js";
 
 // `create.runArgs` on the v1 docker() and podman(): extra `<engine> run`
 // flags, checked against the ones Sandcastle owns there. Nothing of the host

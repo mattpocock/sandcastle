@@ -1,10 +1,10 @@
 import type { WriteStream } from "node:fs";
 import type { Writable } from "node:stream";
 import { Effect, Queue } from "effect";
-import { BoundedTail } from "../boundedTail.js";
+import { BoundedTail } from "./util/boundedTail.js";
 import type { HostCommand } from "./hostCommand.js";
 import { startHostCommand } from "./hostCommand.js";
-import { forEachLine } from "../streamLines.js";
+import { forEachLine } from "./util/streamLines.js";
 
 // An agent CLI running inside the sandbox, as the supervisor sees it: a queue
 // of stdout lines, then its exit. A kill takes everything it started too (its

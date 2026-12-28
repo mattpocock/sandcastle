@@ -12,7 +12,13 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Effect } from "effect";
 import { assert, describe, expect, it } from "vitest";
-import { claudeCode, codex, copilot, cursor, pi } from "./AgentProvider.js";
+import {
+  claudeCode,
+  codex,
+  copilot,
+  cursor,
+  pi,
+} from "./v1/agent/AgentProvider.js";
 import { ForkNotSupportedError } from "./errors.js";
 import type { ExecError } from "./errors.js";
 import { createSandbox } from "./createSandbox.js";
@@ -24,7 +30,7 @@ import {
   createIsolatedSandboxProvider,
 } from "./SandboxProvider.js";
 import type { BindMountSandboxHandle } from "./SandboxProvider.js";
-import { encodeProjectPath } from "./SessionStore.js";
+import { encodeProjectPath } from "./v1/agent/SessionStore.js";
 import { testIsolated } from "./sandboxes/test-isolated.js";
 import { makeLocalSandbox } from "./testSandbox.js";
 import { execAsync } from "./testExec.js";

@@ -21,7 +21,7 @@ import {
   keeperSocket,
   removeSandboxFolder,
 } from "./localSandboxState.js";
-import { forEachLine, lineStream } from "../../streamLines.js";
+import { forEachLine, lineStream } from "../util/streamLines.js";
 
 // The host's side of a local sandbox's keeper (localKeeperMain.ts): start
 // it, and ask it to run, start or close. Provider-agnostic: a provider hands

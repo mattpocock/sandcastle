@@ -8,13 +8,13 @@ import {
   cursor,
   opencode,
   pi,
-} from "./AgentProvider.js";
-import type { AgentProvider } from "./AgentProvider.js";
+} from "./v1/agent/AgentProvider.js";
+import type { AgentProvider } from "./v1/agent/AgentProvider.js";
 import {
   buildContextWindowLines,
   formatContextWindow,
-} from "./ContextWindow.js";
-import type { ContextWindow } from "./ContextWindow.js";
+} from "./v1/agent/ContextWindow.js";
+import type { ContextWindow } from "./v1/agent/ContextWindow.js";
 
 /**
  * The fixtures are real stdout lines (and one real codex rollout) kept from

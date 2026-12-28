@@ -9,7 +9,7 @@ import {
   assertForkSupported,
   assertResumeSessionExists,
 } from "./resumePrecheck.js";
-import type { AgentProvider } from "./AgentProvider.js";
+import type { AgentProvider } from "./v1/agent/AgentProvider.js";
 import { ClackDisplay, Display, FileDisplay } from "./Display.js";
 import { appendToRunLog } from "./logFileLines.js";
 import type { Severity } from "./Display.js";
@@ -44,7 +44,7 @@ import { StructuredOutputError } from "./Output.js";
 import type { PromptError } from "./errors.js";
 import { extractStructuredOutput } from "./extractStructuredOutput.js";
 import { validateTimeoutOptions } from "./validateTimeouts.js";
-import { buildContextWindowLines } from "./ContextWindow.js";
+import { buildContextWindowLines } from "./v1/agent/ContextWindow.js";
 
 /** Runs an Effect, rejecting with its own error (not a `FiberFailure`). */
 const runPromise = unwrapping(Effect.runPromise);
@@ -196,7 +196,7 @@ export const buildCompletionMessage = (
   };
 };
 
-export { buildContextWindowLines } from "./ContextWindow.js";
+export { buildContextWindowLines } from "./v1/agent/ContextWindow.js";
 
 /**
  * Controls where Sandcastle writes iteration progress and agent output.
@@ -425,7 +425,7 @@ export interface RunOptions<A extends AgentProvider = AgentProvider> {
 }
 
 export type { IterationResult, IterationUsage } from "./Orchestrator.js";
-export type { ContextWindow } from "./ContextWindow.js";
+export type { ContextWindow } from "./v1/agent/ContextWindow.js";
 
 export type ResumeRunResultOptions = Omit<
   RunOptions,

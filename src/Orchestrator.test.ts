@@ -23,12 +23,12 @@ import {
   opencode as opencodeFactory,
   pi as piFactory,
   DEFAULT_MODEL,
-} from "./AgentProvider.js";
+} from "./v1/agent/AgentProvider.js";
 import type { SandboxService } from "./SandboxFactory.js";
 import type { DockerError, SandboxError } from "./errors.js";
 import { AgentError, AgentIdleTimeoutError } from "./errors.js";
 import { SandboxFactory } from "./SandboxFactory.js";
-import { encodeProjectPath } from "./SessionStore.js";
+import { encodeProjectPath } from "./v1/agent/SessionStore.js";
 import { agentStreamEmitterLayer } from "./AgentStreamEmitter.js";
 import type { AgentStreamEvent } from "./AgentStreamEmitter.js";
 import type { BindMountSandboxHandle } from "./SandboxProvider.js";

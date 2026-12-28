@@ -8,10 +8,10 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { BoundedTail, MAX_TAIL_CHARS } from "./boundedTail.js";
+import { BoundedTail, MAX_TAIL_CHARS } from "./v1/util/boundedTail.js";
 import { CopyError, ExecError } from "./errors.js";
 import type { ExecResult, SandboxService } from "./SandboxFactory.js";
-import { forEachLine } from "./streamLines.js";
+import { forEachLine } from "./v1/util/streamLines.js";
 
 /**
  * Creates an isolated git global config env so that test sandbox

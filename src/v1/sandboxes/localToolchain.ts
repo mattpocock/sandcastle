@@ -3,11 +3,11 @@ import { homedir } from "node:os";
 import { posix } from "node:path";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Config, Effect } from "effect";
-import type { HostPathToolchain } from "../../hostPathToolchain.js";
+import type { HostPathToolchain } from "../native/hostPathToolchain.js";
 import {
   resolveHostPathToolchain,
   toolchainRuns,
-} from "../../hostPathToolchain.js";
+} from "../native/hostPathToolchain.js";
 
 // The host toolchain a local sandbox (bwrap(), seatbelt()) runs, read-only:
 // the host's system folders, and the folders on the host PATH that hold

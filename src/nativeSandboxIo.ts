@@ -8,10 +8,10 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { dirname } from "node:path";
 import { FileSystem } from "@effect/platform";
 import { Effect } from "effect";
-import { BoundedTail } from "./boundedTail.js";
+import { BoundedTail } from "./v1/util/boundedTail.js";
 import type { BindMountSandboxHandle } from "./SandboxProvider.js";
 import { CopyError } from "./errors.js";
-import { forEachLine } from "./streamLines.js";
+import { forEachLine } from "./v1/util/streamLines.js";
 
 /** Collects a child's output: streamed line by line with a bounded tail, or whole. */
 export const collectOutput = (

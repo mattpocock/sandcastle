@@ -10,12 +10,12 @@ import type {
   IsolatedSandboxHandle,
   IsolatedSandboxProvider,
 } from "../SandboxProvider.js";
-import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
-import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
-import { MAX_TAIL_CHARS } from "../boundedTail.js";
+import { assertNoOwnedOptions } from "../v1/agent/agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../v1/agent/agentConfigOwnedKeys.js";
+import { MAX_TAIL_CHARS } from "../v1/util/boundedTail.js";
 import { makeExec } from "./e2bExec.js";
 import { makeCopyIn, runToEnd } from "./e2bFiles.js";
-import { VERSION } from "../version.js";
+import { VERSION } from "../v1/util/version.js";
 
 /**
  * Options for the E2B sandbox provider.

@@ -37,8 +37,8 @@ export {
   claudeSandboxSessionPath,
   findClaudeSessionOnHost,
   findCodexSessionOnHost,
-} from "./SessionStore.js";
-export type { HostSessionLookup } from "./SessionStore.js";
+} from "./v1/agent/SessionStore.js";
+export type { HostSessionLookup } from "./v1/agent/SessionStore.js";
 export type { SandboxHooks } from "./SandboxLifecycle.js";
 export type { MountConfig } from "./MountConfig.js";
 export { Output, StructuredOutputError } from "./Output.js";
@@ -51,7 +51,7 @@ export { AgentError } from "./AgentError.js";
 export { CwdError } from "./CwdError.js";
 export type { ForkNotSupportedError } from "./ForkNotSupportedError.js";
 export { SyncOutPathError } from "./SyncOutPathError.js";
-export { NativeSandboxUnavailableError } from "./NativeSandboxUnavailableError.js";
+export { NativeSandboxUnavailableError } from "./v1/native/NativeSandboxUnavailableError.js";
 export {
   claudeCode,
   codex,
@@ -59,7 +59,7 @@ export {
   cursor,
   opencode,
   pi,
-} from "./AgentProvider.js";
+} from "./v1/agent/AgentProvider.js";
 export type {
   AgentProvider,
   AgentCommandOptions,
@@ -70,10 +70,10 @@ export type {
   CursorOptions,
   OpenCodeOptions,
   PiOptions,
-} from "./AgentProvider.js";
-export type { CodexConfig } from "./codexConfig.js";
-export type { ClaudeCodeConfig } from "./claudeCodeConfig.js";
-export type { OpenCodeConfig } from "./openCodeConfig.js";
+} from "./v1/agent/AgentProvider.js";
+export type { CodexConfig } from "./v1/agent/codexConfig.js";
+export type { ClaudeCodeConfig } from "./v1/agent/claudeCodeConfig.js";
+export type { OpenCodeConfig } from "./v1/agent/openCodeConfig.js";
 export {
   createBindMountSandboxProvider,
   createIsolatedSandboxProvider,

@@ -2,15 +2,18 @@ import { Effect } from "effect";
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { DockerError, ImageNotFoundError } from "./errors.js";
-import { checkedRunArgs, DOCKER_OWNED_RUN_FLAGS } from "./engineRunArgs.js";
+import {
+  checkedRunArgs,
+  DOCKER_OWNED_RUN_FLAGS,
+} from "./v1/engine/engineRunArgs.js";
 import { formatVolumeMount } from "./mountUtils.js";
 import type { SelinuxLabel } from "./mountUtils.js";
-import type { LinuxCapability } from "./LinuxCapability.js";
+import type { LinuxCapability } from "./v1/engine/LinuxCapability.js";
 import { runWatchedContainer } from "./sandboxes/containerWatcher.js";
 import type { WatchedContainer } from "./sandboxes/containerWatcher.js";
 
 // Re-exported so docker.ts gets it with the lifecycle it already imports.
-export type { LinuxCapability } from "./LinuxCapability.js";
+export type { LinuxCapability } from "./v1/engine/LinuxCapability.js";
 
 const dockerExec = (
   args: string[],

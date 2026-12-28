@@ -14,7 +14,7 @@ import { RequestJson } from "./supervisorProtocol.js";
 import { serveHere } from "./supervisorAddress.js";
 import { SessionRegistry } from "./supervisorRegistry.js";
 import { previousStatus, StatusBoard } from "./supervisorStatus.js";
-import { onFirstLine } from "../streamLines.js";
+import { onFirstLine } from "./util/streamLines.js";
 
 // The session supervisor's long-running half. It runs in its own directory
 // inside the sandbox and listens there (supervisorAddress.ts: a Unix socket,

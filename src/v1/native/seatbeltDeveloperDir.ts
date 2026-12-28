@@ -3,7 +3,8 @@
  * `/usr/bin/git` and the other `/usr/bin` developer tools are xcrun shims:
  * each loads `libxcrun` and the real tool from the active developer dir,
  * which may sit outside the system read roots (`/Applications/Xcode.app`).
- * Used only by `seatbelt()`'s sandbox setup (src/seatbeltSandbox.ts).
+ * Used by `seatbelt()`'s sandbox setup: the 0.x one (src/seatbeltSandbox.ts)
+ * and v1's (src/v1/sandboxes/seatbeltDeveloperDir.ts).
  */
 
 import { execFile } from "node:child_process";

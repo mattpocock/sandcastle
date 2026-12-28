@@ -1,4 +1,17 @@
-import { NativeSandboxUnavailableError as NativeSandboxUnavailableErrorImpl } from "./errors.js";
+import { Data } from "effect";
+
+/**
+ * A native sandbox provider's OS mechanism isn't usable on this host (wrong
+ * OS, tool not installed, or blocked by the kernel). Thrown when the provider
+ * is constructed, so it never runs unsandboxed.
+ */
+class NativeSandboxUnavailableErrorImpl extends Data.TaggedError(
+  "NativeSandboxUnavailableError",
+)<{
+  readonly message: string;
+  /** A shell command that fixes the host, when there is one. */
+  readonly fixCommand?: string;
+}> {}
 
 /**
  * A native sandbox provider (`bwrap()`, `seatbelt()`) can't run on this host:
@@ -7,7 +20,7 @@ import { NativeSandboxUnavailableError as NativeSandboxUnavailableErrorImpl } fr
  * falls back to running unsandboxed.
  *
  * Public-facing type for `NativeSandboxUnavailableError`. The runtime class is
- * the same `Data.TaggedError` from `errors.ts`, re-declared here as a plain
+ * the `Data.TaggedError` above, re-declared here as a plain
  * `Error` subclass so that Effect's types stay out of Sandcastle's published
  * `.d.ts` files.
  */

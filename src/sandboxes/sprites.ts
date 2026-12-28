@@ -16,9 +16,9 @@ import type {
   IsolatedSandboxHandle,
   IsolatedSandboxProvider,
 } from "../SandboxProvider.js";
-import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
-import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
-import { MAX_TAIL_CHARS } from "../boundedTail.js";
+import { assertNoOwnedOptions } from "../v1/agent/agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../v1/agent/agentConfigOwnedKeys.js";
+import { MAX_TAIL_CHARS } from "../v1/util/boundedTail.js";
 import { execInSprite, spriteExec } from "./spritesExec.js";
 import { registerSpriteDeletion } from "./spritesShutdown.js";
 import type { CreateSpriteOptions, Sprite } from "@fly/sprites";

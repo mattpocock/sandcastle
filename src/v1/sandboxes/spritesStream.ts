@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import type { Sprite, SpriteCommand } from "@fly/sprites";
-import { BoundedTail, MAX_TAIL_CHARS } from "../../boundedTail.js";
+import { BoundedTail, MAX_TAIL_CHARS } from "../util/boundedTail.js";
 import type { ProviderExecResult } from "../SandboxProvider.js";
 
 // One `sh -c` over the Sprites exec WebSocket: stdin written and closed,

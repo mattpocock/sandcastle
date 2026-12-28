@@ -1,6 +1,6 @@
 import type { OwnedConfigKey } from "./agentConfigOwnedKeys.js";
 import { assertNoOwnedConfigKeys } from "./agentConfigOwnedKeys.js";
-import type { CodexConfigToml } from "./generated/codexConfig.js";
+import type { CodexConfigToml } from "../../generated/codexConfig.js";
 
 /**
  * The top-level Codex config keys Sandcastle sets itself, and the option that

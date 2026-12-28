@@ -18,13 +18,16 @@ import type {
   IterationUsage,
   LimitStopReason,
   ParsedStreamEvent,
-} from "./AgentProvider.js";
+} from "./v1/agent/AgentProvider.js";
 import type { Timeouts } from "./run.js";
 import { TextDeltaBuffer } from "./TextDeltaBuffer.js";
-import { buildContextWindowLines } from "./ContextWindow.js";
-import type { ContextWindow } from "./ContextWindow.js";
+import { buildContextWindowLines } from "./v1/agent/ContextWindow.js";
+import type { ContextWindow } from "./v1/agent/ContextWindow.js";
 
-export type { ParsedStreamEvent, IterationUsage } from "./AgentProvider.js";
+export type {
+  ParsedStreamEvent,
+  IterationUsage,
+} from "./v1/agent/AgentProvider.js";
 
 /** Why an iteration ended (see IterationResult.stopReason). */
 type IterationStopReason = IterationResult["stopReason"];

@@ -1,6 +1,6 @@
 /**
  * The container-engine paths a `seatbelt()` profile denies
- * (src/seatbeltProfile.ts): a container engine's socket is a way out of any
+ * (seatbeltProfile.ts): a container engine's socket is a way out of any
  * sandbox. Docker's, Colima's and OrbStack's are from Google Gemini CLI
  * (Apache-2.0, https://github.com/google-gemini/gemini-cli,
  * packages/cli/src/utils/sandbox-macos-*.sb); Podman's are from Podman's

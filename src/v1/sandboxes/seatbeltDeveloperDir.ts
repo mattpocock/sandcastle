@@ -1,7 +1,7 @@
 import { FileSystem } from "@effect/platform";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Effect, Option } from "effect";
-import { developerDirReadRoot } from "../../seatbeltDeveloperDir.js";
+import { developerDirReadRoot } from "../native/seatbeltDeveloperDir.js";
 
 /**
  * The folder to show read-only for the developer dir `/usr/bin/git` and the

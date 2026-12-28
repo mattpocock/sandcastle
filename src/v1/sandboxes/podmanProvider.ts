@@ -1,6 +1,6 @@
 // podman(), the Podman provider factory. Its entry point is ./podman.ts.
 
-import type { LinuxCapability } from "../../LinuxCapability.js";
+import type { LinuxCapability } from "../engine/LinuxCapability.js";
 import type { SandboxProvider } from "../SandboxProvider.js";
 import type { ContainerEngine, EngineContainer } from "./containerEngine.js";
 import { containerProvider } from "./containerEngine.js";

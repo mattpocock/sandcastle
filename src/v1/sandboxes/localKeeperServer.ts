@@ -10,7 +10,7 @@ import {
   encodeKeeperLine,
 } from "./localKeeperProtocol.js";
 import { killGroup, killProcessTree } from "./localProcessTree.js";
-import { onFirstLine } from "../../streamLines.js";
+import { onFirstLine } from "../util/streamLines.js";
 
 // The keeper's side of its socket: it runs each command it's asked to as its
 // own child, so it can kill every one of them at the kill time or on close,

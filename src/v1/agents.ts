@@ -5,10 +5,10 @@ import type {
   CursorOptions,
   OpenCodeOptions,
   PiOptions,
-} from "../AgentProvider.js";
-import type { ClaudeCodeConfig } from "../claudeCodeConfig.js";
-import type { CodexConfig } from "../codexConfig.js";
-import type { OpenCodeConfig } from "../openCodeConfig.js";
+} from "./agent/AgentProvider.js";
+import type { ClaudeCodeConfig } from "./agent/claudeCodeConfig.js";
+import type { CodexConfig } from "./agent/codexConfig.js";
+import type { OpenCodeConfig } from "./agent/openCodeConfig.js";
 import { agentFromDescriptor } from "./agentFromDescriptor.js";
 import { acceptsInput } from "./agentInput.js";
 import type { AgentDescriptor } from "./supervisorProtocol.js";

@@ -9,8 +9,8 @@ import {
   resolvConfArgs,
   systemDirArgs,
   toolchainArgs,
-  watchedCommand,
-} from "../../bwrapSandbox.js";
+} from "../native/bwrapSystem.js";
+import { watchedCommand } from "../native/bwrapProcess.js";
 import type { LocalLaunch } from "./localProviderSandbox.js";
 import type { LocalSandboxFolder } from "./localSandboxState.js";
 import type { LocalSettings, LocalToolchainRoots } from "./localToolchain.js";

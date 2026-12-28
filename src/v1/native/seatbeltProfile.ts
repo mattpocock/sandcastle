@@ -16,7 +16,7 @@
  *   denies.
  * - Google Gemini CLI (Apache-2.0, https://github.com/google-gemini/gemini-cli,
  *   packages/cli/src/utils/sandbox-macos-*.sb): the Docker, Colima and
- *   OrbStack socket denies (src/seatbeltContainerEngines.ts).
+ *   OrbStack socket denies (seatbeltContainerEngines.ts).
  * - Microsoft MXC (MIT, https://github.com/microsoft/mxc,
  *   docs/backends/seatbelt/seatbelt-backend.md): the read-only system
  *   baseline and the developer dir.
@@ -268,3 +268,17 @@ export const buildSeatbeltPolicy = (
 
   return { profile, params: params.entries };
 };
+
+/** The `sandbox-exec` arguments that run `sh -c command` under `policy`. */
+export const sandboxExecArgs = (
+  policy: SeatbeltPolicy,
+  command: string,
+): string[] => [
+  "-p",
+  policy.profile,
+  ...policy.params.map(([key, value]) => `-D${key}=${value}`),
+  "--",
+  "/bin/sh",
+  "-c",
+  command,
+];

@@ -1,5 +1,5 @@
 import { Duration, Effect, Option, Schema } from "effect";
-import { lineStream } from "../streamLines.js";
+import { lineStream } from "./util/streamLines.js";
 
 // A fake Claude Code taking streaming input (`--input-format stream-json`),
 // shaped on the real CLI's: it reads its prompt as the first message on

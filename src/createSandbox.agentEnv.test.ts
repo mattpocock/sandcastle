@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { assert, describe, expect, it } from "vitest";
-import { claudeCode } from "./AgentProvider.js";
+import { claudeCode } from "./v1/agent/AgentProvider.js";
 import { createSandbox } from "./createSandbox.js";
 import { createWorktree } from "./createWorktree.js";
 import { createBindMountSandboxProvider } from "./SandboxProvider.js";

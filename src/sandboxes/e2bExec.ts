@@ -6,7 +6,7 @@
 import type { CommandExitError, CommandHandle, Sandbox } from "e2b";
 import type { ExecResult, IsolatedSandboxHandle } from "../SandboxProvider.js";
 import { abortableInSandbox } from "./abortableExec.js";
-import { BoundedTail } from "../boundedTail.js";
+import { BoundedTail } from "../v1/util/boundedTail.js";
 
 /** The SDK's non-zero-exit error class, loaded with the SDK at runtime. */
 type ExitErrorClass = typeof CommandExitError;

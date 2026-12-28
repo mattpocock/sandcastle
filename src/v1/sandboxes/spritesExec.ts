@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Sprite } from "@fly/sprites";
-import { shellEscape } from "../../AgentProvider.js";
+import { shellEscape } from "../agent/AgentProvider.js";
 import type {
   ProviderExecOptions,
   ProviderExecResult,

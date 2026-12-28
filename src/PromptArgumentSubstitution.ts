@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { shellEscape } from "./AgentProvider.js";
+import { shellEscape } from "./v1/agent/AgentProvider.js";
 import { Display } from "./Display.js";
 import { PromptError } from "./errors.js";
 import { SHELL_BLOCK_MARKER } from "./PromptPreprocessor.js";

@@ -40,7 +40,7 @@ import type {
 } from "../SandboxProvider.js";
 import { killAll, killAndWait, runInSeatbelt } from "./seatbeltExec.js";
 import type { LiveExecs } from "./seatbeltExec.js";
-import { MAX_TAIL_CHARS } from "../boundedTail.js";
+import { MAX_TAIL_CHARS } from "../v1/util/boundedTail.js";
 import { registerNativeSandboxShutdown } from "../nativeSandboxShutdown.js";
 
 /** Options for {@link seatbelt}. */

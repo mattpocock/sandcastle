@@ -38,7 +38,7 @@ import type {
   BindMountSandboxProvider,
 } from "../SandboxProvider.js";
 import { killAndWait, runInBwrap } from "./bwrapExec.js";
-import { MAX_TAIL_CHARS } from "../boundedTail.js";
+import { MAX_TAIL_CHARS } from "../v1/util/boundedTail.js";
 import { registerBwrapShutdown } from "../nativeSandboxShutdown.js";
 
 /** Options for {@link bwrap}. */

@@ -2,7 +2,7 @@ import { NodeContext, NodeFileSystem } from "@effect/platform-node";
 import { join } from "node:path";
 import { Effect, Layer } from "effect";
 import { unwrapping } from "./unwrapped.js";
-import type { AgentProvider } from "./AgentProvider.js";
+import type { AgentProvider } from "./v1/agent/AgentProvider.js";
 import { ClackDisplay, Display, FileDisplay } from "./Display.js";
 import { resolvePrompt } from "./PromptResolver.js";
 import {

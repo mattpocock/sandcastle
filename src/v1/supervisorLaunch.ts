@@ -1,7 +1,7 @@
 import type { WriteStream } from "node:fs";
 import { Effect } from "effect";
-import type { AgentProvider } from "../AgentProvider.js";
-import { shellEscape } from "../AgentProvider.js";
+import type { AgentProvider } from "./agent/AgentProvider.js";
+import { shellEscape } from "./agent/AgentProvider.js";
 import { acceptsInput, STREAMING_INPUT_FLAGS, userLine } from "./agentInput.js";
 import type { AgentProcess } from "./agentProcess.js";
 import { startAgentProcess } from "./agentProcess.js";

@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { treeKiller } from "../hostShell.js";
-import { registerShutdown } from "../shutdownRegistry.js";
+import { registerShutdown } from "../v1/util/shutdownRegistry.js";
 
 /** Ends a Windows process and every process it started, with `taskkill /T`. */
 const killWindowsTree = async (pid: number | undefined): Promise<void> => {
