@@ -311,6 +311,40 @@ describe.skipIf(process.platform === "win32")(
       });
     });
 
+    it("detaching from a spawned session that has already ended reports it: the receipt names it and its finish report still comes", async () => {
+      const hook = await listening();
+      const secret = freshSecret();
+      const sandbox = await createSandbox({ provider });
+      const spawned = await sandbox.spawnSession({
+        name: "implement",
+        agent: fakeAgent({ lines: [init("s-fast"), result("Done.")] }),
+        prompt: "Work.",
+      });
+      // Its events end once the session has ended; its result isn't taken.
+      for await (const _event of spawned.events) {
+        // Drain.
+      }
+
+      const receipt = await sandbox.detach({
+        finishReport: { url: hook.url, secret },
+      });
+
+      expect(receipt.carriedOn).toStrictEqual([
+        { kind: "session", name: "implement", agent: "claude-code" },
+      ]);
+      const delivery = await hook.first();
+      const report = await verifyFinishReport({
+        body: delivery.body,
+        headers: delivery.headers,
+        secret,
+      });
+      expect(succeeded(report).sessions["implement"]).toMatchObject({
+        sessionId: "s-fast",
+        exitReason: "completed",
+        finalMessage: "Done.",
+      });
+    });
+
     it("retries a 5xx with backoff and stops on 410", async () => {
       const flaky = await listening([500, 503]);
       const gone = await listening([410]);
