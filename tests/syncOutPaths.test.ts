@@ -69,6 +69,61 @@ const sh = async (
     });
   });
 
+const runFakeAgent = async (
+  agent: string | undefined,
+  worktreePath: string,
+  onLine?: (line: string) => void,
+): Promise<ExecResult> => {
+  if (agent !== undefined) {
+    const result = await sh(agent, worktreePath);
+    if (result.exitCode !== 0) {
+      return result;
+    }
+  }
+  for (const line of AGENT_STREAM) {
+    onLine?.(line);
+  }
+  return reply(AGENT_STREAM.join("\n"));
+};
+
+const runScriptedGit = async (
+  script: Script,
+  command: string,
+): Promise<ExecResult | undefined> => {
+  if (
+    script.untracked !== undefined &&
+    command.startsWith("git ls-files --others")
+  ) {
+    return reply(`${script.untracked.join("\n")}\n`);
+  }
+  if (
+    script.patchFiles !== undefined &&
+    command.startsWith("git format-patch ")
+  ) {
+    await writeFakePatches(command, script.patchFiles);
+    return reply("");
+  }
+  if (script.patchNames !== undefined && command.startsWith("ls -1 ")) {
+    return reply(`${script.patchNames.join("\n")}\n`);
+  }
+  return undefined;
+};
+
+const writeFakePatches = async (
+  command: string,
+  patchFiles: Readonly<Record<string, string>>,
+): Promise<void> => {
+  const dest = command
+    .slice(command.indexOf(" -o ") + 4)
+    .trim()
+    .replaceAll(/^"|"$/gu, "");
+  await Promise.all(
+    Object.entries(patchFiles).map(async ([name, content]) =>
+      writeFile(path.join(dest, name), content),
+    ),
+  );
+};
+
 const reply = (stdout: string): ExecResult => ({
   stdout,
   stderr: "",
@@ -82,6 +137,8 @@ interface Script {
   readonly untracked?: readonly string[];
   /** Lie about the patch list: report these names. */
   readonly patchNames?: readonly string[];
+  /** Replace `git format-patch` output with these patch files. */
+  readonly patchFiles?: Readonly<Record<string, string>>;
 }
 
 /** A local-directory isolated sandbox that plays `script`. */
@@ -97,27 +154,10 @@ const scriptedIsolated = (script: Script) =>
         exec: async (command, options) => {
           const cwd = options?.cwd ?? worktreePath;
           if (command.startsWith("claude --print")) {
-            if (script.agent !== undefined) {
-              const result = await sh(script.agent, worktreePath);
-              if (result.exitCode !== 0) {
-                return result;
-              }
-            }
-            for (const line of AGENT_STREAM) {
-              options?.onLine?.(line);
-            }
-            return reply(AGENT_STREAM.join("\n"));
+            return runFakeAgent(script.agent, worktreePath, options?.onLine);
           }
-          if (
-            script.untracked !== undefined &&
-            command.startsWith("git ls-files --others")
-          ) {
-            return reply(`${script.untracked.join("\n")}\n`);
-          }
-          if (script.patchNames !== undefined && command.startsWith("ls -1 ")) {
-            return reply(`${script.patchNames.join("\n")}\n`);
-          }
-          return sh(command, cwd, options?.onLine);
+          const mocked = await runScriptedGit(script, command);
+          return mocked ?? sh(command, cwd, options?.onLine);
         },
         copyIn: async (hostPath, sandboxPath) => {
           const info = await stat(hostPath);
@@ -293,6 +333,187 @@ describe.skipIf(process.platform === "win32")(
       await expect(
         access(path.join(worktree, "new", "dir", "n.txt")),
       ).resolves.toBeUndefined();
+    });
+
+    it("refuses committed intermediate symlinks that collapse out of the worktree (x -> ., y -> x/..)", async () => {
+      const before = git("rev-parse", "HEAD");
+      const error = await refusal(
+        runWith({
+          agent:
+            "ln -s . x && ln -s x/.. y && git add x y && git commit -qm bypass",
+        }),
+      );
+      expect(error).toMatch(REFUSAL);
+      expect(git("rev-parse", "agent")).toBe(before);
+      await expect(findNamed(root, "y")).resolves.toStrictEqual([]);
+    });
+
+    it("refuses staged intermediate symlinks that collapse out of the worktree (x -> ., y -> x/..)", async () => {
+      const error = await refusal(
+        runWith({
+          agent: "ln -s . x && ln -s x/.. y && git add x y",
+        }),
+      );
+      expect(error).toMatch(REFUSAL);
+      await expect(findNamed(root, "y")).resolves.toStrictEqual([]);
+    });
+
+    it("allows a depth-2 chained symlink resolving back to the worktree root", async () => {
+      const result = await runWith({
+        agent:
+          "mkdir -p a/b && echo hi > a/b/file.txt && ln -s a/b x && ln -s x/../.. y && git add a x y && git commit -qm c1",
+      });
+      expect(result.commits).toHaveLength(1);
+      expect(git("ls-tree", "agent", "x")).toMatch(/^120000 /u);
+      expect(git("ls-tree", "agent", "y")).toMatch(/^120000 /u);
+    });
+
+    it.each([
+      [
+        "reverse-order dependency",
+        "ln -s z_dir/.. a_link && ln -s . z_dir && git add a_link z_dir && git commit -qm rev",
+      ],
+      [
+        "deletion invalidation",
+        "mkdir -p a/b && echo hi > a/b/file.txt && ln -s a/b x && ln -s x/../.. y && git add a x y && git commit -qm c1 && git rm -f x && git commit -qm c2",
+      ],
+      [
+        "rename invalidation",
+        "mkdir -p a/b && echo hi > a/b/file.txt && ln -s a/b x && ln -s x/../.. y && git add a x y && git commit -qm c1 && git mv x z && git commit -qm c2",
+      ],
+      [
+        ".git traversal via symlink",
+        "ln -s . x && ln -s x/.git/hooks ghook && git add x ghook && git commit -qm g",
+      ],
+      [
+        "mutual symlink loop",
+        "ln -s b a && ln -s a b && git add a b && git commit -qm loop",
+      ],
+      [
+        "self symlink loop",
+        "ln -s self self && git add self && git commit -qm self",
+      ],
+      [
+        "host symlink escape",
+        "ln -s link/sub esc && git add esc && git commit -qm hostesc",
+      ],
+    ] as const)("refuses symlink (%s)", async (_, agent) => {
+      const error = await refusal(runWith({ agent }));
+      expect(error).toMatch(REFUSAL);
+    });
+
+    const b64Diff = [
+      "diff --git a/esc b/esc",
+      "new file mode 120000",
+      "index 0000000..9c5c000",
+      "--- /dev/null",
+      "+++ b/esc",
+      "@@ -0,0 +1 @@",
+      "+..",
+      String.raw`\ No newline at end of file`,
+      "",
+    ].join("\n");
+    const b64Body = Buffer.from(b64Diff, "utf8")
+      .toString("base64")
+      .replaceAll(/(?<chunk>.{76})/gu, "$<chunk>\n");
+    const base64WithHeader = [
+      "From 1111111111111111111111111111111111111111 Mon Sep 17 00:00:00 2001",
+      "From: test <test@example.invalid>",
+      "Date: Sat, 19 Dec 2026 00:00:00 +0000",
+      "Subject: [PATCH] b64",
+      "MIME-Version: 1.0",
+      "Content-Type: text/plain; charset=UTF-8",
+      "Content-Transfer-Encoding: base64",
+      "X-Note: diff --git",
+      "",
+      b64Body,
+      "",
+    ].join("\n");
+    const base64NoMarker = base64WithHeader.replace("X-Note: diff --git\n", "");
+    const qpPatch = [
+      "From 2222222222222222222222222222222222222222 Mon Sep 17 00:00:00 2001",
+      "From: test <test@example.invalid>",
+      "Date: Sat, 19 Dec 2026 00:00:00 +0000",
+      "Subject: [PATCH] qp-git",
+      "MIME-Version: 1.0",
+      "Content-Type: text/plain; charset=UTF-8",
+      "Content-Transfer-Encoding: quoted-printable",
+      "X-Note: diff --git",
+      "",
+      "=64iff --git a/ghook b/ghook",
+      "new file mode 120000",
+      "index 0000000..9c5c000",
+      "--- /dev/null",
+      "+++ b/ghook",
+      "@@ -0,0 +1 @@",
+      "+.git/hooks",
+      String.raw`\ No newline at end of file`,
+      "",
+    ].join("\n");
+    const foldedPatch = qpPatch.replace(
+      "Content-Transfer-Encoding: quoted-printable",
+      "Content-Transfer-Encoding:\n quoted-printable",
+    );
+    const mboxPatch = [
+      "From 3333333333333333333333333333333333333333 Mon Sep 17 00:00:00 2001",
+      "From: test <test@example.invalid>",
+      "Date: Sat, 19 Dec 2026 00:00:00 +0000",
+      "Subject: [PATCH] clean",
+      "MIME-Version: 1.0",
+      "Content-Type: text/plain; charset=UTF-8",
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      "hello",
+      "",
+      base64NoMarker,
+    ].join("\n");
+    const mboxNoBlankPatch = mboxPatch.replace(
+      "hello\n\nFrom ",
+      "hello\nFrom ",
+    );
+
+    it.each([
+      ["base64 with X-Note header", "0001-b64.patch", base64WithHeader],
+      ["base64 without diff marker", "0001-b64-nomarker.patch", base64NoMarker],
+      ["quoted-printable", "0001-qp.patch", qpPatch],
+      ["folded CTE header", "0001-folded.patch", foldedPatch],
+      ["multi-message mbox", "0001-mbox.patch", mboxPatch],
+      [
+        "multi-message mbox without blank line",
+        "0001-mbox-noblank.patch",
+        mboxNoBlankPatch,
+      ],
+    ] as const)("refuses MIME patch (%s)", async (_, name, content) => {
+      const error = await refusal(
+        runWith({
+          agent: "echo ok > ok.txt && git add ok.txt && git commit -qm ok",
+          patchFiles: { [name]: content },
+        }),
+      );
+      expect(error).toMatch(REFUSAL);
+      await expect(findNamed(root, "esc")).resolves.toStrictEqual([]);
+      await expect(findNamed(root, "ghook")).resolves.toStrictEqual([]);
+    });
+
+    it("refuses native git format.attach=true multipart patches", async () => {
+      const error = await refusal(
+        runWith({
+          agent:
+            "git config format.attach true && ln -s .. esc && git add esc && git commit -qm $'add link\n\ndiff --git fake'",
+        }),
+      );
+      expect(error).toMatch(REFUSAL);
+      await expect(findNamed(root, "esc")).resolves.toStrictEqual([]);
+    });
+
+    it("allows plain 8bit UTF-8 commits mentioning MIME headers and valid chained symlinks", async () => {
+      const result = await runWith({
+        agent:
+          "mkdir -p sub && echo hi > sub/target.txt && ln -s sub d && ln -s d/target.txt ref && git add sub d ref && git commit -qm $'café\n\nContent-Transfer-Encoding: base64'",
+      });
+      expect(result.commits).toHaveLength(1);
+      expect(git("ls-tree", "agent", "d")).toMatch(/^120000 /u);
+      expect(git("ls-tree", "agent", "ref")).toMatch(/^120000 /u);
     });
   },
 );

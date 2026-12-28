@@ -4,59 +4,30 @@
  *
  * A patch can create a symlink with any target. Git applies it, and a later
  * write through it (by sync-out, or anything else) would land wherever it
- * points. So before sync-out applies anything, every symlink the patches
- * create, retarget, rename or copy must point inside the worktree and
- * outside its `.git`.
+ * points. So before sync-out applies anything, every patch is checked for
+ * disallowed MIME encodings and every symlink is resolved component by
+ * component through known and host symlinks to ensure it stays inside the
+ * worktree, outside `.git`, and free of loops.
  */
 
 import { readFile } from "node:fs";
-import { posix } from "node:path";
+import { basename } from "node:path";
 import { Effect, Option } from "effect";
 import type { SyncOutPathError } from "./errors.js";
 import type { FileChange } from "./patchFileChanges.js";
 import { parsePatch } from "./patchFileChanges.js";
-import { isAbsoluteAnywhere, isGitSegment, refusal } from "./syncOutRefusal.js";
+import { checkPatchMime } from "./syncOutPatchMime.js";
+import { refusal } from "./syncOutRefusal.js";
+import type { SymlinkLookup } from "./syncOutSymlinkWalk.js";
+import { checkSymlinkTarget, normalizeRelPath } from "./syncOutSymlinkWalk.js";
 
-/**
- * Fails unless the symlink `linkPath` (relative to the worktree) pointing
- * at `target` stays inside the worktree and outside its `.git`. Lexical:
- * the target is resolved against the link's own directory.
- */
-const checkSymlinkTarget = (
-  linkPath: string,
-  target: string,
-): Effect.Effect<void, SyncOutPathError> => {
-  if (target === "" || target.includes("\0")) {
-    return Effect.fail(refusal(linkPath, "it is a symlink with no target"));
-  }
-  if (isAbsoluteAnywhere(target)) {
-    return Effect.fail(refusal(linkPath, `it is a symlink to ${target}`));
-  }
-  const resolved = posix.normalize(
-    posix.join(posix.dirname(linkPath), target.replaceAll("\\", "/")),
-  );
-  if (resolved === ".." || resolved.startsWith("../")) {
-    return Effect.fail(
-      refusal(linkPath, `it is a symlink to ${target}, outside the worktree`),
-    );
-  }
-  return resolved.split("/").some((segment) => isGitSegment(segment))
-    ? Effect.fail(refusal(linkPath, `it is a symlink to ${target}, in .git`))
-    : Effect.void;
-};
+export type { SymlinkLookup } from "./syncOutSymlinkWalk.js";
 
-/** The symlink target at a path: what a patch made, or what the host has. */
-export type SymlinkLookup = (
-  relPath: string,
-) => Effect.Effect<Option.Option<string>>;
-
-/** Where a symlink change points, when it can be told. */
 const targetOf = (
   change: FileChange,
   symlinkAt: SymlinkLookup,
 ): Effect.Effect<Option.Option<string>> => {
   if (change.newLines.length > 0) {
-    // A symlink's content is one line: its target.
     return Effect.succeed(
       change.newLines.length === 1
         ? Option.fromNullable(change.newLines[0])
@@ -65,20 +36,15 @@ const targetOf = (
   }
   return change.from === undefined
     ? Effect.succeed(Option.none())
-    : symlinkAt(change.from);
+    : symlinkAt(normalizeRelPath(change.from));
 };
 
-/**
- * Checks one file change, given what is known of symlinks so far; succeeds
- * with the symlink target now at its path (`None` if it is not one).
- */
 const checkChange = (
   change: FileChange,
   path: string,
   symlinkAt: SymlinkLookup,
 ): Effect.Effect<Option.Option<string>, SyncOutPathError> =>
   Effect.gen(function* () {
-    // A pure rename or copy keeps the type, so a symlink stays one.
     const keepsType = !change.symlink && change.newLines.length === 0;
     if (!change.symlink && !(keepsType && change.from !== undefined)) {
       return Option.none();
@@ -92,45 +58,93 @@ const checkChange = (
         ? yield* refusal(path, "a symlink whose target can't be checked")
         : Option.none();
     }
-    yield* checkSymlinkTarget(path, target.value);
+    yield* checkSymlinkTarget(path, target.value, symlinkAt);
     return target;
   });
 
+interface PatchEntry {
+  readonly label: string;
+  readonly text: string;
+}
+
+interface SymlinkState {
+  readonly made: Map<string, Option.Option<string>>;
+  readonly liveSymlinks: Map<string, string>;
+  readonly symlinkAt: SymlinkLookup;
+}
+
+const applyChange = (
+  change: FileChange,
+  state: SymlinkState,
+): Effect.Effect<void, SyncOutPathError> => {
+  const { made, liveSymlinks, symlinkAt } = state;
+  return Effect.gen(function* () {
+    const rawPath = change.deleted
+      ? (change.path ?? change.oldPath)
+      : change.path;
+    if (rawPath === undefined) {
+      if (change.symlink) {
+        return yield* refusal("(unknown)", "a symlink with no path");
+      }
+      return;
+    }
+    const normPath = normalizeRelPath(rawPath);
+    const nextVal = change.deleted
+      ? Option.none<string>()
+      : yield* checkChange(change, normPath, symlinkAt);
+    if (change.renamed && change.from !== undefined) {
+      const normFrom = normalizeRelPath(change.from);
+      made.set(normFrom, Option.none());
+      liveSymlinks.delete(normFrom);
+    }
+    made.set(normPath, nextVal);
+    if (Option.isSome(nextVal)) {
+      liveSymlinks.set(normPath, nextVal.value);
+    } else {
+      liveSymlinks.delete(normPath);
+    }
+    for (const [link, target] of liveSymlinks) {
+      yield* checkSymlinkTarget(link, target, symlinkAt);
+    }
+  });
+};
+
+const checkNamedPatches = (
+  patches: readonly PatchEntry[],
+  hostSymlinkAt: SymlinkLookup,
+): Effect.Effect<void, SyncOutPathError> =>
+  Effect.gen(function* () {
+    for (const patch of patches) {
+      yield* checkPatchMime(patch.text, patch.label);
+    }
+    const made = new Map<string, Option.Option<string>>();
+    const liveSymlinks = new Map<string, string>();
+    const symlinkAt: SymlinkLookup = (relPath) => {
+      const norm = normalizeRelPath(relPath);
+      return Option.match(Option.fromNullable(made.get(norm)), {
+        onNone: () => hostSymlinkAt(norm),
+        onSome: (known) => Effect.succeed(known),
+      });
+    };
+    const changes = patches.flatMap((patch) => parsePatch(patch.text));
+    for (const change of changes) {
+      yield* applyChange(change, { made, liveSymlinks, symlinkAt });
+    }
+  });
+
 /**
- * Checks every symlink a series of patches would create or change points
- * inside the worktree and outside its `.git`. Patches are read in order, so
- * a symlink one patch makes is known to the next; anything else is looked up
- * on the host with `hostSymlinkAt`.
+ * Checks every patch for disallowed MIME encodings and ensures every symlink a
+ * series of patches creates, changes, renames, or copies stays inside the
+ * worktree and outside `.git`, re-checking existing symlinks after each change.
  */
 export const checkPatchSymlinks = (
   patches: readonly string[],
   hostSymlinkAt: SymlinkLookup,
 ): Effect.Effect<void, SyncOutPathError> =>
-  Effect.gen(function* () {
-    const made = new Map<string, Option.Option<string>>();
-    const symlinkAt: SymlinkLookup = (relPath) =>
-      Option.match(Option.fromNullable(made.get(relPath)), {
-        onNone: () => hostSymlinkAt(relPath),
-        onSome: (known) => Effect.succeed(known),
-      });
-    for (const change of patches.flatMap((patch) => parsePatch(patch))) {
-      const path = change.deleted
-        ? (change.path ?? change.oldPath)
-        : change.path;
-      if (path === undefined) {
-        if (change.symlink) {
-          return yield* refusal("(unknown)", "a symlink with no path");
-        }
-        continue;
-      }
-      made.set(
-        path,
-        change.deleted
-          ? Option.none()
-          : yield* checkChange(change, path, symlinkAt),
-      );
-    }
-  });
+  checkNamedPatches(
+    patches.map((text) => ({ label: "(patch)", text })),
+    hostSymlinkAt,
+  );
 
 /** {@link checkPatchSymlinks} for the patch files at `paths`. */
 export const checkPatchFileSymlinks = (
@@ -140,16 +154,16 @@ export const checkPatchFileSymlinks = (
   Effect.gen(function* () {
     const patches = yield* Effect.all(
       paths.map((path) =>
-        Effect.async<string, SyncOutPathError>((resume) => {
+        Effect.async<PatchEntry, SyncOutPathError>((resume) => {
           readFile(path, "utf8", (error, text) => {
             resume(
               error === null
-                ? Effect.succeed(text)
+                ? Effect.succeed({ label: basename(path), text })
                 : Effect.fail(refusal(path, "the patch can't be read")),
             );
           });
         }),
       ),
     );
-    yield* checkPatchSymlinks(patches, hostSymlinkAt);
+    yield* checkNamedPatches(patches, hostSymlinkAt);
   });
