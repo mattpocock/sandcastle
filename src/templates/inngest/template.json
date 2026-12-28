@@ -1,0 +1,28 @@
+{
+  "name": "inngest",
+  "description": "An Inngest function on a Hono app for Vercel: runs a task in a detached Daytona sandbox and waits for its finish report",
+  "package": {
+    "name": "sandcastle-inngest",
+    "private": true,
+    "type": "module",
+    "scripts": {
+      "dev": "tsx --env-file=.env src/dev.ts",
+      "dev:inngest": "npx --ignore-scripts=false inngest-cli@1.60.0 dev -u http://localhost:3000/api/inngest",
+      "test": "vitest run",
+      "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+      "@daytona/sdk": "0.227.0",
+      "hono": "5.0.6",
+      "inngest": "4.28.1"
+    },
+    "devDependencies": {
+      "@hono/node-server": "2.2.0",
+      "@inngest/test": "1.0.0",
+      "@types/node": "25.5.0",
+      "tsx": "4.21.0",
+      "typescript": "7.0.2",
+      "vitest": "3.2.4"
+    }
+  }
+}

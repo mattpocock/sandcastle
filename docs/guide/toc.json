@@ -3,7 +3,7 @@
   "groups": [
     {
       "title": "Guides",
-      "pages": ["agent-config", "bundled-tasks"]
+      "pages": ["agent-config", "bundled-tasks", "inngest"]
     },
     {
       "title": "Reference",

@@ -63,14 +63,18 @@ const filesUnder = (dir: string): string[] =>
   });
 
 describe("templates", () => {
-  it("there is one, blank", () => {
-    expect(listTemplates().map((t) => t.name)).toStrictEqual(["blank"]);
-    expect(readdirSync(TEMPLATES_DIR)).toStrictEqual(["blank"]);
+  it("there are two, blank and inngest", () => {
+    expect(listTemplates().map((t) => t.name)).toStrictEqual([
+      "blank",
+      "inngest",
+    ]);
+    expect(readdirSync(TEMPLATES_DIR)).toStrictEqual(["blank", "inngest"]);
   });
 
   it("none is built on run()", () => {
+    // Inngest's `step.run` is not Sandcastle's removed `run()`.
     const onRun = filesUnder(TEMPLATES_DIR).filter((file) =>
-      /\brun\b\s*[,(}]/u.test(readFileSync(file, "utf8")),
+      /(?<!\.)\brun\b\s*[,(}]/u.test(readFileSync(file, "utf8")),
     );
     expect(onRun).toStrictEqual([]);
   });
@@ -90,9 +94,9 @@ describe("templates", () => {
     );
   });
 
-  it("calls any other name unknown, listing blank", () => {
+  it("calls any other name unknown, listing the templates", () => {
     expect(templateError("nope")).toBe(
-      'Unknown template "nope". Available: blank',
+      'Unknown template "nope". Available: blank, inngest',
     );
   });
 });

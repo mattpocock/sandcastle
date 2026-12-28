@@ -55,6 +55,7 @@ The docs live in [`docs/guide`](./docs/guide):
 - Sandbox providers: [Bubblewrap](./docs/guide/sandboxes-bwrap.md), [Seatbelt](./docs/guide/sandboxes-seatbelt.md), [Docker](./docs/guide/sandboxes-docker.md), [Podman](./docs/guide/sandboxes-podman.md), [E2B](./docs/guide/sandboxes-e2b.md), [Fly.io Sprites](./docs/guide/sandboxes-sprites.md), [Modal](./docs/guide/sandboxes-modal.md), [Vercel](./docs/guide/sandboxes-vercel.md), [Host](./docs/guide/sandboxes-host.md)
 - Agents: [Typed agent configuration](./docs/guide/agent-config.md)
 - Tasks: [Bundled tasks](./docs/guide/bundled-tasks.md) (`@ai-hero/sandcastle/tasks`)
+- Serverless: [Run tasks from a serverless API with Inngest](./docs/guide/inngest.md) (`sandcastle init --template inngest`)
 - Testing: `fakeSandbox()` and `fakeAgent()` from `@ai-hero/sandcastle/testing`
 
 ## Development

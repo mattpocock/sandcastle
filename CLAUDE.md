@@ -2,7 +2,7 @@ Use `npm run typecheck` for type checking. Before you finish a change, run `npm 
 
 `tsc` is TypeScript 7 (the `@typescript/native` alias of `typescript@7`). The `typescript` package name is an alias of `@typescript/typescript6`, because TypeScript 7 has no JS API and tsup's declaration build still `require`s one. Don't import `typescript` in our own code, and drop the alias once tsup no longer needs it.
 
-Releasing: before merging the changesets **Version Packages** PR, run `npm run test:local` (real Docker and Podman; CI never runs it). See [docs/agents/releasing.md](./docs/agents/releasing.md).
+Releasing: before merging the changesets **Version Packages** PR, run `npm run test:local` (real Docker and Podman; CI never runs it) and the `inngest` template's live check. See [docs/agents/releasing.md](./docs/agents/releasing.md).
 
 Check [./GLOSSARY.md](./GLOSSARY.md) for terminology questions.
 

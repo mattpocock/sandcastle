@@ -21,6 +21,7 @@ import {
 } from "./initSandboxProviders.js";
 import type { SandboxProviderEntry } from "./initSandboxProviders.js";
 import { InitError } from "./InitError.js";
+import { initInngest } from "./initInngestTemplate.js";
 import { VERSION } from "./util/version.js";
 
 // --- Init command ---
@@ -77,7 +78,7 @@ const selectName = (params: {
 
 const templateOption = Options.text("template").pipe(
   Options.withDescription(
-    "Template to scaffold. The only one is blank, which init uses when this is left out",
+    "Template to scaffold: blank (the default), or inngest, an Inngest app for Vercel in a new sandcastle-inngest/ directory",
   ),
   Options.optional,
 );
@@ -205,7 +206,8 @@ const selectSandboxProvider = (
 
 /**
  * Validates the flags and settles every choice, by flag or prompt, before
- * anything is written. There is one template, so init never asks for one.
+ * anything is written. Init never asks for a template: without --template,
+ * it scaffolds blank.
  */
 const decideInit = (
   flags: InitFlags,
@@ -280,6 +282,12 @@ const initCommand = Command.make(
   },
   (flags) =>
     Effect.gen(function* () {
+      if (
+        flags.template._tag === "Some" &&
+        flags.template.value === "inngest"
+      ) {
+        return yield* initInngest(flags);
+      }
       const cwd = process.cwd();
       const selection = yield* decideInit(flags);
 

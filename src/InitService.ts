@@ -24,6 +24,11 @@ const TEMPLATES: readonly TemplateMetadata[] = [
     description:
       "One sandbox and one agent session — write your own prompt and workflow",
   },
+  {
+    name: "inngest",
+    description:
+      "An Inngest function on a Hono app for Vercel: runs a task in a detached Daytona sandbox and waits for its finish report",
+  },
 ];
 
 /** The 0.x templates, built on `run()`, which v1 removed. */

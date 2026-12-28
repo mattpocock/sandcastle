@@ -187,7 +187,7 @@ export const collectMatchObjectUndefined = async (): Promise<Violation[]> => {
 
 const TEST_FILE = /\.test\.[cm]?tsx?$/u;
 
-/** Each test file outside tests/ and the tooling tests, once. */
+/** Each test file outside tests/, the tooling tests and the init templates (their tests run in the scaffolded app), once. */
 export const collectLegacyTests = async (): Promise<Violation[]> => {
   const listed = await listFiles();
   return listed
@@ -195,7 +195,8 @@ export const collectLegacyTests = async (): Promise<Violation[]> => {
       (f) =>
         TEST_FILE.test(f) &&
         !matchesAny(E2E_TESTS, f) &&
-        !matchesAny(TOOLING_TESTS, f),
+        !matchesAny(TOOLING_TESTS, f) &&
+        !matchesAny(["src/templates/**/*"], f),
     )
     .map((file) => ({ file, rule: "ratchet/test-outside-tests" }));
 };
