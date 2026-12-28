@@ -13,6 +13,7 @@
  *   npm run -s verify -- reap [--delete] [<provider>:<id>…]
  *                                             sandboxes alive on each remote provider; --delete removes Sandcastle's
  */
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import {
   AGENT_KEYS,
@@ -115,7 +116,24 @@ const doctor = (world?: World): number => {
   return fails === 0 ? 0 : 1;
 };
 
+/**
+ * Builds dist/ for the world. The build's stdout is dropped (its stderr is
+ * kept), because `world` prints the run id alone on stdout. Done here rather
+ * than as `npm run build >/dev/null` in package.json, which cmd.exe can't run.
+ */
+const buildDist = (): void => {
+  const r = spawnSync("npm", ["run", "build"], {
+    cwd: REPO_ROOT,
+    stdio: ["ignore", "ignore", "inherit"],
+    shell: process.platform === "win32",
+  });
+  if (r.status !== 0) {
+    throw new Error(`npm run build exited with ${String(r.status)}`);
+  }
+};
+
 const newWorld = (): number => {
+  buildDist();
   const world = createWorld();
   console.error(`world:    ${world.dir}`);
   console.error(`project:  ${world.project}   (cwd of every verb)`);
