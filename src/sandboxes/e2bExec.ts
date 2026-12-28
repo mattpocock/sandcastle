@@ -1,20 +1,78 @@
-/**
- * The `exec` of the E2B sandbox provider (`./e2b.ts`): native stdin, live
- * line streaming, and a non-zero exit mapped to its result.
- */
+import type { CommandHandle, Sandbox as E2BSandbox } from "e2b";
+import { BoundedTail, MAX_TAIL_CHARS } from "../util/boundedTail.js";
+import type {
+  ProviderExecOptions,
+  ProviderExecResult,
+} from "../SandboxProvider.js";
 
-import type { CommandExitError, CommandHandle, Sandbox } from "e2b";
-import type { ExecResult, IsolatedSandboxHandle } from "../SandboxProvider.js";
-import { abortableInSandbox } from "./abortableExec.js";
-import { BoundedTail } from "../v1/util/boundedTail.js";
+// Running commands in an E2B sandbox. E2B takes env per command and has
+// native stdin, so neither touches a file or the command line. Every command
+// runs in the background with no time limit of its own (`timeoutMs: 0`):
+// E2B ends a command after 60 seconds otherwise, and the sandbox's own kill
+// time is the limit that matters.
 
-/** The SDK's non-zero-exit error class, loaded with the SDK at runtime. */
-type ExitErrorClass = typeof CommandExitError;
-type ExecOptions = Parameters<IsolatedSandboxHandle["exec"]>[1];
+/** A sandbox, and what every command in it gets. */
+export interface E2BExecContext {
+  readonly sandbox: E2BSandbox;
+  /** Where commands start. */
+  readonly workingDirectory: string;
+  /** The sandbox's env, for every command. */
+  readonly env: Readonly<Record<string, string>>;
+}
 
-/** Send stdin, then close it. The command may exit before reading it. */
+/** A command handle that keeps no output of its own: the collector keeps it. */
+type OutputlessHandle = CommandHandle<undefined>;
+
+/** The exit code of a command killed through its abort signal (SIGTERM's). */
+const ABORTED_EXIT_CODE = 143;
+
+/** Whether `error` is one of the SDK's not-found errors (a file, a command, a sandbox). */
+export const isNotFound = (error: unknown): boolean =>
+  error instanceof Error && error.name.endsWith("NotFoundError");
+
+/** The SDK's error for a command that exited non-zero: it still carries the result. */
+const exitCodeOf = (error: unknown): number | undefined =>
+  error instanceof Error &&
+  error.name === "CommandExitError" &&
+  "exitCode" in error &&
+  typeof error.exitCode === "number"
+    ? error.exitCode
+    : undefined;
+
+/** Collects a command's output, passing each stdout line on as it arrives. */
+const collector = (onLine: ((line: string) => void) | undefined) => {
+  const stdout = new BoundedTail(MAX_TAIL_CHARS, "");
+  const stderr = new BoundedTail(MAX_TAIL_CHARS, "");
+  let partial = "";
+  return {
+    onStdout: (chunk: string) => {
+      stdout.push(chunk);
+      const lines = (partial + chunk).split("\n");
+      partial = lines.pop() ?? "";
+      for (const line of lines) {
+        onLine?.(line);
+      }
+    },
+    onStderr: (chunk: string) => {
+      stderr.push(chunk);
+    },
+    result: (exitCode: number): ProviderExecResult => {
+      if (partial !== "") {
+        onLine?.(partial);
+        partial = "";
+      }
+      return {
+        exitCode,
+        stdout: stdout.toString(),
+        stderr: stderr.toString(),
+      };
+    },
+  };
+};
+
+/** Sends stdin, then closes it. A command that already exited needn't read it. */
 const deliverStdin = async (
-  handle: CommandHandle,
+  handle: OutputlessHandle,
   stdin: string,
 ): Promise<void> => {
   try {
@@ -23,110 +81,111 @@ const deliverStdin = async (
     }
     await handle.closeStdin();
   } catch (error) {
-    // A command that already exited is a NotFoundError; wait() still reports it.
-    if (!(error instanceof Error && error.name === "NotFoundError")) {
+    // The command has exited: its exit code still comes from wait().
+    if (!isNotFound(error)) {
       await handle.kill().catch(() => undefined);
       throw error;
     }
   }
 };
 
-const isExitError = (
-  ExitError: ExitErrorClass,
-  error: unknown,
-): error is CommandExitError => error instanceof ExitError;
-
-/** Wait for a command, mapping a non-zero exit to its result. */
-const waitForExit = async (
-  ExitError: ExitErrorClass,
-  handle: CommandHandle,
-): Promise<ExecResult> => {
+/**
+ * The command's exit code. A broken stream to the sandbox rejects, naming
+ * that: E2B keeps no output of its own, so a lost stream can't be replayed,
+ * and the command can't be heard from again.
+ */
+const exitOf = async (handle: OutputlessHandle): Promise<number> => {
   try {
-    const { stdout, stderr, exitCode } = await handle.wait();
-    return { stdout, stderr, exitCode };
+    const { exitCode } = await handle.wait();
+    return exitCode;
   } catch (error) {
-    if (!isExitError(ExitError, error)) {
-      throw error;
+    const exitCode = exitCodeOf(error);
+    if (exitCode !== undefined) {
+      return exitCode;
     }
-    const { stdout, stderr, exitCode } = error;
-    return { stdout, stderr, exitCode };
+    throw new Error(
+      `e2b: lost the command's output stream before it ended: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
   }
 };
 
-/** Split streamed stdout into lines for `onLine`, keeping bounded tails. */
-const lineStreams = (onLine: (line: string) => void, maxTail: number) => {
-  const stdoutTail = new BoundedTail(maxTail, "\n");
-  const stderrTail = new BoundedTail(maxTail, "");
-  let partial = "";
+/** Kills the command when `abortSignal` aborts; returns whether it did, and a cleanup. */
+const killOnAbort = (
+  handle: OutputlessHandle,
+  abortSignal: AbortSignal | undefined,
+) => {
+  let aborted = false;
+  const onAbort = () => {
+    aborted = true;
+    void handle.kill().catch(() => undefined);
+  };
+  if (abortSignal?.aborted === true) {
+    onAbort();
+  }
+  abortSignal?.addEventListener("abort", onAbort, { once: true });
   return {
-    onStdout: (chunk: string): void => {
-      const lines = (partial + chunk).split("\n");
-      partial = lines.pop() ?? "";
-      for (const line of lines) {
-        stdoutTail.push(line);
-        onLine(line);
-      }
-    },
-    onStderr: (chunk: string): void => {
-      stderrTail.push(chunk);
-    },
-    finish: (exitCode: number): ExecResult => {
-      if (partial !== "") {
-        stdoutTail.push(partial);
-        onLine(partial);
-        partial = "";
-      }
-      return {
-        stdout: stdoutTail.toString(),
-        stderr: stderrTail.toString(),
-        exitCode,
-      };
+    aborted: () => aborted,
+    stop: () => {
+      abortSignal?.removeEventListener("abort", onAbort);
     },
   };
 };
 
-/** What `exec` needs from the provider. */
-export interface ExecContext {
-  readonly ExitError: ExitErrorClass;
-  readonly sandbox: Sandbox;
-  readonly worktreePath: string;
-  readonly maxTail: number;
-}
+/** The options every command is started with: env, directory, user, no time limit. */
+const startOptions = (
+  context: E2BExecContext,
+  options: Pick<ProviderExecOptions, "workingDirectory" | "env" | "sudo">,
+) => ({
+  background: true as const,
+  cwd: options.workingDirectory ?? context.workingDirectory,
+  envs: { ...context.env, ...options.env },
+  ...(options.sudo === true ? { user: "root" } : {}),
+  timeoutMs: 0,
+});
 
-/** Runs one command, with `envs` added to its env. */
-const runCommand = async (
-  { ExitError, sandbox, worktreePath, maxTail }: ExecContext,
-  command: string,
-  opts: Omit<NonNullable<ExecOptions>, "signal"> & {
-    readonly envs?: Readonly<Record<string, string>>;
-  },
-): Promise<ExecResult> => {
-  const streams =
-    opts?.onLine === undefined ? undefined : lineStreams(opts.onLine, maxTail);
-  const handle = await sandbox.commands.run(command, {
-    background: true,
-    cwd: opts.cwd ?? worktreePath,
-    ...(opts.sudo === true ? { user: "root" } : {}),
-    ...(opts.envs === undefined ? {} : { envs: { ...opts.envs } }),
-    stdin: opts.stdin !== undefined,
-    timeoutMs: 0,
-    ...(streams === undefined
-      ? {}
-      : { onStdout: streams.onStdout, onStderr: streams.onStderr }),
+/** Runs a command and waits for it, streaming its stdout line by line, stderr apart. */
+export const e2bExec = async (
+  context: E2BExecContext,
+  options: ProviderExecOptions,
+): Promise<ProviderExecResult> => {
+  const output = collector(options.onLine);
+  const handle = await context.sandbox.commands.run(options.command, {
+    ...startOptions(context, options),
+    stdin: options.stdin !== undefined,
+    retainOutput: false,
+    onStdout: output.onStdout,
+    onStderr: output.onStderr,
   });
-  if (opts.stdin !== undefined) {
-    await deliverStdin(handle, opts.stdin);
+  const abort = killOnAbort(handle, options.abortSignal);
+  try {
+    if (options.stdin !== undefined) {
+      await deliverStdin(handle, options.stdin);
+    }
+    const exitCode = await exitOf(handle).catch((error: unknown) => {
+      if (abort.aborted()) {
+        return ABORTED_EXIT_CODE;
+      }
+      throw error;
+    });
+    return output.result(abort.aborted() ? ABORTED_EXIT_CODE : exitCode);
+  } finally {
+    abort.stop();
   }
-  const result = await waitForExit(ExitError, handle);
-  return streams === undefined ? result : streams.finish(result.exitCode);
 };
 
-/** The handle's `exec`, bound to one sandbox and its worktree. */
-export const makeExec =
-  (context: ExecContext) =>
-  async (command: string, opts?: ExecOptions): Promise<ExecResult> =>
-    abortableInSandbox(command, opts ?? {}, {
-      start: async (marked, envs) =>
-        runCommand(context, marked, { ...opts, envs }),
-      run: async (script, { sudo }) => runCommand(context, script, { sudo }),
-    });
+/**
+ * Starts a command in the background and lets go of it: disconnecting stops
+ * the host hearing from it, but E2B keeps it running (with no time limit of
+ * its own) until the sandbox ends.
+ */
+export const e2bSpawnDetached = async (
+  context: E2BExecContext,
+  options: Pick<ProviderExecOptions, "command" | "workingDirectory" | "env">,
+): Promise<void> => {
+  const handle = await context.sandbox.commands.run(options.command, {
+    ...startOptions(context, options),
+    retainOutput: false,
+  });
+  await handle.disconnect();
+};

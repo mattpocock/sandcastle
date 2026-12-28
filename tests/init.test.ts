@@ -46,7 +46,7 @@ describe("sandcastle init (non-interactive)", () => {
       "utf8",
     );
     expect(main).toContain(
-      'import { docker } from "@ai-hero/sandcastle/v1/sandboxes/docker";',
+      'import { docker } from "@ai-hero/sandcastle/sandboxes/docker";',
     );
     expect(`${result.stdout}${result.stderr}`).not.toMatch(/build-image/iu);
   }, 60_000);

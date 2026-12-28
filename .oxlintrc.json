@@ -265,25 +265,12 @@
     {
       // Effect entry points: the public promise API and the CLI. Keep in
       // sync with ENTRY_POINTS in scripts/lint-ratchet.ts (it checks).
-      "files": [
-        "src/main.ts",
-        "src/run.ts",
-        "src/createSandbox.ts",
-        "src/createWorktree.ts",
-        "src/sandboxes/*.ts",
-        "src/v1/*.ts",
-        "src/v1/sandboxes/*.ts"
-      ],
+      "files": ["src/*.ts", "src/sandboxes/*.ts"],
       "rules": { "eslint/no-restricted-properties": "off" }
     },
     {
       // Tests. Only rules that are wrong for a test file are loosened.
-      "files": [
-        "**/*.test.ts",
-        "tests/**/*.ts",
-        "src/testSetup.ts",
-        "src/testSandbox.ts"
-      ],
+      "files": ["**/*.test.ts", "tests/**/*.ts", "src/testSetup.ts"],
       "rules": {
         // Tests run Effects; that is how they observe them.
         "eslint/no-restricted-properties": "off",

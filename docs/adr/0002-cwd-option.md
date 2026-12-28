@@ -1,5 +1,7 @@
 # `cwd` option and `promptFile` path resolution
 
+> **Superseded:** the 0.x local-checkout model this decision is about (`run()`, `createWorktree()`, worktrees, sync-in and sync-out, host git and the 0.x providers) was removed. See [mattpocock/sandcastle-decisions#38](https://github.com/mattpocock/sandcastle-decisions/issues/38).
+
 ## Context
 
 The host repo directory was hardcoded to `process.cwd()` in `run()`, `interactive()`, `createSandbox()`, and `createWorktree()`. Callers orchestrating multiple repos from a single Node process had no way to target a different repo without `chdir`-ing the whole process.

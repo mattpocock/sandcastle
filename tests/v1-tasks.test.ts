@@ -10,26 +10,26 @@ import type {
   OutputMap,
   Sandbox,
   SucceededDetachedWork,
-} from "@ai-hero/sandcastle/v1";
+} from "@ai-hero/sandcastle";
 import {
   claudeCode,
   createSandbox,
   Output,
   verifyFinishReport,
-} from "@ai-hero/sandcastle/v1";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
-import { fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
+} from "@ai-hero/sandcastle";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
+import { fakeSandbox } from "@ai-hero/sandcastle/testing";
 import type {
   GeneralInput,
   ImplementOutputs,
   ReviewOutputs,
-} from "@ai-hero/sandcastle/v1/tasks";
-import { general, implement, review } from "@ai-hero/sandcastle/v1/tasks";
+} from "@ai-hero/sandcastle/tasks";
+import { general, implement, review } from "@ai-hero/sandcastle/tasks";
 import type { FinishReportReceiver } from "./helpers/finishReportReceiver.js";
 import { finishReportReceiver } from "./helpers/finishReportReceiver.js";
 import { bareRepo, checkout, spied, stubClaude } from "./helpers/taskWorld.js";
 
-// Bundled tasks through `/v1/tasks`, on the fake sandbox with a local bare git
+// Bundled tasks through `/tasks`, on the fake sandbox with a local bare git
 // repo standing in for GitHub, which the test's own setup clones. The task's agent is the real `claudeCode`, so
 // a stub `claude` on the sandbox's PATH stands in for the CLI: it records the
 // env, real working directory and prompt it was run with, then prints a recorded

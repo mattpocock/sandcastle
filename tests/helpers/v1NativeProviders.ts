@@ -3,9 +3,9 @@ import { mkdtemp, readdir, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { vi } from "vitest";
-import { createSandbox, reattachSandbox } from "@ai-hero/sandcastle/v1";
-import { bwrap } from "@ai-hero/sandcastle/v1/sandboxes/bwrap";
-import { seatbelt } from "@ai-hero/sandcastle/v1/sandboxes/seatbelt";
+import { createSandbox, reattachSandbox } from "@ai-hero/sandcastle";
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { bwrapSkipsHere, seatbeltSkipsHere } from "./localAgents.js";
 import { eventually, someProcessMentions } from "./localHost.js";
 

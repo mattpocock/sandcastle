@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { AgentProvider, ClaudeCodeConfig } from "@ai-hero/sandcastle/v1";
-import { claudeCode, createSandbox } from "@ai-hero/sandcastle/v1";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
+import type { AgentProvider, ClaudeCodeConfig } from "@ai-hero/sandcastle";
+import { claudeCode, createSandbox } from "@ai-hero/sandcastle";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
 
 // claudeCode()'s `config`, through a real session: the object reaches
 // `claude --print` as one `--settings <JSON>`, Claude Code's "flag settings"

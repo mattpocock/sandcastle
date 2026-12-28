@@ -1,7 +1,7 @@
 import { access } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DetachableSandbox } from "@ai-hero/sandcastle/v1";
+import type { DetachableSandbox } from "@ai-hero/sandcastle";
 import {
   CreateSandboxError,
   createSandbox,
@@ -9,10 +9,10 @@ import {
   reattachSandbox,
   SandboxUnavailableError,
   verifyFinishReport,
-} from "@ai-hero/sandcastle/v1";
-import { daytona } from "@ai-hero/sandcastle/v1/sandboxes/daytona";
+} from "@ai-hero/sandcastle";
+import { daytona } from "@ai-hero/sandcastle/sandboxes/daytona";
 import { z } from "zod";
-import { fakeAgent } from "@ai-hero/sandcastle/v1/testing";
+import { fakeAgent } from "@ai-hero/sandcastle/testing";
 import {
   destroyAllFakeDaytona,
   fakeDaytona,

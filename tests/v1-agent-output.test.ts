@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { claudeCode, codex } from "@ai-hero/sandcastle/v1";
+import { claudeCode, codex } from "@ai-hero/sandcastle";
 import { jsonl, stubWorld } from "./helpers/agentStreamStub.js";
 
 // How the session supervisor reads an agent's raw stdout: line by line by

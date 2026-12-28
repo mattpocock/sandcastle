@@ -1,6 +1,6 @@
 # Sandcastle
 
-A TypeScript toolkit that orchestrates AI coding agents inside isolated sandbox environments, managing the lifecycle of sandboxes, branches, prompts, and iterations.
+A TypeScript toolkit that orchestrates AI coding agents inside isolated sandbox environments, managing the lifecycle of sandboxes, agent sessions and prompts.
 
 ## Language
 
@@ -25,7 +25,7 @@ _Avoid_: "RALPH", "the bot", "Claude" (too specific -- agent is swappable)
 ### Sandboxes
 
 **Sandbox provider**:
-A pluggable implementation that creates and manages a **sandbox**, injected into `run()` via the `sandbox` option.
+A pluggable implementation that creates and manages a **sandbox**, passed to `createSandbox()` as its `provider`.
 _Avoid_: "backend", "runtime", "sandbox factory"
 
 **Bind-mount sandbox provider**:
@@ -44,54 +44,16 @@ _Avoid_: "remote provider", "sync provider"
 A **sandbox provider** where no container is created -- the **agent** runs directly on the **host**.
 _Avoid_: "local provider", "none provider", "host provider"
 
-### Branching
-
-**Branch strategy**:
-A choice the caller makes for each run or **worktree** that controls how the **agent**'s changes relate to branches. When none is given, the **sandbox provider**'s kind picks the default: **head** for **bind-mount** and **no-sandbox providers**, **merge-to-head** for **isolated sandbox providers**.
-_Avoid_: "worktree mode" (old name), "branch mode"
-
-**Head (branch strategy)**:
-A **branch strategy** where the **agent** works directly in the **host** working directory -- no **worktree**, no branch indirection.
-_Avoid_: `"none"` (old name), "direct"
-
-**Merge-to-head (branch strategy)**:
-A **branch strategy** where Sandcastle creates a temporary branch, the agent works on it, and changes are merged back to HEAD.
-_Avoid_: `"temp-branch"` (old name), "auto-branch"
-
-**Branch (branch strategy)**:
-A **branch strategy** where commits land on an explicitly named branch provided by the caller.
-_Avoid_: "named-branch"
-
-**Worktree**:
-A git worktree created in `.sandcastle/worktrees/` on the **host**, used by the **merge-to-head** and **branch** strategies. For **bind-mount sandbox providers**, the **worktree** is mounted into the **sandbox**. For **isolated sandbox providers**, the **worktree** is the sync source/destination -- commits from the **sandbox** are pulled back into the **worktree**. Created explicitly via `createWorktree()` or implicitly by `run()` when using a non-**head** **branch strategy**.
-_Avoid_: "workspace", "branch copy", "clone"
-
-**Source branch**:
-The branch the **agent** works on -- determined by the **branch strategy**.
-_Avoid_: "working branch", "agent branch"
-
-**Target branch**:
-The **host**'s active branch at `run()` time -- the branch Sandcastle merges into when using **merge-to-head**.
-_Avoid_: "base branch", "destination branch", "merge target"
-
 ### Agents
 
 **Agent provider**:
-A pluggable implementation that builds commands and parses output for a specific **agent**, injected into `run()` via the `agent` option.
+A pluggable implementation that builds commands and parses output for a specific **agent**, passed to `sandbox.session()` as its `agent`.
 _Avoid_: "agent adapter", "agent driver"
 
 ### Execution
 
-**Agent invoker**:
-The Effect service (`Context.Tag`) that wraps the raw call handing a fully-resolved **prompt** to the **agent provider** for one **iteration**. The seam used to substitute a recording or scripted fake in tests without running a real **agent**.
-_Avoid_: "agent runner", "agent caller"
-
-**Iteration**:
-A single invocation of the **agent** inside the **sandbox**, producing at most one commit against one **task**.
-_Avoid_: "run" (ambiguous with the JS `run()` function), "cycle", "loop"
-
 **Task**:
-A work item from the **issue tracker** that the **agent** selects and works on during an **iteration**.
+A work item from the **issue tracker** that the **agent** works on in an **agent session**.
 _Avoid_: "job", "work item", "ticket"
 
 **Completion signal**:
@@ -107,7 +69,7 @@ A silence-based grace window that takes over from the **idle timeout** once a **
 _Avoid_: "grace period" (too generic), "post-completion timeout", "completion grace window", "drain timeout"
 
 **Structured output**:
-A schema-validated JSON payload emitted by the **agent** inside a caller-specified XML tag and returned to the caller of `run()`. Configured via `output: Output.object({ tag, schema })`. Orthogonal to the **completion signal** -- a run can use either, both, or neither. The caller owns the prompt-side instruction telling the agent to emit the tag; Sandcastle does not inject it, and `run()` errors early if the resolved prompt does not contain the configured tag.
+A schema-validated JSON payload emitted by the **agent** inside a caller-specified XML tag and returned to the caller of `sandbox.session()`. Configured via `output: Output.object({ tag, schema })`. Orthogonal to the **completion signal** -- a run can use either, both, or neither. The caller owns the prompt-side instruction telling the agent to emit the tag; Sandcastle does not inject it, and `session()` rejects early if the prompt does not contain the configured tag.
 _Avoid_: "output payload", "result", "JSON output"
 
 **Output schema**:
@@ -117,7 +79,7 @@ _Avoid_: "validator", "result schema"
 ### Prompts
 
 **Prompt**:
-The instruction text passed to the **agent** at the start of each **iteration**.
+The instruction text passed to the **agent** when it starts an **agent session**.
 _Avoid_: "system prompt" (too specific), "instructions" (too vague), "message"
 
 **Inline prompt**:
@@ -129,7 +91,7 @@ A **prompt** sourced from a file via the `promptFile` option. May contain `{{KEY
 _Avoid_: "prompt file" (refers to the option, not the concept), "template prompt"
 
 **Prompt argument**:
-A runtime **template argument** passed via `promptArgs` in `run()` that substitutes a `{{KEY}}` placeholder in a **prompt**.
+A runtime **template argument** that substitutes a `{{KEY}}` placeholder in a **prompt**.
 _Avoid_: "prompt variable" (ambiguous with env vars), "template variable", "parameter"
 
 **Prompt argument substitution**:
@@ -147,16 +109,6 @@ _Avoid_: "command" (overloaded), "inline command", "prompt command"
 **Built-in prompt argument**:
 A **prompt argument** that Sandcastle injects automatically -- not provided by the user via `promptArgs`.
 _Avoid_: "system variable", "auto argument", "default prompt argument"
-
-### Hooks
-
-**Host hook**:
-A lifecycle hook that runs on the **host** machine, not inside the **sandbox**. Host hooks are `{ command: string }` — no `sudo`, no `cwd`.
-_Avoid_: "local hook"
-
-**Sandbox hook**:
-A lifecycle hook that runs inside the **sandbox** container. Sandbox hooks are `{ command: string; sudo?: boolean }`.
-_Avoid_: "container hook", "remote hook"
 
 ### Init
 
@@ -182,14 +134,6 @@ _Avoid_: "template expansion", "interpolation"
 
 ### Infrastructure
 
-**Build-image**:
-A provider-namespaced CLI command that rebuilds the image (e.g. `sandcastle docker build-image`).
-_Avoid_: "setup-sandbox" (old name)
-
-**Remove-image**:
-A provider-namespaced CLI command that removes the image (e.g. `sandcastle docker remove-image`).
-_Avoid_: "cleanup-sandbox" (old name)
-
 **Agent session**:
 The **agent**'s persisted conversation record. Storage shape and location are owned by the **agent provider** -- Claude Code writes a `<session-id>.jsonl` under `~/.claude/projects/<encoded-cwd>/`; other agents use their own conventions (e.g. `~/.codex/sessions/`, `~/.pi/agent/sessions/`, OpenCode's SQLite store, which Sandcastle moves as the JSON of `opencode export`, or `opencode session export` on OpenCode v2). Resumable when the **agent provider** declares session-storage support; the resume mechanism is the agent's native flag (e.g. `claude --resume`, `codex exec resume`, `pi --session`, `opencode run --session`).
 _Avoid_: "chat history", "transcript"
@@ -201,21 +145,3 @@ _Avoid_: "continue", "follow-up"
 **Session fork**:
 Branching an **agent session** into a new record with a new session ID, leaving the parent record byte-for-byte unchanged. Uses the **agent**'s native fork flag (`claude --fork-session`, `codex exec fork`). Exposed as `RunResult.fork()`. Isolates the session only -- not the **source branch** or **sandbox**. An **agent provider** whose CLI resumes but has no fork flag declares `canFork: false`, and `.fork()` throws `ForkNotSupportedError` for it (ADR 0021).
 _Avoid_: "branch" (overloaded with git branches), "copy session"
-
-### Display
-
-**Log-to-file mode**:
-The display mode where Sandcastle writes iteration progress and agent output to a **run log**.
-_Avoid_: "file mode", "file logging", "quiet mode"
-
-**Run log**:
-A log file written to `.sandcastle/logs/` during a run session.
-_Avoid_: "log file" (too generic), "output file"
-
-**Terminal mode**:
-The display mode where Sandcastle renders an interactive UI in the terminal with spinners and styled status messages.
-_Avoid_: "stdout mode", "interactive mode", "CLI mode" (ambiguous with the CLI itself)
-
-**Agent stream event**:
-A single item in the **agent**'s output stream -- either a `text` chunk or a `toolCall` -- surfaced to the caller of `run()` so the stream can be forwarded to an external observability system. Available only in **log-to-file mode** via the `onAgentStreamEvent` callback on the `logging` option. Each event carries its `iteration` number and a `timestamp`.
-_Avoid_: "log event" (the log file contains more than just agent output), "display entry" (internal UI type)

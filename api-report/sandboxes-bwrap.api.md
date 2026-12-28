@@ -4,17 +4,25 @@
 
 ```ts
 
-// Warning: (ae-forgotten-export) The symbol "BindMountSandboxProvider" needs to be exported by the entry point bwrap.d.ts
+// Warning: (ae-forgotten-export) The symbol "SandboxProvider" needs to be exported by the entry point bwrap.d.ts
 //
 // @public
-export const bwrap: (options?: BwrapOptions) => BindMountSandboxProvider;
+export const bwrap: (options?: BwrapOptions) => SandboxProvider<BwrapNative, true>;
+
+// @public
+export interface BwrapCreateOptions {
+    readonly network?: "host" | "none";
+    readonly toolchainPaths?: readonly string[];
+}
+
+// @public
+export interface BwrapNative {
+    readonly stateDirectory: string;
+}
 
 // @public
 export interface BwrapOptions {
-    readonly env?: Record<string, string>;
-    readonly maxOutputTailChars?: number;
-    // Warning: (ae-forgotten-export) The symbol "MountConfig" needs to be exported by the entry point bwrap.d.ts
-    readonly mounts?: readonly MountConfig[];
+    readonly create?: BwrapCreateOptions;
 }
 
 // (No @packageDocumentation comment for this package)

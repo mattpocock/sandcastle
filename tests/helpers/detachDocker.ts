@@ -7,10 +7,10 @@
  *   node --import tsx tests/helpers/detachDocker.ts <docker|podman> <image> <report url> <secret>
  */
 
-import { createSandbox, Output } from "@ai-hero/sandcastle/v1";
-import { docker } from "@ai-hero/sandcastle/v1/sandboxes/docker";
-import { podman } from "@ai-hero/sandcastle/v1/sandboxes/podman";
-import { fakeAgent } from "@ai-hero/sandcastle/v1/testing";
+import { createSandbox, Output } from "@ai-hero/sandcastle";
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+import { podman } from "@ai-hero/sandcastle/sandboxes/podman";
+import { fakeAgent } from "@ai-hero/sandcastle/testing";
 import { z } from "zod";
 
 const [engine, image, url, secret] = process.argv.slice(2);

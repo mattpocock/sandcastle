@@ -7,15 +7,11 @@ import type {
   OutputMap,
   Sandbox,
   SucceededDetachedWork,
-} from "@ai-hero/sandcastle/v1";
-import {
-  createSandbox,
-  Output,
-  verifyFinishReport,
-} from "@ai-hero/sandcastle/v1";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
-import { fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
-import { general, implement, review } from "@ai-hero/sandcastle/v1/tasks";
+} from "@ai-hero/sandcastle";
+import { createSandbox, Output, verifyFinishReport } from "@ai-hero/sandcastle";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
+import { fakeSandbox } from "@ai-hero/sandcastle/testing";
+import { general, implement, review } from "@ai-hero/sandcastle/tasks";
 import { finishReportReceiver } from "./helpers/finishReportReceiver.js";
 import { bareRepo, checkout, stubClaude } from "./helpers/taskWorld.js";
 

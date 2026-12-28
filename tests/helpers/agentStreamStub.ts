@@ -11,9 +11,9 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import type { Sandbox } from "@ai-hero/sandcastle/v1";
-import { createSandbox } from "@ai-hero/sandcastle/v1";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
+import type { Sandbox } from "@ai-hero/sandcastle";
+import { createSandbox } from "@ai-hero/sandcastle";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
 
 const isWindows = process.platform === "win32";
 

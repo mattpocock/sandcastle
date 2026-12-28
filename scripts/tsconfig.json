@@ -18,6 +18,8 @@
     "agent-config*.ts",
     "ensure-build.ts",
     "entry-points.ts",
-    "check-skills-mirror*.ts"
+    "check-skills-mirror*.ts",
+    "docs-urls*.ts",
+    "docs-links*.ts"
   ]
 }

@@ -7,7 +7,7 @@ import type {
   ProviderExecOptions,
   ProviderExecResult,
   ProviderSandbox,
-} from "@ai-hero/sandcastle/v1";
+} from "@ai-hero/sandcastle";
 import { killProcessTrees } from "./processTree.js";
 
 // The operations of a provider sandbox, run for real in a host directory:

@@ -4,17 +4,22 @@
 
 ```ts
 
+import { Sandbox } from 'e2b';
 import { SandboxOpts } from 'e2b';
 
-// Warning: (ae-forgotten-export) The symbol "IsolatedSandboxProvider" needs to be exported by the entry point e2b.d.ts
+// Warning: (ae-forgotten-export) The symbol "SandboxProvider" needs to be exported by the entry point e2b.d.ts
 //
 // @public
-export const e2b: (options?: E2BOptions) => IsolatedSandboxProvider;
+export const e2b: (options?: E2BOptions) => SandboxProvider<Sandbox, true>;
 
 // @public
-export interface E2BOptions extends Omit<SandboxOpts, "envs" | "lifecycle"> {
-    readonly env?: Record<string, string>;
-    readonly maxOutputTailChars?: number;
+export type E2BCreateOptions = Omit<SandboxOpts, "envs" | "timeoutMs" | "lifecycle" | "apiKey" | "domain">;
+
+// @public
+export interface E2BOptions {
+    readonly apiKey?: string;
+    readonly create?: E2BCreateOptions;
+    readonly domain?: string;
 }
 
 // (No @packageDocumentation comment for this package)

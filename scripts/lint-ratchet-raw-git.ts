@@ -1,16 +1,11 @@
 // The pure half of `ratchet/raw-git-spawn`: which files it scans and whether
 // one starts git directly. scripts/lint-ratchet-sources.ts reads the files.
 //
-// Every host-side git call must go through `hostGit()` (src/hostGit.ts). A
-// raw `git` spawn anywhere else in src/ bypasses it, so each file that has one
-// counts once.
+// Sandcastle runs no git on the host (mattpocock/sandcastle-decisions#38), so
+// a raw `git` spawn in src/ counts once per file that has one.
 
-/** Files allowed to spawn git: the helper itself, and test-only helpers. */
-const ALLOWED = new Set([
-  "src/hostGit.ts",
-  "src/testSandbox.ts",
-  "src/testSetup.ts",
-]);
+/** Files allowed to spawn git: test-only helpers. */
+const ALLOWED = new Set(["src/testSetup.ts"]);
 
 /** Directories under src/, at any depth, that are not scanned. */
 const SKIPPED_DIRS = new Set(["__fixtures__", "templates"]);

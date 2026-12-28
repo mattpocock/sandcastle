@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createSandbox } from "@ai-hero/sandcastle/v1";
-import { seatbelt } from "@ai-hero/sandcastle/v1/sandboxes/seatbelt";
+import { createSandbox } from "@ai-hero/sandcastle";
+import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { seatbeltSkipsHere } from "./helpers/localAgents.js";
 
 // v1's seatbelt() and the developer dir (#1689): `/usr/bin/git` is an xcrun

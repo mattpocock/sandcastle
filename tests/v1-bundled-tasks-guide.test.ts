@@ -7,9 +7,12 @@ import { describe, expect, it } from "vitest";
 // this keeps the page and those files in step.
 
 const root = path.resolve(import.meta.dirname, "..");
-const page = readFileSync(path.join(root, "docs/v1/bundled-tasks.md"), "utf8");
+const page = readFileSync(
+  path.join(root, "docs/guide/bundled-tasks.md"),
+  "utf8",
+);
 
-describe("docs/v1/bundled-tasks.md: the examples", () => {
+describe("docs/guide/bundled-tasks.md: the examples", () => {
   it.each(["implementAndReview.ts", "sessionTranscript.ts"])(
     "shows tests/examples/%s as it is",
     (file) => {

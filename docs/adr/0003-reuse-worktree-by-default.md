@@ -1,5 +1,7 @@
 # Reuse existing worktree by default
 
+> **Superseded:** the 0.x local-checkout model this decision is about (`run()`, `createWorktree()`, worktrees, sync-in and sync-out, host git and the 0.x providers) was removed. See [mattpocock/sandcastle-decisions#38](https://github.com/mattpocock/sandcastle-decisions/issues/38).
+
 ## Context
 
 When the **branch** strategy is used, the caller supplies a named branch and Sandcastle creates a worktree at `.sandcastle/worktrees/<name>/`. If a worktree for that branch already exists on disk (e.g. because the user re-ran the same command), the previous behaviour was to throw, with an opt-out via `throwOnDuplicateWorktree: false` that silently returned the existing worktree.

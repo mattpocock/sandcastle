@@ -5,25 +5,23 @@
 ```ts
 
 import { Image } from 'modal';
+import { Sandbox } from 'modal';
 import { SandboxCreateParams } from 'modal';
 
-// Warning: (ae-forgotten-export) The symbol "IsolatedSandboxProvider" needs to be exported by the entry point modal.d.ts
+// Warning: (ae-forgotten-export) The symbol "SandboxProvider" needs to be exported by the entry point modal.d.ts
 //
 // @public
-export const modal: (options?: ModalOptions) => IsolatedSandboxProvider;
+export const modal: (options?: ModalOptions) => SandboxProvider<Sandbox, true>;
 
 // @public
-export type ModalCreateOptions = Omit<SandboxCreateParams, "timeoutMs" | "env">;
+export type ModalCreateOptions = Omit<SandboxCreateParams, "timeoutMs" | "idleTimeoutMs" | "env" | "secrets">;
 
 // @public
 export interface ModalOptions {
     readonly appName?: string;
     readonly create?: ModalCreateOptions;
-    readonly env?: Record<string, string>;
     readonly environment?: string;
     readonly image?: string | Image;
-    readonly maxOutputTailChars?: number;
-    readonly timeoutMs?: number;
     readonly tokenId?: string;
     readonly tokenSecret?: string;
 }

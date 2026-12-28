@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { AgentProvider } from "@ai-hero/sandcastle/v1";
+import type { AgentProvider } from "@ai-hero/sandcastle";
 import {
   codex,
   copilot,
@@ -11,8 +11,8 @@ import {
   cursor,
   opencode,
   pi,
-} from "@ai-hero/sandcastle/v1";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
+} from "@ai-hero/sandcastle";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
 
 // Every v1 agent gets its prompt on stdin. On the command line, a prompt fails
 // before the agent starts once it passes Linux's per-argument limit (128 KiB,

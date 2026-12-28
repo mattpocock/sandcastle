@@ -224,7 +224,7 @@ export const collectDepcruise = async (): Promise<Violation[]> => {
 };
 
 /**
- * A src/ file that starts git on the host instead of through hostGit(); each
+ * A src/ file that starts git on the host; each
  * counts once. The patterns and allowlist are in scripts/lint-ratchet-raw-git.ts.
  */
 export const collectRawGitSpawns = async (): Promise<Violation[]> => {

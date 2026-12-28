@@ -1,7 +1,7 @@
 import { FileSystem } from "@effect/platform";
 import { Effect, Option } from "effect";
 import { join } from "node:path";
-import { InitError } from "./errors.js";
+import { InitError } from "./InitError.js";
 import type { AgentEntry } from "./initAgents.js";
 import type { PackageManager } from "./initPackageManager.js";
 import {
@@ -105,7 +105,7 @@ export interface MainFileChoices {
 // The template is written for claudeCode on bwrap(); these are the lines
 // init rewrites for the chosen agent and provider.
 const TEMPLATE_PROVIDER_IMPORT =
-  'import { bwrap } from "@ai-hero/sandcastle/v1/sandboxes/bwrap";';
+  'import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";';
 const TEMPLATE_PROVIDER_CALL = "provider: bwrap(),";
 const TEMPLATE_ENV_BINDING = "const env = Object.fromEntries(";
 const TEMPLATE_AGENT_CALL = 'claudeCode("opus")';
@@ -151,7 +151,7 @@ export const renderMainFile = (
     content = yield* replaceAnchor(
       content,
       TEMPLATE_PROVIDER_IMPORT,
-      `import { ${provider.name} } from "@ai-hero/sandcastle/v1/sandboxes/${provider.name}";`,
+      `import { ${provider.name} } from "@ai-hero/sandcastle/sandboxes/${provider.name}";`,
     );
     content = yield* replaceAnchor(
       content,

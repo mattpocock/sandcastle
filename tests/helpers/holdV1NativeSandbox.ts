@@ -8,9 +8,9 @@
  *   node --import tsx tests/helpers/holdV1NativeSandbox.ts <bwrap|seatbelt> <seconds>
  */
 
-import { createSandbox } from "@ai-hero/sandcastle/v1";
-import { bwrap } from "@ai-hero/sandcastle/v1/sandboxes/bwrap";
-import { seatbelt } from "@ai-hero/sandcastle/v1/sandboxes/seatbelt";
+import { createSandbox } from "@ai-hero/sandcastle";
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 
 const [provider, seconds] = process.argv.slice(2);
 if (seconds === undefined) {

@@ -2,14 +2,14 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { DetachableSandbox, SessionEvent } from "@ai-hero/sandcastle/v1";
+import type { DetachableSandbox, SessionEvent } from "@ai-hero/sandcastle";
 import {
   createSandbox,
   reattachSandbox,
   SandboxUnavailableError,
-} from "@ai-hero/sandcastle/v1";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
-import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
+} from "@ai-hero/sandcastle";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
+import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/testing";
 import type { FinishReportReceiver } from "./helpers/finishReportReceiver.js";
 import {
   finishReportReceiver,

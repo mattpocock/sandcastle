@@ -35,9 +35,9 @@ import {
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Sandbox } from "@ai-hero/sandcastle/v1";
-import { createSandbox } from "@ai-hero/sandcastle/v1";
-import { seatbelt } from "@ai-hero/sandcastle/v1/sandboxes/seatbelt";
+import type { Sandbox } from "@ai-hero/sandcastle";
+import { createSandbox } from "@ai-hero/sandcastle";
+import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 
 /**
  * Run as `node leak.mjs <mode> <target> <needle> <ready>`. It watches

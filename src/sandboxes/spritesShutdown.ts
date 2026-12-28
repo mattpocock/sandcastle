@@ -1,24 +1,20 @@
-/**
- * Interrupt teardown for the Fly.io Sprites provider (`sprites.ts`). Sprites
- * persist until deleted, so a run interrupted before `close()` would leave
- * its Sprite running.
- */
-
 import { spawn } from "node:child_process";
-import { registerShutdown } from "../v1/util/shutdownRegistry.js";
+import { registerShutdown } from "../util/shutdownRegistry.js";
 
-/** Deletes the Sprite at `process.argv[1]`, with the token from the env. */
+// Deleting a sprite whose create was cut short by the host exiting. Sprites
+// persist until deleted, and until `create` hands out a handle nothing else
+// can reach one. Only for that window: once the handle exists, a host that
+// exits must leave the sprite be, since a detached run may be working in it.
+
+/** Deletes the sprite at `process.argv[1]`, with the token from the env. */
 const DELETE_SCRIPT =
   "fetch(process.argv[1], { method: 'DELETE', headers: { Authorization: 'Bearer ' + process.env.SANDCASTLE_SPRITES_TOKEN } }).catch(() => {});";
 
 /**
- * Register a teardown that deletes the Sprite `name` if the process is
+ * Registers a teardown that deletes the sprite `name` if the host is
  * interrupted (`SIGINT`/`SIGTERM`) or exits before it is unregistered.
- * Shutdown teardowns are synchronous and the process exits as soon as they
- * return, so the delete can't be awaited: it runs in a detached child process,
- * which outlives this one and finishes it.
- *
- * @returns An idempotent function that unregisters the teardown.
+ * Shutdown teardowns are synchronous, so the delete runs in a detached child
+ * process, which outlives this one. Returns an idempotent unregister.
  */
 export const registerSpriteDeletion = (
   baseURL: string,

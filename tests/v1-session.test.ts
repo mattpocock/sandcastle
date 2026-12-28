@@ -9,16 +9,16 @@ import type {
   ClaudeCodeAgentOptions,
   OutputObjectDefinition,
   OutputStringDefinition,
-} from "@ai-hero/sandcastle/v1";
+} from "@ai-hero/sandcastle";
 import {
   claudeCode,
   createSandbox,
   Output,
   SessionFailedError,
   StructuredOutputError,
-} from "@ai-hero/sandcastle/v1";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
-import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
+} from "@ai-hero/sandcastle";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
+import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/testing";
 
 // Sessions run by the session supervisor: the real bundle, copied into a
 // sandbox and run there with Node, with a fake agent replaying Claude Code

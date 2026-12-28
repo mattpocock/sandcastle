@@ -46,14 +46,7 @@ export const entryAliases = await Promise.all(
 export const coverage = {
   provider: "v8" as const,
   include: ["src/**/*.ts"],
-  exclude: [
-    "src/**/*.test.ts",
-    "src/testSetup.ts",
-    "src/testGlobalSetup.ts",
-    "src/testSandbox.ts",
-    "src/testExec.ts",
-    "src/sandboxes/test-*.ts",
-  ],
+  exclude: ["src/**/*.test.ts", "src/testSetup.ts", "src/testGlobalSetup.ts"],
 };
 
 // The Windows CI runner is slow to start git, and can stall for 5 to 10 s.

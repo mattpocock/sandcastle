@@ -3,11 +3,11 @@ import { mkdtemp, readdir, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { ExecOptions, Sandbox } from "@ai-hero/sandcastle/v1";
-import { createSandbox } from "@ai-hero/sandcastle/v1";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
-import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
-import { general, implement, review } from "@ai-hero/sandcastle/v1/tasks";
+import type { ExecOptions, Sandbox } from "@ai-hero/sandcastle";
+import { createSandbox } from "@ai-hero/sandcastle";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
+import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/testing";
+import { general, implement, review } from "@ai-hero/sandcastle/tasks";
 import { bareRepo, spied, stubClaude } from "./helpers/taskWorld.js";
 
 // Bundled tasks are self-contained prompts: they never clone. The caller's

@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { DetachableSandbox } from "@ai-hero/sandcastle/v1";
+import type { DetachableSandbox } from "@ai-hero/sandcastle";
 import {
   CreateSandboxError,
   createSandbox,
@@ -8,9 +8,9 @@ import {
   reattachSandbox,
   SandboxUnavailableError,
   verifyFinishReport,
-} from "@ai-hero/sandcastle/v1";
-import { podman } from "@ai-hero/sandcastle/v1/sandboxes/podman";
-import { fakeAgent } from "@ai-hero/sandcastle/v1/testing";
+} from "@ai-hero/sandcastle";
+import { podman } from "@ai-hero/sandcastle/sandboxes/podman";
+import { fakeAgent } from "@ai-hero/sandcastle/testing";
 import { z } from "zod";
 import { detachDockerFromChild } from "./helpers/detachDockerFromChild.js";
 import type { FakeDocker } from "./helpers/fakeDocker.js";

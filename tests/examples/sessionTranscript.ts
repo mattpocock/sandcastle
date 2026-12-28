@@ -1,6 +1,6 @@
-import type { Sandbox } from "@ai-hero/sandcastle/v1";
-import { claudeCode, createSandbox } from "@ai-hero/sandcastle/v1";
-import { daytona } from "@ai-hero/sandcastle/v1/sandboxes/daytona";
+import type { Sandbox } from "@ai-hero/sandcastle";
+import { claudeCode, createSandbox } from "@ai-hero/sandcastle";
+import { daytona } from "@ai-hero/sandcastle/sandboxes/daytona";
 
 /** Claude Code's transcript of a session, read from the sandbox; `null` when it isn't there. */
 export const readTranscript = async (

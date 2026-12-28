@@ -8,15 +8,15 @@ import type {
   FailedDetachedWork,
   FinishReport,
   OutputMap,
-} from "@ai-hero/sandcastle/v1";
+} from "@ai-hero/sandcastle";
 import {
   claudeCode,
   createSandbox,
   Output,
   verifyFinishReport,
-} from "@ai-hero/sandcastle/v1";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
-import { fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
+} from "@ai-hero/sandcastle";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
+import { fakeSandbox } from "@ai-hero/sandcastle/testing";
 import type { FinishReportReceiver } from "./helpers/finishReportReceiver.js";
 import {
   finishReportReceiver,

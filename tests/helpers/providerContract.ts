@@ -1,7 +1,7 @@
 import { posix, win32 } from "node:path";
 import { expect, test } from "vitest";
-import type { Sandbox } from "@ai-hero/sandcastle/v1";
-import { ExecFailedError } from "@ai-hero/sandcastle/v1";
+import type { Sandbox } from "@ai-hero/sandcastle";
+import { ExecFailedError } from "@ai-hero/sandcastle";
 
 // The Sandbox contract every provider honours, as tests a provider's
 // own suite registers inside its describe: `providerContract(open)`, where

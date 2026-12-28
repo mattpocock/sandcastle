@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { AgentProvider, CodexConfig } from "@ai-hero/sandcastle/v1";
+import type { AgentProvider, CodexConfig } from "@ai-hero/sandcastle";
 import {
   claudeCode,
   codex,
@@ -7,7 +7,7 @@ import {
   cursor,
   opencode,
   pi,
-} from "@ai-hero/sandcastle/v1";
+} from "@ai-hero/sandcastle";
 import { jsonl, stubWorld } from "./helpers/agentStreamStub.js";
 
 // The command line each v1 agent's options and `continueSession` give its

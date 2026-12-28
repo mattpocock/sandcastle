@@ -98,13 +98,9 @@ describe("sandcastle --help", () => {
     ({ output: help } = await sandcastle(["--help"]));
   }, 30_000);
 
-  it("lists init and the docker and podman image commands", () => {
+  it("lists init", () => {
     expect(help).toContain("sandcastle");
     expect(help).toContain("init");
-    expect(help).toContain("docker build-image");
-    expect(help).toContain("docker remove-image");
-    expect(help).toContain("podman build-image");
-    expect(help).toContain("podman remove-image");
   });
 
   it("has no run or interactive command, nor any old command name", () => {
@@ -115,6 +111,8 @@ describe("sandcastle --help", () => {
       "cleanup-sandbox",
       "sync-in",
       "sync-out",
+      "build-image",
+      "remove-image",
     ]) {
       expect(help).not.toContain(gone);
     }
@@ -146,88 +144,20 @@ describe("sandcastle init --help", () => {
   });
 });
 
-describe.each([
-  {
-    provider: "docker",
-    fileFlag: "--dockerfile",
-    noFileMessage: "No Dockerfile found",
-  },
-  {
-    provider: "podman",
-    fileFlag: "--containerfile",
-    noFileMessage: "No Containerfile or Dockerfile found",
-  },
-])(
-  "sandcastle $provider",
-  ({ provider, fileFlag, noFileMessage }) => {
-    it("--help lists build-image and remove-image", async () => {
-      const { output } = await sandcastle([provider, "--help"]);
+describe.each([["docker"], ["podman"]])(
+  "sandcastle %s (the removed image commands)",
+  (provider) => {
+    it.each(["build-image", "remove-image"])(
+      "%s no longer works",
+      async (command) => {
+        const { exitCode } = await sandcastle([provider, command]);
 
-      expect(output).toContain("build-image");
-      expect(output).toContain("remove-image");
-    });
-
-    it("build-image fails when the repo has no .sandcastle/", async () => {
-      const result = await sandcastle([provider, "build-image"], hostRepo());
-
-      expect(result.exitCode).not.toBe(0);
-      expect(result.output).toContain("No .sandcastle/ found");
-    });
-
-    it("build-image says the project has no Dockerfile, not that the runtime is down", async () => {
-      const repo = hostRepo();
-      mkdirSync(path.join(repo, ".sandcastle"));
-
-      const result = await sandcastle([provider, "build-image"], repo);
-
-      expect(result.exitCode).not.toBe(0);
-      expect(result.output).toContain(noFileMessage);
-      expect(result.output).not.toContain("running?");
-    });
-
-    it("build-image says a custom file path does not exist", async () => {
-      const repo = hostRepo();
-      mkdirSync(path.join(repo, ".sandcastle"));
-      const result = await sandcastle(
-        [provider, "build-image", fileFlag, "missing/Dockerfile"],
-        repo,
-      );
-
-      expect(result.exitCode).not.toBe(0);
-      expect(result.output).toContain("missing/Dockerfile");
-      expect(result.output).not.toContain("running?");
-    });
+        expect(exitCode).not.toBe(0);
+      },
+    );
   },
   30_000,
 );
-
-describe("sandcastle docker build-image in a project scaffolded for podman", () => {
-  it("points at podman build-image, not at native sandboxes", async () => {
-    const repo = hostRepo();
-    mkdirSync(path.join(repo, ".sandcastle"));
-    writeFileSync(
-      path.join(repo, ".sandcastle", "Containerfile"),
-      "FROM node:22-bookworm\n",
-    );
-
-    const result = await sandcastle(["docker", "build-image"], repo);
-
-    expect(result.exitCode).not.toBe(0);
-    expect(result.output).toContain("sandcastle podman build-image");
-    expect(result.output).toContain("--dockerfile .sandcastle/Containerfile");
-    expect(result.output).not.toContain("Native sandboxes");
-    expect(result.output).not.toContain("running?");
-  });
-}, 30_000);
-
-describe("sandcastle podman build-image --help", () => {
-  it("documents --containerfile and --image-name", async () => {
-    const { output } = await sandcastle(["podman", "build-image", "--help"]);
-
-    expect(output).toContain("--containerfile");
-    expect(output).toContain("--image-name");
-  });
-}, 30_000);
 
 describe.each(["build-image", "remove-image"])(
   "sandcastle %s (the old top-level command)",

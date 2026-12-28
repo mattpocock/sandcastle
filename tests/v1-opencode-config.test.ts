@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { AgentProvider, OpenCodeConfig } from "@ai-hero/sandcastle/v1";
-import { createSandbox, opencode } from "@ai-hero/sandcastle/v1";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
+import type { AgentProvider, OpenCodeConfig } from "@ai-hero/sandcastle";
+import { createSandbox, opencode } from "@ai-hero/sandcastle";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
 
 // opencode()'s `config`, through a real session: the object reaches OpenCode
 // as JSON in the OPENCODE_CONFIG_CONTENT environment variable, on a fresh

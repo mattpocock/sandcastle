@@ -5,15 +5,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { DetachableSandbox, SandboxStatus } from "@ai-hero/sandcastle/v1";
+import type { DetachableSandbox, SandboxStatus } from "@ai-hero/sandcastle";
 import {
   createSandbox,
   Output,
   reattachSandbox,
   SandboxUnavailableError,
-} from "@ai-hero/sandcastle/v1";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
-import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
+} from "@ai-hero/sandcastle";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
+import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/testing";
 import type { FinishReportReceiver } from "./helpers/finishReportReceiver.js";
 import {
   finishReportReceiver,

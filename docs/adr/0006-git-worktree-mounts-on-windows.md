@@ -1,5 +1,7 @@
 # Git worktree mounts on Windows hosts
 
+> **Superseded:** the 0.x local-checkout model this decision is about (`run()`, `createWorktree()`, worktrees, sync-in and sync-out, host git and the 0.x providers) was removed. See [mattpocock/sandcastle-decisions#38](https://github.com/mattpocock/sandcastle-decisions/issues/38).
+
 ## Context
 
 When a sandbox runs inside a Linux container on a **Windows host**, git worktree

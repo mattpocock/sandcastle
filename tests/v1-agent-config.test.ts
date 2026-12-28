@@ -8,14 +8,14 @@ import type {
   ClaudeCodeConfig,
   CodexConfig,
   OpenCodeConfig,
-} from "@ai-hero/sandcastle/v1";
+} from "@ai-hero/sandcastle";
 import {
   claudeCode,
   codex,
   createSandbox,
   opencode,
-} from "@ai-hero/sandcastle/v1";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
+} from "@ai-hero/sandcastle";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
 
 // v1's typed `config`, through a real session: it crosses into the sandbox,
 // where the supervisor rebuilds the agent and runs its command. The CLI here

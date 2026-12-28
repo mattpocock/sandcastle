@@ -10,16 +10,11 @@ export interface Exemption {
 
 /** Effect is run only here. Mirrors the first override in .oxlintrc.json. */
 export const ENTRY_POINTS: readonly string[] = [
-  "src/main.ts",
-  "src/run.ts",
-  "src/createSandbox.ts",
-  "src/createWorktree.ts",
+  // The public promise API (createSandbox, the handle), its testing fake,
+  // which wraps Node child processes, and the CLI.
+  "src/*.ts",
+  // The provider factories, which wrap vendor SDKs' promise APIs.
   "src/sandboxes/*.ts",
-  // v1's public promise API (createSandbox, the handle) and its testing fake,
-  // which wraps Node child processes like the providers above.
-  "src/v1/*.ts",
-  // v1's provider factories, which wrap vendor SDKs' promise APIs.
-  "src/v1/sandboxes/*.ts",
 ];
 
 /** Mirrors the second override in .oxlintrc.json. */
@@ -27,7 +22,6 @@ export const TEST_FILES: readonly string[] = [
   "**/*.test.ts",
   "tests/**/*.ts",
   "src/testSetup.ts",
-  "src/testSandbox.ts",
 ];
 
 /** Mirrors the third override in .oxlintrc.json: one-shot tooling scripts. */
@@ -123,18 +117,13 @@ export const ALLOWED_DIRECTIVES: readonly Exemption[] = [
     why: "type-level tests assert that an option is rejected",
   },
   {
-    files: ["src/v1/native/bwrapPreflight.ts"],
+    files: ["src/native/bwrapPreflight.ts"],
     rules: ["oxlint-disable"],
     why: "bwrap() must throw NativeSandboxUnavailableError at construction (#1272), and construction is synchronous, so its Bubblewrap probe is spawnSync and its os-release read is readFileSync. One file-level node/no-sync disable, nothing else.",
   },
   {
-    files: ["src/v1/native/seatbeltPreflight.ts"],
+    files: ["src/native/seatbeltPreflight.ts"],
     rules: ["oxlint-disable"],
     why: "seatbelt() must throw NativeSandboxUnavailableError at construction (#1272), and construction is synchronous, so its sandbox-exec probe is spawnSync and its sandbox-exec check is existsSync. One file-level node/no-sync disable, nothing else.",
-  },
-  {
-    files: ["src/nativeSandboxShutdown.ts"],
-    rules: ["oxlint-disable"],
-    why: "A native sandbox's private dirs must go when SIGINT/SIGTERM interrupts a run, and the shutdown registry's teardowns are synchronous (the process exits as soon as they return), so the removal is rmSync. One file-level node/no-sync disable, nothing else.",
   },
 ];

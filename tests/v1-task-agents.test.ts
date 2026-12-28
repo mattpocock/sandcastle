@@ -3,16 +3,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { AgentProvider, Sandbox } from "@ai-hero/sandcastle/v1";
-import { claudeCode, createSandbox, Output } from "@ai-hero/sandcastle/v1";
-import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
-import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
-import type { TaskAgentOptions } from "@ai-hero/sandcastle/v1/tasks";
-import { general, implement, review } from "@ai-hero/sandcastle/v1/tasks";
+import type { AgentProvider, Sandbox } from "@ai-hero/sandcastle";
+import { claudeCode, createSandbox, Output } from "@ai-hero/sandcastle";
+import type { FakeSandboxProvider } from "@ai-hero/sandcastle/testing";
+import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/testing";
+import type { TaskAgentOptions } from "@ai-hero/sandcastle/tasks";
+import { general, implement, review } from "@ai-hero/sandcastle/tasks";
 import { bareRepo, checkout, stubClaude } from "./helpers/taskWorld.js";
 
 // Every bundled task with the caller's own agent: `fakeAgent` from
-// `/v1/testing` in place of the real CLI, or a built-in agent other than the
+// `/testing` in place of the real CLI, or a built-in agent other than the
 // task's default. A local bare repo stands in for GitHub, cloned by the test's
 // own setup; a stub `claude` records how it was run, so a test can tell
 // whether the real CLI ran. POSIX only, like the other task tests.

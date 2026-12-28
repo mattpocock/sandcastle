@@ -28,10 +28,10 @@ const TSC = path.join(
 );
 const TSX = pathToFileURL(require.resolve("tsx")).href;
 
-/** Every provider init offers: one per `./v1/sandboxes/<name>` export. */
+/** Every provider init offers: one per `./sandboxes/<name>` export. */
 const PROVIDERS = [
   ...readFileSync(path.join(ROOT, "package.json"), "utf8").matchAll(
-    /"\.\/v1\/sandboxes\/(?<name>[^"]+)"/gu,
+    /"\.\/sandboxes\/(?<name>[^"]+)"/gu,
   ),
 ].map((match) => match.groups?.name ?? "");
 
@@ -147,8 +147,8 @@ describe("the scaffolded blank main file", () => {
         mainFile,
         main
           .replace(
-            'import { bwrap } from "@ai-hero/sandcastle/v1/sandboxes/bwrap";',
-            'import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/v1/testing";',
+            'import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";',
+            'import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/testing";',
           )
           .replace(
             "bwrap()",

@@ -2,12 +2,12 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SandboxProvider } from "@ai-hero/sandcastle/v1";
-import { createSandbox } from "@ai-hero/sandcastle/v1";
-import { bwrap } from "@ai-hero/sandcastle/v1/sandboxes/bwrap";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
-import { seatbelt } from "@ai-hero/sandcastle/v1/sandboxes/seatbelt";
-import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
+import type { SandboxProvider } from "@ai-hero/sandcastle";
+import { createSandbox } from "@ai-hero/sandcastle";
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
+import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
+import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/testing";
 import { bwrapSkipsHere, seatbeltSkipsHere } from "./helpers/localAgents.js";
 
 // Lines end only at "\n", with one "\r" before it dropped: the JSONL rule an

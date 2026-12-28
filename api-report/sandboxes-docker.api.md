@@ -4,33 +4,33 @@
 
 ```ts
 
-// @public
-export const defaultImageName: (repoDir: string) => string;
-
 // Warning: (ae-forgotten-export) The symbol "SandboxProvider" needs to be exported by the entry point docker.d.ts
 //
 // @public
-export const docker: (options?: DockerOptions) => SandboxProvider;
+export const docker: (options: DockerOptions) => SandboxProvider<EngineContainer, true>;
 
 // @public
-export interface DockerOptions {
+export interface DockerCreateOptions {
+    readonly capAdd?: readonly LinuxCapability[];
     readonly capDrop?: readonly LinuxCapability[];
-    readonly containerGid?: number;
-    readonly containerUid?: number;
     readonly cpus?: number;
-    readonly devices?: readonly string[];
-    readonly env?: Record<string, string>;
-    readonly groups?: readonly (string | number)[];
-    readonly imageName?: string;
-    readonly maxOutputTailChars?: number;
+    readonly labels?: Readonly<Record<string, string>>;
     readonly memory?: string;
-    // Warning: (ae-forgotten-export) The symbol "MountConfig" needs to be exported by the entry point docker.d.ts
-    readonly mounts?: readonly MountConfig[];
     readonly network?: string | readonly string[];
     readonly pidsLimit?: number;
     readonly runArgs?: readonly string[];
-    // Warning: (ae-forgotten-export) The symbol "SelinuxLabel" needs to be exported by the entry point docker.d.ts
-    readonly selinuxLabel?: SelinuxLabel;
+    readonly user?: string;
+}
+
+// @public
+export interface DockerOptions {
+    readonly create?: DockerCreateOptions;
+    readonly image: string;
+}
+
+// @public
+export interface EngineContainer {
+    readonly id: string;
 }
 
 // @public

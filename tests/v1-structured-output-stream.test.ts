@@ -7,10 +7,10 @@ import type {
   AgentStreamEvent,
   Sandbox,
   SessionOptions,
-} from "@ai-hero/sandcastle/v1";
-import { createSandbox, Output } from "@ai-hero/sandcastle/v1";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
-import { fakeAgent } from "@ai-hero/sandcastle/v1/testing";
+} from "@ai-hero/sandcastle";
+import { createSandbox, Output } from "@ai-hero/sandcastle";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
+import { fakeAgent } from "@ai-hero/sandcastle/testing";
 
 // An agent can spread one reply over several messages (Claude Code's
 // assistant messages, Pi's text deltas). A session reads all the text the

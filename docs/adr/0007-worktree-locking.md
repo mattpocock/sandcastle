@@ -1,5 +1,7 @@
 # Worktree locking for concurrent access prevention
 
+> **Superseded:** the 0.x local-checkout model this decision is about (`run()`, `createWorktree()`, worktrees, sync-in and sync-out, host git and the 0.x providers) was removed. See [mattpocock/sandcastle-decisions#38](https://github.com/mattpocock/sandcastle-decisions/issues/38).
+
 ## Context
 
 ADR 0003 introduced dirty-**worktree** reuse for the **branch** strategy: when a **worktree** already exists for a named branch, `WorktreeManager.create()` reuses it — logging for clean, warning for dirty. This removed the `throwOnDuplicateWorktree` guard, which had been incidentally preventing some concurrent access scenarios.

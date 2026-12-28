@@ -1,172 +1,122 @@
-/**
- * `exec` for the Fly.io Sprites provider (`sprites.ts`): runs a command over
- * the `@fly/sprites` exec WebSocket and streams its stdout lines.
- */
-
-import { once } from "node:events";
-import type { ExecResult, IsolatedSandboxHandle } from "../SandboxProvider.js";
-import { BoundedTail } from "../v1/util/boundedTail.js";
-import { abortableInSandbox, markedCommand } from "./abortableExec.js";
+import { randomUUID } from "node:crypto";
 import type { Sprite } from "@fly/sprites";
+import { shellEscape } from "../agent/AgentProvider.js";
+import type {
+  ProviderExecOptions,
+  ProviderExecResult,
+} from "../SandboxProvider.js";
+import { streamCommand } from "./spritesStream.js";
 
-/** What one `exec` in a Sprite needs. */
-export interface SpriteExecRequest {
-  readonly command: string;
-  readonly cwd: string;
-  readonly env: Record<string, string>;
-  readonly onLine?: (line: string) => void;
-  readonly sudo?: boolean;
-  readonly stdin?: string;
-  /** Bound on the stdout and stderr tails of a streamed `exec`. */
-  readonly maxOutputTailChars: number;
+// Running commands in a sprite. Env travels as a file in a private folder in
+// the sprite, which the command sources and deletes as it starts, and the
+// host deletes again once it's done with the command, in case it never
+// started: the SDK's own `env` would put it in the exec URL.
+
+/** A sprite, and what every command in it gets. */
+export interface SpritesExecContext {
+  readonly sprite: Sprite;
+  /** Where commands start. */
+  readonly workingDirectory: string;
+  /** The sandbox's env, for every command. */
+  readonly env: Readonly<Record<string, string>>;
 }
 
-const shellEscape = (s: string): string =>
-  `'${s.replaceAll("'", String.raw`'\''`)}'`;
+/** A command ready to run, and the private folder holding its env, if any. */
+export interface PreparedCommand {
+  /** The shell script: env sourced, folder removed, `cd`, the command. */
+  readonly script: string;
+  readonly folder: string | undefined;
+}
 
-/**
- * A sink for one output stream. Streamed: each complete line goes to
- * `onLine` at once and into a bounded tail, and `flush()` hands over a last
- * line that has no trailing newline. Buffered: the whole output is kept.
- */
-const outputSink = (
-  separator: string,
-  maxChars: number | undefined,
-  onLine?: (line: string) => void,
-) => {
-  const chunks: string[] = [];
-  const tail = new BoundedTail(maxChars, separator);
-  let partial = "";
-  const emit = (line: string): void => {
-    tail.push(line);
-    onLine?.(line);
-  };
-  return {
-    push: (chunk: Buffer): void => {
-      if (maxChars === undefined) {
-        chunks.push(chunk.toString());
-        return;
+const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/u;
+
+/** Lines that export `env` when sourced, or `undefined` when it's empty. */
+const envScript = (
+  env: Readonly<Record<string, string>>,
+): string | undefined => {
+  const entries = Object.entries(env);
+  if (entries.length === 0) {
+    return undefined;
+  }
+  return entries
+    .map(([key, value]) => {
+      if (!ENV_KEY.test(key)) {
+        throw new TypeError(`sprites: invalid env var name "${key}"`);
       }
-      if (onLine === undefined) {
-        tail.push(chunk.toString());
-        return;
-      }
-      const lines = (partial + chunk.toString()).split("\n");
-      partial = lines.pop() ?? "";
-      for (const line of lines) {
-        emit(line);
-      }
-    },
-    flush: (): void => {
-      if (partial !== "") {
-        emit(partial);
-        partial = "";
-      }
-    },
-    toString: (): string =>
-      maxChars === undefined ? chunks.join("") : tail.toString(),
-  };
+      return `export ${key}=${shellEscape(value)}\n`;
+    })
+    .join("");
 };
 
-/** Drop the query string from every URL in `text`. */
-const stripUrlQueries = (text: string): string =>
-  text.replaceAll(
-    /(?<url>(?:wss?|https?):\/\/[^\s?#)]*)[?#][^\s)]*/giu,
-    "$<url>",
-  );
-
-/**
- * The error for a failed exec connection. The SDK's error names the exec URL,
- * whose query string carries the command's env, so the error and its `cause`
- * keep only the URL's path.
- */
-const connectionError = (command: string, error: unknown): Error => {
-  const sdkError = error instanceof Error ? error : new Error(String(error));
-  const cause = new Error(stripUrlQueries(sdkError.message));
-  cause.name = sdkError.name;
-  cause.stack =
-    sdkError.stack === undefined ? undefined : stripUrlQueries(sdkError.stack);
-  return new Error(
-    `sprites(): the connection failed: ${command} (${cause.message})`,
-    { cause },
-  );
-};
-
-/**
- * Run a command in the Sprite. stdin is always sent and closed (empty when
- * unset), so a command that reads it gets EOF rather than waiting. With
- * `onLine`, stdout lines are delivered live as they arrive; without it, the
- * whole stdout comes back, as sync-out needs.
- */
-export const execInSprite = async (
+/** Deletes a command's private folder, if it still exists. Never rejects. */
+export const discard = async (
   sprite: Sprite,
-  request: SpriteExecRequest,
-): Promise<ExecResult> => {
-  const { command, onLine, maxOutputTailChars } = request;
-  const line =
-    request.sudo === true ? `sudo sh -c ${shellEscape(command)}` : command;
-  const proc = sprite.spawn("sh", ["-c", line], {
-    cwd: request.cwd,
-    env: request.env,
-  });
-  const streamed = onLine !== undefined;
-  const stdout = outputSink(
-    "\n",
-    streamed ? maxOutputTailChars : undefined,
-    onLine,
-  );
-  const stderr = outputSink("", streamed ? maxOutputTailChars : undefined);
-  proc.stdout.on("data", stdout.push);
-  proc.stderr.on("data", stderr.push);
-  proc.once("spawn", () => {
-    proc.stdin.end(request.stdin ?? "");
-  });
-  // A late error, after the command has exited, must not crash the process.
-  proc.on("error", () => undefined);
-  // `once` rejects if the command emits "error" (a failed connection) first.
-  // The SDK ends both streams on exit; wait for them so no chunk is missed.
-  const [exitArgs]: unknown[][] = await Promise.all([
-    once(proc, "exit"),
-    once(proc.stdout, "end"),
-    once(proc.stderr, "end"),
-  ]).catch((error: unknown) => {
-    throw connectionError(command, error);
-  });
-  const exitCode = exitArgs?.[0];
-  stdout.flush();
-  if (typeof exitCode !== "number" || exitCode < 0) {
-    throw new Error(
-      `sprites(): the connection closed before the command exited: ${command}`,
+  folder: string | undefined,
+): Promise<void> => {
+  if (folder !== undefined) {
+    await sprite
+      .filesystem()
+      .rm(folder, { recursive: true, force: true })
+      .catch(() => undefined);
+  }
+};
+
+/** Writes the env file into a folder only the sprite user can read. */
+const writeEnvFile = async (
+  sprite: Sprite,
+  folder: string,
+  content: string,
+): Promise<void> => {
+  const fs = sprite.filesystem();
+  await fs.mkdir(folder, { recursive: true, mode: 0o700 });
+  await fs.writeFile(`${folder}/env`, content, { mode: 0o600 });
+};
+
+/**
+ * `command` as a script: its env sourced from a file and that file's folder
+ * removed before it runs, in its directory. Writes the env file.
+ */
+export const prepare = async (
+  context: SpritesExecContext,
+  options: Pick<ProviderExecOptions, "command" | "workingDirectory" | "env">,
+): Promise<PreparedCommand> => {
+  const env = envScript({ ...context.env, ...options.env });
+  const folder =
+    env === undefined ? undefined : `/tmp/sandcastle-${randomUUID()}`;
+  if (folder !== undefined && env !== undefined) {
+    await writeEnvFile(context.sprite, folder, env).catch(
+      async (error: unknown) => {
+        await discard(context.sprite, folder);
+        throw error;
+      },
     );
   }
-  return { stdout: stdout.toString(), stderr: stderr.toString(), exitCode };
+  const script = [
+    ...(folder === undefined ? [] : [`. ${folder}/env`, `rm -rf ${folder}`]),
+    `cd ${shellEscape(options.workingDirectory ?? context.workingDirectory)} || exit 1`,
+    options.command,
+  ].join("\n");
+  return { script, folder };
 };
 
-type ExecOptions = Parameters<IsolatedSandboxHandle["exec"]>[1];
-
-/**
- * The handle's `exec`: {@link execInSprite} in `cwd` unless the options name
- * another. `sudo` resets the env, so a `signal`'s marker goes in the command,
- * inside the elevation.
- */
-export const spriteExec =
-  (
-    sprite: Sprite,
-    context: {
-      readonly cwd: string;
-      readonly env: Record<string, string>;
-      readonly maxOutputTailChars: number;
-    },
-  ) =>
-  async (command: string, opts?: ExecOptions): Promise<ExecResult> =>
-    abortableInSandbox(command, opts ?? {}, {
-      start: async (marked, markerEnv) =>
-        execInSprite(sprite, {
-          ...context,
-          ...opts,
-          command: markedCommand(marked, markerEnv),
-          cwd: opts?.cwd ?? context.cwd,
-        }),
-      run: async (script, { sudo }) =>
-        execInSprite(sprite, { ...context, command: script, sudo }),
+/** Runs a command and waits for it, streaming its stdout line by line. With `sudo`, all of it runs as root. */
+export const spritesExec = async (
+  context: SpritesExecContext,
+  options: ProviderExecOptions,
+): Promise<ProviderExecResult> => {
+  const { script, folder } = await prepare(context, options);
+  const line =
+    options.sudo === true ? `sudo sh -c ${shellEscape(script)}` : script;
+  try {
+    return await streamCommand(context.sprite, line, {
+      ...(options.stdin === undefined ? {} : { stdin: options.stdin }),
+      ...(options.onLine === undefined ? {} : { onLine: options.onLine }),
+      ...(options.abortSignal === undefined
+        ? {}
+        : { abortSignal: options.abortSignal }),
     });
+  } finally {
+    // Gone already unless the command never got to remove it.
+    await discard(context.sprite, folder);
+  }
+};

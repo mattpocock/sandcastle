@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createSandbox } from "@ai-hero/sandcastle/v1";
-import { docker } from "@ai-hero/sandcastle/v1/sandboxes/docker";
-import { podman } from "@ai-hero/sandcastle/v1/sandboxes/podman";
+import { createSandbox } from "@ai-hero/sandcastle";
+import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
+import { podman } from "@ai-hero/sandcastle/sandboxes/podman";
 import type { FakeDocker } from "./helpers/fakeDocker.js";
 import { installFakeDocker } from "./helpers/fakeDocker.js";
 

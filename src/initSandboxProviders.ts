@@ -1,14 +1,14 @@
-import { assertBwrapUsable } from "./v1/native/bwrapPreflight.js";
-import { assertSeatbeltUsable } from "./v1/native/seatbeltPreflight.js";
-import { bwrapRunsHostCommand } from "./v1/sandboxes/bwrapArgs.js";
-import { seatbeltRunsHostCommand } from "./v1/sandboxes/seatbeltArgs.js";
+import { assertBwrapUsable } from "./native/bwrapPreflight.js";
+import { assertSeatbeltUsable } from "./native/seatbeltPreflight.js";
+import { bwrapRunsHostCommand } from "./sandboxes/bwrapArgs.js";
+import { seatbeltRunsHostCommand } from "./sandboxes/seatbeltArgs.js";
 
 /**
  * A sandbox provider `sandcastle init` offers: one with a v1 factory at
- * `@ai-hero/sandcastle/v1/sandboxes/<name>`, which the main file calls.
+ * `@ai-hero/sandcastle/sandboxes/<name>`, which the main file calls.
  */
 export interface SandboxProviderEntry {
-  /** The factory name, which is also its `/v1/sandboxes/<name>` subpath. */
+  /** The factory name, which is also its `/sandboxes/<name>` subpath. */
   readonly name: string;
   readonly label: string;
   /**

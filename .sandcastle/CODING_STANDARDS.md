@@ -94,7 +94,7 @@ Instead, create a config layer using Effect for that function, then instantiate 
 
 ## The lint ratchet
 
-`npm run lint` runs oxlint (every category but `restriction` and `nursery` as errors, type-aware, `.oxlintrc.json`) and every Effect language service diagnostic (the `tsconfig.json` plugin). `npm run typecheck` (src/ and tests/) passes clean; the compiler errors in the tooling in `.sandcastle/` are ratcheted the same way, in `scripts/typecheck-baseline.json`. Run `npm run build` first: the scripts in `.sandcastle/` and `.factory/` import `@ai-hero/sandcastle`, whose types come from `dist`, and without them type-aware rules report false `no-unsafe-*` violations. Code that broke a rule when the linter landed is counted, per file and rule, in `scripts/lint-baseline.json`. `scripts/lint-ratchet.ts` holds the code to that baseline, and the baseline only ever shrinks:
+`npm run lint` runs oxlint (every category but `restriction` and `nursery` as errors, type-aware, `.oxlintrc.json`) and every Effect language service diagnostic (the `tsconfig.json` plugin). `npm run typecheck` (src/ and tests/) passes clean; the compiler errors in the tooling in `.sandcastle/` are ratcheted the same way, in `scripts/typecheck-baseline.json`. Run `npm run build` first: the scripts in `.sandcastle/` import `@ai-hero/sandcastle`, whose types come from `dist`, and without them type-aware rules report false `no-unsafe-*` violations. Code that broke a rule when the linter landed is counted, per file and rule, in `scripts/lint-baseline.json`. `scripts/lint-ratchet.ts` holds the code to that baseline, and the baseline only ever shrinks:
 
 - A new violation fails — a count going up, or a file or rule the baseline lacks. Fix it. Never raise the baseline.
 - A fixed violation passes. Lowering the baseline in the same PR is optional: after every push to `main`, the `lint-shrink` workflow runs `npm run lint:shrink` (which lowers counts and drops entries at zero but never raises one) and opens or updates a "chore(lint): shrink baseline" PR. Leave `scripts/lint-baseline.json` alone in fix PRs so they don't conflict with each other.
@@ -103,7 +103,7 @@ Instead, create a config layer using Effect for that function, then instantiate 
 
 No disable comments (`eslint-disable`, `oxlint-disable`, `@ts-ignore`, `@ts-expect-error`, `@effect-diagnostics`) outside the reviewed allowlist in `scripts/lint-ratchet-config.ts`; each one counts as `ratchet/disable-comment`. The same file names the Effect entry points (the only modules that may call `Effect.runPromise` and friends) and the test-only Effect exemptions. `.oxlintrc.json` may not grow a per-file override.
 
-Host-side git goes through `hostGit()` (`src/hostGit.ts`): a raw `git` spawn in any other `src/` file counts as `ratchet/raw-git-spawn`.
+Sandcastle runs no git on the host: a raw `git` spawn in a `src/` file counts as `ratchet/raw-git-spawn`.
 
 To pay down debt, pick a rule or a file from `npm run lint:report` and fix every violation of it. It counts live, the same way `npm run lint` does (building `dist/` first when stale), and shows each baseline count beside it (`live / baseline`); the baseline itself lags until the lint-shrink PR lands, so never scope work from `scripts/lint-baseline.json` or a bare `npx oxlint` run. Fix behaviour-neutrally, one rule or one file per PR; `oxlint --fix` sweeps of one rule across the repo are fine.
 

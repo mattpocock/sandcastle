@@ -1,27 +1,24 @@
 {
-  "start": "getting-started",
+  "start": "quick-start",
   "groups": [
     {
-      "title": "Concepts",
-      "pages": [
-        "core-concepts",
-        "sandbox-providers",
-        "branch-strategies",
-        "agent-providers",
-        "agent-sessions"
-      ]
+      "title": "Guides",
+      "pages": ["agent-config", "bundled-tasks"]
     },
     {
-      "title": "Running",
+      "title": "Reference",
       "pages": [
-        "prompts",
-        "iterations",
-        "structured-output",
-        "hooks",
-        "run-logs",
-        "init"
+        "sandboxes-bwrap",
+        "sandboxes-seatbelt",
+        "sandboxes-docker",
+        "sandboxes-podman",
+        "sandboxes-e2b",
+        "sandboxes-modal",
+        "sandboxes-sprites",
+        "sandboxes-vercel",
+        "sandboxes-host"
       ]
-    },
-    { "title": "Reference", "pages": ["run", "cli", "glossary"] }
-  ]
+    }
+  ],
+  "offMenu": []
 }

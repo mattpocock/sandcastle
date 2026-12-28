@@ -4,8 +4,8 @@ import { mkdtemp, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createSandbox } from "@ai-hero/sandcastle/v1";
-import { bwrap } from "@ai-hero/sandcastle/v1/sandboxes/bwrap";
+import { createSandbox } from "@ai-hero/sandcastle";
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import { bwrapSkipsHere } from "./helpers/localAgents.js";
 
 // A v1 local sandbox's folder is deleted on close, and a process the sandbox

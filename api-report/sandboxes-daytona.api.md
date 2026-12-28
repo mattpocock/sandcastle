@@ -6,22 +6,21 @@
 
 import { CreateSandboxFromImageParams } from '@daytona/sdk';
 import { CreateSandboxFromSnapshotParams } from '@daytona/sdk';
+import { Sandbox } from '@daytona/sdk';
 
-// Warning: (ae-forgotten-export) The symbol "IsolatedSandboxProvider" needs to be exported by the entry point daytona.d.ts
+// Warning: (ae-forgotten-export) The symbol "SandboxProvider" needs to be exported by the entry point daytona.d.ts
 //
 // @public
-export const daytona: (options?: DaytonaOptions) => IsolatedSandboxProvider;
+export const daytona: (options?: DaytonaOptions) => SandboxProvider<Sandbox, true>;
 
 // @public
-export type DaytonaCreateOptions = Omit<CreateSandboxFromImageParams, "envVars"> | Omit<CreateSandboxFromSnapshotParams, "envVars">;
+export type DaytonaCreateOptions = Omit<CreateSandboxFromSnapshotParams, "autoStopInterval" | "autoPauseInterval" | "ttlMinutes" | "envVars"> | Omit<CreateSandboxFromImageParams, "autoStopInterval" | "autoPauseInterval" | "ttlMinutes" | "envVars">;
 
 // @public
 export interface DaytonaOptions {
     readonly apiKey?: string;
     readonly apiUrl?: string;
     readonly create?: DaytonaCreateOptions;
-    readonly env?: Record<string, string>;
-    readonly maxOutputTailChars?: number;
     readonly target?: string;
 }
 

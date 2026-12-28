@@ -11,8 +11,8 @@ import {
   expect,
   it,
 } from "vitest";
-import { createSandbox, reattachSandbox } from "@ai-hero/sandcastle/v1";
-import { seatbelt } from "@ai-hero/sandcastle/v1/sandboxes/seatbelt";
+import { createSandbox, reattachSandbox } from "@ai-hero/sandcastle";
+import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { seatbeltSkipsHere } from "./helpers/localAgents.js";
 
 // v1's seatbelt({ create: { machServices } }) (#1695). The name checks run

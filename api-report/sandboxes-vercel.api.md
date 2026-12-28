@@ -6,22 +6,21 @@
 
 import { Sandbox } from '@vercel/sandbox';
 
-// Warning: (ae-forgotten-export) The symbol "IsolatedSandboxProvider" needs to be exported by the entry point vercel.d.ts
+// Warning: (ae-forgotten-export) The symbol "SandboxProvider" needs to be exported by the entry point vercel.d.ts
 //
 // @public
-export const vercel: (options?: VercelOptions) => IsolatedSandboxProvider;
+export const vercel: (options?: VercelOptions) => SandboxProvider<Sandbox, true>;
 
 // @public
-export type VercelCreateOptions = NonNullable<Parameters<(typeof Sandbox)["create"]>[0]> extends infer Params ? Params extends unknown ? Omit<Params, "env" | "token" | "teamId" | "projectId"> : never : never;
+export type VercelCreateOptions = NonNullable<Parameters<(typeof Sandbox)["create"]>[0]> extends infer Params ? Params extends unknown ? Omit<Params, "timeout" | "env" | "persistent" | "token" | "teamId" | "projectId"> : never : never;
 
 // @public
-export type VercelOptions = VercelCreateOptions & {
-    readonly token?: string;
-    readonly teamId?: string;
+export interface VercelOptions {
+    readonly create?: VercelCreateOptions;
     readonly projectId?: string;
-    readonly env?: Record<string, string>;
-    readonly maxOutputTailChars?: number;
-};
+    readonly teamId?: string;
+    readonly token?: string;
+}
 
 // (No @packageDocumentation comment for this package)
 

@@ -3,12 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
-import type {
-  AgentProvider,
-  CopilotAgentOptions,
-} from "@ai-hero/sandcastle/v1";
-import { claudeCode, copilot, createSandbox, pi } from "@ai-hero/sandcastle/v1";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
+import type { AgentProvider, CopilotAgentOptions } from "@ai-hero/sandcastle";
+import { claudeCode, copilot, createSandbox, pi } from "@ai-hero/sandcastle";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
 
 // The value lists on v1's agent options track what each CLI accepts: Claude
 // Code 2.1.334's `--permission-mode`, pi 1.7.0's `--thinking` and Copilot

@@ -25,7 +25,7 @@
 //   real Docker and Podman, which CI doesn't have, so code only a real
 //   container reaches can count. Both engines must be installed.
 //
-//   npm run coverage:gate -- src/boundedTail.test.ts [--coverage-from <dir>] [--local]
+//   npm run coverage:gate -- tests/v1-session.test.ts [--coverage-from <dir>] [--local]
 //
 // The decisions live in scripts/coverage-gate-core.ts and
 // scripts/coverage-gate-v8.ts; running vitest, in scripts/coverage-e2e.ts.

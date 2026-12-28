@@ -1,5 +1,5 @@
 // A live check, run by .github/workflows/macos-live.yml on a macOS runner:
-// a real Claude Code session in v1's seatbelt(), through the public v1 API
+// a real Claude Code session in seatbelt(), through the public API
 // (createSandbox, then sandbox.session). In a fresh git repo in the
 // sandbox's working directory, it asks the agent to create one file and
 // commit it. Exits 0 only if the session succeeds and that commit exists;
@@ -10,8 +10,8 @@
 // and `gh` on the PATH, and CLAUDE_CODE_OAUTH_TOKEN in the env.
 // Not part of `npm test`: it spends real agent tokens.
 
-import { claudeCode, createSandbox } from "@ai-hero/sandcastle/v1";
-import { seatbelt } from "@ai-hero/sandcastle/v1/sandboxes/seatbelt";
+import { claudeCode, createSandbox } from "@ai-hero/sandcastle";
+import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 
 const MODEL = "claude-haiku-5-5";
 const FILE = "hello.txt";
@@ -49,7 +49,7 @@ try {
     process.exitCode = 1;
   }
 } catch (error) {
-  console.error("The v1 seatbelt() session failed:");
+  console.error("The seatbelt() session failed:");
   console.error(error);
   process.exitCode = 1;
 }

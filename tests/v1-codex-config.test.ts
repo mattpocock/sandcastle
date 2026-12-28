@@ -4,9 +4,9 @@ import path from "node:path";
 import { parse as parseToml } from "smol-toml";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { AgentProvider, CodexConfig } from "@ai-hero/sandcastle/v1";
-import { codex, createSandbox } from "@ai-hero/sandcastle/v1";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
+import type { AgentProvider, CodexConfig } from "@ai-hero/sandcastle";
+import { codex, createSandbox } from "@ai-hero/sandcastle";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
 
 // codex()'s `config` and `approvalsReviewer`, through a real session, fresh
 // (`codex exec`) and continuing another (`codex exec resume`). Each leaf of

@@ -8,10 +8,10 @@
  *   node --import tsx tests/helpers/detachLocalSandbox.ts <bwrap|seatbelt> <report url> <secret>
  */
 
-import { createSandbox, Output } from "@ai-hero/sandcastle/v1";
-import { bwrap } from "@ai-hero/sandcastle/v1/sandboxes/bwrap";
-import { seatbelt } from "@ai-hero/sandcastle/v1/sandboxes/seatbelt";
-import { fakeAgent } from "@ai-hero/sandcastle/v1/testing";
+import { createSandbox, Output } from "@ai-hero/sandcastle";
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
+import { fakeAgent } from "@ai-hero/sandcastle/testing";
 import { z } from "zod";
 
 const [provider, url, secret] = process.argv.slice(2);

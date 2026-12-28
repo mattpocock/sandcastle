@@ -1,8 +1,8 @@
 // A live check, run by .github/workflows/macos-live.yml on a macOS runner:
-// can a process under v1's seatbelt({ create: { fsevents: true } }) watch the worktree for
+// can a process under seatbelt({ create: { fsevents: true } }) watch the worktree for
 // changes? Watch mode in test runners, bundlers and dev servers depends on it.
 //
-// It creates a v1 seatbelt({ create: { fsevents: true } }) sandbox with
+// It creates a seatbelt({ create: { fsevents: true } }) sandbox with
 // createSandbox(), writes a small Node watcher into its working directory, and runs it
 // in three modes, each first on the host (the control) and then in the
 // sandbox:
@@ -35,9 +35,9 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Sandbox } from "@ai-hero/sandcastle/v1";
-import { createSandbox } from "@ai-hero/sandcastle/v1";
-import { seatbelt } from "@ai-hero/sandcastle/v1/sandboxes/seatbelt";
+import type { Sandbox } from "@ai-hero/sandcastle";
+import { createSandbox } from "@ai-hero/sandcastle";
+import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { checkLeaks } from "./fsevents-leaks.js";
 
 const MODES = ["file", "dir", "recursive"] as const;
@@ -241,10 +241,10 @@ await sandbox.close();
 
 if (failed) {
   console.error(
-    "FAIL: with v1's seatbelt({ create: { fsevents: true } }), fs.watch misses changes in the worktree, or by default sees changes outside what it may read",
+    "FAIL: with seatbelt({ create: { fsevents: true } }), fs.watch misses changes in the worktree, or by default sees changes outside what it may read",
   );
   process.exit(1);
 }
 console.log(
-  "OK: with v1's seatbelt({ create: { fsevents: true } }), fs.watch sees changes in the worktree, and by default none in a dir it can't read",
+  "OK: with seatbelt({ create: { fsevents: true } }), fs.watch sees changes in the worktree, and by default none in a dir it can't read",
 );

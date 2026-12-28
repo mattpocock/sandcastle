@@ -2,15 +2,15 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { DetachableSandbox, Sandbox } from "@ai-hero/sandcastle/v1";
+import type { DetachableSandbox, Sandbox } from "@ai-hero/sandcastle";
 import {
   CreateSandboxError,
   createSandbox,
   reattachSandbox,
   SandboxUnavailableError,
   verifyFinishReport,
-} from "@ai-hero/sandcastle/v1";
-import { bwrap } from "@ai-hero/sandcastle/v1/sandboxes/bwrap";
+} from "@ai-hero/sandcastle";
+import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
 import {
   ANSWER,
   answeringAgent,

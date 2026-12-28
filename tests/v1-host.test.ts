@@ -2,15 +2,15 @@ import { mkdtemp, readdir, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Sandbox } from "@ai-hero/sandcastle/v1";
+import type { Sandbox } from "@ai-hero/sandcastle";
 import {
   CreateSandboxError,
   createSandbox,
   reattachSandbox,
   SandboxUnavailableError,
-} from "@ai-hero/sandcastle/v1";
-import type { HostNative } from "@ai-hero/sandcastle/v1/sandboxes/host";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
+} from "@ai-hero/sandcastle";
+import type { HostNative } from "@ai-hero/sandcastle/sandboxes/host";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
 import type { HolderEnding } from "./helpers/hostHolder.js";
 import { holdThenEnd } from "./helpers/hostHolder.js";
 import {

@@ -1,26 +1,38 @@
-/**
- * The `exec` of the Vercel sandbox provider (`./vercel.ts`): stdin through a
- * file, live line streaming with bounded tails, or buffered output.
- */
-
 import { randomUUID } from "node:crypto";
 import { Writable } from "node:stream";
-import type { Sandbox as SandboxInstance } from "@vercel/sandbox";
-import type { ExecResult, IsolatedSandboxHandle } from "../SandboxProvider.js";
-import { BoundedTail } from "../v1/util/boundedTail.js";
-import { abortableInSandbox, markedCommand } from "./abortableExec.js";
+import type { Sandbox as VercelSandbox } from "@vercel/sandbox";
+import { shellEscape } from "../agent/AgentProvider.js";
+import { BoundedTail, MAX_TAIL_CHARS } from "../util/boundedTail.js";
+import type {
+  ProviderExecOptions,
+  ProviderExecResult,
+} from "../SandboxProvider.js";
 
-export type RunCommandParams = Parameters<SandboxInstance["runCommand"]>[0];
+// Running commands in a Vercel sandbox. Env goes to each command through
+// `runCommand`'s own `env`, never onto the command line. `runCommand` gives a
+// command it waits for no stdin, so stdin travels as a file the command
+// removes as it starts.
+
+/** A sandbox, and what every command in it gets. */
+export interface VercelExecContext {
+  readonly sandbox: VercelSandbox;
+  /** Where commands start. */
+  readonly workingDirectory: string;
+  /** The sandbox's env, for every command. */
+  readonly env: Readonly<Record<string, string>>;
+}
+
+/** The exit code of a command killed through its abort signal (SIGTERM). */
+const ABORTED_EXIT_CODE = 143;
 
 /**
- * The command to run for `exec`. `runCommand` gives a command no stdin
- * unless it is detached: the command reads EOF. So write stdin to a file in
- * the sandbox and redirect it in (a file, not an argument, keeps clear of the
- * per-arg size limit). The redirect opens the file before the group runs, so
- * the group can delete it straight away and leave nothing behind.
+ * `command`, its stdin redirected from a file in the sandbox when there is
+ * one (a file, not an argument, keeps clear of the per-argument size limit).
+ * The redirect opens the file before the group runs, so the group deletes it
+ * straight away and leaves nothing behind.
  */
-export const withStdin = async (
-  sandbox: SandboxInstance,
+const withStdin = async (
+  sandbox: VercelSandbox,
   command: string,
   stdin: string | undefined,
 ): Promise<string> => {
@@ -32,129 +44,196 @@ export const withStdin = async (
   return `{ rm -f ${stdinPath}; ${command}\n} < ${stdinPath}`;
 };
 
-/**
- * A stream that hands each stdout line to `onLine` and keeps a bounded tail.
- * The SDK never ends it, so `final()` never runs: call `flush()` once the
- * command has finished to deliver a last line that has no trailing newline.
- * Flushing twice delivers it once.
- */
-const lineWritable = (
-  onLine: (line: string) => void,
+/** A stream that keeps a bounded tail of what's written to it, passing each chunk on. */
+const tailStream = (
   tail: BoundedTail,
-): { readonly stream: Writable; readonly flush: () => void } => {
-  let partial = "";
-  const flush = (): void => {
-    if (partial) {
-      tail.push(partial);
-      onLine(partial);
-      partial = "";
-    }
-  };
-  const stream = new Writable({
-    write(chunk: Buffer, _encoding, callback) {
-      const text = partial + chunk.toString();
-      const lines = text.split("\n");
-      partial = lines.pop() ?? "";
-      for (const line of lines) {
-        tail.push(line);
-        onLine(line);
-      }
-      callback();
-    },
-    final(callback) {
-      flush();
-      callback();
-    },
-  });
-  return { stream, flush };
-};
-
-/** A stream that only keeps a bounded tail of what is written to it. */
-const tailWritable = (tail: BoundedTail): Writable =>
+  onChunk: (chunk: string) => void = () => undefined,
+): Writable =>
   new Writable({
     write(chunk: Buffer, _encoding, callback) {
-      tail.push(chunk.toString());
+      const text = chunk.toString();
+      tail.push(text);
+      onChunk(text);
       callback();
     },
   });
 
-/** Run a command, streaming stdout lines to `onLine`; returns bounded tails. */
-export const execStreamed = async (
-  sandbox: SandboxInstance,
-  params: RunCommandParams,
-  {
-    onLine,
-    maxOutputTailChars,
-  }: {
-    readonly onLine: (line: string) => void;
-    readonly maxOutputTailChars: number;
-  },
-): Promise<ExecResult> => {
-  const stdoutTail = new BoundedTail(maxOutputTailChars, "\n");
-  const stderrTail = new BoundedTail(maxOutputTailChars, "");
-  const stdout = lineWritable(onLine, stdoutTail);
-  const result = await sandbox.runCommand({
-    ...params,
-    stdout: stdout.stream,
-    stderr: tailWritable(stderrTail),
-  });
-  stdout.flush();
+/**
+ * Collects a command's output, passing each stdout line on as it arrives.
+ * The SDK never ends the streams it writes to, so `flush()` passes on a last
+ * line with no newline once the command has finished.
+ */
+const collector = (onLine: ((line: string) => void) | undefined) => {
+  const stdout = new BoundedTail(MAX_TAIL_CHARS, "");
+  const stderr = new BoundedTail(MAX_TAIL_CHARS, "");
+  let partial = "";
   return {
-    stdout: stdoutTail.toString(),
-    stderr: stderrTail.toString(),
-    exitCode: result.exitCode,
+    stdout: tailStream(stdout, (chunk) => {
+      const lines = (partial + chunk).split("\n");
+      partial = lines.pop() ?? "";
+      for (const line of lines) {
+        onLine?.(line);
+      }
+    }),
+    stderr: tailStream(stderr),
+    flush: () => {
+      if (partial !== "") {
+        onLine?.(partial);
+        partial = "";
+      }
+    },
+    result: (exitCode: number): ProviderExecResult => ({
+      exitCode,
+      stdout: stdout.toString(),
+      stderr: stderr.toString(),
+    }),
   };
 };
 
-/** Run a command to completion and return its whole output. */
-export const execBuffered = async (
-  sandbox: SandboxInstance,
-  params: RunCommandParams,
-): Promise<ExecResult> => {
-  const result = await sandbox.runCommand(params);
-  const stdout = await result.stdout();
-  const stderr = await result.stderr();
-  return { stdout, stderr, exitCode: result.exitCode };
+/**
+ * Ends the command whose shell wrote its pid to `pidPath`, and everything it
+ * started. Vercel's own kill only signals the shell, which waits for its
+ * running child before it exits; and every command shares one process group,
+ * so the tree is walked instead.
+ */
+const killTree = async (
+  sandbox: VercelSandbox,
+  pidPath: string,
+  sudo: boolean,
+): Promise<void> => {
+  const script = [
+    'tree() { echo "$1"; for c in $(pgrep -P "$1"); do tree "$c"; done; }',
+    `[ -f ${pidPath} ] && kill -TERM $(tree "$(cat ${pidPath})") 2>/dev/null`,
+    "true",
+  ].join("\n");
+  await sandbox
+    .runCommand({ cmd: "sh", args: ["-c", script], sudo })
+    .catch(() => undefined);
 };
 
-type ExecOptions = Parameters<IsolatedSandboxHandle["exec"]>[1];
+/** Calls `kill` once `abortSignal` aborts and `command` has started. */
+const onAbort = (
+  abortSignal: AbortSignal | undefined,
+  kill: () => Promise<void>,
+) => {
+  let started = false;
+  let aborted = false;
+  const fire = () => {
+    if (started && aborted) {
+      started = false;
+      void kill();
+    }
+  };
+  const abort = () => {
+    aborted = true;
+    fire();
+  };
+  abortSignal?.addEventListener("abort", abort, { once: true });
+  return {
+    aborted: () => aborted,
+    started: () => {
+      started = true;
+      aborted ||= abortSignal?.aborted === true;
+      fire();
+    },
+    dispose: () => {
+      abortSignal?.removeEventListener("abort", abort);
+    },
+  };
+};
+
+const sudoOf = (options: Pick<ProviderExecOptions, "sudo">) =>
+  options.sudo === true ? { sudo: true } : {};
+
+/** The cwd, env and sudo of a command, as `runCommand` takes them. */
+const commandParams = (
+  context: VercelExecContext,
+  options: Pick<ProviderExecOptions, "workingDirectory" | "env" | "sudo">,
+) => ({
+  cwd: options.workingDirectory ?? context.workingDirectory,
+  env: { ...context.env, ...options.env },
+  ...sudoOf(options),
+});
 
 /**
- * The handle's `exec`: `sh -c command` in `cwd` unless the options name
- * another. `runCommand` can't add env with `sudo`, so a `signal`'s marker
- * goes in the command, inside the elevation.
+ * Runs a command and waits for it, with stdout and stderr apart, streaming
+ * stdout line by line. Its abort signal ends the command and all it started:
+ * with one, the command's shell writes its pid to a file first.
  */
-export const vercelExec =
-  (
-    sandbox: SandboxInstance,
-    {
-      cwd,
-      maxOutputTailChars,
-    }: { readonly cwd: string; readonly maxOutputTailChars: number },
-  ) =>
-  async (command: string, opts?: ExecOptions): Promise<ExecResult> =>
-    abortableInSandbox(command, opts ?? {}, {
-      start: async (marked, env) => {
-        const params: RunCommandParams = {
-          cmd: "sh",
-          args: [
-            "-c",
-            await withStdin(sandbox, markedCommand(marked, env), opts?.stdin),
-          ],
-          cwd: opts?.cwd ?? cwd,
-          ...(opts?.sudo === true ? { sudo: true } : {}),
-        };
-        return opts?.onLine
-          ? execStreamed(sandbox, params, {
-              onLine: opts.onLine,
-              maxOutputTailChars,
-            })
-          : execBuffered(sandbox, params);
+export const vercelExec = async (
+  context: VercelExecContext,
+  options: ProviderExecOptions,
+): Promise<ProviderExecResult> => {
+  const { sandbox } = context;
+  const pidPath =
+    options.abortSignal === undefined
+      ? undefined
+      : `/tmp/sandcastle-${randomUUID()}.pid`;
+  const command = await withStdin(sandbox, options.command, options.stdin);
+  const output = collector(options.onLine);
+  const abort = onAbort(options.abortSignal, async () =>
+    pidPath === undefined
+      ? undefined
+      : killTree(sandbox, pidPath, options.sudo === true),
+  );
+  try {
+    const finished = await sandbox.runCommand({
+      cmd: "sh",
+      args: [
+        "-c",
+        pidPath === undefined ? command : `echo $$ > ${pidPath}\n${command}`,
+      ],
+      ...commandParams(context, options),
+      stdout: output.stdout,
+      stderr: output.stderr,
+      onStart: () => {
+        abort.started();
       },
-      run: async (script, { sudo }) =>
-        execBuffered(sandbox, {
-          cmd: "sh",
-          args: ["-c", script],
-          ...(sudo ? { sudo: true } : {}),
-        }),
     });
+    output.flush();
+    return output.result(
+      abort.aborted() ? ABORTED_EXIT_CODE : finished.exitCode,
+    );
+  } finally {
+    abort.dispose();
+    if (pidPath !== undefined) {
+      await sandbox
+        .runCommand({ cmd: "rm", args: ["-f", pidPath], ...sudoOf(options) })
+        .catch(() => undefined);
+    }
+  }
+};
+
+/**
+ * Starts a command that outlives the host's hold on the sandbox: a detached
+ * `runCommand`, with no per-command timeout (Vercel kills a command at its
+ * timeout, detached or not). Resolves once Vercel has started it.
+ */
+export const spawnDetachedCommand = async (
+  context: VercelExecContext,
+  options: Pick<ProviderExecOptions, "command" | "workingDirectory" | "env">,
+): Promise<void> => {
+  await context.sandbox.runCommand({
+    cmd: "sh",
+    args: ["-c", options.command],
+    ...commandParams(context, options),
+    detached: true,
+  });
+};
+
+/** Makes `directory` and its parents; the default image has no `/vercel/sandbox`. */
+export const makeDirectory = async (
+  sandbox: VercelSandbox,
+  directory: string,
+): Promise<void> => {
+  const made = await sandbox.runCommand({
+    cmd: "sh",
+    args: ["-c", `mkdir -p ${shellEscape(directory)}`],
+  });
+  if (made.exitCode !== 0) {
+    const stderr = await made.stderr();
+    throw new Error(
+      `vercel: could not create ${directory}: ${stderr.trim() || `exit code ${made.exitCode}`}`,
+    );
+  }
+};

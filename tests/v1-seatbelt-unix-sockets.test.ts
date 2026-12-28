@@ -5,8 +5,8 @@ import type { Server } from "node:net";
 import { homedir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createSandbox, reattachSandbox } from "@ai-hero/sandcastle/v1";
-import { seatbelt } from "@ai-hero/sandcastle/v1/sandboxes/seatbelt";
+import { createSandbox, reattachSandbox } from "@ai-hero/sandcastle";
+import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { seatbeltSkipsHere } from "./helpers/localAgents.js";
 import { connectCommand } from "./helpers/localHost.js";
 

@@ -3,14 +3,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { afterAll, assert, beforeAll, describe, expect, it } from "vitest";
-import type { Sandbox } from "@ai-hero/sandcastle/v1";
+import type { Sandbox } from "@ai-hero/sandcastle";
 import {
   createSandbox,
   Output,
   StructuredOutputError,
-} from "@ai-hero/sandcastle/v1";
-import { host } from "@ai-hero/sandcastle/v1/sandboxes/host";
-import { fakeAgent } from "@ai-hero/sandcastle/v1/testing";
+} from "@ai-hero/sandcastle";
+import { host } from "@ai-hero/sandcastle/sandboxes/host";
+import { fakeAgent } from "@ai-hero/sandcastle/testing";
 
 // A session with `output` reads the agent's text for the last <tag>…</tag>.
 // Output.object JSON-parses it (inside an optional Markdown fence) and

@@ -16,7 +16,7 @@ A **world** is one run's isolated playground. It lives under `$TMPDIR/sandcastle
 - the Sandcastle under test, packed and installed into the project as `@ai-hero/sandcastle`, the way a user installs it;
 - a HOME and a TMPDIR (`<world>/tmp`) of its own.
 
-Inside a world you verify freely, as a user would: run `sandcastle init`, write prompts, commit, write a script that calls `run()`, run it twice, break it on purpose. Nothing you do reaches this checkout, Matt's HOME, or a real remote, and the ledger proves it.
+Inside a world you verify freely, as a user would: run `sandcastle init`, write prompts, commit, write a script that calls `createSandbox()` and `session()`, run it twice, break it on purpose. Nothing you do reaches this checkout, Matt's HOME, or a real remote, and the ledger proves it.
 
 ```bash
 npm run verify:world          # builds dist, creates a world, prints its run id (alone on stdout)
@@ -55,18 +55,16 @@ Every proof pins one **combination**: one agent (claudeCode, pi, codex, cursor, 
 
 [features/](features/README.md) maps the whole surface:
 
-- the CLI, its templates and its trackers;
-- the image commands;
-- `run`, `createSandbox` and `createWorktree`;
-- the branch strategies, the sandboxes and the agents.
+- the CLI and its template;
+- the sandboxes and the agents.
 
 For each one it gives the entry point and the end state that counts as proof. Read the index before you call a claim verified: a proof through one entry point leaves the others listed beside it open.
 
-**noSandbox never runs.** It runs the agent on this host with the host's whole env, which is unsafe, and there is no sandbox seam to test. A claim only about noSandbox is proved by a vitest test beside `src/sandboxes/no-sandbox.ts`: write a failing one when none covers it. Report `VERIFIED (unit test)` or `FAILED (unit test)`, naming the test.
+**host never runs.** It runs the agent on this host as you, which is unsafe, and there is no sandbox seam to test. A claim only about `host()` is proved by a test in `tests/`: write a failing one when none covers it. Report `VERIFIED (test)` or `FAILED (test)`, naming the test.
 
 ## Evidence
 
-- **The user's entry point.** Drive the CLI, or the `run()` / `createSandbox()` call the claim names. A script that calls an internal function proves that function, not Sandcastle.
+- **The user's entry point.** Drive the CLI, or the `createSandbox()` / `session()` call the claim names. A script that calls an internal function proves that function, not Sandcastle.
 - **Deterministic observables.** Ask the agent for one fixed artefact (one file holding one line, one commit). Then assert on what you read back: exit codes, commit counts, `git show <branch>:<file>`, a fixed string in the output. The model's wording never decides the verdict.
 - **The model really ran.** Quote where the cheap model shows in the agent's own record (see [features/agents.md](features/agents.md)).
 - **The run's own output.** Quote harness output and world logs, which are redacted. A `.env` value never appears in a report.
@@ -89,7 +87,7 @@ Every `LEAK` line fails the verdict, whatever the claim's own assertions say. A 
 - **VERIFIED:** every observable matched and the ledger is CLEAN.
 - **FAILED:** an observable didn't match, or the ledger found a leak. The quoted output under it is the evidence.
 - **UNVERIFIABLE:** a prerequisite is missing (a key, an engine, a TTY, a platform), and the verdict names it. The claim stays open: UNVERIFIABLE is a statement about this machine, not a pass.
-- **VERIFIED (unit test)** / **FAILED (unit test):** noSandbox claims only.
+- **VERIFIED (test)** / **FAILED (test):** `host()` claims only.
 
 Report the verdict exactly, with the combination and entry point: `VERIFIED: claudeCode × docker via sandcastle init`.
 

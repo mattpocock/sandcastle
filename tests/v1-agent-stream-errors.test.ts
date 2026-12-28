@@ -1,5 +1,5 @@
 import { afterEach, assert, beforeEach, describe, expect, it } from "vitest";
-import type { AgentProvider } from "@ai-hero/sandcastle/v1";
+import type { AgentProvider } from "@ai-hero/sandcastle";
 import {
   claudeCode,
   codex,
@@ -8,7 +8,7 @@ import {
   opencode,
   pi,
   SessionFailedError,
-} from "@ai-hero/sandcastle/v1";
+} from "@ai-hero/sandcastle";
 import { jsonl, stubWorld } from "./helpers/agentStreamStub.js";
 
 // How a v1 session ends when the agent reports trouble in its own stream:

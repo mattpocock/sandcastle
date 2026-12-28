@@ -6,7 +6,7 @@ name: macOS live check
 # runs only when dispatched, never on a pull request or a push, because it
 # spends the agent token.
 #
-#   gh workflow run macos-live.yml -f ref=<branch or sha> -f check=seatbelt-claude
+#   gh workflow run macos-live.yml -f ref=<branch or sha> -f check=seatbelt-claude-v1
 #
 # Each check is a script committed at tests/live-macos/<check>.mts in `ref`.
 # The inputs pick a ref to check out and a script from a fixed list; neither
@@ -25,9 +25,7 @@ on:
         required: true
         type: choice
         options:
-          - seatbelt-claude
           - seatbelt-claude-v1
-          - seatbelt-mktemp
 
 permissions:
   contents: read
@@ -56,9 +54,7 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           case "$CHECK" in
-            seatbelt-claude) script=tests/live-macos/seatbelt-claude.mts ;;
             seatbelt-claude-v1) script=tests/live-macos/seatbelt-claude-v1.mts ;;
-            seatbelt-mktemp) script=tests/live-macos/seatbelt-mktemp.mts ;;
             *) echo "Unknown check: $CHECK" >&2; exit 1 ;;
           esac
           if [ ! -f "$script" ]; then

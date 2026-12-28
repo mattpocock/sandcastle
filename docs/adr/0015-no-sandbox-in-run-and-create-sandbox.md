@@ -1,5 +1,7 @@
 # Allow `noSandbox()` in `run()` and `createSandbox()`
 
+> **Superseded:** the 0.x local-checkout model this decision is about (`run()`, `createWorktree()`, worktrees, sync-in and sync-out, host git and the 0.x providers) was removed. See [mattpocock/sandcastle-decisions#38](https://github.com/mattpocock/sandcastle-decisions/issues/38).
+
 ## Context
 
 `noSandbox()` runs the agent directly on the **host** with no container. Previously the `SandboxProvider` union deliberately excluded `NoSandboxProvider`, so only `interactive()` accepted it — `run()` and `createSandbox()` rejected it at the type level. The intent was to prevent unsupervised (AFK) execution from escaping isolation, since `run()` is the AFK entry point.

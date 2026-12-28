@@ -1,223 +1,258 @@
 /**
- * Sandbox provider types — the pluggable interface for sandbox runtimes.
+ * The v1 sandbox provider contract: one small, Promise-based interface every
+ * backend implements. Most users never touch it; they call a factory such as
+ * `fakeSandbox()`. It's here for people writing their own provider.
  *
- * Provider authors implement a small Promise-based interface. Sandcastle
- * handles worktree creation, git mount resolution, and commit extraction.
+ * A provider makes sandboxes from the options it was given at its factory
+ * call (vendor image, size, region…). `createSandbox` only hands it the env
+ * and the time limit.
  */
 
-import type {
-  BindMountSandboxHandle,
-  ExecResult,
-} from "./v1/agent/BindMountSandboxHandle.js";
+import { resolveInSandbox } from "./sandboxPath.js";
 
-export type {
-  BindMountBranchStrategy,
-  BranchStrategy,
-  HeadBranchStrategy,
-  IsolatedBranchStrategy,
-  MergeToHeadBranchStrategy,
-  NamedBranchStrategy,
-  NoSandboxBranchStrategy,
-} from "./BranchStrategy.js";
-export {
-  createBindMountSandboxProvider,
-  createIsolatedSandboxProvider,
-} from "./createSandboxProvider.js";
-
-// The handle the agent session storage reads and writes through, which
-// lives beside it.
-export type {
-  BindMountSandboxHandle,
-  ExecResult,
-} from "./v1/agent/BindMountSandboxHandle.js";
-
-/** Options passed to a bind-mount provider's `create` function. */
-export interface BindMountCreateOptions {
-  /** Host-side path to the worktree directory. */
-  readonly worktreePath: string;
-  /** Host-side path to the original repo root. */
-  readonly hostRepoPath: string;
+/** What `createSandbox` passes to a provider's `create`. */
+export interface ProviderCreateOptions {
+  /** Exactly the env the caller passed to `createSandbox`. Every command in the sandbox gets it. Nothing else. */
+  readonly env: Readonly<Record<string, string>>;
   /**
-   * Volume mounts to apply (host:sandbox pairs). An `optional` mount covers
-   * a path that may be removed while the sandbox runs (another worktree's git
-   * files): skip it, rather than fail, if its host path is missing.
+   * Wall-clock limit for the sandbox's whole life. Set the vendor's own limit
+   * from it, so a sandbox nobody holds can't keep running, and report the
+   * resulting time as `killTime`.
    */
-  readonly mounts: {
-    hostPath: string;
-    sandboxPath: string;
-    readonly?: boolean;
-    optional?: boolean;
-  }[];
-  /** Environment variables to inject into the sandbox. */
-  readonly env: Record<string, string>;
+  readonly timeLimitMinutes: number;
+  /** Aborts creation. Clean up whatever was made so far. */
+  readonly abortSignal?: AbortSignal;
 }
 
-/** Configuration for createBindMountSandboxProvider. */
-export interface BindMountSandboxProviderConfig {
-  /** Human-readable name for this provider (e.g. "docker", "podman"). */
-  readonly name: string;
-  /** Environment variables injected by this provider. Merged at launch time. */
-  readonly env?: Record<string, string>;
+/** One command for a provider sandbox to run. */
+export interface ProviderExecOptions {
+  /** The shell command. */
+  readonly command: string;
   /**
-   * Absolute path to the home directory inside the sandbox (e.g. `"/home/agent"`).
-   * Used to expand `~` in user-provided `sandboxPath` mount configs.
-   * Set to `undefined` for providers that do not have a fixed home directory.
+   * Directory to run in. Always absolute: Sandcastle resolves a caller's
+   * relative path against the sandbox's `workingDirectory` before the
+   * provider sees it. Absent means the sandbox's `workingDirectory`.
    */
-  readonly sandboxHomedir?: string;
-  /** Create a sandbox handle from the given options. */
-  readonly create: (
-    options: BindMountCreateOptions,
-  ) => Promise<BindMountSandboxHandle>;
+  readonly workingDirectory?: string;
+  /** Extra env for this command only, on top of the sandbox's env. */
+  readonly env?: Readonly<Record<string, string>>;
+  /** Run it as root. */
+  readonly sudo?: boolean;
+  /** Written to the command's stdin, which is then closed. Without it, stdin is empty. */
+  readonly stdin?: string;
+  /**
+   * Called with each line of stdout as it arrives, not after the command ends:
+   * callers use it to see progress and detect hangs.
+   */
+  readonly onLine?: (line: string) => void;
+  /** Kills the command. */
+  readonly abortSignal?: AbortSignal;
 }
 
-/** Handle to a running isolated sandbox (extends bind-mount with file transfer). */
-export interface IsolatedSandboxHandle {
-  /** Absolute path to the worktree inside the sandbox. */
-  readonly worktreePath: string;
-  /**
-   * The vendor's id for the sandbox, so a supervisor outside this process can
-   * address it with the vendor's own CLI or API, e.g. `vercel()`,
-   * `daytona()` and `modal()` set it to the Vercel, Daytona and Modal sandbox
-   * ids. Surfaced as
-   * `Sandbox.sandboxId`. Omit it when the provider has no such id.
-   */
-  readonly sandboxId?: string;
-  /**
-   * Execute a command in the sandbox.
-   *
-   * Implementations MUST support line-by-line streaming via `onLine`. This is
-   * how Sandcastle delivers live feedback to the user and enforces idle timeouts —
-   * without a streaming implementation, neither will work. A buffered/batch
-   * implementation that only calls `onLine` after the process exits does NOT
-   * satisfy this contract.
-   *
-   * When `stdin` is set, the implementation pipes the string to the child
-   * process's stdin and closes it. This avoids the Linux 128 KB per-arg limit.
-   */
-  exec(
-    command: string,
-    options?: {
-      onLine?: (line: string) => void;
-      cwd?: string;
-      sudo?: boolean;
-      stdin?: string;
-      /** Cancels the command: aborting kills it and everything it started, and rejects with the signal's reason. */
-      signal?: AbortSignal;
+/** The outcome of a command. */
+export interface ProviderExecResult {
+  /** The command's exit code. */
+  readonly exitCode: number;
+  /** Everything the command printed to stdout. */
+  readonly stdout: string;
+  /** Everything the command printed to stderr. */
+  readonly stderr: string;
+}
+
+/** A live sandbox, as a provider exposes it to Sandcastle. */
+export interface ProviderSandbox<Native = unknown> {
+  /** The provider's id for this sandbox. */
+  readonly sandboxId: string;
+  /** The directory commands start in. Never changes. */
+  readonly workingDirectory: string;
+  /** When the provider will end the sandbox, whatever is running in it. */
+  readonly killTime: Date;
+  /** The vendor's own object for this sandbox, for features Sandcastle doesn't wrap. */
+  readonly native: Native;
+  /** Run a command and wait for it. Resolves with any exit code. */
+  readonly exec: (options: ProviderExecOptions) => Promise<ProviderExecResult>;
+  /** Read a text file, or `null` if it doesn't exist. Sandcastle hands it an absolute path, resolved against `workingDirectory`. */
+  readonly readTextFile: (options: {
+    readonly path: string;
+  }) => Promise<string | null>;
+  /** Write a text file, creating parent directories. Sandcastle hands it an absolute path, resolved against `workingDirectory`. */
+  readonly writeTextFile: (options: {
+    readonly path: string;
+    readonly content: string;
+  }) => Promise<void>;
+  /** End the sandbox and kill everything running in it. Safe to call twice. */
+  readonly close: () => Promise<void>;
+}
+
+/** What a provider adds to make its sandboxes detachable: work that outlives the host's hold on them. */
+export interface DetachCapability<Native = unknown> {
+  /** Start a command that keeps running after the host lets go of the sandbox; resolve once it has started. Its `workingDirectory`, when given, is absolute, as for `exec`. */
+  readonly spawnDetached: (
+    sandbox: ProviderSandbox<Native>,
+    options: {
+      readonly command: string;
+      readonly workingDirectory?: string;
+      readonly env?: Readonly<Record<string, string>>;
     },
-  ): Promise<ExecResult>;
-  /** Copy a file or directory from the host into the sandbox. */
-  copyIn(hostPath: string, sandboxPath: string): Promise<void>;
-  /** Copy a single file from the sandbox to the host. */
-  copyFileOut(sandboxPath: string, hostPath: string): Promise<void>;
-  /** Tear down the sandbox. */
-  close(): Promise<void>;
+  ) => Promise<void>;
+  /** Get an existing sandbox by id, or `undefined` if it has ended. */
+  readonly get: (
+    sandboxId: string,
+  ) => Promise<ProviderSandbox<Native> | undefined>;
 }
 
-/** Options passed to an isolated provider's `create` function. */
-export interface IsolatedCreateOptions {
-  /** Environment variables to inject into the sandbox. */
-  readonly env: Record<string, string>;
-}
-
-/** Configuration for createIsolatedSandboxProvider. */
-export interface IsolatedSandboxProviderConfig {
-  /** Human-readable name for this provider (e.g. "daytona", "e2b"). */
+/** Everything a provider author supplies to `createSandboxProvider`. */
+export interface SandboxProviderConfig<Native = unknown> {
+  /** A short name for logs, e.g. `"daytona"`. */
   readonly name: string;
-  /** Environment variables injected by this provider. Merged at launch time. */
-  readonly env?: Record<string, string>;
-  /** Create an isolated sandbox handle from the given options. */
+  /** Make a sandbox. If it fails partway, clean up what it made before rejecting. */
   readonly create: (
-    options: IsolatedCreateOptions,
-  ) => Promise<IsolatedSandboxHandle>;
+    options: ProviderCreateOptions,
+  ) => Promise<ProviderSandbox<Native>>;
+  /** Supply this to make the provider's sandboxes detachable. */
+  readonly detach?: DetachCapability<Native>;
 }
 
-/** A bind-mount sandbox provider. */
-export interface BindMountSandboxProvider {
-  /** @internal Discriminator for internal dispatch. */
-  readonly tag: "bind-mount";
-  /** Human-readable provider name. */
-  readonly name: string;
-  /** Environment variables injected by this provider. */
-  readonly env: Record<string, string>;
-  /**
-   * Absolute path to the home directory inside the sandbox (e.g. `"/home/agent"`).
-   * `undefined` when the provider does not declare a sandbox home directory.
-   */
-  readonly sandboxHomedir: string | undefined;
-  /** @internal Create a sandbox handle. */
-  readonly create: (
-    options: BindMountCreateOptions,
-  ) => Promise<BindMountSandboxHandle>;
-}
-
-/** An isolated sandbox provider. */
-export interface IsolatedSandboxProvider {
-  /** @internal Discriminator for internal dispatch. */
-  readonly tag: "isolated";
-  /** Human-readable provider name. */
-  readonly name: string;
-  /** Environment variables injected by this provider. */
-  readonly env: Record<string, string>;
-  /** @internal Create an isolated sandbox handle. */
-  readonly create: (
-    options: IsolatedCreateOptions,
-  ) => Promise<IsolatedSandboxHandle>;
-}
-
-/** Handle to a no-sandbox session — runs commands directly on the host. */
-export interface NoSandboxHandle {
-  /** Absolute path to the worktree on the host. */
-  readonly worktreePath: string;
-  /**
-   * Execute a command on the host.
-   *
-   * Implementations MUST support line-by-line streaming via `onLine`. This is
-   * how Sandcastle delivers live feedback to the user and enforces idle timeouts —
-   * without a streaming implementation, neither will work.
-   *
-   * When `stdin` is set, the implementation pipes the string to the child
-   * process's stdin and closes it. This avoids the Linux 128 KB per-arg limit.
-   */
-  exec(
-    command: string,
-    options?: {
-      onLine?: (line: string) => void;
-      cwd?: string;
-      sudo?: boolean;
-      stdin?: string;
-      /** Cancels the command: aborting kills it and everything it started, and rejects with the signal's reason. */
-      signal?: AbortSignal;
-    },
-  ): Promise<ExecResult>;
-  /** No-op — no container to tear down. */
-  close(): Promise<void>;
-}
-
-/** A no-sandbox provider — runs the agent directly on the host with no container isolation. */
-export interface NoSandboxProvider {
-  /** @internal Discriminator for internal dispatch. */
-  readonly tag: "none";
-  /** Human-readable provider name. */
-  readonly name: string;
-  /** Environment variables injected by this provider. */
-  readonly env: Record<string, string>;
-  /** @internal Create a no-sandbox handle. */
-  readonly create: (options: {
-    readonly worktreePath: string;
-    readonly env: Record<string, string>;
-  }) => Promise<NoSandboxHandle>;
-}
+declare const nativeType: unique symbol;
 
 /**
- * A sandbox provider — the pluggable unit that `run()` and `createSandbox()`
- * accept. Tagged for internal dispatch: "bind-mount",
- * "isolated", or "none". When `NoSandboxProvider` is used, the agent runs
- * directly on the host with no container isolation — opt in at your own risk.
+ * Something that makes sandboxes, built with `createSandboxProvider`. Pass it
+ * to `createSandbox`. `CanDetach` says whether its sandboxes can be detached
+ * from: a sandbox that's a child of your process can't.
  */
-export type SandboxProvider =
-  | BindMountSandboxProvider
-  | IsolatedSandboxProvider
-  | NoSandboxProvider;
+export interface SandboxProvider<
+  Native = unknown,
+  CanDetach extends boolean = boolean,
+> {
+  /** A short name for logs. */
+  readonly name: string;
+  /** Whether this provider's sandboxes are detachable. */
+  readonly canDetach: CanDetach;
+  /** Type-only: the vendor object a sandbox's `native` holds. */
+  readonly [nativeType]?: Native;
+}
 
-/** @deprecated Use `SandboxProvider` — it now includes `NoSandboxProvider`. */
-export type AnySandboxProvider = SandboxProvider;
+/** What `createSandbox` needs from a provider's config, with `Native` erased. */
+interface ProviderInternals {
+  readonly create: (options: ProviderCreateOptions) => Promise<ProviderSandbox>;
+  /** Starts detached work in a sandbox this provider made; absent when it can't detach. */
+  readonly spawnDetached:
+    | ((
+        sandbox: ProviderSandbox,
+        options: Parameters<DetachCapability["spawnDetached"]>[1],
+      ) => Promise<void>)
+    | undefined;
+  /** Gets one of its sandboxes by id; absent when it can't detach. */
+  readonly get:
+    | ((sandboxId: string) => Promise<ProviderSandbox | undefined>)
+    | undefined;
+}
+
+const internals = new WeakMap<object, ProviderInternals>();
+
+/** A working directory resolved against the sandbox's, when there is one. */
+const resolvedDirectory = (
+  sandbox: ProviderSandbox,
+  workingDirectory: string | undefined,
+): { readonly workingDirectory?: string } =>
+  workingDirectory === undefined
+    ? {}
+    : {
+        workingDirectory: resolveInSandbox(
+          sandbox.workingDirectory,
+          workingDirectory,
+        ),
+      };
+
+/**
+ * The provider's sandbox, handed only absolute paths: a relative one is
+ * resolved against its working directory here, once for every provider, so
+ * none can resolve it against a shell's own cwd instead.
+ */
+const withAbsolutePaths = <Native>(
+  sandbox: ProviderSandbox<Native>,
+): ProviderSandbox<Native> => {
+  const absolute = (path: string) =>
+    resolveInSandbox(sandbox.workingDirectory, path);
+  return {
+    sandboxId: sandbox.sandboxId,
+    workingDirectory: sandbox.workingDirectory,
+    killTime: sandbox.killTime,
+    native: sandbox.native,
+    exec: async (options) =>
+      sandbox.exec({
+        ...options,
+        ...resolvedDirectory(sandbox, options.workingDirectory),
+      }),
+    readTextFile: async ({ path }) =>
+      sandbox.readTextFile({ path: absolute(path) }),
+    writeTextFile: async ({ path, content }) =>
+      sandbox.writeTextFile({ path: absolute(path), content }),
+    close: async () => sandbox.close(),
+  };
+};
+
+/** Build a sandbox provider from your own backend. Supplying `detach` makes it detachable. */
+export function createSandboxProvider<Native>(
+  config: SandboxProviderConfig<Native> & {
+    readonly detach: DetachCapability<Native>;
+  },
+): SandboxProvider<Native, true>;
+export function createSandboxProvider<Native>(
+  config: SandboxProviderConfig<Native> & { readonly detach?: undefined },
+): SandboxProvider<Native, false>;
+export function createSandboxProvider<Native>(
+  config: SandboxProviderConfig<Native>,
+): SandboxProvider<Native> {
+  const provider = {
+    name: config.name,
+    canDetach: config.detach !== undefined,
+  };
+  // Each sandbox handed out, keyed to the provider's own one behind it.
+  const made = new WeakMap<ProviderSandbox, ProviderSandbox<Native>>();
+  const handOut = (own: ProviderSandbox<Native>): ProviderSandbox => {
+    const sandbox = withAbsolutePaths(own);
+    made.set(sandbox, own);
+    return sandbox;
+  };
+  const { detach } = config;
+  internals.set(provider, {
+    create: async (options) => handOut(await config.create(options)),
+    // Native is erased past this point, so a sandbox is looked up again to
+    // hand the capability the one its own provider made.
+    spawnDetached:
+      detach === undefined
+        ? undefined
+        : async (sandbox, options) => {
+            const own = made.get(sandbox);
+            if (own === undefined) {
+              throw new TypeError(`${config.name}: not one of its sandboxes`);
+            }
+            await detach.spawnDetached(own, {
+              ...options,
+              ...resolvedDirectory(own, options.workingDirectory),
+            });
+          },
+    get:
+      detach === undefined
+        ? undefined
+        : async (sandboxId) => {
+            const found = await detach.get(sandboxId);
+            return found === undefined ? undefined : handOut(found);
+          },
+  });
+  return provider;
+}
+
+/** The internals behind a provider made by `createSandboxProvider`. */
+export const providerInternals = (
+  provider: SandboxProvider,
+): ProviderInternals => {
+  const config = internals.get(provider);
+  if (config === undefined) {
+    throw new TypeError(
+      "createSandbox: `provider` must come from createSandboxProvider() or a provider factory",
+    );
+  }
+  return config;
+};
