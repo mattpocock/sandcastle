@@ -416,12 +416,18 @@ describe("bind-mount sandbox git control files", () => {
         },
       });
 
+      // The repo mount shows it at the workspace, its only path (#868).
       const dotGit = path.join(linked, ".git");
-      expect(mounts().find((m) => m.sandboxPath === dotGit)).toStrictEqual({
-        hostPath: dotGit,
-        sandboxPath: dotGit,
-        readonly: true,
-      });
+      const workspace = mounts().find(
+        (m) => m.hostPath === linked,
+      )?.sandboxPath;
+      expect(mounts().filter((m) => m.hostPath === dotGit)).toStrictEqual([
+        {
+          hostPath: dotGit,
+          sandboxPath: `${workspace}/.git`,
+          readonly: true,
+        },
+      ]);
     },
   );
 
@@ -449,11 +455,6 @@ describe("bind-mount sandbox git control files", () => {
           `${workspace}/.git/config.worktree`,
           `${workspace}/.git/hooks`,
           `${workspace}/.git/info`,
-          path.join(repo, ".git", "commondir"),
-          path.join(repo, ".git", "config"),
-          path.join(repo, ".git", "config.worktree"),
-          path.join(repo, ".git", "hooks"),
-          path.join(repo, ".git", "info"),
           // Not git's, but read-only too: the env the next sandbox gets.
           `${workspace}/.sandcastle/.env`,
         ]),

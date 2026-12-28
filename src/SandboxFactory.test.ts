@@ -667,7 +667,7 @@ describe("WorktreeDockerSandboxFactory", () => {
       expect(worktree).toBeUndefined();
     });
 
-    it("passes host repo dir and git mounts to provider", async () => {
+    it("passes host repo dir to provider, and no second .git mount", async () => {
       await Effect.runPromise(
         Effect.gen(function* () {
           const factory = yield* SandboxFactory;
@@ -681,7 +681,8 @@ describe("WorktreeDockerSandboxFactory", () => {
         hostPath: hostRepoDir,
         sandboxPath: SANDBOX_REPO_DIR,
       });
-      expect(opts?.mounts).toContainEqual({
+      // The repo mount carries .git already (#868).
+      expect(opts?.mounts).not.toContainEqual({
         hostPath: `${hostRepoDir}/.git`,
         sandboxPath: `${hostRepoDir}/.git`,
       });
