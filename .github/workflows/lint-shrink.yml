@@ -32,7 +32,7 @@ jobs:
   shrink:
     runs-on: ubuntu-latest
     steps:
-      # AGENT_PAT, like the agent workflows: a push made with GITHUB_TOKEN
+      # AGENT_PAT, not GITHUB_TOKEN: a push made with GITHUB_TOKEN
       # does not trigger CI on the PR, so the PR could never go green.
       - uses: actions/checkout@v4
         with:
