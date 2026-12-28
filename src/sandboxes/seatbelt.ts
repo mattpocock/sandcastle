@@ -81,6 +81,8 @@ interface HandleConfig {
   readonly maxTailChars: number;
   readonly userMounts: readonly IdentityMount[];
   readonly machServices: SeatbeltOptions["machServices"];
+  /** `seatbelt({ env })`'s `DEVELOPER_DIR`, which the user's own code set. */
+  readonly developerDir: string | undefined;
 }
 
 /** Runs a file-system Effect on the host's file system. */
@@ -200,7 +202,12 @@ export const seatbelt = (
       env: options?.env ?? {},
       sandboxHomedir: SANDBOX_HOME,
       create: async (createOptions) =>
-        createHandle(createOptions, { maxTailChars, userMounts, machServices }),
+        createHandle(createOptions, {
+          maxTailChars,
+          userMounts,
+          machServices,
+          developerDir: options?.env?.["DEVELOPER_DIR"],
+        }),
     }),
   );
 };

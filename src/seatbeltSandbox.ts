@@ -8,7 +8,7 @@
 import { homedir } from "node:os";
 import { join, posix } from "node:path";
 import { FileSystem } from "@effect/platform";
-import { Effect, Option } from "effect";
+import { Config, Effect, Option } from "effect";
 import type { BindMountCreateOptions } from "./SandboxProvider.js";
 import { hostPathToolchainFromEnv } from "./hostPathToolchain.js";
 import { resolveIdentityMounts } from "./identityMounts.js";
@@ -92,6 +92,29 @@ const sandboxEnv = (
   TMPDIR: dirs.tmp,
 });
 
+/**
+ * The sandbox's `DEVELOPER_DIR`, to make readable, if it is the one the
+ * host's own env or `seatbelt({ env })` sets. One from anywhere else, such as
+ * `.sandcastle/.env`, which a sandbox on the repo might have written, is
+ * never made readable: xcrun is left to fail on it.
+ */
+const trustedDeveloperDir = (
+  env: Record<string, string>,
+  providerDeveloperDir: string | undefined,
+): Effect.Effect<string | undefined> =>
+  Effect.option(Config.string("DEVELOPER_DIR")).pipe(
+    Effect.map((hostDeveloperDir) => {
+      const dir = env["DEVELOPER_DIR"];
+      const trusted = [
+        providerDeveloperDir,
+        Option.getOrUndefined(hostDeveloperDir),
+      ];
+      return dir !== undefined && dir !== "" && trusted.includes(dir)
+        ? dir
+        : undefined;
+    }),
+  );
+
 /** The policy and env shared by every exec of one sandbox. */
 export const sandboxSetup = (
   options: BindMountCreateOptions,
@@ -99,6 +122,7 @@ export const sandboxSetup = (
   provider: {
     readonly userMounts: readonly IdentityMount[];
     readonly machServices: SeatbeltPolicyInput["machServices"];
+    readonly developerDir: string | undefined;
   },
 ): Effect.Effect<SandboxSetup, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
@@ -109,7 +133,7 @@ export const sandboxSetup = (
     });
     const developerDir = yield* developerDirReadRoot(
       fs,
-      options.env["DEVELOPER_DIR"],
+      yield* trustedDeveloperDir(options.env, provider.developerDir),
     );
     const mounts = (yield* Effect.all(
       [...options.mounts, ...provider.userMounts].map((m) => realMount(fs, m)),

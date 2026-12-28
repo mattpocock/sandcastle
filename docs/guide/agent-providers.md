@@ -229,6 +229,8 @@ await run({
 
 Environment variables are also resolved automatically from `.sandcastle/.env` and `process.env` — no need to pass them to the API. The required variables depend on the **agent provider** (see `sandcastle init` output for details).
 
+`.sandcastle/.env` must be a plain file: a symlink, a file with another hard link, or a `.sandcastle` that is a symlink fails the run.
+
 ## Related terms
 
 - [Core concepts](./core-concepts.md): the agent

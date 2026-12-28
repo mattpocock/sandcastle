@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -184,6 +191,126 @@ describe("run(): the sandbox env from .sandcastle/.env", () => {
 
   it("drops a key whose quoted value is empty", async () => {
     await expect(envFrom('KEY=""\n')).resolves.toStrictEqual({});
+  });
+});
+
+describe("run(): .sandcastle/.env is read only as a plain file", () => {
+  /** A repo whose .sandcastle/.env is set up by `arrange`, and an outside dir. */
+  const repoWith = (arrange: (repo: string, outside: string) => void) => {
+    const repo = hostRepo({}, (remove) => {
+      onTestFinished(remove);
+    });
+    const outside = mkdtempSync(path.join(tmpdir(), "e2e-env-file-outside-"));
+    onTestFinished(() => {
+      rmSync(outside, { recursive: true, force: true });
+    });
+    writeFileSync(path.join(outside, "other.env"), "OTHER_KEY=other-value\n");
+    arrange(repo, outside);
+    return repo;
+  };
+
+  /** Runs in `repo`: the message it rejected with, if any, and whether a sandbox was created. */
+  const runIn = async (
+    repo: string,
+  ): Promise<{ message: string | undefined; created: boolean }> => {
+    let created = false;
+    const sandbox = createBindMountSandboxProvider({
+      name: "scripted",
+      create: async (options): Promise<BindMountSandboxHandle> => {
+        created = true;
+        return {
+          worktreePath: options.worktreePath,
+          exec: async (_command, execOptions) => {
+            for (const line of STREAM) {
+              execOptions?.onLine?.(line);
+            }
+            return { stdout: STREAM.join("\n"), stderr: "", exitCode: 0 };
+          },
+          copyFileIn: async () => undefined,
+          copyFileOut: async () => undefined,
+          close: async () => undefined,
+        };
+      },
+    });
+    const message = await run({
+      agent: claudeCode("claude-opus-5-5", { captureSessions: false }),
+      sandbox,
+      cwd: repo,
+      prompt: "Do the task.",
+      branchStrategy: { type: "head" },
+      logging: { type: "file", path: path.join(repo, "run.log") },
+    }).then(() => undefined, String);
+    return { message, created };
+  };
+
+  const PLAIN_FILE = /\.sandcastle[\\/]\.env must be a plain file/u;
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a .env that is a symlink, and starts no sandbox",
+    async () => {
+      const repo = repoWith((dir, outside) => {
+        mkdirSync(path.join(dir, ".sandcastle"));
+        symlinkSync(
+          path.join(outside, "other.env"),
+          path.join(dir, ".sandcastle", ".env"),
+        );
+      });
+
+      const result = await runIn(repo);
+
+      expect(result.message).toMatch(PLAIN_FILE);
+      expect(result.created).toBe(false);
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a .sandcastle dir that is a symlink",
+    async () => {
+      const repo = repoWith((dir, outside) => {
+        writeFileSync(path.join(outside, ".env"), "OTHER_KEY=other-value\n");
+        symlinkSync(outside, path.join(dir, ".sandcastle"));
+      });
+
+      const result = await runIn(repo);
+
+      expect(result.message).toMatch(PLAIN_FILE);
+      expect(result.created).toBe(false);
+    },
+  );
+
+  it("refuses a .env with a second hard link", async () => {
+    const repo = repoWith((dir, outside) => {
+      mkdirSync(path.join(dir, ".sandcastle"));
+      linkSync(
+        path.join(outside, "other.env"),
+        path.join(dir, ".sandcastle", ".env"),
+      );
+    });
+
+    const result = await runIn(repo);
+
+    expect(result.message).toMatch(PLAIN_FILE);
+    expect(result.created).toBe(false);
+  });
+
+  it("refuses a .env that is a directory", async () => {
+    const repo = repoWith((dir) => {
+      mkdirSync(path.join(dir, ".sandcastle", ".env"), { recursive: true });
+    });
+
+    const result = await runIn(repo);
+
+    expect(result.message).toMatch(PLAIN_FILE);
+    expect(result.created).toBe(false);
+  });
+
+  it("still runs with no .sandcastle dir at all", async () => {
+    const repo = repoWith(() => undefined);
+
+    await expect(runIn(repo)).resolves.toStrictEqual({
+      message: undefined,
+      created: true,
+    });
   });
 });
 

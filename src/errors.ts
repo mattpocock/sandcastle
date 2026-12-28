@@ -109,7 +109,7 @@ export class AgentError extends Data.TaggedError("AgentError")<{
   readonly commits?: RunResult["commits"];
 }> {}
 
-/** .sandcastle/ config directory missing */
+/** .sandcastle/ config directory missing, or its .env not a plain file */
 export class ConfigDirError extends Data.TaggedError("ConfigDirError")<{
   readonly message: string;
 }> {}
