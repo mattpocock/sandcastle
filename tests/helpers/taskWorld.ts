@@ -12,8 +12,8 @@ import type { ExecOptions, ExecResult, Sandbox } from "@ai-hero/sandcastle/v1";
 import { hostPath } from "./finishReportReceiver.js";
 
 // What the bundled task tests stand on: a stub `claude` for the sandbox's
-// PATH, a bare repo standing in for GitHub, and a handle whose `exec` calls
-// are recorded. POSIX only.
+// PATH, a bare repo standing in for GitHub, the caller's setup that clones it
+// into the sandbox, and a handle whose `exec` calls are recorded. POSIX only.
 
 /**
  * A stub `claude` in `dir/bin`, with a `gh` that always fails beside it
@@ -53,7 +53,7 @@ export const stubClaude = async (
   ].join("\n");
   await writeFile(path.join(bin, "claude"), `${script}\n`);
   await chmod(path.join(bin, "claude"), 0o755);
-  // The tasks that open pull requests check for `gh`; `stubGh` replaces this.
+  // The tasks whose agents use pull requests check for `gh`.
   await writeFile(path.join(bin, "gh"), "#!/bin/sh\nexit 1\n", {
     flag: "wx",
     mode: 0o755,
@@ -89,6 +89,38 @@ export const bareRepo = async (dir: string): Promise<string> => {
   return origin;
 };
 
+/**
+ * The caller's setup: clones the repo at `origin` into `directory`, relative
+ * to the sandbox's working directory, with the sandbox's own `exec`.
+ */
+export const checkout = async (
+  sandbox: Sandbox,
+  origin: string,
+  directory: string,
+): Promise<void> => {
+  await sandbox.exec({ command: `git clone --quiet ${origin} ${directory}` });
+};
+
+/**
+ * Does what an agent does with `implement`'s git steps: runs, in `directory`
+ * on the host, the git commands of the prompt's branch step (its "- Switch"
+ * or "- Create" line), in order.
+ */
+export const runSteps = (directory: string, prompt: string): void => {
+  const step = prompt
+    .split("\n")
+    .find((line) => line.startsWith("- Switch") || line.startsWith("- Create"));
+  if (step === undefined) {
+    throw new Error("the prompt has no branch step");
+  }
+  for (const match of step.matchAll(/`(?<command>git [^`]+)`/gu)) {
+    execFileSync("sh", ["-c", match.groups?.command ?? ""], {
+      cwd: directory,
+      stdio: "ignore",
+    });
+  }
+};
+
 /** The sandbox with the options of every `exec` it's given recorded in `calls`. */
 export const spied = (sandbox: Sandbox, calls: ExecOptions[]): Sandbox => {
   function exec(
@@ -107,107 +139,6 @@ export const spied = (sandbox: Sandbox, calls: ExecOptions[]): Sandbox => {
       : sandbox.exec({ ...input, allowFailure: false });
   }
   return { ...sandbox, exec };
-};
-
-/**
- * A pull request on the bare repo at `origin`: branch `branch` adds `file`
- * on top of `main`, and `refs/pull/<number>/head` points at it, as on GitHub.
- */
-export const pullRequest = async (
-  dir: string,
-  origin: string,
-  pr: {
-    readonly number: number;
-    readonly branch: string;
-    readonly file: string;
-  },
-): Promise<void> => {
-  const work = path.join(dir, `pr-${pr.number}`);
-  const git = (...args: string[]): void => {
-    execFileSync("git", args, { stdio: "ignore" });
-  };
-  git("clone", "--quiet", origin, work);
-  await writeFile(path.join(work, pr.file), `${pr.branch}\n`);
-  const author = ["-C", work, "-c", "user.name=t", "-c", "user.email=t@t"];
-  git(...author, "add", ".");
-  git(...author, "commit", "--quiet", "-m", `Add ${pr.file}`);
-  git(...author, "push", "--quiet", "origin", `HEAD:refs/heads/${pr.branch}`);
-  git(
-    ...author,
-    "push",
-    "--quiet",
-    "origin",
-    `HEAD:refs/pull/${pr.number}/head`,
-  );
-};
-
-/**
- * A stub `gh` in `dir/bin`, beside `stubClaude`'s. `gh pr view` prints
- * `view` as JSON; every call appends its argv and `GH_TOKEN` to
- * `dir/gh-calls.txt`. Any other command fails.
- */
-export const stubGh = async (dir: string, view: unknown): Promise<void> => {
-  const bin = path.join(dir, "bin");
-  await mkdir(bin, { recursive: true });
-  await writeFile(path.join(dir, "gh-view.json"), JSON.stringify(view));
-  const script = [
-    "#!/bin/sh",
-    `printf '%s token=%s\\n' "$*" "$GH_TOKEN" >> "${dir}/gh-calls.txt"`,
-    `[ "$1 $2" = "pr view" ] || exit 1`,
-    `cat "${dir}/gh-view.json"`,
-  ].join("\n");
-  await writeFile(path.join(bin, "gh"), `${script}\n`);
-  await chmod(path.join(bin, "gh"), 0o755);
-};
-
-/**
- * A private remote over the bare repo at `origin`, standing in for a private
- * GitHub repo: clone `repo` (`private::<origin>`) and every fetch, push and
- * `ls-remote` after it go through a stub git remote helper in `dir/bin`,
- * beside `stubClaude`'s. It asks git's configured credential helpers for a
- * password, as `https://github.com` would, and refuses the operation unless
- * that password is `token`. Each operation it lets through is appended to
- * `dir/private-remote.log` as its service (`git-upload-pack` or
- * `git-receive-pack`); each refusal as `refused <service>`.
- */
-export const privateRemote = async (
-  dir: string,
-  origin: string,
-  token: string,
-) => {
-  const bin = path.join(dir, "bin");
-  const log = path.join(dir, "private-remote.log");
-  await mkdir(bin, { recursive: true });
-  const script = [
-    "#!/bin/sh",
-    // git runs a remote helper as `git-remote-<scheme> <remote> <url>`.
-    String.raw`password=$(printf 'protocol=https\nhost=github.com\n\n' | GIT_TERMINAL_PROMPT=0 git credential fill 2>/dev/null | sed -n 's/^password=//p')`,
-    "while read -r command service; do",
-    '  case "$command" in',
-    String.raw`    capabilities) printf 'connect\n\n' ;;`,
-    "    connect)",
-    `      if [ "$password" != ${JSON.stringify(token)} ]; then`,
-    `        printf 'refused %s\\n' "$service" >> "${log}"`,
-    `        echo "remote: Invalid username or token." >&2`,
-    "        exit 128",
-    "      fi",
-    `      printf '%s\\n' "$service" >> "${log}"`,
-    String.raw`      printf '\n'`,
-    '      exec "$service" "$2" ;;',
-    "    *) exit 1 ;;",
-    "  esac",
-    "done",
-  ].join("\n");
-  await writeFile(path.join(bin, "git-remote-private"), `${script}\n`);
-  await chmod(path.join(bin, "git-remote-private"), 0o755);
-  return {
-    repo: `private::${origin}`,
-    /** Every operation so far, in order: its service, or `refused <service>`. */
-    operations: async () => {
-      const text = await readFile(log, "utf8").catch(() => "");
-      return text.split("\n").filter((line) => line !== "");
-    },
-  };
 };
 
 /**

@@ -2,23 +2,25 @@
 
 > Pre-release: `@ai-hero/sandcastle/v1/tasks` is the v1 API, and it may still change.
 
-Bundled tasks are ready-made jobs you start on a sandbox handle: `implement` turns a ticket into a PR, `review` reviews a PR, and `general` runs a prompt. Each has `start(sandbox, input)`, which sets the repo up and resolves once its one session runs, `outputs` for `verifyFinishReport`, and `limits`, the time it assumes it has.
+Bundled tasks are ready-made jobs you start on a sandbox handle: `implement` turns a ticket into a PR, `review` reviews a PR, and `general` runs a prompt. Each one is a self-contained prompt with a typed output. It has `start(sandbox, input)`, which writes the task's skills into the sandbox and resolves once its one session runs in your `workingDirectory`, `outputs` for `verifyFinishReport`, and `limits`, the time it assumes it has.
 
-The sandbox needs `node` (for the session supervisor), `git`, the agent's CLI, and the GitHub CLI `gh`: `implement` and `review` read or open pull requests with it. Not every image has `gh` (Daytona's default doesn't), so those two reject before they clone anything when it's missing. Bake it into your image or snapshot. `githubToken` reaches every git command that talks to the remote, so a private repo works the same as a public one.
+A task never clones, fetches or checks anything out itself. Getting the code into the sandbox is your setup step: clone it with `sandbox.exec` (and install its dependencies) before you call `start`, then pass the directory you cloned into as `workingDirectory`. Relative paths resolve against the sandbox's working directory. The git steps a task needs, such as creating `implement`'s branch or checking out `review`'s pull request, are in its prompt, for the agent to run.
+
+The sandbox needs `node` (for the session supervisor), `git`, the agent's CLI, and the GitHub CLI `gh`: the agents of `implement` and `review` push, open, check out and comment on pull requests with it. Not every image has `gh` (Daytona's default doesn't), so those two reject before they start a session when it's missing. Bake it into your image or snapshot. The agent needs a GitHub token as `GH_TOKEN`: put it in the sandbox's `env`, or in the agent's own (`claudeCode("opus", { env: { GH_TOKEN } })`). Run `gh auth setup-git` in your setup so `git push` uses it too.
 
 ## implement
 
-`implement` takes a `ticket` (as the tracker names it, e.g. `42`) or a `prompt` in your words, and opens a PR for it. It clones `repo`, creates `sandcastle/implement-<ticket>-<random>` from `base` (or the default branch), installs the `implement`, `tdd`, `codebase-design`, `code-review` and `pr` skills, runs `setup`, and starts one session, Claude Code on Opus by default. The agent pushes and opens or updates a PR against `base`, and never merges it.
+`implement` takes a `ticket` (as the tracker names it, e.g. `42`) or a `prompt` in your words, and opens a PR for it. It installs the `implement`, `tdd`, `codebase-design`, `code-review` and `pr` skills and starts one session in `workingDirectory`, Claude Code on Opus by default. The prompt tells the agent to create `sandcastle/implement-<ticket>-<random>`: from the commit checked out in `workingDirectory`, or from `base`'s tip on `origin` (`git fetch origin <base>`, then `git switch --create <branch> FETCH_HEAD`). The agent pushes and opens or updates a PR against `base` (or the default branch), and never merges it. If its git steps fail, as for a `base` the remote doesn't have, it stops `blocked`.
 
 It ends with `implementResult`: a `status` (`pr-opened`, `pr-updated`, `no-changes` or `blocked`), the `branch` the work is on, the `pr` when there is one, and a `summary`.
 
-For a second round on the same work, pass the `branch` round 1 reported and the review's comments as `feedback`. That round is a fresh session on that branch, with the comments in its prompt. Nothing is resumed.
+For a second round on the same work, pass the `branch` round 1 reported and the review's comments as `feedback`. That round is a fresh session told to fetch and switch to that branch, with the comments in its prompt. Nothing is resumed.
 
 `implement.limits` is `{ timeLimitMinutes: 100, deadlineMinutes: 90 }`.
 
 ## review
 
-`review` reads a pull request cold. It clones `repo`, checks out the PR's branch, installs the `code-review` skill, runs `setup`, and starts one session, Claude Code on Sonnet by default. The prompt gives the PR's base as the fixed point and the tickets it closes as the spec. The agent posts one PR comment, and never approves or merges.
+`review` reads a pull request cold. You give it the PR's number as `pr`, the branch it merges into as `base`, and the tickets it closes as `tickets` (as the tracker names them; `[]` when it links none). On GitHub, `gh pr view <pr> --json baseRefName,closingIssuesReferences` reads both. It installs the `code-review` skill and starts one session in `workingDirectory`, Claude Code on Sonnet by default. The prompt tells the agent to check the PR out with `gh pr checkout <pr>`, gives `origin/<base>` as the fixed point and the tickets as the spec (or says there is none). The agent posts one PR comment, and never approves or merges.
 
 It ends with `reviewResult`: a `verdict` (`approve` or `changes-requested`), the `comments` behind it (one self-contained string each, ready to pass as `implement`'s `feedback`), and a `summary`.
 
@@ -26,43 +28,53 @@ It ends with `reviewResult`: a `verdict` (`approve` or `changes-requested`), the
 
 ## general
 
-`general` runs any `prompt`, in a clone of `repo` when you give one (with `githubToken` for a private repo), or with no repo at all. It installs no skills, and runs Claude Code on Sonnet by default. Its result is the final message. Pass an `Output` as `output` to get typed JSON or text back as well, and pass the same one to `general.outputs(output)` when you verify a finish report.
+`general` runs any `prompt`, in `workingDirectory` when you give one (a repo you cloned, say), or in the sandbox's working directory. It installs no skills, and runs Claude Code on Sonnet by default. Its result is the final message. Pass an `Output` as `output` to get typed JSON or text back as well, and pass the same one to `general.outputs(output)` when you verify a finish report.
 
 `general.limits` is `{ timeLimitMinutes: 40, deadlineMinutes: 30 }`.
 
 ## Implement, review, fix
 
-The tasks compose in your own code. This one builds a ticket, reviews its PR, and runs one round 2 for the review's comments, all on one held handle:
+The tasks compose in your own code. This one clones the repo, builds a ticket, reviews its PR, and runs one round 2 for the review's comments, all on one held handle:
 
 ```ts
 import { createSandbox } from "@ai-hero/sandcastle/v1";
 import { daytona } from "@ai-hero/sandcastle/v1/sandboxes/daytona";
 import { implement, review } from "@ai-hero/sandcastle/v1/tasks";
 
-const common = {
-  repo: "acme/widgets",
-  githubToken: process.env.GITHUB_TOKEN ?? "",
-  skillsContext: { tracker: { kind: "github" } },
-  setup: ["npm ci"],
-} as const;
-
 await using sandbox = await createSandbox({
   provider: daytona(),
-  env: { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY ?? "" },
+  env: {
+    ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY ?? "",
+    // The agents push, open the PR and comment with `gh`, which reads GH_TOKEN.
+    GH_TOKEN: process.env.GITHUB_TOKEN ?? "",
+  },
   timeLimitMinutes: 240,
 });
 
-// Round 1: the ticket in, a PR out.
+// Your setup: the tasks never clone, so put the code in the sandbox first.
+// `gh auth setup-git` lets git push with GH_TOKEN, so a private repo works too.
+await sandbox.exec({
+  command: "gh auth setup-git && gh repo clone acme/widgets widgets",
+});
+await sandbox.exec({ command: "npm ci", workingDirectory: "widgets" });
+
+const common = {
+  workingDirectory: "widgets",
+  skillsContext: { tracker: { kind: "github" } },
+} as const;
+
+// Round 1: the ticket in, a PR out, against the default branch.
 const building = await implement.start(sandbox, { ...common, ticket: "42" });
 const built = await building.wait();
 
 if (built.output.pr !== undefined) {
-  // A cold review of the PR. Each start after the first gets its own name,
-  // so it clones into its own directory.
+  // A cold review of the PR. You give it the PR's base and the tickets it
+  // closes; the agent checks the PR out.
   const reviewing = await review.start(sandbox, {
     ...common,
     pr: built.output.pr.number,
-    name: "review-42",
+    base: "main",
+    tickets: ["42"],
   });
   const reviewed = await reviewing.wait();
 
@@ -73,7 +85,6 @@ if (built.output.pr !== undefined) {
       ticket: "42",
       branch: built.output.branch,
       feedback: reviewed.output.comments,
-      name: "implement-42-fixes",
     });
     await fixing.wait();
   }
@@ -84,13 +95,13 @@ To run the steps across a serverless or queue-driven workflow instead, detach af
 
 ## Options every task takes
 
+- `workingDirectory`: where the session runs, as your setup left it. Required for `implement` and `review`; `general` defaults to the sandbox's working directory.
 - `agent`: the agent the session runs, from a built-in agent factory (`claudeCode()`, `codex()`, and so on). Default: Claude Code on the task's own model.
 - `completionTimeoutSeconds`: how long the agent may stay silent after its output's closing tag before it's stopped. Default 60.
-- `setup`: commands run in the clone, in order, before the session. The first failure rejects.
 - `redact`: what to mask in the session's events, which `follow()` reads.
-- `name`: the session's name and its key in the finish report. Several tasks run side by side on one handle when each start has its own: a start rejects a name already running, and a name other than the task's own is also the directory it clones into. Pass the same name to `outputs`.
+- `name`: the session's name and its key in the finish report. Pass the same name to `outputs`. Several tasks run side by side on one handle when each start has its own name: a start rejects a name already running. Give each its own `workingDirectory` too, a clone of its own, so two agents never share a working tree.
 
-Every `start` rejects, before it clones anything, when the sandbox's kill time leaves less room than the task's `deadlineMinutes`. Pass `timeLimitMinutes` to `createSandbox` with room for every task you start on it.
+Every `start` rejects, before it starts a session, when the sandbox's kill time leaves less room than the task's `deadlineMinutes`. Pass `timeLimitMinutes` to `createSandbox` with room for your setup and every task you start on it.
 
 ## Reading a session's transcript
 

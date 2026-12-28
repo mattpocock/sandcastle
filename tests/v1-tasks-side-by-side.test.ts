@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -18,19 +17,13 @@ import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
 import { fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
 import { general, implement, review } from "@ai-hero/sandcastle/v1/tasks";
 import { finishReportReceiver } from "./helpers/finishReportReceiver.js";
-import {
-  bareRepo,
-  pullRequest,
-  stubClaude,
-  stubGh,
-} from "./helpers/taskWorld.js";
+import { bareRepo, checkout, stubClaude } from "./helpers/taskWorld.js";
 
 // Bundled tasks side by side on one handle: each start names its session,
-// clones into a directory of that name, and refuses a name already running.
-// On the fake sandbox, with a local bare repo standing in for GitHub and a
-// stub `claude` on the sandbox's PATH. POSIX only, like the other task tests.
-
-const TOKEN = "ghs_sidebysidetesttoken0123456789";
+// runs in the working directory the caller gave it, and refuses a name already
+// running. On the fake sandbox, with a local bare repo standing in for GitHub,
+// cloned once per task by the test's own setup, and a stub `claude` on the
+// sandbox's PATH. POSIX only, like the other task tests.
 
 const GITHUB = { tracker: { kind: "github" } } as const;
 
@@ -58,9 +51,6 @@ const succeeded = <O extends OutputMap>(
   }
   return report.data;
 };
-
-const git = (cwd: string, ...args: string[]): string =>
-  execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
 
 describe.skipIf(process.platform === "win32")(
   "bundled tasks side by side on one handle (v1)",
@@ -103,16 +93,17 @@ describe.skipIf(process.platform === "win32")(
       ({
         name,
         ticket,
-        repo: origin,
-        githubToken: TOKEN,
+        workingDirectory: name,
         skillsContext: GITHUB,
       }) as const;
 
-    it("runs two named implement starts at once, each in its own clone, and verifies both by name", async () => {
+    it("runs two named implement starts at once, each in the checkout the caller gave it, and verifies both by name", async () => {
       const { claude, sandbox } = await world([
         init("s-two"),
         result(REPORTED),
       ]);
+      await checkout(sandbox, origin, "implement-1");
+      await checkout(sandbox, origin, "implement-2");
       const hook = await finishReportReceiver();
       receivers.push(hook);
       const secret = "whsec_c2lkZS1ieS1zaWRlLXRlc3Qtc2VjcmV0LTAxMjM=";
@@ -138,12 +129,10 @@ describe.skipIf(process.platform === "win32")(
         "implement-1",
         "implement-2",
       ]);
-      const branches = ["implement-1", "implement-2"].map((name) =>
-        git(workOf(sandbox, name), "branch", "--show-current"),
-      );
-      expect(branches[0]).toMatch(/^sandcastle\/implement-1-/u);
-      expect(branches[1]).toMatch(/^sandcastle\/implement-2-/u);
-      await expect(readdir(workOf(sandbox))).resolves.not.toContain("widgets");
+      await expect(readdir(workOf(sandbox))).resolves.toStrictEqual([
+        "implement-1",
+        "implement-2",
+      ]);
       const { sessions } = succeeded(report);
       const statuses: string[] = [
         sessions["implement-1"].output.status,
@@ -152,7 +141,7 @@ describe.skipIf(process.platform === "win32")(
       expect(statuses).toStrictEqual(["pr-opened", "pr-opened"]);
     });
 
-    it("rejects a start whose name is already running before it clones", async () => {
+    it("rejects a start whose name is already running before it runs anything", async () => {
       const { sandbox } = await world([init("s-taken"), result("ok")]);
       await general.start(sandbox, {
         name: "ticket-1",
@@ -165,11 +154,11 @@ describe.skipIf(process.platform === "win32")(
       ).rejects.toThrow(
         /implement: a session named "ticket-1" is already running/u,
       );
-      await expect(readdir(workOf(sandbox))).resolves.toStrictEqual([]);
     });
 
     it("rejects the second of two starts of one name made at once", async () => {
       const { sandbox } = await world([init("s-race"), result(REPORTED)]);
+      await checkout(sandbox, origin, "implement-1");
 
       const started = await Promise.allSettled([
         implement.start(sandbox, implementInput("implement-1", "1")),
@@ -180,34 +169,41 @@ describe.skipIf(process.platform === "win32")(
         "fulfilled",
         "rejected",
       ]);
-      await expect(readdir(workOf(sandbox))).resolves.toStrictEqual([
-        "implement-1",
-      ]);
     });
 
-    it("rejects a name that isn't one plain directory name before it clones", async () => {
-      const { sandbox } = await world([init("s-bad"), result("ok")]);
+    it("takes any non-empty name, since a name no longer names a directory", async () => {
+      const { claude, sandbox } = await world([init("s-names"), result("ok")]);
 
-      await Promise.all(
-        ["", "../up", "a/b", ".", "-x"].map(async (name) =>
-          expect(
-            implement.start(sandbox, implementInput(name, "1")),
-          ).rejects.toThrow(TypeError),
-        ),
-      );
+      await expect(
+        general.start(sandbox, {
+          name: "",
+          prompt: "Hi.",
+          skillsContext: GITHUB,
+        }),
+      ).rejects.toThrow(/general: name must be a non-empty string/u);
+      const spawned = await general.start(sandbox, {
+        name: "ticket/1 (retry)",
+        prompt: "Hi.",
+        skillsContext: GITHUB,
+      });
+      await claude.go();
+      await spawned.wait();
+
+      expect(spawned.name).toBe("ticket/1 (retry)");
       await expect(readdir(workOf(sandbox))).resolves.toStrictEqual([]);
     });
 
-    it("names general's session and clone, and keys its Output by that name", async () => {
+    it("names general's session, runs it in its own directory, and keys its Output by that name", async () => {
       const { claude, sandbox } = await world([
         init("s-general"),
         result("<verdict>green</verdict>"),
       ]);
+      await checkout(sandbox, origin, "general-2");
 
       const spawned = await general.start(sandbox, {
         name: "general-2",
         prompt: "Is the build green?",
-        repo: origin,
+        workingDirectory: "general-2",
         skillsContext: GITHUB,
         output: VERDICT,
       });
@@ -215,6 +211,9 @@ describe.skipIf(process.platform === "win32")(
       const done = await spawned.wait();
 
       expect(spawned.name).toBe("general-2");
+      expect(done.workingDirectory).toBe(
+        path.join(sandbox.workingDirectory, "general-2"),
+      );
       const verdict: string = done.output;
       expect(verdict).toBe("green");
       await expect(readdir(workOf(sandbox))).resolves.toStrictEqual([
@@ -225,34 +224,29 @@ describe.skipIf(process.platform === "win32")(
       expect(outputs["general-2"]).toBe(VERDICT);
     });
 
-    it("names review's session and clone, and keys its output by that name", async () => {
-      const pr = { number: 7, branch: "add-gadgets", file: "GADGETS.md" };
-      await pullRequest(rootDir, origin, pr);
-      await stubGh(path.join(rootDir, "agent"), {
-        baseRefName: "main",
-        headRefName: pr.branch,
-        closingIssuesReferences: [],
-      });
+    it("names review's session, and keys its output by that name", async () => {
       const { claude, sandbox } = await world([
         init("s-review"),
         result(
           `<reviewResult>${JSON.stringify({ verdict: "approve", comments: [], summary: "Fine." })}</reviewResult>`,
         ),
       ]);
+      await checkout(sandbox, origin, "review-7");
 
       const spawned = await review.start(sandbox, {
         name: "review-7",
-        repo: origin,
-        pr: pr.number,
-        githubToken: TOKEN,
+        workingDirectory: "review-7",
+        pr: 7,
+        base: "main",
+        tickets: [],
         skillsContext: GITHUB,
       });
       await claude.go();
-      await spawned.wait();
+      const done = await spawned.wait();
 
       expect(spawned.name).toBe("review-7");
-      expect(git(workOf(sandbox, "review-7"), "branch", "--show-current")).toBe(
-        pr.branch,
+      expect(done.workingDirectory).toBe(
+        path.join(sandbox.workingDirectory, "review-7"),
       );
       expect(Object.keys(review.outputs("review-7"))).toStrictEqual([
         "review-7",

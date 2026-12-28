@@ -12,6 +12,7 @@ import type {
   SucceededDetachedWork,
 } from "@ai-hero/sandcastle/v1";
 import {
+  claudeCode,
   createSandbox,
   Output,
   verifyFinishReport,
@@ -26,10 +27,10 @@ import type {
 import { general, implement, review } from "@ai-hero/sandcastle/v1/tasks";
 import type { FinishReportReceiver } from "./helpers/finishReportReceiver.js";
 import { finishReportReceiver } from "./helpers/finishReportReceiver.js";
-import { bareRepo, spied, stubClaude } from "./helpers/taskWorld.js";
+import { bareRepo, checkout, spied, stubClaude } from "./helpers/taskWorld.js";
 
 // Bundled tasks through `/v1/tasks`, on the fake sandbox with a local bare git
-// repo standing in for GitHub. The task's agent is the real `claudeCode`, so
+// repo standing in for GitHub, which the test's own setup clones. The task's agent is the real `claudeCode`, so
 // a stub `claude` on the sandbox's PATH stands in for the CLI: it records the
 // env, real working directory and prompt it was run with, then prints a recorded
 // stream. The fake sandbox needs `sh` and POSIX process groups, and the
@@ -128,7 +129,7 @@ describe.skipIf(process.platform === "win32")("bundled tasks (v1)", () => {
     ).rejects.toThrow(TypeError);
   });
 
-  it("clones the repo, runs setup in the clone, then starts one session named general there", async () => {
+  it("starts one session named general in the caller's checkout, on Sonnet", async () => {
     const claude = await stubClaude(
       path.join(rootDir, "agent"),
       await recorded(),
@@ -138,23 +139,20 @@ describe.skipIf(process.platform === "win32")("bundled tasks (v1)", () => {
       env: claude.env,
       timeLimitMinutes: general.limits.timeLimitMinutes,
     });
+    await checkout(sandbox, origin, "widgets");
 
     const spawned = await general.start(sandbox, {
       prompt: "Read the notes, then say DONE.",
-      repo: origin,
+      workingDirectory: "widgets",
       skillsContext: GITHUB,
-      setup: ["touch ran-setup"],
     });
     const done = await spawned.wait();
 
     expect(spawned.name).toBe("general");
     expect(done.finalMessage).toBe("DONE");
-    await expect(
-      readFile(workOf(sandbox, "widgets", "README.md"), "utf8"),
-    ).resolves.toBe("# Widgets\n");
-    await expect(
-      readFile(workOf(sandbox, "widgets", "ran-setup"), "utf8"),
-    ).resolves.toBe("");
+    expect(done.workingDirectory).toBe(
+      path.join(sandbox.workingDirectory, "widgets"),
+    );
     await expect(claude.read("agent-cwd.txt")).resolves.toBe(
       `${await realpath(workOf(sandbox, "widgets"))}\n`,
     );
@@ -163,7 +161,7 @@ describe.skipIf(process.platform === "win32")("bundled tasks (v1)", () => {
     );
   });
 
-  it("runs in the working directory with no repo, and rejects when a setup command fails", async () => {
+  it("runs in the sandbox's working directory without a workingDirectory", async () => {
     const claude = await stubClaude(path.join(rootDir, "agent"), [
       init("s-norepo"),
       result("ok"),
@@ -179,47 +177,11 @@ describe.skipIf(process.platform === "win32")("bundled tasks (v1)", () => {
     await expect(claude.read("agent-cwd.txt")).resolves.toBe(
       `${await realpath(workOf(sandbox))}\n`,
     );
-    await expect(
-      general.start(sandbox, {
-        prompt: "Say ok.",
-        skillsContext: GITHUB,
-        setup: ["exit 3"],
-      }),
-    ).rejects.toThrow(/exit 3/u);
   });
 
-  it("puts the GitHub token only in the clone command's env and the session's env", async () => {
-    const agentDir = path.join(rootDir, "agent");
-    const claude = await stubClaude(agentDir, [init("s-token"), result("ok")]);
-    const sandbox = await createSandbox({ provider, env: claude.env });
-    const calls: ExecOptions[] = [];
-
-    await finished(spied(sandbox, calls), {
-      prompt: "Say ok.",
-      repo: origin,
-      githubToken: TOKEN,
-      skillsContext: GITHUB,
-      setup: [`env > "${agentDir}/setup-env.txt"`],
-    });
-
-    const withToken = calls
-      .filter((call) => call.env?.GH_TOKEN === TOKEN)
-      .map((call) => call.command);
-    expect(withToken).toHaveLength(1);
-    expect(withToken[0]).toContain(" clone ");
-    expect(calls.map((call) => call.command).join("\n")).not.toContain(TOKEN);
-    await expect(claude.read("agent-env.txt")).resolves.toContain(
-      `GH_TOKEN=${TOKEN}`,
-    );
-    await expect(claude.read("setup-env.txt")).resolves.not.toContain(TOKEN);
-    await expect(
-      readFile(workOf(sandbox, "widgets", ".git", "config"), "utf8"),
-    ).resolves.not.toContain(TOKEN);
-  });
-
-  it("runs every command in the clone by its absolute path: the git config and setup", async () => {
+  it("gives the session no GitHub token of its own, only the env the caller gave", async () => {
     const claude = await stubClaude(path.join(rootDir, "agent"), [
-      init("s-absolute"),
+      init("s-token"),
       result("ok"),
     ]);
     const sandbox = await createSandbox({ provider, env: claude.env });
@@ -227,22 +189,15 @@ describe.skipIf(process.platform === "win32")("bundled tasks (v1)", () => {
 
     await finished(spied(sandbox, calls), {
       prompt: "Say ok.",
-      repo: origin,
-      githubToken: TOKEN,
       skillsContext: GITHUB,
-      setup: ["true"],
+      agent: claudeCode("sonnet", { env: { GH_TOKEN: TOKEN } }),
     });
 
-    const clone = path.join(sandbox.workingDirectory, "widgets");
-    const placed = calls.filter((call) => call.workingDirectory !== undefined);
-    expect(placed.map((call) => call.command)).toStrictEqual([
-      expect.stringMatching(/^git config credential\.helper /u),
-      "true",
-    ]);
-    expect(placed.map((call) => call.workingDirectory)).toStrictEqual([
-      clone,
-      clone,
-    ]);
+    expect(calls.map((call) => call.command).join("\n")).not.toContain(TOKEN);
+    expect(calls.filter((call) => call.env !== undefined)).toStrictEqual([]);
+    await expect(claude.read("agent-env.txt")).resolves.toContain(
+      `GH_TOKEN=${TOKEN}`,
+    );
   });
 
   it("asks for the output tag, gives the tracker instructions and says no human is watching", async () => {
@@ -347,15 +302,9 @@ describe.skipIf(process.platform === "win32")("bundled tasks (v1)", () => {
       });
 
       await expect(
-        general.start(sandbox, {
-          prompt: "Hi.",
-          repo: origin,
-          skillsContext: GITHUB,
-        }),
+        general.start(sandbox, { prompt: "Hi.", skillsContext: GITHUB }),
       ).rejects.toThrow(RangeError);
-      await expect(
-        readFile(workOf(sandbox, "widgets", "README.md"), "utf8"),
-      ).rejects.toThrow(/ENOENT/u);
+      await expect(claude.read("agent-prompt.txt")).rejects.toThrow(/ENOENT/u);
     });
   });
 

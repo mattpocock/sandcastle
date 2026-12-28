@@ -48,14 +48,12 @@ export const general: GeneralTask;
 
 // @public
 export interface GeneralInput<O extends OutputDefinition | undefined = undefined> extends TaskAgentOptions {
-    readonly githubToken?: string;
     readonly name?: string;
     readonly output?: O;
     readonly prompt: string;
     readonly redact?: SessionRedaction;
-    readonly repo?: string;
-    readonly setup?: readonly string[];
     readonly skillsContext: TaskSkillsContext;
+    readonly workingDirectory?: string;
 }
 
 // @public
@@ -78,12 +76,10 @@ export const implement: ImplementTask;
 
 // @public
 export interface ImplementCommon extends TaskAgentOptions {
-    readonly githubToken: string;
     readonly name?: string;
     readonly redact?: SessionRedaction;
-    readonly repo: string;
-    readonly setup?: readonly string[];
     readonly skillsContext: TaskSkillsContext;
+    readonly workingDirectory: string;
 }
 
 // @public
@@ -164,13 +160,13 @@ export const review: ReviewTask;
 
 // @public
 export interface ReviewInput extends TaskAgentOptions {
-    readonly githubToken: string;
+    readonly base: string;
     readonly name?: string;
     readonly pr: number;
     readonly redact?: SessionRedaction;
-    readonly repo: string;
-    readonly setup?: readonly string[];
     readonly skillsContext: TaskSkillsContext;
+    readonly tickets: readonly string[];
+    readonly workingDirectory: string;
 }
 
 // @public
