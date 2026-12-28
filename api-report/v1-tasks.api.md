@@ -27,31 +27,6 @@ export type AgentStreamEvent = {
 };
 
 // @public
-export interface Choice {
-    readonly next: readonly string[];
-    readonly reason?: string;
-    readonly remaining: readonly string[];
-    readonly status: "ok" | "blocked";
-}
-
-// @public
-export type Chooser = (context: ChooserContext) => Promise<Choice>;
-
-// @public
-export interface ChooserContext {
-    readonly githubToken: string;
-    readonly merged: readonly string[];
-    readonly redact?: SessionRedaction;
-    readonly repo: string;
-    readonly round: number;
-    readonly sandbox: Sandbox;
-    readonly skillsContext: TaskSkillsContext;
-    readonly skipped: readonly string[];
-    readonly spec: string;
-    readonly stuck: readonly string[];
-}
-
-// @public
 export interface ExecOptions {
     readonly abortSignal?: AbortSignal;
     readonly allowFailure?: boolean;
@@ -140,132 +115,6 @@ export type ImplementRound = {
 };
 
 // @public
-export const implementSpec: ImplementSpecTask;
-
-// @public
-export interface ImplementSpecInput {
-    readonly agent?: AgentProvider;
-    readonly chooser?: Chooser;
-    readonly githubToken: string;
-    readonly maxConcurrent?: number;
-    readonly redact?: SessionRedaction;
-    readonly repo: string;
-    readonly setup?: readonly string[];
-    readonly skillsContext: TaskSkillsContext;
-    readonly spec: string;
-}
-
-// @public
-export interface ImplementSpecNext {
-    readonly input: ImplementSpecInput;
-    // Warning: (ae-forgotten-export) The symbol "FinishReport" needs to be exported by the entry point tasks.d.ts
-    readonly report: FinishReport;
-    readonly state: ImplementSpecState;
-}
-
-// @public
-export type ImplementSpecOutputs = Readonly<Record<string, OutputObjectDefinition<ImplementResult> | OutputObjectDefinition<MergeResult> | OutputObjectDefinition<ReviewResult>>>;
-
-// @public
-export interface ImplementSpecPullRequest {
-    // (undocumented)
-    readonly number: number;
-    // (undocumented)
-    readonly url: string;
-}
-
-// @public
-export interface ImplementSpecResult {
-    readonly branch: string;
-    readonly merged: readonly string[];
-    readonly pr?: ImplementSpecPullRequest;
-    readonly review?: ImplementSpecReview;
-    readonly skipped: readonly string[];
-    readonly status: "complete" | "partial" | "blocked";
-    readonly stuck: readonly {
-        readonly ticket: string;
-        readonly reason: string;
-    }[];
-    readonly summary: string;
-}
-
-// @public
-export interface ImplementSpecReview {
-    readonly fixed: boolean;
-    // (undocumented)
-    readonly verdict: ReviewResult["verdict"];
-}
-
-// @public
-export interface ImplementSpecRoundSession {
-    // (undocumented)
-    readonly step: "implement" | "merge" | "review" | "review-fixes";
-    // (undocumented)
-    readonly ticket: string;
-}
-
-// @public
-export type ImplementSpecSessions = Readonly<Record<string, SessionProcess<ImplementResult> | SessionProcess<MergeResult> | SessionProcess<ReviewResult>>>;
-
-// @public
-export interface ImplementSpecState {
-    readonly blocked?: string;
-    readonly branch: string;
-    readonly choices: number;
-    readonly done: boolean;
-    readonly merges: readonly string[];
-    readonly pr?: ImplementSpecPullRequest;
-    readonly review?: ImplementSpecReview;
-    readonly reviewProblem?: string;
-    readonly round: number;
-    readonly sessions: Readonly<Record<string, ImplementSpecRoundSession>>;
-    readonly spec: string;
-    readonly tickets: Readonly<Record<string, ImplementSpecTicket>>;
-}
-
-// @public
-export type ImplementSpecStep = {
-    readonly done: false;
-    readonly state: ImplementSpecState;
-    readonly sessions: ImplementSpecSessions;
-} | {
-    readonly done: true;
-    readonly state: ImplementSpecState;
-    readonly result: ImplementSpecResult;
-};
-
-// @public
-export interface ImplementSpecTask {
-    readonly limits: TaskLimits;
-    // (undocumented)
-    readonly name: "implementSpec";
-    readonly next: (sandbox: Sandbox, options: ImplementSpecNext) => Promise<ImplementSpecStep>;
-    readonly outputs: (state: ImplementSpecState) => ImplementSpecOutputs;
-    readonly run: (sandbox: Sandbox, input: ImplementSpecInput) => Promise<ImplementSpecResult>;
-    readonly start: (sandbox: Sandbox, input: ImplementSpecInput) => Promise<ImplementSpecStep>;
-}
-
-// @public
-export interface ImplementSpecTicket {
-    readonly branch?: string;
-    readonly merge?: {
-        readonly commit?: string;
-        readonly summary: string;
-    };
-    readonly pr?: {
-        readonly number: number;
-        readonly url: string;
-    };
-    readonly retried: boolean;
-    // (undocumented)
-    readonly status: ImplementSpecTicketStatus;
-    readonly summary?: string;
-}
-
-// @public
-export type ImplementSpecTicketStatus = "implementing" | "to-merge" | "merging" | "retrying" | "merged" | "stuck" | "skipped";
-
-// @public
 export interface ImplementTask {
     readonly limits: TaskLimits;
     readonly name: "implement";
@@ -284,54 +133,6 @@ export type ImplementWork = {
     readonly prompt: string;
     readonly ticket?: never;
 };
-
-// @public
-export const jevChooser: (options?: JevChooserOptions) => Chooser;
-
-// @public
-export interface JevChooserOptions {
-    readonly apiKey?: string;
-    readonly fetch?: typeof globalThis.fetch;
-    readonly model?: string;
-    readonly read?: (context: ChooserContext) => Promise<SpecTickets>;
-}
-
-// @public
-export const merge: MergeTask;
-
-// @public
-export interface MergeInput extends TaskAgentOptions {
-    readonly from: string | number;
-    readonly githubToken: string;
-    readonly into: string;
-    readonly name?: string;
-    readonly redact?: SessionRedaction;
-    readonly repo: string;
-    readonly setup?: readonly string[];
-    readonly skillsContext: TaskSkillsContext;
-}
-
-// @public
-export type MergeOutputs<Name extends string = "merge"> = Readonly<Record<Name, OutputObjectDefinition<MergeResult>>>;
-
-// @public
-export interface MergeResult {
-    readonly commit?: string;
-    readonly into: string;
-    readonly status: "merged" | "conflict-unresolved" | "checks-failed" | "blocked";
-    readonly summary: string;
-}
-
-// @public
-export interface MergeTask {
-    readonly limits: TaskLimits;
-    readonly name: "merge";
-    readonly outputs: {
-        (): MergeOutputs;
-        <Name extends string>(name: Name): MergeOutputs<Name>;
-    };
-    readonly start: (sandbox: Sandbox, input: MergeInput) => Promise<SessionProcess<MergeResult>>;
-}
 
 // @public
 export type OutputDefinition = OutputObjectDefinition<unknown> | OutputStringDefinition;
@@ -421,14 +222,6 @@ export interface Sandbox<Native = unknown> extends AsyncDisposable {
 }
 
 // @public
-export const sessionChooser: (options?: SessionChooserOptions) => Chooser;
-
-// @public
-export interface SessionChooserOptions {
-    readonly agent?: AgentProvider;
-}
-
-// @public
 export interface SessionContextWindow {
     readonly limit?: number;
     readonly tokens: number;
@@ -495,25 +288,6 @@ export interface SessionUsage {
     readonly inputTokens: number;
     // (undocumented)
     readonly outputTokens: number;
-}
-
-// @public
-export interface SpecTicket {
-    readonly body: string;
-    readonly id: string;
-    readonly open: boolean;
-    // (undocumented)
-    readonly title: string;
-}
-
-// @public
-export interface SpecTickets {
-    // (undocumented)
-    readonly body: string;
-    // (undocumented)
-    readonly tickets: readonly SpecTicket[];
-    // (undocumented)
-    readonly title: string;
 }
 
 // @public

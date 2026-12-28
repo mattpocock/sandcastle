@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -5,17 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createSandbox } from "@ai-hero/sandcastle/v1";
 import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
 import { fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
-import { implement, implementSpec } from "@ai-hero/sandcastle/v1/tasks";
-import {
-  fixesReview,
-  git,
-  graphChooser,
-  opensPr,
-  pushesMerge,
-  requestsChanges,
-  REVIEW_AGENT,
-  stubAgents,
-} from "./helpers/specWorld.js";
+import { implement } from "@ai-hero/sandcastle/v1/tasks";
 import { bareRepo, privateRemote, stubClaude } from "./helpers/taskWorld.js";
 
 // The bundled tasks against a private repo, on the fake sandbox. A private
@@ -39,6 +30,9 @@ const IMPLEMENTED = JSON.stringify({
     summary: "Added the widget.",
   })}</implementResult>`,
 });
+
+const git = (cwd: string, ...args: string[]): string =>
+  execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
 
 describe.skipIf(process.platform === "win32")(
   "bundled tasks on a private repo (v1)",
@@ -130,48 +124,6 @@ describe.skipIf(process.platform === "win32")(
         "git-upload-pack",
         "git-upload-pack",
       ]);
-    });
-
-    it("implementSpec builds, merges, reviews and fixes a spec with every git operation authenticated", async () => {
-      const remote = await privateRemote(agentDir, origin, TOKEN);
-      const agents = await stubAgents(agentDir);
-      await agents.script("implement-A", opensPr("A", 1));
-      await agents.script("implement-B", opensPr("B", 2));
-      await agents.script("merge-A", pushesMerge());
-      await agents.script("merge-B", pushesMerge());
-      await agents.script(REVIEW_AGENT, requestsChanges(["Say why."]));
-      await agents.script("implement-review-fixes", fixesReview(100));
-      const sandbox = await createSandbox({
-        provider,
-        env: agents.env,
-        timeLimitMinutes: implementSpec.limits.timeLimitMinutes,
-      });
-
-      const result = await implementSpec.run(sandbox, {
-        repo: remote.repo,
-        spec: "7",
-        githubToken: TOKEN,
-        skillsContext: GITHUB,
-        chooser: graphChooser({ A: [], B: ["A"] }),
-      });
-
-      expect(result).toMatchObject({
-        status: "complete",
-        merged: ["A", "B"],
-        stuck: [],
-        pr: { number: 100 },
-        review: { verdict: "changes-requested", fixed: true },
-      });
-      expect(
-        new Set(
-          git(origin, "ls-tree", "--name-only", result.branch).split("\n"),
-        ),
-      ).toStrictEqual(new Set(["A.md", "B.md", "FIXES.md", "README.md"]));
-      const operations = await remote.operations();
-      expect(operations.filter((op) => op.startsWith("refused"))).toStrictEqual(
-        [],
-      );
-      expect(operations).toContain("git-receive-pack");
     });
   },
 );
