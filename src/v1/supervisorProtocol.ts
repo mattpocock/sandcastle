@@ -1,7 +1,7 @@
 import { Schema } from "effect";
-import { ExitReason, Usage } from "./sessionRecordSchema.js";
+import { ExitReason, Usage } from "./sessionSchema.js";
 
-export { ExitReason } from "./sessionRecordSchema.js";
+export { ExitReason } from "./sessionSchema.js";
 export type { FinishReportDelivery } from "./supervisorStatusSchema.js";
 export { eventsFile } from "./supervisorStatusSchema.js";
 

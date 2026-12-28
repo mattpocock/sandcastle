@@ -103,4 +103,4 @@ export type {
   SucceededDetachedWork,
   VerifyFinishReportOptions,
 } from "./v1/FinishReport.js";
-export type { RecordedEvent } from "./v1/SessionRecord.js";
+export type { SessionEvent } from "./v1/SessionEvent.js";

@@ -1,7 +1,7 @@
 import { DateTime, Duration, Effect, Option, Queue } from "effect";
 import type { AgentProvider } from "../AgentProvider.js";
 import type { AgentItem, AgentProcess } from "./agentProcess.js";
-import type { RecordedEvent } from "./SessionRecord.js";
+import type { SessionEvent } from "./SessionEvent.js";
 import type { StreamState } from "./sessionStream.js";
 import { applyEvents, emptyStream } from "./sessionStream.js";
 import type { StreamEnd, Watched } from "./sessionOutcome.js";
@@ -48,7 +48,7 @@ interface Context {
   /** The output's closing tag, which arms the completion timeout. */
   readonly trigger: string | undefined;
   /** Appends an event to the session's events file, redacted, for `follow()`. */
-  readonly follow: (event: RecordedEvent) => void;
+  readonly follow: (event: SessionEvent) => void;
   /** The messages written to the agent and read by it. */
   readonly input: InputState;
 }

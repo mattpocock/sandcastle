@@ -3,7 +3,7 @@
  * supervisor saw it. Version 1 of the normalised event stream: what the
  * session's `events` show, timestamped, plus each message `send()` handed it.
  */
-export type RecordedEvent =
+export type SessionEvent =
   | { readonly type: "text"; readonly text: string; readonly at: string }
   | {
       readonly type: "toolCall";

@@ -21,8 +21,8 @@ export const Usage = Schema.Struct({
   cacheCreationInputTokens: Schema.Number,
 });
 
-/** One event of a session's events file (`RecordedEvent`). */
-export const RecordedEvent = Schema.Union(
+/** One event of a session's events file (`SessionEvent`). */
+export const SessionEvent = Schema.Union(
   Schema.Struct({
     type: Schema.Literal("text"),
     text: Schema.String,

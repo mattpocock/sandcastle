@@ -1,6 +1,6 @@
 import type { OutputDefinition } from "./Output.js";
 import type { FinishReportDestination } from "./FinishReport.js";
-import type { RecordedEvent } from "./SessionRecord.js";
+import type { SessionEvent } from "./SessionEvent.js";
 import type {
   RunningWork,
   SandboxStatus,
@@ -213,7 +213,7 @@ export interface DetachableSandbox<Native = unknown> extends Sandbox<Native> {
    * session. Rejects with `SandboxUnavailableError` once the sandbox has
    * ended. Break out of the loop to stop following.
    */
-  readonly follow: (options?: FollowOptions) => AsyncIterable<RecordedEvent>;
+  readonly follow: (options?: FollowOptions) => AsyncIterable<SessionEvent>;
   /** Hand a running session's agent a message (see `SendOptions`): held, after a detach, or reattached. */
   readonly send: (options: SendOptions) => Promise<SendReceipt>;
 }

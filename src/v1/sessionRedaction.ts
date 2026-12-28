@@ -1,7 +1,7 @@
 import { Config, Effect } from "effect";
 import type { Redact } from "./redaction.js";
 import { redactor } from "./redaction.js";
-import type { RecordedEvent } from "./SessionRecord.js";
+import type { SessionEvent } from "./SessionEvent.js";
 import type { SessionRequest } from "./supervisorProtocol.js";
 
 // Inside the sandbox, while a session runs: masks each event before it goes
@@ -34,7 +34,7 @@ const envValues = (
   );
 
 /** One event with every secret masked. */
-const redactEvent = (event: RecordedEvent, redact: Redact): RecordedEvent => {
+const redactEvent = (event: SessionEvent, redact: Redact): SessionEvent => {
   switch (event.type) {
     case "text": {
       return { ...event, text: redact(event.text) };
@@ -59,7 +59,7 @@ const redactEvent = (event: RecordedEvent, redact: Redact): RecordedEvent => {
 export const liveRedactor = (
   request: SessionRequest,
   sessionEnv: Readonly<Record<string, string>>,
-): Effect.Effect<(event: RecordedEvent) => RecordedEvent> => {
+): Effect.Effect<(event: SessionEvent) => SessionEvent> => {
   const { redact } = request;
   if (redact === undefined) {
     return Effect.succeed((event) => event);
@@ -67,7 +67,7 @@ export const liveRedactor = (
   return envValues(redact.envVars, sessionEnv).pipe(
     Effect.map((env) => {
       const mask = redactor(redact, env);
-      return (event: RecordedEvent) => redactEvent(event, mask);
+      return (event: SessionEvent) => redactEvent(event, mask);
     }),
   );
 };

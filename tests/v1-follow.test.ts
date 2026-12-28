@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { DetachableSandbox, RecordedEvent } from "@ai-hero/sandcastle/v1";
+import type { DetachableSandbox, SessionEvent } from "@ai-hero/sandcastle/v1";
 import {
   createSandbox,
   reattachSandbox,
@@ -85,13 +85,13 @@ const reattach = async (
   return handle;
 };
 
-const withoutTime = ({ at: _at, ...event }: RecordedEvent) => event;
+const withoutTime = ({ at: _at, ...event }: SessionEvent) => event;
 
 /** Reads a follow to its end. */
 const readAll = async (
-  events: AsyncIterable<RecordedEvent>,
-): Promise<RecordedEvent[]> => {
-  const seen: RecordedEvent[] = [];
+  events: AsyncIterable<SessionEvent>,
+): Promise<SessionEvent[]> => {
+  const seen: SessionEvent[] = [];
   for await (const event of events) {
     seen.push(event);
   }
@@ -100,11 +100,11 @@ const readAll = async (
 
 /** Reads a follow to its end, calling `then` once `count` events are in. */
 const readAllThen = async (
-  events: AsyncIterable<RecordedEvent>,
+  events: AsyncIterable<SessionEvent>,
   count: number,
   then: () => Promise<void>,
-): Promise<RecordedEvent[]> => {
-  const seen: RecordedEvent[] = [];
+): Promise<SessionEvent[]> => {
+  const seen: SessionEvent[] = [];
   for await (const event of events) {
     seen.push(event);
     if (seen.length === count) {
@@ -116,10 +116,10 @@ const readAllThen = async (
 
 /** The first `count` events of a follow, then stops following. */
 const take = async (
-  events: AsyncIterable<RecordedEvent>,
+  events: AsyncIterable<SessionEvent>,
   count: number,
-): Promise<RecordedEvent[]> => {
-  const seen: RecordedEvent[] = [];
+): Promise<SessionEvent[]> => {
+  const seen: SessionEvent[] = [];
   for await (const event of events) {
     seen.push(event);
     if (seen.length === count) {

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { DetachableSandbox, RecordedEvent } from "@ai-hero/sandcastle/v1";
+import type { DetachableSandbox, SessionEvent } from "@ai-hero/sandcastle/v1";
 import {
   claudeCode,
   codex,
@@ -51,7 +51,7 @@ const working = (sessionId: string) =>
     hang: true,
   });
 
-const withoutTime = ({ at: _at, ...event }: RecordedEvent) => event;
+const withoutTime = ({ at: _at, ...event }: SessionEvent) => event;
 
 /** Reattaches, failing the test when the supervisor isn't there. */
 const reattach = async (
@@ -65,9 +65,9 @@ const reattach = async (
 };
 
 const readAll = async (
-  events: AsyncIterable<RecordedEvent>,
-): Promise<RecordedEvent[]> => {
-  const seen: RecordedEvent[] = [];
+  events: AsyncIterable<SessionEvent>,
+): Promise<SessionEvent[]> => {
+  const seen: SessionEvent[] = [];
   for await (const event of events) {
     seen.push(event);
   }

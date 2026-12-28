@@ -7,7 +7,7 @@ import {
   userLine,
 } from "./agentInput.js";
 import type { AgentProcess } from "./agentProcess.js";
-import type { RecordedEvent } from "./SessionRecord.js";
+import type { SessionEvent } from "./SessionEvent.js";
 import type {
   AgentDescriptor,
   InputRequest,
@@ -107,7 +107,7 @@ export interface InputTarget {
   readonly process: AgentProcess;
   readonly request: SessionRequest;
   /** Adds an event to the session's events file. */
-  readonly follow: (event: RecordedEvent) => void;
+  readonly follow: (event: SessionEvent) => void;
 }
 
 const refused = (

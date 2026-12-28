@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { ExitReason, Usage } from "./sessionRecordSchema.js";
+import { ExitReason, Usage } from "./sessionSchema.js";
 
 // The finish report's wire shape, as verifyFinishReport reads it back. The
 // supervisor builds it from the public `FinishReport` type
