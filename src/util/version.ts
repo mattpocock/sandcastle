@@ -4,7 +4,7 @@ declare const __SANDCASTLE_VERSION__: string | undefined;
 
 const fallbackVersion = (): string => {
   const require = createRequire(import.meta.url);
-  const pkg: unknown = require("../package.json");
+  const pkg: unknown = require("../../package.json");
   if (
     typeof pkg === "object" &&
     pkg !== null &&
