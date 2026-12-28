@@ -20,13 +20,18 @@ import type {
 import { implement } from "@ai-hero/sandcastle/v1/tasks";
 import type { FinishReportReceiver } from "./helpers/finishReportReceiver.js";
 import { finishReportReceiver } from "./helpers/finishReportReceiver.js";
-import { bareRepo, spied, stubClaude } from "./helpers/taskWorld.js";
+import {
+  bareRepo,
+  checkout,
+  runSteps,
+  spied,
+  stubClaude,
+} from "./helpers/taskWorld.js";
 
 // The bundled `implement` task through `/v1/tasks`, on the fake sandbox with a
-// local bare repo standing in for GitHub and a stub `claude` on the sandbox's
-// PATH that records its prompt and argv. POSIX only, like the other task tests.
-
-const TOKEN = "ghs_implementtesttoken0123456789";
+// local bare repo standing in for GitHub, cloned by the test's own setup, and
+// a stub `claude` on the sandbox's PATH that records its prompt and argv.
+// POSIX only, like the other task tests.
 
 const GITHUB = { tracker: { kind: "github" } } as const;
 
@@ -101,7 +106,7 @@ describe.skipIf(process.platform === "win32")("the implement task (v1)", () => {
       "utf8",
     );
 
-  it("creates a branch, installs its five skills and starts with /implement and the ticket", async () => {
+  it("installs its five skills and starts with /implement, the ticket and a new branch to create", async () => {
     const claude = await stubClaude(path.join(rootDir, "agent"), [
       init("s-implement"),
       result(reported("sandcastle/implement-42")),
@@ -111,11 +116,11 @@ describe.skipIf(process.platform === "win32")("the implement task (v1)", () => {
       env: claude.env,
       timeLimitMinutes: implement.limits.timeLimitMinutes,
     });
+    await checkout(sandbox, origin, "widgets");
 
     const spawned = await implement.start(sandbox, {
-      repo: origin,
+      workingDirectory: "widgets",
       ticket: "42",
-      githubToken: TOKEN,
       skillsContext: GITHUB,
     });
     const done = await spawned.wait();
@@ -123,13 +128,11 @@ describe.skipIf(process.platform === "win32")("the implement task (v1)", () => {
 
     expect(spawned.name).toBe("implement");
     expect(done.output.status).toBe("pr-opened");
-    const branch = git(workOf(sandbox, "widgets"), "branch", "--show-current");
-    expect(branch).not.toBe("main");
-    expect(git(workOf(sandbox, "widgets"), "rev-parse", "HEAD")).toBe(
-      git(origin, "rev-parse", "main"),
-    );
     expect(prompt.startsWith("/implement 42")).toBe(true);
-    expect(prompt).toContain(branch);
+    expect(prompt).toMatch(
+      /`git switch --create sandcastle\/implement-42-[0-9a-f]{8}`/u,
+    );
+    expect(prompt).toContain("open one against the default branch");
     expect(prompt).toContain("code-review");
     expect(prompt).toContain("Never merge");
     await expect(claude.read("agent-argv.txt")).resolves.toContain(
@@ -144,9 +147,9 @@ describe.skipIf(process.platform === "win32")("the implement task (v1)", () => {
     ).toStrictEqual(names);
   });
 
-  /** The input every test shares: the bare repo, a token and a GitHub tracker. */
+  /** The input every test shares: the caller's checkout and a GitHub tracker. */
   const base = () =>
-    ({ repo: origin, githubToken: TOKEN, skillsContext: GITHUB }) as const;
+    ({ workingDirectory: "widgets", skillsContext: GITHUB }) as const;
 
   /** Starts implement on a stub that records its run, and waits for the session's result. */
   const run = async (input: ImplementInput) => {
@@ -159,13 +162,36 @@ describe.skipIf(process.platform === "win32")("the implement task (v1)", () => {
       env: claude.env,
       timeLimitMinutes: implement.limits.timeLimitMinutes,
     });
+    await checkout(sandbox, origin, "widgets");
     const spawned = await implement.start(sandbox, input);
     const done = await spawned.wait();
     const prompt = await claude.read("agent-prompt.txt");
     return { sandbox, claude, done, prompt };
   };
 
-  it("starts round 2 as a fresh session on the given branch, with the review's comments in the prompt", async () => {
+  it("starts round 2 as a fresh session told to switch to the given branch, with the review's comments in the prompt", async () => {
+    const feedback = "widget.ts: name the constant `WIDGET_COUNT`.";
+
+    const { claude, prompt } = await run({
+      ...base(),
+      ticket: "42",
+      branch: "sandcastle/implement-42-round1",
+      feedback,
+    });
+
+    expect(prompt.startsWith("/implement 42")).toBe(true);
+    expect(prompt).toContain(
+      "run `git fetch origin sandcastle/implement-42-round1`, then `git switch sandcastle/implement-42-round1`",
+    );
+    expect(prompt).not.toContain("git switch --create");
+    expect(prompt).toContain(feedback);
+    expect(prompt).toContain("round 2");
+    await expect(claude.read("agent-argv.txt")).resolves.not.toContain(
+      "--resume",
+    );
+  });
+
+  it("gives the agent git steps that work: round 2's switch lands on the pushed branch", async () => {
     const seed = path.join(rootDir, "seed");
     git(
       seed,
@@ -188,27 +214,21 @@ describe.skipIf(process.platform === "win32")("the implement task (v1)", () => {
       "round 1",
     );
     git(seed, "push", "--quiet", origin, "HEAD");
-    const feedback = "widget.ts: name the constant `WIDGET_COUNT`.";
 
-    const { sandbox, claude, prompt } = await run({
+    const { sandbox, prompt } = await run({
       ...base(),
       ticket: "42",
       branch: "sandcastle/implement-42-round1",
-      feedback,
+      feedback: "Fix it.",
     });
-
     const clone = workOf(sandbox, "widgets");
+    runSteps(clone, prompt);
+
     expect(git(clone, "branch", "--show-current")).toBe(
       "sandcastle/implement-42-round1",
     );
     expect(git(clone, "rev-parse", "HEAD")).toBe(
       git(seed, "rev-parse", "HEAD"),
-    );
-    expect(prompt.startsWith("/implement 42")).toBe(true);
-    expect(prompt).toContain(feedback);
-    expect(prompt).toContain("round 2");
-    await expect(claude.read("agent-argv.txt")).resolves.not.toContain(
-      "--resume",
     );
   });
 
@@ -234,9 +254,9 @@ describe.skipIf(process.platform === "win32")("the implement task (v1)", () => {
     expect(prompt).not.toContain('skill "implement"');
   });
 
-  it("runs the git config, the branch checkout and setup in the clone by its absolute path", async () => {
+  it("runs no git in the sandbox and never touches the checkout's branch", async () => {
     const claude = await stubClaude(path.join(rootDir, "agent"), [
-      init("s-absolute"),
+      init("s-quiet"),
       result(reported("sandcastle/implement-42")),
     ]);
     await using sandbox = await createSandbox({
@@ -244,48 +264,60 @@ describe.skipIf(process.platform === "win32")("the implement task (v1)", () => {
       env: claude.env,
       timeLimitMinutes: implement.limits.timeLimitMinutes,
     });
+    await checkout(sandbox, origin, "widgets");
     const calls: ExecOptions[] = [];
 
     const spawned = await implement.start(spied(sandbox, calls), {
-      repo: origin,
+      ...base(),
       ticket: "42",
-      githubToken: TOKEN,
-      skillsContext: GITHUB,
-      setup: ["true"],
     });
     await spawned.wait();
 
-    const placed = calls.filter((call) => call.workingDirectory !== undefined);
-    expect(placed.map((call) => call.command)).toStrictEqual([
-      expect.stringMatching(/^git config credential\.helper /u),
-      expect.stringMatching(/^git switch /u),
-      "true",
-    ]);
-    for (const call of placed) {
-      expect(call.workingDirectory).toBe(
-        path.join(sandbox.workingDirectory, "widgets"),
-      );
-    }
+    expect(calls.map((call) => call.command)).toContain("command -v gh");
+    expect(calls.filter((call) => /\bgit\b/u.test(call.command))).toStrictEqual(
+      [],
+    );
+    expect(
+      calls.filter((call) => call.workingDirectory !== undefined),
+    ).toStrictEqual([]);
+    expect(git(workOf(sandbox, "widgets"), "branch", "--show-current")).toBe(
+      "main",
+    );
   });
 
-  it("rejects a branch the remote doesn't have", async () => {
+  it("rejects a branch git would read as an option, before running anything", async () => {
+    const sandbox = await createSandbox({
+      provider,
+      timeLimitMinutes: implement.limits.timeLimitMinutes,
+    });
+    const calls: ExecOptions[] = [];
+
     await expect(
-      run({ ...base(), ticket: "42", branch: "no-such-branch" }),
-    ).rejects.toThrow(/no-such-branch/u);
+      implement.start(spied(sandbox, calls), {
+        ...base(),
+        ticket: "42",
+        branch: "--orphan",
+      }),
+    ).rejects.toThrow(/branch "--orphan" isn't a branch name/u);
+    expect(calls).toStrictEqual([]);
   });
 
-  it("takes a prompt instead of a ticket, and gives a new branch a local git identity", async () => {
+  it("takes a prompt instead of a ticket, and tells the agent to set a git identity when there is none", async () => {
     const { sandbox, prompt } = await run({
       ...base(),
       prompt: "Add a CONTRIBUTING.md.",
     });
 
     expect(prompt.startsWith("/implement Add a CONTRIBUTING.md.")).toBe(true);
-    const clone = workOf(sandbox, "widgets");
-    expect(git(clone, "branch", "--show-current")).toMatch(
-      /^sandcastle\/implement-/u,
+    expect(prompt).toMatch(
+      /`git switch --create sandcastle\/implement-[0-9a-f]{8}`/u,
     );
-    expect(git(clone, "config", "user.name")).not.toBe("");
+    expect(prompt).toContain("`git config user.name Sandcastle`");
+    const clone = workOf(sandbox, "widgets");
+    runSteps(clone, prompt);
+    expect(git(clone, "branch", "--show-current")).toMatch(
+      /^sandcastle\/implement-[0-9a-f]{8}$/u,
+    );
   });
 
   it("rules out a ticket and a prompt together, and feedback without a branch", () => {
@@ -424,6 +456,7 @@ describe.skipIf(process.platform === "win32")("the implement task (v1)", () => {
       env: claude.env,
       timeLimitMinutes: implement.limits.timeLimitMinutes,
     });
+    await checkout(sandbox, origin, "widgets");
     await implement.start(sandbox, { ...base(), ticket: "42" });
     await sandbox.detach({ finishReport: { url: hook.url, secret } });
     await claude.go();

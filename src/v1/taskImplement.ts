@@ -11,30 +11,28 @@ import type {
   TaskSkillsContext,
 } from "./Task.js";
 import { implementPrompt } from "./taskImplementPrompt.js";
-import { startTask } from "./taskStart.js";
+import { requireWorkingDirectory, startTask } from "./taskStart.js";
 
 /** What every `implement` round takes. */
 export interface ImplementCommon extends TaskAgentOptions {
-  /** The repo to clone: `owner/name` on GitHub, or any URL or path `git clone` takes. */
-  readonly repo: string;
   /**
-   * A GitHub token that can write contents and pull requests. It reaches
-   * only the clone command and the session, as `GH_TOKEN`; the session uses
-   * it to push and to open the PR with `gh`.
+   * Where the session runs: the repo, already in the sandbox. Your setup puts
+   * it there before `start`, e.g. `git clone` with `sandbox.exec`; the task
+   * never clones. Relative paths resolve against the sandbox's working
+   * directory. The agent pushes and opens the PR with `gh`, so give it a
+   * GitHub token that can write contents and pull requests as `GH_TOKEN`, in
+   * the sandbox's env or the agent's (`claudeCode("opus", { env })`).
    */
-  readonly githubToken: string;
+  readonly workingDirectory: string;
   /** The tracker the ticket is fetched from; it's rendered into the skills and the prompt. */
   readonly skillsContext: TaskSkillsContext;
-  /** Commands run in the clone, in order, before the session; the first failure rejects. */
-  readonly setup?: readonly string[];
   /** What to mask in the session's events, which `follow()` reads. Default none. */
   readonly redact?: SessionRedaction;
   /**
    * The session's name and its key in the finish report.
-   * Default `"implement"`. Give each of several tasks on one handle its own: a
-   * start rejects a name already running before it clones anything. A name
-   * other than `"implement"` is also the directory the repo is cloned into, so it
-   * must be letters, digits, `_`, `.` and `-`, not starting with `.` or `-`.
+   * Default `"implement"`. Give each of several tasks on one handle its own,
+   * and its own `workingDirectory`: a start rejects a name already running
+   * before it runs anything in the sandbox.
    */
   readonly name?: string;
 }
@@ -58,16 +56,17 @@ export type ImplementRound =
       /** Leave it out to create a new branch. */
       readonly branch?: undefined;
       /**
-       * The branch the new branch starts from, fetched from `origin`, and the
-       * one its PR targets, e.g. a feature branch. Leave it out for the
-       * repo's default branch. A base the remote doesn't have rejects
-       * before the session starts.
+       * The branch the new branch starts from, fetched from `origin` by the
+       * agent, and the one its PR targets, e.g. a feature branch. Leave it
+       * out to branch from the commit checked out in `workingDirectory` and
+       * target the repo's default branch. A base the remote doesn't have
+       * ends the session `blocked`.
        */
       readonly base?: string;
       readonly feedback?: never;
     }
   | {
-      /** An existing branch to work on, e.g. the one round 1 reported. */
+      /** An existing branch on `origin` to work on, e.g. the one round 1 reported. The agent fetches and switches to it. */
       readonly branch: string;
       /** An existing branch keeps its PR's base. */
       readonly base?: never;
@@ -86,7 +85,7 @@ export type ImplementInput = ImplementCommon & ImplementWork & ImplementRound;
 export interface ImplementTask {
   /** The task's name, and its session's unless you pass `name`. */
   readonly name: "implement";
-  /** 90 minutes for the session; a 100-minute sandbox time limit leaves room for setup and the report. */
+  /** 90 minutes for the session; a 100-minute sandbox time limit leaves room for your setup and the report. */
   readonly limits: TaskLimits;
   /** The `Output` definitions for `verifyFinishReport`, under the session's name (`"implement"` when left out). */
   readonly outputs: {
@@ -94,14 +93,17 @@ export interface ImplementTask {
     <Name extends string>(name: Name): ImplementOutputs<Name>;
   };
   /**
-   * Rejects a `name` already running on the handle, or a sandbox with no
-   * `gh` on its PATH, before it clones anything. Then clones `repo`, creates a branch from `base` or the default branch (or
-   * checks out `branch`), installs the `implement`, `tdd`, `codebase-design`,
-   * `code-review` and `pr` skills, runs `setup`, then spawns the session
-   * (named `name`, default `"implement"`) and resolves once it runs. The prompt starts with `/implement`
-   * and the ticket (or your prompt), and asks the agent to push and open or
-   * update a PR against `base` or the default branch, never merging it. Rejects when the sandbox's kill time
-   * leaves less room than `limits.deadlineMinutes`.
+   * Rejects a missing `workingDirectory`, a `name` already running on the
+   * handle, or a sandbox with no `gh` on its PATH, before it runs anything
+   * else in the sandbox. Then installs the `implement`, `tdd`,
+   * `codebase-design`, `code-review` and `pr` skills, and spawns the session
+   * (named `name`, default `"implement"`) in `workingDirectory`, resolving
+   * once it runs. It never clones or runs git itself. The prompt starts with
+   * `/implement` and the ticket (or your prompt), tells the agent to create
+   * its branch from `base` (or check out `branch`), and asks it to push and
+   * open or update a PR against `base` or the default branch, never merging
+   * it. Rejects when the sandbox's kill time leaves less room than
+   * `limits.deadlineMinutes`.
    */
   readonly start: (
     sandbox: Sandbox,
@@ -128,9 +130,21 @@ const newBranchName = (input: ImplementInput): string => {
     : `sandcastle/implement-${ticket}-${id}`;
 };
 
+/** Throws when git could read `name` as an option. */
+const checkBranchName = (field: string, name: string | undefined): void => {
+  if (name !== undefined && (name === "" || name.startsWith("-"))) {
+    throw new TypeError(`implement: ${field} "${name}" isn't a branch name`);
+  }
+};
+
 const start: ImplementTask["start"] = async (sandbox, input) => {
-  const branch = input.branch ?? newBranchName(input);
+  const workingDirectory = requireWorkingDirectory(
+    "implement",
+    input.workingDirectory,
+  );
+  checkBranchName("branch", input.branch);
   const base = input.branch === undefined ? input.base : undefined;
+  checkBranchName("base", base);
   return startTask(sandbox, {
     name: "implement",
     session: input.name,
@@ -142,18 +156,15 @@ const start: ImplementTask["start"] = async (sandbox, input) => {
         input.ticket === undefined
           ? { prompt: input.prompt }
           : { ticket: input.ticket },
-      branch,
+      branch: input.branch ?? newBranchName(input),
       newBranch: input.branch === undefined,
       base,
       feedback: input.feedback,
     }),
     output: IMPLEMENT_RESULT,
-    repo: input.repo,
-    branch: { name: branch, create: input.branch === undefined, from: base },
-    githubToken: input.githubToken,
+    workingDirectory,
     gh: "the agent opens its pull request with the GitHub CLI",
     skillsContext: input.skillsContext,
-    setup: input.setup ?? [],
     redact: input.redact,
     completionTimeoutSeconds: input.completionTimeoutSeconds,
   });

@@ -1,13 +1,16 @@
 /**
  * Sandcastle's bundled tasks (pre-release, expect the API to change).
- * Imported as `@ai-hero/sandcastle/v1/tasks`. Each task has `start(sandbox,
- * input)`, which sets the repo up and resolves once its one session runs,
- * `outputs` for `verifyFinishReport`, and `limits`, its own time-limit
- * assumptions. Several tasks run side by side on one handle: give each
- * start its own `name`, which names its session and its key in
- * the finish report (pass the same name to `outputs`), and each start clones
- * into a directory of that name. The types they take and return are
- * re-exported here too;
+ * Imported as `@ai-hero/sandcastle/v1/tasks`. Each task is a self-contained
+ * prompt with a typed output: `start(sandbox, input)` writes its skills into
+ * the sandbox and resolves once its one session runs in `workingDirectory`,
+ * `outputs` is for `verifyFinishReport`, and `limits` holds its own
+ * time-limit assumptions. A task never clones: your setup puts the code in
+ * the sandbox first (e.g. `git clone` with `sandbox.exec`), and the task's
+ * git steps are in its prompt, for the agent. Several tasks run side by side
+ * on one handle: give each start its own `name`, which names its session and
+ * its key in the finish report (pass the same name to `outputs`), and its own
+ * `workingDirectory`. The types they take and return are re-exported here
+ * too;
  * they're the same ones `@ai-hero/sandcastle/v1` exports.
  *
  * @packageDocumentation

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -9,14 +9,19 @@ import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
 import { fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
 import type { ImplementInput } from "@ai-hero/sandcastle/v1/tasks";
 import { implement } from "@ai-hero/sandcastle/v1/tasks";
-import { bareRepo, stubClaude } from "./helpers/taskWorld.js";
+import {
+  bareRepo,
+  checkout,
+  runSteps,
+  stubClaude,
+} from "./helpers/taskWorld.js";
 
-// `implement` with a `base` branch: a new branch from the base's tip on
-// `origin`, and a PR against the base. On the fake sandbox with a local bare
+// `implement` with a `base` branch: the prompt tells the agent to create a new
+// branch from the base's tip on `origin`, and to open a PR against the base.
+// The tests run the prompt's git steps themselves, as the agent would, in the
+// checkout the test's own setup cloned. On the fake sandbox with a local bare
 // repo standing in for GitHub and a stub `claude`. POSIX only, like the other
 // task tests.
-
-const TOKEN = "ghs_implementbasetesttoken0123456789";
 
 const GITHUB = { tracker: { kind: "github" } } as const;
 
@@ -88,6 +93,7 @@ describe.skipIf(process.platform === "win32")(
         env: claude.env,
         timeLimitMinutes: implement.limits.timeLimitMinutes,
       });
+      await checkout(sandbox, origin, "widgets");
       const spawned = await implement.start(sandbox, input);
       await spawned.wait();
       const prompt = await claude.read("agent-prompt.txt");
@@ -95,16 +101,18 @@ describe.skipIf(process.platform === "win32")(
     };
 
     const common = () =>
-      ({ repo: origin, githubToken: TOKEN, skillsContext: GITHUB }) as const;
+      ({ workingDirectory: "widgets", skillsContext: GITHUB }) as const;
 
-    it("creates its new branch from the base's tip, not tracking the base", async () => {
+    it("gives the agent steps that create its new branch from the base's tip, not tracking the base", async () => {
       const tip = await pushFeature();
 
-      const { sandbox } = await run({
+      const { sandbox, prompt } = await run({
         ...common(),
         ticket: "42",
         base: "feature",
       });
+      expect(git(clone(sandbox), "branch", "--show-current")).toBe("main");
+      runSteps(clone(sandbox), prompt);
 
       const branch = git(clone(sandbox), "branch", "--show-current");
       expect(branch).toMatch(/^sandcastle\/implement-42-/u);
@@ -124,28 +132,34 @@ describe.skipIf(process.platform === "win32")(
     });
 
     it("tells the agent the branch is from the base, and to open the PR against it", async () => {
-      await pushFeature();
-
       const { prompt } = await run({
         ...common(),
         ticket: "42",
         base: "feature",
       });
 
-      expect(prompt).toContain("a new branch from `feature`");
+      expect(prompt).toContain("a new branch from `feature`'s tip on `origin`");
       expect(prompt).toContain("open one against `feature`");
       expect(prompt).toContain("gh pr create --base feature");
       expect(prompt).not.toContain("default branch");
     });
 
-    it("rejects a base the remote doesn't have before the session starts", async () => {
-      const claude = await stubClaude(path.join(rootDir, "agent"), [
-        init("s-missing"),
-        result(REPORTED),
-      ]);
-      await using sandbox = await createSandbox({
+    it("tells the agent to stop blocked when its git steps fail, as for a base the remote doesn't have", async () => {
+      const { sandbox, prompt } = await run({
+        ...common(),
+        ticket: "42",
+        base: "no-such-base",
+      });
+
+      expect(prompt).toContain("If that fails, stop, with status `blocked`.");
+      expect(() => {
+        runSteps(clone(sandbox), prompt);
+      }).toThrow(/no-such-base/u);
+    });
+
+    it("refuses a base that reads as an option, before running anything", async () => {
+      const sandbox = await createSandbox({
         provider,
-        env: claude.env,
         timeLimitMinutes: implement.limits.timeLimitMinutes,
       });
 
@@ -153,50 +167,22 @@ describe.skipIf(process.platform === "win32")(
         implement.start(sandbox, {
           ...common(),
           ticket: "42",
-          base: "no-such-base",
+          base: "--upload-pack=x",
         }),
-      ).rejects.toThrow(/no-such-base/u);
-      await expect(claude.read("agent-prompt.txt")).rejects.toThrow(/ENOENT/u);
-    });
-
-    it("removes its clone when the start fails after cloning, so the same name can start again", async () => {
-      const claude = await stubClaude(path.join(rootDir, "agent"), [
-        init("s-again"),
-        result(REPORTED),
-      ]);
-      await using sandbox = await createSandbox({
-        provider,
-        env: claude.env,
-        timeLimitMinutes: implement.limits.timeLimitMinutes,
-      });
-      const input = { ...common(), ticket: "42", base: "feature" };
-
-      await expect(implement.start(sandbox, input)).rejects.toThrow(/feature/u);
-      await expect(stat(clone(sandbox))).rejects.toThrow(/ENOENT/u);
-
-      await pushFeature();
-      const spawned = await implement.start(sandbox, input);
-      await spawned.wait();
-      expect(git(clone(sandbox), "branch", "--show-current")).toMatch(
-        /^sandcastle\/implement-42-/u,
-      );
-    });
-
-    it("refuses a base that reads as an option", async () => {
-      await expect(
-        run({ ...common(), ticket: "42", base: "--upload-pack=x" }),
       ).rejects.toThrow(/isn't a branch name/u);
+      await expect(
+        readdir(path.join(provider.pathOf(sandbox.sandboxId), "work")),
+      ).resolves.toStrictEqual([]);
     });
 
-    it("names the default branch, as before, without a base", async () => {
+    it("names the default branch, as before, without a base, and branches from the checkout", async () => {
       const { sandbox, prompt } = await run({ ...common(), ticket: "42" });
+      runSteps(clone(sandbox), prompt);
 
       expect(git(clone(sandbox), "rev-parse", "HEAD")).toBe(
         git(origin, "rev-parse", "main"),
       );
-      expect(prompt).toContain(
-        "a new branch from the repository's default branch",
-      );
+      expect(prompt).toContain("a new branch from the commit checked out now");
       expect(prompt).toContain("open one against the default branch");
     });
 

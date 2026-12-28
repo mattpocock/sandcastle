@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -9,25 +9,19 @@ import type { FakeSandboxProvider } from "@ai-hero/sandcastle/v1/testing";
 import { fakeAgent, fakeSandbox } from "@ai-hero/sandcastle/v1/testing";
 import type { TaskAgentOptions } from "@ai-hero/sandcastle/v1/tasks";
 import { general, implement, review } from "@ai-hero/sandcastle/v1/tasks";
-import {
-  bareRepo,
-  pullRequest,
-  stubClaude,
-  stubGh,
-} from "./helpers/taskWorld.js";
+import { bareRepo, checkout, stubClaude } from "./helpers/taskWorld.js";
 
 // Every bundled task with the caller's own agent: `fakeAgent` from
 // `/v1/testing` in place of the real CLI, or a built-in agent other than the
-// task's default. A local bare repo stands in for GitHub, with a pull request
-// for `review`, and a stub `gh` that answers `gh pr view`; a stub `claude`
-// records how it was run, so a test can tell whether the real CLI ran. POSIX
-// only, like the other task tests.
+// task's default. A local bare repo stands in for GitHub, cloned by the test's
+// own setup; a stub `claude` records how it was run, so a test can tell
+// whether the real CLI ran. POSIX only, like the other task tests.
 
 const TOKEN = "ghs_agenttesttoken0123456789";
 
 const GITHUB = { tracker: { kind: "github" } } as const;
 
-const PR = { number: 7, branch: "add-gadgets", file: "GADGETS.md" } as const;
+const PR = 7;
 
 const init = (sessionId: string): string =>
   JSON.stringify({ type: "system", subtype: "init", session_id: sessionId });
@@ -48,14 +42,13 @@ const REVIEWED = `Posted.\n<reviewResult>${JSON.stringify({
   summary: "Standards: 0 findings. Spec: 0 findings.",
 })}</reviewResult>`;
 
-/** Each bundled task, started on `origin` with the caller's agent options, and its final message. */
+/** Each bundled task, started in the caller's checkout with the caller's agent options, and its final message. */
 interface TaskCase {
   readonly name: "general" | "implement" | "review";
   readonly timeLimitMinutes: number;
   readonly finalMessage: string;
   readonly start: (
     sandbox: Sandbox,
-    origin: string,
     options: TaskAgentOptions,
   ) => Promise<{ readonly wait: () => Promise<unknown> }>;
   /** What the session's output must hold, from `finalMessage`. */
@@ -69,11 +62,10 @@ const CASES: readonly TaskCase[] = [
     name: "general",
     timeLimitMinutes: general.limits.timeLimitMinutes,
     finalMessage: "Read it. DONE",
-    start: async (sandbox, origin, options) =>
+    start: async (sandbox, options) =>
       general.start(sandbox, {
         prompt: "Read the README, then say DONE.",
-        repo: origin,
-        githubToken: TOKEN,
+        workingDirectory: "widgets",
         skillsContext: GITHUB,
         ...options,
       }),
@@ -83,11 +75,10 @@ const CASES: readonly TaskCase[] = [
     name: "implement",
     timeLimitMinutes: implement.limits.timeLimitMinutes,
     finalMessage: IMPLEMENTED,
-    start: async (sandbox, origin, options) =>
+    start: async (sandbox, options) =>
       implement.start(sandbox, {
-        repo: origin,
+        workingDirectory: "widgets",
         ticket: "42",
-        githubToken: TOKEN,
         skillsContext: GITHUB,
         ...options,
       }),
@@ -97,11 +88,12 @@ const CASES: readonly TaskCase[] = [
     name: "review",
     timeLimitMinutes: review.limits.timeLimitMinutes,
     finalMessage: REVIEWED,
-    start: async (sandbox, origin, options) =>
+    start: async (sandbox, options) =>
       review.start(sandbox, {
-        repo: origin,
-        pr: PR.number,
-        githubToken: TOKEN,
+        workingDirectory: "widgets",
+        pr: PR,
+        base: "main",
+        tickets: [],
         skillsContext: GITHUB,
         ...options,
       }),
@@ -122,7 +114,6 @@ describe.skipIf(process.platform === "win32")(
       agentDir = path.join(rootDir, "agent");
       provider = fakeSandbox({ rootDir: path.join(rootDir, "sandboxes") });
       origin = await bareRepo(rootDir);
-      await pullRequest(rootDir, origin, PR);
     });
 
     afterEach(async () => {
@@ -130,25 +121,18 @@ describe.skipIf(process.platform === "win32")(
       await rm(rootDir, { recursive: true, force: true });
     });
 
-    const workOf = (sandbox: Sandbox, ...rest: string[]): string =>
-      path.join(provider.pathOf(sandbox.sandboxId), "work", ...rest);
-
-    /** A sandbox with a stub `claude` printing `lines` and a stub `gh` on its PATH. */
+    /** A sandbox with a stub `claude` printing `lines` on its PATH, and the repo cloned into `widgets`. */
     const world = async (
       timeLimitMinutes: number,
       lines: readonly string[],
     ) => {
       const claude = await stubClaude(agentDir, lines);
-      await stubGh(agentDir, {
-        baseRefName: "main",
-        headRefName: PR.branch,
-        closingIssuesReferences: [],
-      });
       const sandbox = await createSandbox({
         provider,
         env: claude.env,
         timeLimitMinutes,
       });
+      await checkout(sandbox, origin, "widgets");
       return { claude, sandbox };
     };
 
@@ -160,7 +144,7 @@ describe.skipIf(process.platform === "win32")(
           result("the real CLI ran"),
         ]);
 
-        const spawned = await task.start(sandbox, origin, {
+        const spawned = await task.start(sandbox, {
           agent: fakeAgent({
             lines: [init(`s-fake-${task.name}`), result(task.finalMessage)],
           }),
@@ -178,16 +162,16 @@ describe.skipIf(process.platform === "win32")(
     );
 
     it.each(CASES)(
-      "$name: a non-default agent runs with its own model and env, beside the task's GH_TOKEN",
+      "$name: a non-default agent runs with its own model and env, such as the GH_TOKEN it pushes with",
       async (task) => {
         const { claude, sandbox } = await world(task.timeLimitMinutes, [
           init(`s-haiku-${task.name}`),
           result(task.finalMessage),
         ]);
 
-        const spawned = await task.start(sandbox, origin, {
+        const spawned = await task.start(sandbox, {
           agent: claudeCode("haiku", {
-            env: { AGENT_ONLY: "from-the-agent" },
+            env: { AGENT_ONLY: "from-the-agent", GH_TOKEN: TOKEN },
           }),
         });
         const done = await spawned.wait();
@@ -207,7 +191,7 @@ describe.skipIf(process.platform === "win32")(
       async (task) => {
         const { sandbox } = await world(task.timeLimitMinutes, []);
 
-        const spawned = await task.start(sandbox, origin, {
+        const spawned = await task.start(sandbox, {
           agent: fakeAgent({
             lines: [init(`s-hang-${task.name}`), result(task.finalMessage)],
             hang: true,
@@ -246,24 +230,22 @@ describe.skipIf(process.platform === "win32")(
     });
 
     it.each(CASES)(
-      "$name: rejects a custom agent or a non-positive completionTimeoutSeconds before cloning",
+      "$name: rejects a custom agent or a non-positive completionTimeoutSeconds before running anything",
       async (task) => {
-        const { sandbox } = await world(task.timeLimitMinutes, []);
+        const { claude, sandbox } = await world(task.timeLimitMinutes, []);
         const custom: AgentProvider = {
           name: "claude-code",
           model: "mine",
           acceptsInput: true,
         };
 
+        await expect(task.start(sandbox, { agent: custom })).rejects.toThrow(
+          /built-in agent factory/u,
+        );
         await expect(
-          task.start(sandbox, origin, { agent: custom }),
-        ).rejects.toThrow(/built-in agent factory/u);
-        await expect(
-          task.start(sandbox, origin, { completionTimeoutSeconds: 0 }),
+          task.start(sandbox, { completionTimeoutSeconds: 0 }),
         ).rejects.toThrow(/completionTimeoutSeconds/u);
-        await expect(
-          readFile(workOf(sandbox, "widgets", "README.md"), "utf8"),
-        ).rejects.toThrow(/ENOENT/u);
+        await expect(claude.read("agent-argv.txt")).rejects.toThrow(/ENOENT/u);
       },
     );
   },

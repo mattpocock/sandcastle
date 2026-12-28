@@ -5,20 +5,15 @@ import type { TaskLimits, TaskRun } from "./Task.js";
 import { latestDeadlineMs, setTaskDeadline } from "./detachDeadline.js";
 import { claimSessionName } from "./sessionNames.js";
 
-// What a bundled task's `start` takes on the handle before it clones: its
-// session's name, which no other session may be running under, and its
-// deadline, which the sandbox's kill time must leave room for.
+// What a bundled task's `start` takes on the handle before it runs anything
+// in the sandbox: its session's name, which no other session may be running
+// under, and its deadline, which the sandbox's kill time must leave room for.
 
-/** A session name is also a clone's directory: one plain directory name. */
-const SESSION_NAME = /^[A-Za-z0-9_][\w.-]*$/u;
-
-/** The session's name, checked; throws on one that can't name a directory. */
+/** The session's name, checked; throws on an empty one. */
 const sessionName = (run: TaskRun<OutputDefinition | undefined>): string => {
   const name = run.session ?? run.name;
-  if (!SESSION_NAME.test(name)) {
-    throw new TypeError(
-      `${run.name}: name "${name}" must be letters, digits, "_", "." and "-", not starting with "." or "-"`,
-    );
+  if (typeof name !== "string" || name === "") {
+    throw new TypeError(`${run.name}: name must be a non-empty string`);
   }
   return name;
 };
@@ -37,7 +32,7 @@ const taskDeadline = (sandbox: Sandbox, name: string, limits: TaskLimits) => {
   return deadline;
 };
 
-/** A task start's hold on the handle, from before its clone until it spawns. */
+/** A task start's hold on the handle, from its first check until it spawns. */
 export interface TaskClaim {
   /** The session's name. */
   readonly session: string;
@@ -49,8 +44,8 @@ export interface TaskClaim {
 
 /**
  * Checks the session's name and the task's deadline, then takes the name on
- * the handle; throws, before anything runs in the sandbox, on a name that
- * can't name a directory, a kill time too close, or a name already running.
+ * the handle; throws, before anything runs in the sandbox, on an empty name,
+ * a kill time too close, or a name already running.
  */
 export const claimTask = (
   sandbox: Sandbox,

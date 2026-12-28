@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { mkdtemp, readdir, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -17,32 +16,17 @@ import type { ReviewInput, ReviewResult } from "@ai-hero/sandcastle/v1/tasks";
 import { review } from "@ai-hero/sandcastle/v1/tasks";
 import type { FinishReportReceiver } from "./helpers/finishReportReceiver.js";
 import { finishReportReceiver } from "./helpers/finishReportReceiver.js";
-import {
-  bareRepo,
-  pullRequest,
-  spied,
-  stubClaude,
-  stubGh,
-} from "./helpers/taskWorld.js";
+import { bareRepo, checkout, spied, stubClaude } from "./helpers/taskWorld.js";
 
 // The bundled `review` task through `/v1/tasks`, on the fake sandbox. A local
-// bare repo with `refs/pull/7/head` stands in for GitHub, a stub `gh` answers
-// `gh pr view`, and a stub `claude` records what it was run with. The fake
-// sandbox needs `sh` and POSIX process groups, so these skip on Windows.
-
-const TOKEN = "ghs_reviewtesttoken0123456789";
+// bare repo stands in for GitHub, cloned by the test's own setup, and a stub
+// `claude` records what it was run with. The caller gives the pull request's
+// base and linked tickets; the agent checks it out. The fake sandbox needs
+// `sh` and POSIX process groups, so these skip on Windows.
 
 const GITHUB = { tracker: { kind: "github" } } as const;
 
-const PR = { number: 7, branch: "add-gadgets", file: "GADGETS.md" } as const;
-
-const LINKED = {
-  baseRefName: "main",
-  headRefName: PR.branch,
-  closingIssuesReferences: [
-    { number: 12, url: "https://github.com/acme/widgets/issues/12" },
-  ],
-};
+const PR = 7;
 
 const APPROVED = {
   verdict: "approve",
@@ -75,9 +59,6 @@ const succeeded = <O extends OutputMap>(
   return report.data;
 };
 
-const git = (cwd: string, ...args: string[]): string =>
-  execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
-
 describe.skipIf(process.platform === "win32")("the review task (v1)", () => {
   let rootDir = "";
   let agentDir = "";
@@ -89,7 +70,6 @@ describe.skipIf(process.platform === "win32")("the review task (v1)", () => {
     agentDir = path.join(rootDir, "agent");
     provider = fakeSandbox({ rootDir: path.join(rootDir, "sandboxes") });
     origin = await bareRepo(rootDir);
-    await pullRequest(rootDir, origin, PR);
   });
 
   afterEach(async () => {
@@ -100,66 +80,60 @@ describe.skipIf(process.platform === "win32")("the review task (v1)", () => {
   const workOf = (sandbox: Sandbox, ...rest: string[]): string =>
     path.join(provider.pathOf(sandbox.sandboxId), "work", ...rest);
 
-  /** A sandbox whose `gh pr view` answers `view` and whose agent prints `lines`. */
+  /** A sandbox with the repo cloned into `widgets`, whose agent prints `lines`. */
   const world = async (
-    view: unknown,
     lines: readonly string[] = [init("s-review"), reviewed(APPROVED)],
   ) => {
     const claude = await stubClaude(agentDir, lines);
-    await stubGh(agentDir, view);
     const sandbox = await createSandbox({
       provider,
       env: claude.env,
       timeLimitMinutes: review.limits.timeLimitMinutes,
     });
+    await checkout(sandbox, origin, "widgets");
     return { claude, sandbox };
   };
 
   const input = (extra: Partial<ReviewInput> = {}): ReviewInput => ({
-    repo: origin,
-    pr: PR.number,
-    githubToken: TOKEN,
+    workingDirectory: "widgets",
+    pr: PR,
+    base: "main",
+    tickets: ["12"],
     skillsContext: GITHUB,
     ...extra,
   });
 
-  it("checks out the pull request's branch and gives the fixed point and the linked ticket", async () => {
-    const { claude, sandbox } = await world(LINKED);
+  it("runs in the caller's checkout, tells the agent to check the pull request out, and gives the fixed point and the linked ticket", async () => {
+    const { claude, sandbox } = await world();
 
     const spawned = await review.start(sandbox, input());
     await spawned.wait();
     const prompt = await claude.read("agent-prompt.txt");
 
     expect(spawned.name).toBe("review");
-    const clone = workOf(sandbox, "widgets");
-    expect(git(clone, "branch", "--show-current")).toBe(PR.branch);
-    await expect(readFile(path.join(clone, PR.file), "utf8")).resolves.toBe(
-      `${PR.branch}\n`,
-    );
     await expect(claude.read("agent-cwd.txt")).resolves.toBe(
-      `${await realpath(clone)}\n`,
+      `${await realpath(workOf(sandbox, "widgets"))}\n`,
     );
     expect(prompt.startsWith("/code-review ")).toBe(true);
+    expect(prompt).toContain("`gh pr checkout 7`");
+    expect(prompt).toContain("`git fetch origin main`");
     expect(prompt).toContain("The fixed point is `origin/main`");
-    expect(prompt).toContain("#12 (https://github.com/acme/widgets/issues/12)");
+    expect(prompt).toContain("the ticket the pull request closes: `12`.");
     expect(prompt).not.toContain("no spec available");
   });
 
-  it("says there is no spec when the pull request links no ticket", async () => {
-    const { claude, sandbox } = await world({
-      ...LINKED,
-      closingIssuesReferences: [],
-    });
+  it("says there is no spec when the caller gives no ticket", async () => {
+    const { claude, sandbox } = await world();
 
-    await finished(sandbox, input());
+    await finished(sandbox, input({ tickets: [] }));
 
     const prompt = await claude.read("agent-prompt.txt");
     expect(prompt).toContain('report "no spec available"');
-    expect(prompt).not.toContain("#12");
+    expect(prompt).not.toContain("`12`");
   });
 
   it("installs code-review alone, with the tracker doc rendered from the skills context", async () => {
-    const { sandbox } = await world(LINKED);
+    const { sandbox } = await world();
     const skills = path.join(
       provider.pathOf(sandbox.sandboxId),
       "home",
@@ -190,7 +164,7 @@ describe.skipIf(process.platform === "win32")("the review task (v1)", () => {
   });
 
   it("runs Claude Code on Sonnet with every tool allowed, so code-review can spawn its sub-agents", async () => {
-    const { claude, sandbox } = await world(LINKED);
+    const { claude, sandbox } = await world();
 
     await finished(sandbox, input());
 
@@ -202,7 +176,7 @@ describe.skipIf(process.platform === "win32")("the review task (v1)", () => {
   });
 
   it("asks for one comment with the verdict and never approves, merges or pushes", async () => {
-    const { claude, sandbox } = await world(LINKED);
+    const { claude, sandbox } = await world();
 
     await finished(sandbox, input());
 
@@ -214,70 +188,41 @@ describe.skipIf(process.platform === "win32")("the review task (v1)", () => {
     expect(prompt).toContain("No human is watching");
   });
 
-  it("puts the token only in the env of the clone, the checkout and the session, and runs setup on the branch", async () => {
-    const { claude, sandbox } = await world(LINKED);
+  it("runs no git or gh of its own in the sandbox, only the check that gh is there", async () => {
+    const { sandbox } = await world();
     const calls: ExecOptions[] = [];
 
-    await finished(
-      spied(sandbox, calls),
-      input({
-        setup: [
-          `git branch --show-current > "${agentDir}/setup-branch.txt"`,
-          `env > "${agentDir}/setup-env.txt"`,
-        ],
-      }),
-    );
+    await finished(spied(sandbox, calls), input());
 
-    const withToken = calls
-      .filter((call) => call.env?.GH_TOKEN === TOKEN)
-      .map((call) => call.command);
-    expect(withToken).toStrictEqual([
-      expect.stringContaining(" clone "),
-      expect.stringMatching(/^gh pr view 7 /u),
-      expect.stringMatching(/^git fetch /u),
-    ]);
-    expect(calls.map((call) => call.command).join("\n")).not.toContain(TOKEN);
-    const placed = calls.filter((call) => call.workingDirectory !== undefined);
-    expect(placed.length).toBeGreaterThanOrEqual(4);
-    for (const call of placed) {
-      expect(call.workingDirectory).toBe(
-        path.join(sandbox.workingDirectory, "widgets"),
-      );
-    }
-    await expect(claude.read("gh-calls.txt")).resolves.toBe(
-      `pr view 7 --json baseRefName,headRefName,closingIssuesReferences token=${TOKEN}\n`,
-    );
-    await expect(claude.read("setup-branch.txt")).resolves.toBe(
-      `${PR.branch}\n`,
-    );
-    await expect(claude.read("setup-env.txt")).resolves.not.toContain(TOKEN);
-    await expect(claude.read("agent-env.txt")).resolves.toContain(
-      `GH_TOKEN=${TOKEN}`,
-    );
+    const commands = calls.map((call) => call.command);
+    expect(commands).toContain("command -v gh");
+    expect(
+      commands.filter((command) => /\b(?:git|gh)\s/u.test(command)),
+    ).toStrictEqual([]);
+    expect(
+      calls.filter((call) => call.workingDirectory !== undefined),
+    ).toStrictEqual([]);
   });
 
-  it("rejects before the session when gh doesn't describe the pull request", async () => {
-    const { claude, sandbox } = await world({ message: "Not Found" });
+  it("rejects a pr that isn't a pull request number, or a base that reads as an option, before running anything", async () => {
+    const { sandbox } = await world();
+    const calls: ExecOptions[] = [];
 
-    await expect(review.start(sandbox, input())).rejects.toThrow(
-      /gh pr view 7/u,
-    );
-    await expect(claude.read("agent-prompt.txt")).rejects.toThrow(/ENOENT/u);
-  });
-
-  it("rejects a pr that isn't a pull request number", async () => {
-    const { sandbox } = await world(LINKED);
-
-    await expect(review.start(sandbox, input({ pr: 0 }))).rejects.toThrow(
-      RangeError,
-    );
+    await expect(
+      review.start(spied(sandbox, calls), input({ pr: 0 })),
+    ).rejects.toThrow(RangeError);
+    await expect(
+      review.start(spied(sandbox, calls), input({ base: "--upload-pack=x" })),
+    ).rejects.toThrow(/review: base "--upload-pack=x" isn't a branch name/u);
+    expect(calls).toStrictEqual([]);
   });
 
   it("requires skillsContext.tracker", () => {
     const untracked: ReviewInput = {
-      repo: "o/widgets",
+      workingDirectory: "widgets",
       pr: 7,
-      githubToken: TOKEN,
+      base: "main",
+      tickets: [],
       // @ts-expect-error: every bundled task needs the tracker.
       skillsContext: {},
     };
@@ -300,7 +245,6 @@ describe.skipIf(process.platform === "win32")("the review task (v1)", () => {
         [init("s-detached"), reviewed(value)],
         { waitForGo: true },
       );
-      await stubGh(agentDir, LINKED);
       const hook = await finishReportReceiver();
       receivers.push(hook);
       const secret = "whsec_cmV2aWV3LXRlc3Qtc2VjcmV0LTAxMjM0NTY3ODk=";
@@ -309,6 +253,7 @@ describe.skipIf(process.platform === "win32")("the review task (v1)", () => {
         env: claude.env,
         timeLimitMinutes: review.limits.timeLimitMinutes,
       });
+      await checkout(sandbox, origin, "widgets");
       await review.start(sandbox, input());
       await sandbox.detach({ finishReport: { url: hook.url, secret } });
       await claude.go();

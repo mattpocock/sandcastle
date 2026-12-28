@@ -7,36 +7,46 @@ import type {
   TaskLimits,
   TaskSkillsContext,
 } from "./Task.js";
-import { checkOutPullRequest } from "./taskPullRequest.js";
 import type { ReviewOutputs, ReviewResult } from "./taskReviewResult.js";
 import { REVIEW_RESULT } from "./taskReviewResult.js";
 import { reviewPrompt } from "./taskReviewPrompt.js";
-import { startTask } from "./taskStart.js";
+import { requireWorkingDirectory, startTask } from "./taskStart.js";
 
 /** What `review.start` takes. */
 export interface ReviewInput extends TaskAgentOptions {
-  /** The pull request's repo: `owner/name` on GitHub, or a URL `git clone` takes. */
-  readonly repo: string;
+  /**
+   * Where the session runs: a clone of the pull request's repo, already in
+   * the sandbox. Your setup puts it there before `start`, e.g. `git clone`
+   * with `sandbox.exec`; the task never clones. The agent checks the pull
+   * request out with `gh pr checkout` and comments with `gh`, so give it a
+   * GitHub token that can read contents and write pull request comments as
+   * `GH_TOKEN`, in the sandbox's env or the agent's.
+   */
+  readonly workingDirectory: string;
   /** The pull request's number. */
   readonly pr: number;
   /**
-   * A GitHub token that can read the repo's contents and write pull request
-   * comments. It reaches only the clone, the pull request checkout and the
-   * session, as `GH_TOKEN`.
+   * The branch the pull request merges into, e.g. `main`. `origin/<base>` is
+   * code-review's fixed point. Read it with `gh pr view <pr> --json
+   * baseRefName`.
    */
-  readonly githubToken: string;
-  /** The tracker the linked ticket is read from. */
+  readonly base: string;
+  /**
+   * The tickets the pull request closes, as the tracker names them (e.g.
+   * `12`): the review's spec. Empty when it links none, and the Spec axis
+   * reports "no spec available". On GitHub, read them with `gh pr view <pr>
+   * --json closingIssuesReferences`.
+   */
+  readonly tickets: readonly string[];
+  /** The tracker the linked tickets are read from. */
   readonly skillsContext: TaskSkillsContext;
-  /** Commands run in the clone, on the pull request's branch, before the session; the first failure rejects. */
-  readonly setup?: readonly string[];
   /** What to mask in the session's events, which `follow()` reads. Default none. */
   readonly redact?: SessionRedaction;
   /**
    * The session's name and its key in the finish report.
-   * Default `"review"`. Give each of several tasks on one handle its own: a
-   * start rejects a name already running before it clones anything. A name
-   * other than `"review"` is also the directory the repo is cloned into, so it
-   * must be letters, digits, `_`, `.` and `-`, not starting with `.` or `-`.
+   * Default `"review"`. Give each of several tasks on one handle its own,
+   * and its own `workingDirectory`: a start rejects a name already running
+   * before it runs anything in the sandbox.
    */
   readonly name?: string;
 }
@@ -45,7 +55,7 @@ export interface ReviewInput extends TaskAgentOptions {
 export interface ReviewTask {
   /** The task's name, and its session's unless you pass `name`. */
   readonly name: "review";
-  /** 30 minutes for the session; a 40-minute sandbox time limit leaves room for setup and the report. */
+  /** 30 minutes for the session; a 40-minute sandbox time limit leaves room for your setup and the report. */
   readonly limits: TaskLimits;
   /** The `Output` definitions for `verifyFinishReport`, under the session's name (`"review"` when left out). */
   readonly outputs: {
@@ -53,14 +63,18 @@ export interface ReviewTask {
     <Name extends string>(name: Name): ReviewOutputs<Name>;
   };
   /**
-   * Rejects a `name` already running on the handle, or a sandbox with no
-   * `gh` on its PATH, before it clones anything. Then clones `repo`, checks out the pull request's branch, installs the
-   * `code-review` skill, runs `setup`, then spawns the session (named
-   * `name`, default `"review"`; Claude Code on Sonnet unless you pass `agent`) and resolves once it runs. The prompt gives the pull request's
-   * base as the fixed point and the tickets it closes as the spec (or says
-   * there is none). The session posts one pull request comment and never
-   * approves or merges. Rejects when the sandbox's kill time leaves less
-   * room than `limits.deadlineMinutes`.
+   * Rejects a missing `workingDirectory`, a `pr` that isn't a pull request
+   * number, a `name` already running on the handle, or a sandbox with no
+   * `gh` on its PATH, before it runs anything else in the sandbox. Then
+   * installs the `code-review` skill and spawns the session (named `name`,
+   * default `"review"`; Claude Code on Sonnet unless you pass `agent`) in
+   * `workingDirectory`, resolving once it runs. It never clones, runs git or
+   * reads the pull request itself. The prompt tells the agent to check the
+   * pull request out with `gh pr checkout`, and gives `origin/<base>` as the
+   * fixed point and `tickets` as the spec (or says there is none). The
+   * session posts one pull request comment and never approves or merges.
+   * Rejects when the sandbox's kill time leaves less room than
+   * `limits.deadlineMinutes`.
    */
   readonly start: (
     sandbox: Sandbox,
@@ -76,35 +90,48 @@ function outputs(name = "review"): ReviewOutputs<string> {
   return { [name]: REVIEW_RESULT };
 }
 
+/** Throws on a `pr` that isn't a pull request number, or a `base` git could read as an option. */
+const checkPullRequest = (input: ReviewInput): void => {
+  if (!Number.isSafeInteger(input.pr) || input.pr < 1) {
+    throw new RangeError(
+      `review: pr must be a pull request number, not ${input.pr}`,
+    );
+  }
+  if (input.base === "" || input.base.startsWith("-")) {
+    throw new TypeError(`review: base "${input.base}" isn't a branch name`);
+  }
+};
+
+const start: ReviewTask["start"] = async (sandbox, input) => {
+  const workingDirectory = requireWorkingDirectory(
+    "review",
+    input.workingDirectory,
+  );
+  checkPullRequest(input);
+  return startTask(sandbox, {
+    name: "review",
+    session: input.name,
+    limits: LIMITS,
+    agent: input.agent ?? claudeCode("sonnet"),
+    skills: [codeReview],
+    prompt: reviewPrompt({
+      pr: input.pr,
+      base: input.base,
+      tickets: input.tickets,
+    }),
+    output: REVIEW_RESULT,
+    workingDirectory,
+    gh: "the agent checks out the pull request and posts the review with the GitHub CLI",
+    skillsContext: input.skillsContext,
+    redact: input.redact,
+    completionTimeoutSeconds: input.completionTimeoutSeconds,
+  });
+};
+
 /** Reviews a pull request cold and returns `reviewResult`. */
 export const review: ReviewTask = {
   name: "review",
   limits: LIMITS,
   outputs,
-  start: async (sandbox, input) =>
-    startTask(sandbox, {
-      name: "review",
-      session: input.name,
-      limits: LIMITS,
-      agent: input.agent ?? claudeCode("sonnet"),
-      skills: [codeReview],
-      prompt: async (clone) =>
-        reviewPrompt(
-          input.pr,
-          await checkOutPullRequest(sandbox, {
-            pr: input.pr,
-            clone,
-            githubToken: input.githubToken,
-          }),
-        ),
-      output: REVIEW_RESULT,
-      repo: input.repo,
-      branch: undefined,
-      githubToken: input.githubToken,
-      gh: "it reads the pull request, and the agent posts the review, with the GitHub CLI",
-      skillsContext: input.skillsContext,
-      setup: input.setup ?? [],
-      redact: input.redact,
-      completionTimeoutSeconds: input.completionTimeoutSeconds,
-    }),
+  start,
 };

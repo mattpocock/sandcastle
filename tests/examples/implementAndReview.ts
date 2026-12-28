@@ -2,30 +2,40 @@ import { createSandbox } from "@ai-hero/sandcastle/v1";
 import { daytona } from "@ai-hero/sandcastle/v1/sandboxes/daytona";
 import { implement, review } from "@ai-hero/sandcastle/v1/tasks";
 
-const common = {
-  repo: "acme/widgets",
-  githubToken: process.env.GITHUB_TOKEN ?? "",
-  skillsContext: { tracker: { kind: "github" } },
-  setup: ["npm ci"],
-} as const;
-
 await using sandbox = await createSandbox({
   provider: daytona(),
-  env: { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY ?? "" },
+  env: {
+    ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY ?? "",
+    // The agents push, open the PR and comment with `gh`, which reads GH_TOKEN.
+    GH_TOKEN: process.env.GITHUB_TOKEN ?? "",
+  },
   timeLimitMinutes: 240,
 });
 
-// Round 1: the ticket in, a PR out.
+// Your setup: the tasks never clone, so put the code in the sandbox first.
+// `gh auth setup-git` lets git push with GH_TOKEN, so a private repo works too.
+await sandbox.exec({
+  command: "gh auth setup-git && gh repo clone acme/widgets widgets",
+});
+await sandbox.exec({ command: "npm ci", workingDirectory: "widgets" });
+
+const common = {
+  workingDirectory: "widgets",
+  skillsContext: { tracker: { kind: "github" } },
+} as const;
+
+// Round 1: the ticket in, a PR out, against the default branch.
 const building = await implement.start(sandbox, { ...common, ticket: "42" });
 const built = await building.wait();
 
 if (built.output.pr !== undefined) {
-  // A cold review of the PR. Each start after the first gets its own name,
-  // so it clones into its own directory.
+  // A cold review of the PR. You give it the PR's base and the tickets it
+  // closes; the agent checks the PR out.
   const reviewing = await review.start(sandbox, {
     ...common,
     pr: built.output.pr.number,
-    name: "review-42",
+    base: "main",
+    tickets: ["42"],
   });
   const reviewed = await reviewing.wait();
 
@@ -36,7 +46,6 @@ if (built.output.pr !== undefined) {
       ticket: "42",
       branch: built.output.branch,
       feedback: reviewed.output.comments,
-      name: "implement-42-fixes",
     });
     await fixing.wait();
   }

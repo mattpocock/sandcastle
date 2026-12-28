@@ -1,14 +1,17 @@
-// The `implement` task's own prompt: the slash command, then what the
-// upstream `implement` skill doesn't do in a headless run that ends in a PR.
+// The `implement` task's own prompt: the slash command, its git steps, then
+// what the upstream `implement` skill doesn't do in a headless run that ends
+// in a PR. The task never runs git itself: the caller's setup put the code in
+// the session's working directory, and the agent makes or checks out the
+// branch.
 
 /** What the prompt is written from. */
 export interface ImplementPromptInput {
   /** The ticket reference, or the work in the caller's words. */
   readonly work: { readonly ticket: string } | { readonly prompt: string };
   readonly branch: string;
-  /** True when the branch was created for this run. */
+  /** True when the agent creates the branch for this run. */
   readonly newBranch: boolean;
-  /** The branch it was created from and its PR targets; `undefined` is the default branch. */
+  /** The branch a new one starts from and its PR targets; `undefined` is the default branch. */
   readonly base: string | undefined;
   /** The review's comments, for round 2. */
   readonly feedback: string | readonly string[] | undefined;
@@ -22,10 +25,24 @@ const entry = (work: ImplementPromptInput["work"]): string =>
     ? `/implement ${work.ticket}\n\nIf you can't fetch the ticket, don't guess at it: stop, with status \`blocked\`.`
     : `/implement ${work.prompt.trim()}`;
 
-const branchLine = (input: ImplementPromptInput): string =>
-  input.newBranch
-    ? `You're on \`${input.branch}\`, a new branch from ${input.base === undefined ? "the repository's default branch" : `\`${input.base}\``}. Commit your work to it.`
-    : `You're on \`${input.branch}\`, an existing branch. Commit your work to it.`;
+/** How the agent gets onto the branch, before any other work. */
+const switchStep = (input: ImplementPromptInput): string => {
+  if (!input.newBranch) {
+    return `Switch to \`${input.branch}\`, an existing branch on \`origin\`: run \`git fetch origin ${input.branch}\`, then \`git switch ${input.branch}\`.`;
+  }
+  if (input.base === undefined) {
+    return `Create \`${input.branch}\`, a new branch from the commit checked out now: run \`git switch --create ${input.branch}\`.`;
+  }
+  return `Create \`${input.branch}\`, a new branch from \`${input.base}\`'s tip on \`origin\`: run \`git fetch origin ${input.base}\`, then \`git switch --create ${input.branch} FETCH_HEAD\`.`;
+};
+
+const gitSteps = (input: ImplementPromptInput): string =>
+  [
+    "Before anything else, in your working directory, which holds the repository:",
+    `- ${switchStep(input)} If that fails, stop, with status \`blocked\`.`,
+    "- If `git config user.email` prints nothing, set a local identity: `git config user.name Sandcastle` and `git config user.email sandcastle@noreply.invalid`.",
+    `Commit your work to \`${input.branch}\`.`,
+  ].join("\n");
 
 /** Where a new PR goes: the base when there is one, else the default branch. */
 const openPr = (base: string | undefined): string =>
@@ -67,7 +84,7 @@ const RESULT = [
 export const implementPrompt = (input: ImplementPromptInput): string =>
   [
     entry(input.work),
-    branchLine(input),
+    gitSteps(input),
     steps(input.base),
     ...(input.feedback === undefined ? [] : [feedbackBlock(input.feedback)]),
     RESULT,

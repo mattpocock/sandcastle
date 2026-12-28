@@ -1,8 +1,8 @@
 import type { Sandbox } from "./Sandbox.js";
 
 // The session names a handle has taken, for a bundled task's `start` to check
-// before it clones: each start clones into a directory named after its
-// session, so a name already running would share a working tree. A name is
+// before it runs anything in the sandbox: a name already running would
+// collide in the finish report and on the handle. A name is
 // taken by a session the handle's host follows, or by a task start between
 // its check and its spawn. Keyed by the handle object, as the detach
 // deadline is: a task gets the handle `createSandbox` returned.
