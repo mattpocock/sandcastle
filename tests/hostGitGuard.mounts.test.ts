@@ -454,6 +454,8 @@ describe("bind-mount sandbox git control files", () => {
           path.join(repo, ".git", "config.worktree"),
           path.join(repo, ".git", "hooks"),
           path.join(repo, ".git", "info"),
+          // Not git's, but read-only too: the env the next sandbox gets.
+          `${workspace}/.sandcastle/.env`,
         ]),
       );
     },

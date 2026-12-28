@@ -61,6 +61,8 @@ const recordsOf = (commonDir: string) =>
 interface Workspace {
   readonly worktreeOrRepoPath: string;
   readonly sandboxRepoDir: string;
+  /** The user's repo, whose `.sandcastle/.env` Sandcastle reads. */
+  readonly hostRepoDir: string;
 }
 
 /** A file to write into the temp dir, as a `/`-separated path in it. */
@@ -225,7 +227,11 @@ export const sandboxGitMountsAtStart = (
   { readonly mounts: GitMount[]; readonly tempDir: string | undefined },
   WorktreeError
 > =>
-  gitMountsAtStart(mounts, workspace.worktreeOrRepoPath).pipe(
+  gitMountsAtStart(
+    mounts,
+    workspace.worktreeOrRepoPath,
+    workspace.hostRepoDir,
+  ).pipe(
     Effect.flatMap((atStart) =>
       isNativeSandboxProvider(provider)
         ? Effect.succeed({ mounts: atStart, tempDir: undefined })

@@ -165,7 +165,10 @@ describe.skipIf(!bwrapWorks())(
       expect(worktreeList(repo)).toStrictEqual(
         new Set([`worktree ${repo}`, `worktree ${linked}`]),
       );
-      expect(git(linked, "status", "--porcelain")).toBe("");
+      // Only the empty .sandcastle/.env a head sandbox gets, read-only.
+      expect(
+        git(linked, "status", "--porcelain", "--untracked-files=all"),
+      ).toBe("?? .sandcastle/.env");
     });
 
     it("leaves bwrap() alone: it mounts the worktree at its host path, and the record's gitdir stays read-only there", async () => {

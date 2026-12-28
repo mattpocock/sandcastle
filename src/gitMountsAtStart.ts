@@ -12,6 +12,7 @@
 import { join, relative, resolve, isAbsolute } from "node:path";
 import { Effect, Option } from "effect";
 import { listDir, readText, realPath, statOf } from "./gitMountFs.js";
+import { envFileToProtect } from "./protectEnvFile.js";
 import { protectGitControlFiles } from "./protectGitMounts.js";
 import type { GitMount } from "./protectGitMounts.js";
 
@@ -106,14 +107,19 @@ const withoutVanishedMounts = (mounts: readonly GitMount[]) =>
 
 /**
  * The mounts a bind-mount sandbox starts with: `mounts`, with the git
- * control files read-only (`protectGitControlFiles`), the mounts in other
+ * control files and the host repo's `.sandcastle/.env` read-only
+ * (`protectGitControlFiles`, `envFileToProtect`), the mounts in other
  * worktrees' admin dirs optional, and each optional one already gone left out.
  */
 export const gitMountsAtStart = (
   mounts: readonly GitMount[],
   worktreeOrRepoPath: string,
+  hostRepoDir: string,
 ): Effect.Effect<GitMount[]> =>
-  protectGitControlFiles(mounts, worktreeOrRepoPath).pipe(
+  envFileToProtect(mounts, hostRepoDir).pipe(
+    Effect.flatMap((envFile) =>
+      protectGitControlFiles(mounts, worktreeOrRepoPath, envFile),
+    ),
     Effect.flatMap((protectedMounts) =>
       markOtherWorktreesOptional(protectedMounts, worktreeOrRepoPath),
     ),
