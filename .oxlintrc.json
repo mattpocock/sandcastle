@@ -220,7 +220,7 @@
     "unicorn/no-useless-undefined": "off",
     // `.then()` without await is a deliberate fire-and-forget.
     "promise/prefer-await-to-then": "off",
-    // The CLI and the agent workflow scripts exit on purpose.
+    // The CLI and the repo's own scripts exit on purpose.
     "unicorn/no-process-exit": "off",
     // errors.ts is one file of small tagged error classes, by design.
     "eslint/max-classes-per-file": "off",
@@ -302,8 +302,8 @@
       }
     },
     {
-      // The repo's own one-shot tooling: lint and coverage scripts, agent
-      // workflows, the verify harness. Keep in sync with TOOLING_SCRIPTS in
+      // The repo's own one-shot tooling: lint and coverage scripts, the
+      // verify harness. Keep in sync with TOOLING_SCRIPTS in
       // scripts/lint-ratchet-config.ts (it checks).
       "files": ["scripts/**", ".sandcastle/**"],
       "rules": {
