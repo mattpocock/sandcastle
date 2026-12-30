@@ -31,7 +31,8 @@ export const MAX_TAIL_CHARS = 64 * 1024;
  * The running length counter is encapsulated so callers can't desync it.
  */
 export class BoundedTail {
-  private readonly items: string[] = [];
+  private items: string[] = [];
+  private head = 0;
   private totalChars = 0;
   private readonly maxChars: number;
   private readonly separator: string;
@@ -54,19 +55,30 @@ export class BoundedTail {
         ? item.slice(item.length - this.maxChars)
         : item;
     this.totalChars +=
-      bounded.length + (this.items.length > 0 ? this.separator.length : 0);
+      bounded.length +
+      (this.items.length > this.head ? this.separator.length : 0);
     this.items.push(bounded);
-    while (this.totalChars > this.maxChars && this.items.length > 1) {
-      const dropped = this.items.shift();
+    while (this.totalChars > this.maxChars && this.items.length - this.head > 1) {
+      const dropped = this.items[this.head];
       if (dropped === undefined) {
         break;
       }
+      this.items[this.head] = "";
+      this.head += 1;
       this.totalChars -= dropped.length + this.separator.length;
+    }
+    if (this.head >= 64 && this.head * 2 >= this.items.length) {
+      this.items = this.items.slice(this.head);
+      this.head = 0;
     }
   }
 
   /** Join the retained tail into a single string (length ≤ `maxChars`). */
   toString(): string {
+    if (this.head > 0) {
+      this.items = this.items.slice(this.head);
+      this.head = 0;
+    }
     return this.items.join(this.separator);
   }
 }
