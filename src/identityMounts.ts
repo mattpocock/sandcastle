@@ -4,6 +4,7 @@
  * shared by the native sandbox providers.
  */
 
+import { homedir } from "node:os";
 import type { MountConfig } from "./MountConfig.js";
 import { resolveUserMounts } from "./mountUtils.js";
 
@@ -16,17 +17,17 @@ export interface IdentityMount {
 }
 
 /**
- * Resolves `mounts` (tilde and relative paths, as for every provider) and
- * checks each appears at its own host path. Throws, naming `provider`, when a
- * resolved `sandboxPath` differs from its resolved `hostPath`, or when a
- * `hostPath` doesn't exist.
+ * Resolves `mounts` and checks each appears at its own host path. A tilde in
+ * `sandboxPath` resolves against the host home, like `hostPath`, since the
+ * mount sits at its host path rather than under the sandbox's private home.
+ * Throws, naming `provider`, when a resolved `sandboxPath` differs from its
+ * resolved `hostPath`, or when a `hostPath` doesn't exist.
  */
 export const resolveIdentityMounts = (
   provider: string,
   mounts: readonly MountConfig[],
-  sandboxHomedir: string,
 ): IdentityMount[] =>
-  resolveUserMounts(mounts, sandboxHomedir).map((resolved, i) => {
+  resolveUserMounts(mounts, homedir()).map((resolved, i) => {
     if (resolved.sandboxPath !== resolved.hostPath) {
       const given = mounts[i];
       throw new Error(
