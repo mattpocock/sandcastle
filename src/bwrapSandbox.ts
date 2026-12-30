@@ -172,7 +172,7 @@ const anchorArgs = (mounts: readonly Mount[]): string[] => {
  * at its own host path. Throws at construction otherwise.
  */
 export const bwrapMounts = (mounts: readonly MountConfig[]): IdentityMount[] =>
-  resolveIdentityMounts("bwrap", mounts, SANDBOX_HOME);
+  resolveIdentityMounts("bwrap", mounts);
 
 /** The host PATH toolchain: each readable dir `--ro-bind`, each symlinked PATH dir recreated. */
 const toolchainArgs = (toolchain: HostPathToolchain): string[] => [

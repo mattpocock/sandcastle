@@ -92,7 +92,7 @@ const matches: Equal<MountConfig, Source> = true;
 One entry of the `mounts` option on `docker()`, `podman()`, `bwrap()` and `seatbelt()`: a host path to mount into the sandbox.
 
 - `hostPath`: the path on the host. It may be absolute, start with `~`, or be relative to the current directory. It must exist.
-- `sandboxPath`: the path inside the sandbox. It may be absolute, start with `~` (the sandbox's home), or be relative to the sandbox's repo directory. Under `bwrap()` and `seatbelt()` it must equal `hostPath`.
+- `sandboxPath`: the path inside the sandbox. It may be absolute, start with `~` (the sandbox's home), or be relative to the sandbox's repo directory. Under `bwrap()` and `seatbelt()` it must equal `hostPath` once both resolve, and a tilde there expands to your home directory, so `{ hostPath: "~/.cache", sandboxPath: "~/.cache" }` mounts `~/.cache` at itself.
 - `readonly`: `true` mounts the path read-only. It defaults to `false`.
 
 Creating the provider throws when:
